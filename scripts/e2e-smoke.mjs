@@ -572,6 +572,27 @@ async function run() {
     );
     log("大 diff 保护通过");
 
+    log("检查计划/上下文面板");
+    await page.goto(`${SERVER_BASE}/?panels=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".plan-panel", { timeout: 10000 });
+    await page.waitForSelector(".context-panel", { timeout: 10000 });
+    if (!(await page.locator(".plan-progress").innerText()).includes("2/4")) {
+      throw new Error("计划进度异常");
+    }
+    if (!(await page.locator(".context-breakdown").innerText()).includes("系统工具定义")) {
+      throw new Error("上下文组成未渲染");
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "panels-light.png") });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "dark";
+    });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: join(ARTIFACT_DIR, "panels-dark.png") });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "light";
+    });
+    log("计划/上下文面板通过");
+
     log("长会话性能基准（500 轮）");
     const perfStarted = Date.now();
     await page.goto(`${SERVER_BASE}/?perf=500`, { waitUntil: "domcontentloaded" });
