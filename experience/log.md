@@ -546,3 +546,23 @@
 - **预防措施**：任何全局快捷键都要先判断 typing target；审批默认焦点必须在安全项；新增状态值先查核心 schema/真实日志，不靠猜。
 - **状态**：已落地（149 单测；E2E 真实 Write 审批 + 键盘 A 通过）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/approvals.ts`、`toolDisplay.ts`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-7-1-approval.txt`
+
+## EXP-0034：固定行数的 grid 装不下条件面板；`.main` 必须按 flex 列布局
+
+- **日期**：2026-12-02
+- **场景**：计划/上下文面板打磨（P3-8.1）
+- **现象/约束**：
+  1. `.main` 原为 `grid-template-rows: auto 1fr auto auto`，但实际子节点包含 topbar、error、approval、plan、rewind、context、conversation、composer、statusbar；
+  2. 条件面板插入后，上下文面板会落到 `1fr` 行并被拉高到约 400px，空态占满整屏；
+  3. 面板宽度使用 `max(24px, 8vw)`，和 960px 内容列不一致；
+  4. 计划面板没有进度条，上下文空态仍渲染组成/累计分段。
+- **根因**：grid 显式行数假设了固定子节点数量；条件渲染破坏了这个假设。空态没有提前返回。
+- **解决方案**：
+  1. `.main` 改为 flex column；会话/设置/能力 `flex:1`，面板/审批/错误条 `flex:none`；
+  2. 面板统一 `width: min(--content-max, calc(100% - 48px))` + 居中；窄屏 16px 边距；
+  3. 上下文空态提前返回一行文案；缓存为 0 不渲染缓存段；
+  4. 计划增加 3px 进度条，状态点/删除线保留；
+  5. 抽出 `PlanPanel`/`ContextPanel` 独立组件并加渲染测试；`?panels=1` 明暗截图。
+- **预防措施**：主布局不要用固定行数的 grid 承载可变数量的面板；有条件的卡片应 `flex:none`，滚动区 `flex:1; min-height:0`。
+- **状态**：已落地（153 单测；空上下文一行；明暗截图通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/PlanPanel.tsx`、`ContextPanel.tsx`、`styles.css`、`artifacts/real-model/p3-8-1-panels.txt`

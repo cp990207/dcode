@@ -106,7 +106,7 @@
 | P3-6.1 ✅ | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
 | P3-6.2 ✅ | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
 | P3-7.1 ✅ | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
-| P3-8.1 | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
+| P3-8.1 ✅ | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
 | P3-9.1 | 命令面板/快捷键 | `Ctrl+K` 命令面板；会话切换/搜索/主题/新建可达；`?` 帮助 | e2e 键盘路径 + 截图 | 中 |
 | P3-9.2 | 布局记忆/响应式 | 侧栏折叠、当前视图、面板状态记忆；≤900px 可用 | e2e 刷新恢复 + 窄屏截图 | 中 |
 | P3-10.1 | 视觉基线 | light/dark × 1280/768 截图基线 + 差异报告 | `scripts/e2e-visual.mjs` | 中 |
@@ -130,6 +130,7 @@
 | P3-6.1 Diff 视图 | ✅ 2026-12-02 | `artifacts/e2e/diff-split.png`、`diff-unified.png`；`artifacts/real-model/p3-6-1-diff-view.txt` | 21 文件 / 136 单测；并排配对 6 测；真实 Write 审批；`?diff=1` 切换验证 |
 | P3-6.2 大 diff 保护 | ✅ 2026-12-02 | `artifacts/e2e/diff-large-expanded.png`；`artifacts/real-model/p3-6-2-large-diff.txt` | 21 文件 / 141 单测；>1500 行默认 600；E2E 展开/收起 |
 | P3-7.1 审批体验 | ✅ 2026-12-02 | `artifacts/e2e/approval.png`；`artifacts/real-model/p3-7-1-approval.txt` | 22 文件 / 149 单测；风险说明；A/Shift+A/D；默认焦点；E2E 键盘允许一次 |
+| P3-8.1 计划/上下文面板 | ✅ 2026-12-02 | `artifacts/e2e/panels-light.png`、`panels-dark.png`；`artifacts/real-model/p3-8-1-panels.txt` | 23 文件 / 153 单测；flex 主布局修复；空态一行；进度条/组成明暗截图 |
 
 ## 3. 详细步骤
 
@@ -245,10 +246,13 @@
 - **证据**：`artifacts/e2e/approval.png`；`artifacts/real-model/p3-7-1-approval.txt`。
 - **提交**：`feat(ui): improve approval safety and keyboard flow`。
 
-### P3-8.1 计划/上下文面板
+### P3-8.1 计划/上下文面板 ✅
 
 - **动作**：统一面板卡片语言（标题/关闭/空态）；计划状态用克制的点/线表达；上下文数字等宽；加载/错误/空态完整。
-- **验证**：light/dark 截图；空数据与真实数据各一次。
+- **实现**：抽出 `PlanPanel` / `ContextPanel`；计划进度条 + 状态点；上下文空态一行、数据态分段；`.main` 改 flex column 修复条件面板被拉伸。
+- **验证**：4 个面板渲染测试；E2E 真实空上下文 + `?panels=1` 合成数据明暗截图；其他路径回归通过。
+- **结果**：23 文件 / 153 单测；空上下文从约 400px 缩为一行；gzip 199.4KB。
+- **证据**：`artifacts/e2e/panels-light.png`、`panels-dark.png`；`artifacts/real-model/p3-8-1-panels.txt`。
 - **提交**：`feat(ui): polish plan and context panels`。
 
 ### P3-9.1 命令面板/快捷键
