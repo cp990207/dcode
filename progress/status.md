@@ -27,8 +27,10 @@
 ## 下一步（Phase 1）
 
 1. ✅ P1-1：`workbench/apps/dcode-ui` 骨架（React 19 + Vite），build/test 通过。
-2. P1-2：把 S1 连接代码产品化为 `src/zcode/` 连接层，接入真实会话。
-3. P1-3 起：时间线、工具卡、审批、diff、持久化。
+2. ✅ P1-2：连接层 + 端到端会话（连接、建项目、建会话、发消息、流式回复、工具卡 Read 成功）。
+3. P1-3：时间线细化（流式增量、轮次状态、错误态）。
+4. P1-4：审批流（pendingInteractions + resolveInteraction）。
+5. P1-5：diff 展示；P1-6：持久化/恢复；P1-7：E2E。
 
 ## 阻塞项
 

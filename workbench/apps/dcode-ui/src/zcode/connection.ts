@@ -1,0 +1,219 @@
+import { connectViaWebSocket } from "@zcode/client";
+import {
+  V4_WIRE_PROTOCOL_VERSION,
+  type ClientHello,
+} from "@zcode/shared/zcode-protocol-v4";
+import { applyDeltas, applySnapshot, emptyView, type SessionView } from "./rows";
+
+export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
+
+export interface ZCodeSessionOptions {
+  onView: (view: SessionView) => void;
+  onStatus: (status: ConnectionStatus, error?: string) => void;
+  workspacePath?: string;
+  wsUrl?: string;
+}
+
+const CLIENT_ID_KEY = "dcode-v4-client-id:v1";
+
+function getClientId(): string {
+  try {
+    const existing = localStorage.getItem(CLIENT_ID_KEY);
+    if (existing) return existing;
+    const created = `dcode-${crypto.randomUUID()}`;
+    localStorage.setItem(CLIENT_ID_KEY, created);
+    return created;
+  } catch {
+    return `dcode-${crypto.randomUUID()}`;
+  }
+}
+
+function normalizePath(path: string): string {
+  return path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+}
+
+function baseName(path: string): string {
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts.at(-1) ?? "workspace";
+}
+
+export class ZCodeSessionClient {
+  private readonly options: ZCodeSessionOptions;
+  private services: any;
+  private agent: any;
+  private projectRoot = "";
+  private projectId = "";
+  private sessionId = "";
+  private subscriptionId = "";
+  private clientId = getClientId();
+  private disposers: Array<() => void> = [];
+  private view: SessionView = emptyView();
+  private closed = false;
+
+  constructor(options: ZCodeSessionOptions) {
+    this.options = options;
+  }
+
+  async connect(): Promise<void> {
+    this.options.onStatus("connecting");
+    try {
+      const serverInfo = await fetch("/api/server-info", { cache: "no-store" }).then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error(`server-info ${response.status}`)),
+      );
+      const workspacePath =
+        this.options.workspacePath ?? serverInfo?.workspaces?.[0]?.path;
+      if (!workspacePath) throw new Error("server-info 未返回 workspace");
+
+      const wsUrl =
+        this.options.wsUrl ??
+        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+      this.services = await connectViaWebSocket(wsUrl);
+      this.agent = this.services.zcodeAgentService;
+
+      const hello = await this.agent.helloConversationV4();
+      const clientHello: ClientHello = {
+        kind: "clientHello",
+        protocolVersion: V4_WIRE_PROTOCOL_VERSION,
+        clientId: this.clientId,
+        clientKind: "web",
+        appVersion: "dcode-ui/0.1.0",
+        capabilities: {},
+      };
+      await this.agent.initializeConversationV4(clientHello);
+      void hello;
+
+      const project = await this.ensureProject(workspacePath);
+      this.projectRoot = project.roots?.[0]?.rootPath ?? workspacePath;
+      this.projectId = project.id;
+
+      const dispose = this.agent.onDynamicConversationFrame({
+        workspacePath: this.projectRoot,
+      })((frame: any) => this.onFrame(frame));
+      this.disposers.push(() => dispose?.dispose?.());
+
+      await this.createSession();
+      this.options.onStatus("connected");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.options.onStatus("error", message);
+      throw error;
+    }
+  }
+
+  private async ensureProject(workspacePath: string): Promise<any> {
+    const projectService = this.services.projectService;
+    if (!projectService) throw new Error("projectService 不可用");
+    const projects = await projectService.readProjects();
+    const existing = (projects ?? []).find(
+      (project: any) =>
+        !project.deleted &&
+        (project.roots ?? []).some(
+          (root: any) => normalizePath(root.rootPath) === normalizePath(workspacePath),
+        ),
+    );
+    if (existing) return existing;
+    return projectService.saveProject({
+      name: baseName(workspacePath),
+      roots: [workspacePath],
+    });
+  }
+
+  async createSession(): Promise<void> {
+    if (this.subscriptionId) {
+      await this.agent
+        .unsubscribeConversationV4({
+          workspacePath: this.projectRoot,
+          subscriptionId: this.subscriptionId,
+        })
+        .catch(() => undefined);
+      this.subscriptionId = "";
+    }
+
+    this.sessionId = `sess_${crypto.randomUUID()}`;
+    this.view = emptyView();
+    this.options.onView(this.view);
+
+    const createAck = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("createSession", null, {
+        workspaceId: this.projectRoot,
+        sessionId: this.sessionId,
+      }),
+    });
+    if (createAck?.status !== "accepted") {
+      throw new Error(`createSession 失败：${createAck?.status ?? "unknown"}`);
+    }
+    const createdId = createAck?.result?.sessionId;
+    if (createdId) this.sessionId = createdId;
+
+    const subscribeAck = await this.agent.subscribeConversationV4({
+      workspacePath: this.projectRoot,
+      sessionId: this.sessionId,
+    });
+    this.subscriptionId = subscribeAck?.ack?.subscriptionId ?? "";
+  }
+
+  async send(text: string): Promise<void> {
+    if (!this.sessionId) throw new Error("会话未创建");
+    const ack = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("sendText", this.sessionId, { text }),
+    });
+    if (ack?.status !== "accepted") {
+      throw new Error(`sendText 失败：${ack?.status ?? "unknown"}`);
+    }
+  }
+
+  async stop(): Promise<void> {
+    if (!this.sessionId) return;
+    await this.agent
+      .sendConversationCommandV4({
+        workspacePath: this.projectRoot,
+        projectId: this.projectId,
+        envelope: this.envelope("stop", this.sessionId, {}),
+      })
+      .catch(() => undefined);
+  }
+
+  close(): void {
+    this.closed = true;
+    if (this.subscriptionId) {
+      void this.agent
+        ?.unsubscribeConversationV4({
+          workspacePath: this.projectRoot,
+          subscriptionId: this.subscriptionId,
+        })
+        .catch(() => undefined);
+    }
+    for (const dispose of this.disposers.splice(0)) dispose();
+    this.options.onStatus("closed");
+  }
+
+  private envelope(type: string, sessionId: string | null, payload: unknown) {
+    return {
+      commandId: crypto.randomUUID(),
+      clientId: this.clientId,
+      sessionId,
+      type,
+      payload,
+      issuedAt: Date.now(),
+    };
+  }
+
+  private onFrame(frame: any): void {
+    if (this.closed) return;
+    const payload = frame?.frame?.payload;
+    if (!payload) return;
+    if (payload.kind === "snapshot" && payload.snapshot) {
+      this.view = applySnapshot(payload.snapshot);
+      this.options.onView(this.view);
+      return;
+    }
+    if (payload.kind === "deltas" && Array.isArray(payload.deltas)) {
+      this.view = applyDeltas(this.view, payload.deltas);
+      this.options.onView(this.view);
+    }
+  }
+}

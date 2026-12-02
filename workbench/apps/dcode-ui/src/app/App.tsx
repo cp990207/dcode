@@ -1,30 +1,51 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatTokens } from "../lib/format";
+import { useZCodeSession } from "./useZCodeSession";
+import type { Row } from "../zcode/rows";
 
 type View = "chat" | "trace";
 
-const sessions = [
-  { id: "s1", title: "S1 spike: reply with a short greeting.", time: "刚刚", active: true },
-  { id: "s2", title: "梳理 ZCode V4 事件流", time: "3 分钟前", active: false },
-];
-
-const sample = {
-  user: "请读取 README.md 并总结",
-  assistant: "我已经读取 README.md：这是 dcode 的测试工作区，用于验证 ZCode 核心与 DSH 风格 UI。",
-  tool: {
-    name: "read",
-    args: '{"file_path":"README.md"}',
-    result: "# ZCode spike workspace\\nSmall workspace used by dcode Phase 0/1 verification.",
-    state: "success" as const,
-    durationMs: 42,
-  },
-  usage: { used: 64, max: 200_000, output: 61, steps: 3, turns: 1 },
-};
-
 export function App() {
-  const [view, setView] = useState<View>("chat");
+  const { view, status, error, send, stop, newSession } = useZCodeSession();
+  const [tab, setTab] = useState<View>("chat");
   const [collapsed, setCollapsed] = useState(false);
   const [draft, setDraft] = useState("");
+  const [sendError, setSendError] = useState<string>();
+  const [sending, setSending] = useState(false);
+
+  const rows = view.rows;
+  const title = view.meta?.title || "新会话";
+  const model =
+    view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
+  const contextWindow = view.usage?.contextWindow;
+  const used = contextWindow?.usedTokens ?? 0;
+  const max = contextWindow?.maxTokens ?? 0;
+  const output = view.usage?.cumulative?.outputTokens ?? 0;
+  const turns = rows.filter((row) => row.kind === "turnHeader").length;
+  const running = view.control?.phase === "running";
+  const connected = status === "connected";
+
+  const submit = async () => {
+    const text = draft.trim();
+    if (!text || !connected || sending) return;
+    setDraft("");
+    setSendError(undefined);
+    setSending(true);
+    try {
+      await send(text);
+    } catch (cause) {
+      setSendError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void submit();
+    }
+  };
 
   return (
     <div className={collapsed ? "app sidebar-collapsed" : "app"}>
@@ -41,7 +62,7 @@ export function App() {
           </button>
         </div>
 
-        <button className="new-session" type="button">
+        <button className="new-session" type="button" onClick={newSession}>
           <span>＋</span> 新建会话
           <kbd>Ctrl N</kbd>
         </button>
@@ -51,24 +72,19 @@ export function App() {
           <div className="workspace-row">
             <span className="workspace-dot" />
             <span>workspace</span>
-            <span className="workspace-branch">phase/1-mvp</span>
+            <span className="workspace-branch">ZCode</span>
           </div>
         </div>
 
         <div className="sidebar-section">
-          <div className="section-title">
-            会话
-            <button className="icon-button" aria-label="搜索会话">
-              ⌕
-            </button>
-          </div>
+          <div className="section-title">会话</div>
           <ul className="session-list">
-            {sessions.map((session) => (
-              <li key={session.id} className={session.active ? "session active" : "session"}>
-                <span className="session-title">{session.title}</span>
-                <span className="session-time">{session.time}</span>
-              </li>
-            ))}
+            <li className="session active">
+              <span className="session-title">{title}</span>
+              <span className="session-time">
+                {connected ? "已连接" : status === "connecting" ? "连接中…" : "未连接"}
+              </span>
+            </li>
           </ul>
         </div>
 
@@ -92,19 +108,24 @@ export function App() {
             ☰
           </button>
           <div className="title-block">
-            <h1>S1 spike: reply with a short greeting.</h1>
-            <span className="subtitle">workspace · mock-model</span>
+            <h1>{title}</h1>
+            <span className="subtitle">
+              workspace · {model} ·{" "}
+              <span className={`conn-state ${status}`}>
+                {status === "connected" ? "已连接" : status === "connecting" ? "连接中" : "错误"}
+              </span>
+            </span>
           </div>
           <nav className="view-tabs" aria-label="会话视图">
             <button
-              className={view === "chat" ? "view-tab active" : "view-tab"}
-              onClick={() => setView("chat")}
+              className={tab === "chat" ? "view-tab active" : "view-tab"}
+              onClick={() => setTab("chat")}
             >
               对话
             </button>
             <button
-              className={view === "trace" ? "view-tab active" : "view-tab"}
-              onClick={() => setView("trace")}
+              className={tab === "trace" ? "view-tab active" : "view-tab"}
+              onClick={() => setTab("trace")}
             >
               轨迹
             </button>
@@ -116,18 +137,34 @@ export function App() {
           </div>
         </header>
 
-        {view === "chat" ? <ChatView /> : <TraceView />}
+        {error || sendError ? (
+          <div className="error-banner" role="alert">
+            {sendError ?? error}
+          </div>
+        ) : null}
 
-        <Composer draft={draft} setDraft={setDraft} />
+        {tab === "chat" ? <ChatView rows={rows} /> : <TraceView rows={rows} />}
+
+        <Composer
+          draft={draft}
+          setDraft={setDraft}
+          disabled={!connected || sending}
+          running={running}
+          onKeyDown={onComposerKeyDown}
+          onSend={() => void submit()}
+          onStop={stop}
+        />
 
         <footer className="statusbar" aria-label="会话统计">
-          <span>{sample.usage.turns} 轮</span>
-          <span>{sample.usage.steps} 步</span>
-          <span>{formatTokens(sample.usage.output)} tok</span>
-          <span>上下文 {formatPercent(sample.usage.used, sample.usage.max)}</span>
+          <span>{turns} 轮</span>
+          <span>{rows.length} 行</span>
+          <span>{formatTokens(output)} tok</span>
+          <span>
+            上下文 {max > 0 ? formatPercent(used, max) : "—"}
+          </span>
           <span className="statusbar-spacer" />
           <span>
-            {formatTokens(sample.usage.used)} / {formatTokens(sample.usage.max)}
+            {max > 0 ? `${formatTokens(used)} / ${formatTokens(max)}` : "无上下文数据"}
           </span>
         </footer>
       </main>
@@ -135,63 +172,117 @@ export function App() {
   );
 }
 
-function ChatView() {
+function ChatView({ rows }: { rows: Row[] }) {
+  if (rows.length === 0) {
+    return (
+      <section className="conversation empty" aria-label="对话">
+        <div className="empty-state">
+          <div className="empty-title">探索未至之境</div>
+          <p>输入一条消息，开始使用 ZCode 核心。</p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="conversation" aria-label="对话">
-      <div className="turn-divider">已工作 {formatDuration(1200)}</div>
-
-      <article className="message user">
-        <div className="bubble">{sample.user}</div>
-      </article>
-
-      <article className="message assistant">
-        <div className="assistant-text">{sample.assistant}</div>
-        <div className="message-actions">
-          <button type="button">复制</button>
-          <button type="button">赞</button>
-          <button type="button">踩</button>
-          <button type="button">分叉</button>
-        </div>
-      </article>
-
-      <ToolCard />
+      {rows.map((row) => {
+        switch (row.kind) {
+          case "turnHeader":
+            return <TurnDivider key={`${row.kind}-${row.rowId}`} row={row} />;
+          case "userInput":
+            return (
+              <article key={`${row.kind}-${row.rowId}`} className="message user">
+                <div className="bubble">{row.text}</div>
+              </article>
+            );
+          case "assistantText":
+            return (
+              <article key={`${row.kind}-${row.rowId}`} className="message assistant">
+                <div className="assistant-text">
+                  {row.text}
+                  {row.state === "streaming" ? <span className="caret">▍</span> : null}
+                </div>
+                <div className="message-actions">
+                  <button type="button">复制</button>
+                  <button type="button">赞</button>
+                  <button type="button">踩</button>
+                  <button type="button">分叉</button>
+                </div>
+              </article>
+            );
+          case "toolCall":
+            return <ToolCard key={`${row.kind}-${row.rowId}`} row={row} />;
+          case "reasoning":
+            return (
+              <details key={`${row.kind}-${row.rowId}`} className="reasoning">
+                <summary>思考过程</summary>
+                <pre>{row.text}</pre>
+              </details>
+            );
+          case "unreadable":
+            return (
+              <div key={`${row.kind}-${row.rowId}`} className="unreadable-row">
+                无法解析的行：{row.sourceKind}
+              </div>
+            );
+          default:
+            return null;
+        }
+      })}
     </section>
   );
 }
 
-function ToolCard() {
+function TurnDivider({ row }: { row: Row }) {
+  const label =
+    row.state === "running"
+      ? "工作中…"
+      : row.state === "failed"
+        ? "失败"
+        : row.activeMs
+          ? `已工作 ${formatDuration(row.activeMs)}`
+          : "已完成";
+  return <div className={`turn-divider ${row.state ?? ""}`}>{label}</div>;
+}
+
+function ToolCard({ row }: { row: Row }) {
   const [open, setOpen] = useState(true);
+  const name = row.toolName ?? "tool";
+  const status = row.status ?? "unknown";
+  const args =
+    row.inputText ||
+    (row.input !== undefined ? JSON.stringify(row.input, null, 2) : "{}");
+  const result =
+    row.error?.message ??
+    row.outputPreview?.text ??
+    (row.output !== undefined ? JSON.stringify(row.output, null, 2) : "");
   return (
-    <article className="tool-card" aria-label="工具调用 read">
+    <article className="tool-card" aria-label={`工具调用 ${name}`}>
       <button className="tool-head" type="button" onClick={() => setOpen((value) => !value)}>
         <span className="tool-icon">⌘</span>
-        <span className="tool-name">{sample.tool.name}</span>
-        <span className="tool-args">{sample.tool.args}</span>
-        <span className={`tool-state ${sample.tool.state}`}>{sample.tool.state}</span>
-        <span className="tool-duration">{formatDuration(sample.tool.durationMs)}</span>
+        <span className="tool-name">{name}</span>
+        <span className="tool-args">{args}</span>
+        <span className={`tool-state ${status}`}>{status}</span>
         <span className="tool-chevron">{open ? "▾" : "▸"}</span>
       </button>
       {open ? (
         <div className="tool-body">
-          <div className="tool-label">结果</div>
-          <pre className="tool-result">{sample.tool.result}</pre>
+          {result ? (
+            <>
+              <div className="tool-label">结果</div>
+              <pre className="tool-result">{result}</pre>
+            </>
+          ) : (
+            <div className="tool-label">运行中…</div>
+          )}
         </div>
       ) : null}
     </article>
   );
 }
 
-function TraceView() {
-  const rows = [
-    { kind: "系统", label: "初始系统提示词", detail: "system prompt" },
-    { kind: "用户", label: sample.user, detail: "第 1 轮" },
-    { kind: "助手", label: sample.assistant, detail: "请求 #1" },
-    {
-      kind: "工具",
-      label: `${sample.tool.name} ${sample.tool.args}`,
-      detail: sample.tool.state,
-    },
-  ];
+function TraceView({ rows }: { rows: Row[] }) {
   return (
     <section className="trace" aria-label="轨迹">
       <div className="trace-toolbar">
@@ -201,11 +292,11 @@ function TraceView() {
         <input aria-label="搜索轨迹" placeholder="搜索轨迹" />
       </div>
       <ol className="trace-list">
-        {rows.map((row, index) => (
-          <li key={`${row.kind}-${index}`} className="trace-row">
-            <span className={`trace-kind kind-${row.kind}`}>{row.kind}</span>
-            <span className="trace-label">{row.label}</span>
-            <span className="trace-detail">{row.detail}</span>
+        {rows.map((row) => (
+          <li key={`${row.kind}-${row.rowId}`} className="trace-row">
+            <span className={`trace-kind kind-${row.kind}`}>{kindLabel(row.kind)}</span>
+            <span className="trace-label">{rowSummary(row)}</span>
+            <span className="trace-detail">{rowDetail(row)}</span>
           </li>
         ))}
       </ol>
@@ -213,13 +304,66 @@ function TraceView() {
   );
 }
 
-function Composer({ draft, setDraft }: { draft: string; setDraft: (value: string) => void }) {
-  const disabled = draft.trim().length === 0;
+function kindLabel(kind: string): string {
+  const labels: Record<string, string> = {
+    turnHeader: "轮次",
+    userInput: "用户",
+    assistantText: "助手",
+    reasoning: "思考",
+    toolCall: "工具",
+    subagent: "子代理",
+    hookInvocation: "Hook",
+    timelineMarker: "标记",
+    unreadable: "未知",
+  };
+  return labels[kind] ?? kind;
+}
+
+function rowSummary(row: Row): string {
+  switch (row.kind) {
+    case "userInput":
+    case "assistantText":
+    case "reasoning":
+      return String(row.text ?? "").slice(0, 160);
+    case "toolCall":
+      return `${row.toolName ?? "tool"} ${row.inputText ?? ""}`.slice(0, 160);
+    case "turnHeader":
+      return `turn ${row.rowId} · ${row.state ?? ""}`;
+    default:
+      return String(row.rowId);
+  }
+}
+
+function rowDetail(row: Row): string {
+  if (row.kind === "toolCall") return String(row.status ?? "");
+  if (row.kind === "turnHeader" && row.activeMs) return formatDuration(row.activeMs);
+  if (row.kind === "assistantText") return String(row.state ?? "");
+  return "";
+}
+
+function Composer({
+  draft,
+  setDraft,
+  disabled,
+  running,
+  onKeyDown,
+  onSend,
+  onStop,
+}: {
+  draft: string;
+  setDraft: (value: string) => void;
+  disabled: boolean;
+  running: boolean;
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onSend: () => void;
+  onStop: () => void;
+}) {
   return (
     <section className="composer" aria-label="输入区">
       <textarea
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={onKeyDown}
         placeholder="发消息或创建任务，/ 调用指令，@ 文件或对话"
         rows={2}
       />
@@ -229,10 +373,22 @@ function Composer({ draft, setDraft }: { draft: string; setDraft: (value: string
         </button>
         <span className="access-mode">工作区内修改</span>
         <span className="composer-spacer" />
-        <span className="model-pill">mock-model</span>
-        <button className="send-button" type="button" disabled={disabled} aria-label="发送消息">
-          ↑
-        </button>
+        <span className="model-pill">ZCode</span>
+        {running ? (
+          <button className="send-button stop" type="button" aria-label="停止" onClick={onStop}>
+            ■
+          </button>
+        ) : (
+          <button
+            className="send-button"
+            type="button"
+            disabled={disabled || draft.trim().length === 0}
+            aria-label="发送消息"
+            onClick={onSend}
+          >
+            ↑
+          </button>
+        )}
       </div>
     </section>
   );

@@ -571,6 +571,87 @@ button {
   flex: 1;
 }
 
+.conn-state.connected {
+  color: var(--success);
+}
+
+.conn-state.error {
+  color: var(--danger);
+}
+
+.error-banner {
+  margin: 8px max(24px, 8vw) 0;
+  padding: 9px 12px;
+  border: 1px solid #f0c9c7;
+  border-radius: 8px;
+  background: #fdf1f0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.empty-state {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--muted);
+}
+
+.empty-title {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.caret {
+  display: inline-block;
+  margin-left: 2px;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.reasoning {
+  max-width: 76ch;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.reasoning pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--mono);
+}
+
+.unreadable-row {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tool-state.running,
+.tool-state.inputStreaming {
+  background: #fff5df;
+  color: #9a6512;
+}
+
+.tool-state.error {
+  background: #fdeceb;
+  color: var(--danger);
+}
+
+.send-button.stop {
+  background: var(--danger);
+}
+
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 0 1fr;

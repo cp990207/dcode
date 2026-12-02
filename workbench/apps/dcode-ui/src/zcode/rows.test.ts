@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { applyDeltas, applySnapshot, emptyView } from "./rows";
+
+describe("conversation projection", () => {
+  it("loads a snapshot", () => {
+    const view = applySnapshot({
+      meta: { title: "hello" },
+      usage: { cumulative: { outputTokens: 3 } },
+      control: { phase: "draft" },
+      config: { model: "mock-model" },
+      rows: { window: [{ rowId: 2, kind: "assistantText" }, { rowId: 1, kind: "userInput" }] },
+      pendingInteractions: [],
+    });
+
+    expect(view.meta.title).toBe("hello");
+    expect(view.rows.map((row) => row.rowId)).toEqual([1, 2]);
+  });
+
+  it("applies appended rows, text deltas and state updates", () => {
+    let view = emptyView();
+    view = applyDeltas(view, [
+      { op: "row.appended", row: { rowId: 1, kind: "assistantText", text: "he" } },
+      { op: "row.delta", rowId: 1, path: "text", append: "llo" },
+      { op: "state.updated", patch: { usage: { cumulative: { outputTokens: 5 } } } },
+    ]);
+
+    expect(view.rows[0].text).toBe("hello");
+    expect(view.usage.cumulative.outputTokens).toBe(5);
+  });
+
+  it("replaces rows on upsert and accumulates tool input", () => {
+    let view = applyDeltas(emptyView(), [
+      { op: "row.appended", row: { rowId: 1, kind: "toolCall", inputText: "{\"a\":" } },
+      { op: "row.delta", rowId: 1, path: "inputText", append: "1}" },
+      { op: "row.upserted", row: { rowId: 1, kind: "toolCall", inputText: "{}", status: "success" } },
+    ]);
+
+    expect(view.rows[0].status).toBe("success");
+    expect(view.rows[0].inputText).toBe("{}");
+  });
+});
