@@ -566,3 +566,22 @@
 - **预防措施**：主布局不要用固定行数的 grid 承载可变数量的面板；有条件的卡片应 `flex:none`，滚动区 `flex:1; min-height:0`。
 - **状态**：已落地（153 单测；空上下文一行；明暗截图通过）
 - **关联**：`workbench/apps/dcode-ui/src/app/PlanPanel.tsx`、`ContextPanel.tsx`、`styles.css`、`artifacts/real-model/p3-8-1-panels.txt`
+
+## EXP-0035：`Shift+/` 的 event.key 可能是 `/`；命令面板类型与 capabilities 重名
+
+- **日期**：2026-12-02
+- **场景**：命令面板/快捷键（P3-9.1）
+- **现象/约束**：
+  1. Playwright `press("Shift+/")` 时 `event.key` 不一定是 `?`，只判断 `?` 会导致帮助打不开；
+  2. `CommandItem` 与 capabilities 模块的类型重名，`tsc` 报重复标识符，且把 capabilities 的字段误当命令字段；
+  3. 审批面板的全局 A/D 监听在命令面板/帮助打开时仍会响应；
+  4. 全局 `?` 快捷键在输入框内会劫持用户输入。
+- **根因**：键盘布局/Shift 映射有差异；全局命名空间冲突；多个全局键盘监听缺少互斥。
+- **解决方案**：
+  1. 帮助键同时接受 `event.key === "?"` 与 `Shift+/`；
+  2. palette 类型导入别名 `PaletteCommand`，避免与 capabilities 的 `CommandItem` 冲突；
+  3. ApprovalPanel keydown 检测 `.modal-backdrop`，modal 打开时不响应审批快捷键；
+  4. 全局 `?` 判断 target 是否 input/textarea/select/contenteditable；Ctrl+K 例外（允许在输入框打开）。
+- **预防措施**：键盘快捷键必须按 `key` + `shiftKey` 组合兼容不同布局；全局监听要有 modal/输入框互斥；跨模块类型先看是否已有同名导出。
+- **状态**：已落地（160 单测；E2E Ctrl+K/过滤/执行/? 帮助/Esc 全路径通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/CommandPalette.tsx`、`ShortcutHelp.tsx`、`commands.ts`、`App.tsx`、`artifacts/real-model/p3-9-1-navigation.txt`

@@ -107,7 +107,7 @@
 | P3-6.2 ✅ | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
 | P3-7.1 ✅ | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
 | P3-8.1 ✅ | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
-| P3-9.1 | 命令面板/快捷键 | `Ctrl+K` 命令面板；会话切换/搜索/主题/新建可达；`?` 帮助 | e2e 键盘路径 + 截图 | 中 |
+| P3-9.1 ✅ | 命令面板/快捷键 | `Ctrl+K` 命令面板；会话切换/搜索/主题/新建可达；`?` 帮助 | e2e 键盘路径 + 截图 | 中 |
 | P3-9.2 | 布局记忆/响应式 | 侧栏折叠、当前视图、面板状态记忆；≤900px 可用 | e2e 刷新恢复 + 窄屏截图 | 中 |
 | P3-10.1 | 视觉基线 | light/dark × 1280/768 截图基线 + 差异报告 | `scripts/e2e-visual.mjs` | 中 |
 | P3-10.2 | G3 验收 | 全量回归、性能记录、文档同步、tag | 单测 + e2e + verify-references | 小 |
@@ -131,6 +131,7 @@
 | P3-6.2 大 diff 保护 | ✅ 2026-12-02 | `artifacts/e2e/diff-large-expanded.png`；`artifacts/real-model/p3-6-2-large-diff.txt` | 21 文件 / 141 单测；>1500 行默认 600；E2E 展开/收起 |
 | P3-7.1 审批体验 | ✅ 2026-12-02 | `artifacts/e2e/approval.png`；`artifacts/real-model/p3-7-1-approval.txt` | 22 文件 / 149 单测；风险说明；A/Shift+A/D；默认焦点；E2E 键盘允许一次 |
 | P3-8.1 计划/上下文面板 | ✅ 2026-12-02 | `artifacts/e2e/panels-light.png`、`panels-dark.png`；`artifacts/real-model/p3-8-1-panels.txt` | 23 文件 / 153 单测；flex 主布局修复；空态一行；进度条/组成明暗截图 |
+| P3-9.1 命令面板/快捷键 | ✅ 2026-12-02 | `artifacts/e2e/palette.png`、`shortcuts.png`；`artifacts/real-model/p3-9-1-navigation.txt` | 25 文件 / 160 单测；Ctrl+K/过滤/执行/? 帮助/Esc；输入框不劫持 |
 
 ## 3. 详细步骤
 
@@ -255,10 +256,14 @@
 - **证据**：`artifacts/e2e/panels-light.png`、`panels-dark.png`；`artifacts/real-model/p3-8-1-panels.txt`。
 - **提交**：`feat(ui): polish plan and context panels`。
 
-### P3-9.1 命令面板/快捷键
+### P3-9.1 命令面板/快捷键 ✅
 
 - **动作**：`Ctrl+K` 命令面板（新建会话、切换会话、搜索、切主题、打开能力/设置、帮助）；`?` 打开快捷键帮助；`Esc` 关闭浮层；输入框内不劫持字符键。
-- **验证**：e2e 键盘路径（打开→过滤→执行→关闭）+ 截图。
+- **实现**：`filterCommands` 多词过滤；命令面板 ↑↓/Enter/Esc/点击；最近 8 个会话命令；`ShortcutHelp` 静态快捷键表；Ctrl+K/Ctrl+N 组合键保留；modal 打开时审批快捷键禁用。
+- **验证**：过滤 5 测 + 面板/帮助渲染 2 测；E2E 完整键盘路径（打开→过滤→执行设置→回对话→帮助→Esc→面板 Esc）与截图。
+- **结果**：25 文件 / 160 单测；gzip 201.1KB；命令面板/帮助明暗样式可用。
+- **限制**：子串过滤无模糊评分；会话只取最近 8 个；无自定义命令注入。
+- **证据**：`artifacts/e2e/palette.png`、`shortcuts.png`；`artifacts/real-model/p3-9-1-navigation.txt`。
 - **提交**：`feat(ui): add command palette and shortcuts help`。
 
 ### P3-9.2 布局记忆/响应式
