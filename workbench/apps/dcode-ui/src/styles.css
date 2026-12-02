@@ -1,19 +1,60 @@
 :root {
   color-scheme: light;
-  --bg: #f7f7f5;
-  --panel: #efefec;
-  --panel-strong: #e7e7e3;
-  --surface: #ffffff;
-  --border: #dfdfda;
-  --text: #1f2328;
-  --muted: #6b7078;
-  --accent: #2f6fed;
-  --accent-soft: #e8efff;
-  --success: #177f4f;
-  --danger: #c2413b;
-  --radius: 10px;
+
+  /* Color — warm paper, ink text, quiet teal accent. */
+  --bg: #f6f5f2;
+  --panel: #efeeea;
+  --panel-strong: #e6e4df;
+  --surface: #fbfaf8;
+  --surface-raised: #ffffff;
+  --border: #e3e1db;
+  --border-strong: #d2cfc8;
+  --text: #1d1f22;
+  --muted: #62666c;
+  --accent: #2f5b57;
+  --accent-soft: #e7eeec;
+  --accent-contrast: #ffffff;
+  --success: #1f7a55;
+  --danger: #b4403a;
+  --warning: #8a641f;
+  --focus-ring: rgba(47, 91, 87, 0.45);
+  --shadow-color: rgba(29, 31, 34, 0.12);
+
+  /* Type */
   --font: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-display: Georgia, "Times New Roman", "Songti SC", serif;
   --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 26px;
+  --leading-tight: 1.25;
+  --leading-snug: 1.45;
+  --leading-normal: 1.6;
+
+  /* Space — 4px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --shadow-1: 0 1px 2px var(--shadow-color);
+  --shadow-2: 0 1px 2px var(--shadow-color), 0 12px 32px var(--shadow-color);
+
+  /* Motion */
+  --motion-fast: 120ms;
+  --motion: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 * {
@@ -27,11 +68,67 @@ body,
   margin: 0;
 }
 
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  font-size: 14px;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: padding-box;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 button {
@@ -40,6 +137,26 @@ button {
   background: none;
   border: none;
   cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .app {
@@ -1852,17 +1969,25 @@ button {
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #17181a;
-  --panel: #1f2124;
-  --panel-strong: #26282c;
-  --surface: #202226;
-  --border: #34373c;
-  --text: #e6e7e9;
-  --muted: #9aa0a8;
-  --accent: #7aa2ff;
-  --accent-soft: #26324d;
-  --success: #62c08a;
-  --danger: #ff7b72;
+  --bg: #141517;
+  --panel: #191a1d;
+  --panel-strong: #232428;
+  --surface: #1f2024;
+  --surface-raised: #25262b;
+  --border: #2c2e33;
+  --border-strong: #3a3d43;
+  --text: #e9e7e2;
+  --muted: #9ba0a8;
+  --accent: #8ab8ae;
+  --accent-soft: #20302d;
+  --accent-contrast: #10201d;
+  --success: #67c393;
+  --danger: #f08a82;
+  --warning: #d8b26a;
+  --focus-ring: rgba(138, 184, 174, 0.55);
+  --shadow-color: rgba(0, 0, 0, 0.5);
+  --shadow-1: 0 1px 2px var(--shadow-color);
+  --shadow-2: 0 1px 2px var(--shadow-color), 0 16px 40px var(--shadow-color);
 }
 
 :root[data-theme="dark"] .tool-state.success {
