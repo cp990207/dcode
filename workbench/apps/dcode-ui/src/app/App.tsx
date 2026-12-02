@@ -1,5 +1,5 @@
-import { useState, type KeyboardEvent } from "react";
-import { formatDuration, formatPercent, formatTokens } from "../lib/format";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
 import type { Row } from "../zcode/rows";
@@ -7,7 +7,8 @@ import type { Row } from "../zcode/rows";
 type View = "chat" | "trace";
 
 export function App() {
-  const { view, status, error, send, stop, newSession, resolveInteraction } = useZCodeSession();
+  const { view, status, error, send, stop, newSession, openSession, switchModel, resolveInteraction } =
+    useZCodeSession();
   const [tab, setTab] = useState<View>("chat");
   const [collapsed, setCollapsed] = useState(false);
   const [draft, setDraft] = useState("");
@@ -15,7 +16,11 @@ export function App() {
   const [sending, setSending] = useState(false);
 
   const rows = view.rows;
-  const title = view.meta?.title || "新会话";
+  const sessions = [...(view.sessions ?? [])].sort(
+    (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0),
+  );
+  const currentSession = sessions.find((session) => session.sessionId === view.sessionId);
+  const title = view.meta?.title || currentSession?.title || "新会话";
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
   const contextWindow = view.usage?.contextWindow;
@@ -28,6 +33,17 @@ export function App() {
   const permission = view.pendingInteractions?.find(
     (interaction: any) => interaction.kind === "permission",
   );
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.ctrlKey && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        newSession();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [newSession]);
 
   const submit = async () => {
     const text = draft.trim();
@@ -83,12 +99,29 @@ export function App() {
         <div className="sidebar-section">
           <div className="section-title">会话</div>
           <ul className="session-list">
-            <li className="session active">
-              <span className="session-title">{title}</span>
-              <span className="session-time">
-                {connected ? "已连接" : status === "connecting" ? "连接中…" : "未连接"}
-              </span>
-            </li>
+            {sessions.length === 0 ? (
+              <li className="session active">
+                <span className="session-title">{title}</span>
+                <span className="session-time">
+                  {connected ? "已连接" : status === "connecting" ? "连接中…" : "未连接"}
+                </span>
+              </li>
+            ) : (
+              sessions.map((session) => (
+                <li
+                  key={session.sessionId}
+                  className={
+                    session.sessionId === view.sessionId ? "session active" : "session"
+                  }
+                  onClick={() => openSession(session.sessionId)}
+                >
+                  <span className="session-title">{session.title || "新会话"}</span>
+                  <span className="session-time">
+                    {formatRelativeTime(session.lastActivityAt)}
+                  </span>
+                </li>
+              ))
+            )}
           </ul>
         </div>
 
@@ -151,6 +184,8 @@ export function App() {
           <ApprovalPanel interaction={permission} onResolve={resolveInteraction} />
         ) : null}
 
+        {view.plan?.items?.length ? <PlanPanel plan={view.plan} /> : null}
+
         {tab === "chat" ? <ChatView rows={rows} /> : <TraceView rows={rows} />}
 
         <Composer
@@ -158,6 +193,10 @@ export function App() {
           setDraft={setDraft}
           disabled={!connected || sending}
           running={running}
+          providers={view.providers}
+          config={view.config}
+          model={model}
+          onSwitchModel={switchModel}
           onKeyDown={onComposerKeyDown}
           onSend={() => void submit()}
           onStop={stop}
@@ -295,22 +334,34 @@ function ToolCard({ row }: { row: Row }) {
 }
 
 function TraceView({ rows }: { rows: Row[] }) {
+  const [query, setQuery] = useState("");
+  const filtered = rows.filter((row) => {
+    if (!query.trim()) return true;
+    const haystack = `${kindLabel(row.kind)} ${rowSummary(row)} ${rowDetail(row)}`.toLowerCase();
+    return haystack.includes(query.trim().toLowerCase());
+  });
   return (
     <section className="trace" aria-label="轨迹">
       <div className="trace-toolbar">
         <span>时长</span>
         <span>轮次</span>
         <span>调用</span>
-        <input aria-label="搜索轨迹" placeholder="搜索轨迹" />
+        <input
+          aria-label="搜索轨迹"
+          placeholder="搜索轨迹"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
       </div>
       <ol className="trace-list">
-        {rows.map((row) => (
+        {filtered.map((row) => (
           <li key={`${row.kind}-${row.rowId}`} className="trace-row">
             <span className={`trace-kind kind-${row.kind}`}>{kindLabel(row.kind)}</span>
             <span className="trace-label">{rowSummary(row)}</span>
             <span className="trace-detail">{rowDetail(row)}</span>
           </li>
         ))}
+        {filtered.length === 0 ? <li className="trace-row">没有匹配的轨迹事件</li> : null}
       </ol>
     </section>
   );
@@ -397,10 +448,38 @@ function ApprovalPanel({
   );
 }
 
-function Composer({  draft,
+function PlanPanel({ plan }: { plan: any }) {
+  const items = plan?.items ?? [];
+  const completed = items.filter((item: any) => item.status === "completed").length;
+  return (
+    <section className="plan-panel" aria-label="计划">
+      <div className="plan-head">
+        <span className="plan-title">计划</span>
+        <span className="plan-progress">
+          {completed}/{items.length}
+        </span>
+      </div>
+      <ol className="plan-list">
+        {items.map((item: any) => (
+          <li key={item.id} className={`plan-item ${item.status}`}>
+            <span className="plan-dot" />
+            <span>{item.content}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Composer({
+  draft,
   setDraft,
   disabled,
   running,
+  providers,
+  config,
+  model,
+  onSwitchModel,
   onKeyDown,
   onSend,
   onStop,
@@ -409,6 +488,10 @@ function Composer({  draft,
   setDraft: (value: string) => void;
   disabled: boolean;
   running: boolean;
+  providers: any[];
+  config: any;
+  model: string;
+  onSwitchModel: (providerId: string, modelId: string) => Promise<void>;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
   onStop: () => void;
@@ -428,7 +511,40 @@ function Composer({  draft,
         </button>
         <span className="access-mode">工作区内修改</span>
         <span className="composer-spacer" />
-        <span className="model-pill">ZCode</span>
+        {providers.length > 0 ? (
+          <select
+            className="model-select"
+            aria-label="选择模型"
+            value={`${config?.modelSelection?.providerId ?? config?.provider ?? ""}/${
+              config?.modelSelection?.modelId ?? config?.model ?? ""
+            }`}
+            onChange={(event) => {
+              const [providerId, modelId] = event.target.value.split("/");
+              if (providerId && modelId) {
+                void onSwitchModel(providerId, modelId).catch(() => undefined);
+              }
+            }}
+          >
+            <option value="">选择模型</option>
+            {providers.map((provider: any) => (
+              <optgroup
+                key={provider.providerId}
+                label={provider.providerName ?? provider.providerId}
+              >
+                {(provider.models ?? []).map((item: any) => (
+                  <option
+                    key={`${provider.providerId}/${item.modelId}`}
+                    value={`${provider.providerId}/${item.modelId}`}
+                  >
+                    {item.modelId}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        ) : (
+          <span className="model-pill">{model}</span>
+        )}
         {running ? (
           <button className="send-button stop" type="button" aria-label="停止" onClick={onStop}>
             ■

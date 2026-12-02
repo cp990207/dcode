@@ -24,16 +24,15 @@
 - 2026-12-02：S1 通过：`@zcode/client` 连接 → V4 握手 → 项目 → 建会话 → 订阅 → 发消息 → 收到 snapshot/delta。
 - 2026-12-02：ADR-002 接受（I2）；事件映射、Spike 结论、经验库已更新。
 
-## 下一步（Phase 1）
+## 下一步（Phase 2）
 
-1. ✅ P1-1：`workbench/apps/dcode-ui` 骨架（React 19 + Vite），build/test 通过。
-2. ✅ P1-2：连接层 + 端到端会话（连接、建项目、建会话、发消息、流式回复、工具卡 Read 成功）。
-3. ✅ P1-3：时间线（轮次状态、流式文本、工具卡、错误态）已接入真实行。
-4. ✅ P1-4：审批流（pendingInteractions 面板 + resolveInteraction 回传）已验证。
-5. ✅ P1-5：diff 展示（`output.display.kind="file_diff"`）已用真实 Edit 验证。
-6. ✅ P1-6：单会话刷新恢复（localStorage sessionId + 重新订阅）。
-7. ✅ P1-7：闭环验证：同一会话 Read → Edit（审批 Allow once）→ 文件真实修改 → diff 渲染。
-8. 合并 `phase/1-mvp` → `main`，tag `phase-1-done`；进入 Phase 2。
+1. ✅ P2-1：模型选择器（`modelSelectionService` + `switchModelConfig`）。
+2. ✅ P2-2：会话列表与会话切换（sessions-index 订阅）。
+3. ✅ P2-3：token / 上下文用量展示。
+4. ✅ P2-4：计划面板（snapshot.plan 展示）。
+5. ⏳ P2-5~P2-8：MCP/工具可见性、Skills、检查点、子 Agent（未开始）。
+6. Phase 3：轨迹搜索/键盘/视觉细节已部分完成。
+7. Phase 4：单进程静态托管验证中。
 
 ## 阻塞项
 

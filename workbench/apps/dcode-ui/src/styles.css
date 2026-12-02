@@ -173,8 +173,10 @@ button {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  max-height: 45vh;
   margin: 0;
   padding: 0;
+  overflow: auto;
   list-style: none;
 }
 
@@ -184,6 +186,7 @@ button {
   gap: 2px;
   padding: 8px 9px;
   border-radius: 8px;
+  cursor: pointer;
 }
 
 .session:hover {
@@ -542,6 +545,17 @@ button {
   font-size: 11px;
 }
 
+.model-select {
+  max-width: 220px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+}
+
 .send-button {
   display: grid;
   place-items: center;
@@ -790,6 +804,73 @@ button {
   width: 10px;
   flex: none;
   color: var(--muted);
+}
+
+.plan-panel {
+  margin: 8px max(24px, 8vw) 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.plan-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.plan-progress {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.plan-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.plan-item.inProgress {
+  color: var(--text);
+}
+
+.plan-item.inProgress .plan-dot {
+  background: #d9a441;
+}
+
+.plan-item.completed {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.plan-item.completed .plan-dot {
+  background: var(--success);
 }
 
 @media (max-width: 900px) {

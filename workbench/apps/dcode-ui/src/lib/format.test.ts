@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatPercent, formatTokens } from "./format";
+import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "./format";
 
 describe("format", () => {
   it("formats token counts", () => {
@@ -20,5 +20,12 @@ describe("format", () => {
     expect(formatPercent(64, 200_000)).toBe("0%");
     expect(formatPercent(100, 200)).toBe("50%");
     expect(formatPercent(300, 200)).toBe("100%");
+  });
+
+  it("formats relative times", () => {
+    const now = 1_800_000_000_000;
+    expect(formatRelativeTime(now - 5_000, now)).toBe("刚刚");
+    expect(formatRelativeTime(now - 120_000, now)).toBe("2 分钟前");
+    expect(formatRelativeTime(now - 7_200_000, now)).toBe("2 小时前");
   });
 });
