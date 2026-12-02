@@ -393,3 +393,42 @@
 - **预防措施**：新增文件避免与现有文件仅大小写不同；Windows 上尤其注意 `foo.ts`/`Foo.tsx`；flex 布局的卡片类组件要显式 `stretch` 或 `width:100%`。
 - **状态**：已落地（82 单测；E2E 复制/折叠/展开/再收起通过）
 - **关联**：`workbench/apps/dcode-ui/src/markdown/CodeBlock.tsx`、`codeMeta.ts`、`styles.css`、`artifacts/real-model/p3-3-1-code-block.txt`
+
+## EXP-0026：轻量 tokenizer 以“字符守恒”为第一约束，渲染出口仍是 React 文本
+
+- **日期**：2026-12-02
+- **场景**：为代码块增加零依赖语法高亮（P3-3.2）
+- **现象/约束**：
+  1. 引入 shiki/highlight.js 会增加数百 KB 与 WASM/构建复杂度，而当前只需要常见语言的“可读高亮”；
+  2. 高亮若输出 HTML 字符串，会重新引入注入面；代码内容本身可能包含 `<script>`；
+  3. 分词器出错最危险的症状不是“颜色不对”，而是**吞字符/改字符**，复制内容与显示不一致；
+  4. 流式代码块只闭合时才折叠，但 tokenizer 仍要能处理未闭合字符串/注释；
+  5. 86KB/2000 行代码约 22k token，展开渲染大量 span 有性能风险。
+- **根因**：聊天代码块需要的是低成本的词法着色，不是完整语法树；安全边界由渲染方式决定。
+- **解决方案**：
+  1. 自写零依赖 tokenizer，输出 `{kind,text}[]`；React 渲染 span，文本节点天然转义；
+  2. 每个分支都必须推进索引，所有样例断言 `tokens.map(t=>t.text).join("") === source`；
+  3. 未闭合字符串/注释按“到行尾/到文件尾”的单个 token 保留；
+  4. 未知语言返回单个 plain token，不做猜测；
+  5. 长代码块默认折叠，展开后的 span 性能交给 P3-5.1；
+  6. 明暗两套低饱和色板，按 WCAG 计算对比度（light 4.93–6.69，dark 7.70–9.90）。
+- **预防措施**：新增语言先加“字符守恒 + 代表性 token”测试；不要用 `dangerouslySetInnerHTML` 渲染高亮；大代码块必须保留折叠/性能兜底。
+- **状态**：已落地（96 单测；JS gzip 196.36KB，+2.98KB；2000 行约 8–13ms）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/highlight.ts`、`CodeBlock.tsx`、`styles.css`、`artifacts/real-model/p3-3-2-syntax-highlighting.txt`
+
+## EXP-0027：`sync-app.sh` 会删除 dist；有高亮 span 后不能再断言连续源码文本
+
+- **日期**：2026-12-02
+- **场景**：P3-3.2 测试与 E2E 验证过程
+- **现象/约束**：
+  1. 为跑单测执行 `bash workbench/scripts/sync-app.sh` 后，E2E 立即失败“缺少 dist/index.html”；因为 sync 会 `rm -rf dist`；
+  2. 高亮把 `const ok = true;` 拆成多个 span，原先 `renderToStaticMarkup` 断言连续字符串的测试失败；`line 44` 也同样被拆成 `line ` + number span；
+  3. 这些失败不是产品缺陷，而是测试断言依赖了“未高亮时的 DOM 形态”。
+- **根因**：同步脚本把 dist 当作可重建产物删除；测试断言绑定了具体 DOM 结构。
+- **解决方案**：
+  1. 单测前可以只 sync；E2E 前必须 `bash scripts/build-dcode-ui.sh` 重新生成 dist；
+  2. 结构断言改为 token 级（如 `line <span class="tok-number">44</span>`），或在静态 HTML 上剥掉标签再断言文本；
+  3. E2E 增加 `.tok-keyword/.tok-literal/.tok-number` 存在性断言，确认高亮真实生效。
+- **预防措施**：测试脚本链路固定为“sync → test → build → e2e”；断言渲染结果时优先用可访问文本/角色或剥标签文本，不绑定内部 span 结构。
+- **状态**：已落地（E2E EXIT 0）
+- **关联**：`workbench/scripts/sync-app.sh`、`scripts/e2e-smoke.mjs`、`workbench/apps/dcode-ui/src/markdown/*.test.*`

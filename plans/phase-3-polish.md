@@ -99,7 +99,7 @@
 | P3-2.1 ✅ | Markdown 安全解析 | 支持标题/段落/列表/引用/表格/链接/行内代码；HTML 不执行；危险链接被拒 | 单测（含恶意输入）+ 构建 | 中 |
 | P3-2.2 ✅ | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
 | P3-3.1 ✅ | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
-| P3-3.2 | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
+| P3-3.2 ✅ | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
 | P3-4.1 | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
 | P3-4.2 | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
 | P3-5.1 | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
@@ -123,6 +123,7 @@
 | P3-2.1 Markdown 解析 | ✅ 2026-12-02 | `artifacts/real-model/p3-2-1-markdown-parser.txt` | 12 文件 / 67 单测（markdown 16）；HTML/危险链接拒绝；未接入 UI |
 | P3-2.2 消息呈现 | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`；`artifacts/real-model/p3-2-2-message-rendering.txt` | 13 文件 / 71 单测；E2E 断言 Markdown 与复制；移除假按钮 |
 | P3-3.1 代码块 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-1-code-block.txt` | 15 文件 / 82 单测；E2E 断言语言/复制/折叠/展开；修复代码块宽度收缩 |
+| P3-3.2 语法高亮 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-2-syntax-highlighting.txt` | 16 文件 / 96 单测；零依赖 tokenizer；JS gzip +3KB；86KB/2000 行约 8–13ms |
 
 ## 3. 详细步骤
 
@@ -172,10 +173,14 @@
 - **证据**：`artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-1-code-block.txt`。
 - **提交**：`feat(ui): add code block banner and collapse`。
 
-### P3-3.2 语法高亮
+### P3-3.2 语法高亮 ✅
 
 - **动作**：先做轻量 tokenizer（TS/JS/JSON/CSS/HTML/Bash/Python），未知语言降级；若质量/维护成本不可接受，再评估按需引入 shiki/highlight.js 并记录 ADR/经验。
-- **验证**：单测（token 不丢字符、转义正确）+ 构建体积前后对比 + 截图。
+- **方案**：零依赖 tokenizer 输出 `{kind,text}`，React 渲染 span；不生成 HTML。明暗各一套低饱和色板。
+- **验证**：单测（token 不丢字符、转义正确、未闭合字符串/注释、Unicode、未知语言）+ 构建体积前后对比 + 截图。
+- **结果**：16 文件 / 96 单测；JS gzip 196.36KB（+2.98KB）；86,669 字符 / 2000 行约 8–13ms；语法色明暗对比度均 ≥4.5。
+- **限制**：正则字面量/JSX 语义/模板 `${}` 内部不细分；展开超大代码块会产生大量 span，留给 P3-5.1。
+- **证据**：`artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-2-syntax-highlighting.txt`。
 - **提交**：`feat(ui): add lightweight syntax highlighting`。
 
 ### P3-4.1 轮次分组/折叠
