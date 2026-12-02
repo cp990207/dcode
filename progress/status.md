@@ -9,10 +9,10 @@
 | 任务 | 状态 | 备注 |
 | --- | --- | --- |
 | 0.1 工作区初始化 | ✅ 完成 | 目录、Git、脚本、文档模板、参考仓 |
-| 0.2 双系统体验基线 | 🔄 进行中 | P0-1 工具链完成；DSH/ZCode 运行待做 |
-| 0.3 ZCode 协议/核心边界 + DSH UI 盘点 | 🔄 进行中 | 两个源码研究任务已启动 |
-| 0.4 UI 集成方式与 Spike | ⏳ 未开始 | I1–I4 待验证 |
-| 0.5 ADR-002 决策 | ⏳ 未开始 | 锁定实现方式与 MVP 范围 |
+| 0.2 双系统体验基线 | 🔄 进行中 | DSH 已跑通（mock）；ZCode 待运行 |
+| 0.3 ZCode 协议/核心边界 + DSH UI 盘点 | ✅ 源码研究完成 | 文档已产出；运行时验证待做 |
+| 0.4 UI 集成方式与 Spike | 🔄 进行中 | 方案对比完成；S1/S2/S5 待运行时验证 |
+| 0.5 ADR-002 决策 | 🔄 草案完成 | 提议 I2，待 S1 验证后接受 |
 
 ## 最近完成
 
@@ -24,7 +24,11 @@
 - 2026-12-02：新增 [主执行计划](../plans/master-execution-plan.md)：Phase 0–4 分步、每步验证与提交、阶段 Gate 与 tag。
 - 2026-12-02：新增 [Phase 0.2 执行清单](../plans/phase-0.2-ux-baseline.md) 与 [UX 基线模板](../docs/research/ux-baseline.md)。
 - 2026-12-02：P0-1 完成：本地 Node 24.23.0 + corepack 版本隔离验证通过（DSH pnpm 11.28.5、ZCode pnpm 10.33.2）。
-- 2026-12-02：P0-4/P0-5 源码研究任务已启动（ZCode 协议与核心边界、DSH UI 盘点）。
+- 2026-12-02：DSH Web 用 npm 包 + mock LLM 跑通，完成对话/轨迹/工具卡/用量的体验基线；截图在 `artifacts/ux-baseline/`。
+- 2026-12-02：ZCode 源码研究完成：UI 与 Agent 核心有进程边界，`@zcode/client` + V4 协议可行；核心边界清单已产出。
+- 2026-12-02：DSH UI 组件盘点完成：零 Cordis 的 `ui-primitives`/`ToolRow`/`DiffBlock`/`ApprovalCard` 等可复用。
+- 2026-12-02：ADR-002 草案：采用 I2（新 UI 壳 + `@zcode/client`），待 S1 运行时验证。
+- 2026-12-02：ZCode 工作副本已复制到 `workbench/.work/zcode`，依赖安装进行中。
 
 ## 下一步（按顺序）
 

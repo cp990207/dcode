@@ -17,6 +17,7 @@ coverage/
 .cache/
 .turbo/
 .pnpm-store/
+/workbench/.work/
 
 # ---- Logs / Temp ----
 *.log
