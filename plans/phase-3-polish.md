@@ -98,7 +98,7 @@
 | P3-1.2 ✅ | 应用外壳统一 | 侧栏/topbar/statusbar/composer 间距、边框、层级统一；无“拼装感” | 截图对比 + 响应式检查 | 小 |
 | P3-2.1 ✅ | Markdown 安全解析 | 支持标题/段落/列表/引用/表格/链接/行内代码；HTML 不执行；危险链接被拒 | 单测（含恶意输入）+ 构建 | 中 |
 | P3-2.2 ✅ | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
-| P3-3.1 | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
+| P3-3.1 ✅ | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
 | P3-3.2 | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
 | P3-4.1 | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
 | P3-4.2 | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
@@ -122,6 +122,7 @@
 | P3-1.2 应用外壳 | ✅ 2026-12-02 | `artifacts/e2e/chat-narrow.png`；`artifacts/real-model/p3-1-2-shell.txt` | 960px 内容列；主题切换无闪白；820px 无横向滚动；E2E 独立数据目录 |
 | P3-2.1 Markdown 解析 | ✅ 2026-12-02 | `artifacts/real-model/p3-2-1-markdown-parser.txt` | 12 文件 / 67 单测（markdown 16）；HTML/危险链接拒绝；未接入 UI |
 | P3-2.2 消息呈现 | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`；`artifacts/real-model/p3-2-2-message-rendering.txt` | 13 文件 / 71 单测；E2E 断言 Markdown 与复制；移除假按钮 |
+| P3-3.1 代码块 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-1-code-block.txt` | 15 文件 / 82 单测；E2E 断言语言/复制/折叠/展开；修复代码块宽度收缩 |
 
 ## 3. 详细步骤
 
@@ -162,11 +163,14 @@
 - **证据**：`artifacts/e2e/chat-light.png`、`chat-dark.png`；`artifacts/real-model/p3-2-2-message-rendering.txt`。
 - **提交**：`feat(ui): render markdown messages with copy action`。
 
-### P3-3.1 代码块
+### P3-3.1 代码块 ✅
 
-- **动作**：围栏代码块渲染为带 banner 的卡片：语言标签、复制、超长（>40 行或 >8KB）折叠；保留原始缩进与横向滚动。
-- **验证**：单测（折叠阈值/语言归一化）+ 截图。
-- **提交**：`feat(ui): add code block chrome and collapse`。
+- **动作**：围栏代码块渲染为带 banner 的卡片：语言标签、行数、复制、超长（>40 行或 >8KB）折叠；保留原始缩进与横向滚动；流式未闭合时禁用复制、不折叠。
+- **附加修复**：助手消息 flex 子项撑满内容列，避免代码块/表格按最短行收缩到 ~190px。
+- **验证**：codeMeta 纯函数 6 测 + CodeBlock 渲染 5 测；e2e 验证 banner/语言/复制/折叠/展开/再收起；元素级截图。
+- **结果**：15 文件 / 82 单测；构建 gzip 193.4KB；E2E EXIT 0。
+- **证据**：`artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-1-code-block.txt`。
+- **提交**：`feat(ui): add code block banner and collapse`。
 
 ### P3-3.2 语法高亮
 

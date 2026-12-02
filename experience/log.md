@@ -374,3 +374,22 @@
 - **预防措施**：新增 Markdown 语法必须同时加解析与渲染测试；安全测试至少覆盖 `<script>`、`javascript:`、`data:`；动作按钮没有实现就不要出现在 UI。
 - **状态**：已落地（13 文件 / 71 单测；E2E Markdown/复制通过）
 - **关联**：`workbench/apps/dcode-ui/src/markdown/`、`src/lib/clipboard.ts`、`App.tsx`、`artifacts/real-model/p3-2-2-message-rendering.txt`
+
+## EXP-0025：Windows 文件名只差大小写会撞车；flex 列里的代码块会被“内容宽度”收缩
+
+- **日期**：2026-12-02
+- **场景**：实现代码块 banner/折叠（P3-3.1）
+- **现象/约束**：
+  1. 新建了 `codeBlock.ts`（元数据）和 `CodeBlock.tsx`（组件），在 Windows 上 `tsc` 报 TS1149/TS1261：两个路径仅大小写不同，被视为同一文件；
+  2. 助手消息使用 `display:flex; flex-direction:column; align-items:flex-start`，代码块按最长行收缩到约 190px，banner/代码挤在一起；
+  3. 代码块折叠后仍需要复制完整源码，不能只复制预览；
+  4. 流式生成中的代码块如果立即折叠，会把新内容藏起来。
+- **根因**：文件系统大小写不敏感；flex 交叉轴 `flex-start` 让子项按 max-content 收缩；折叠/复制是两套数据路径。
+- **解决方案**：
+  1. 元数据文件改名 `codeMeta.ts`，组件保留 `CodeBlock.tsx`；避免仅靠大小写区分模块；
+  2. `.message.assistant { align-items: stretch; }`，让代码块/表格撑满 72ch 内容列；
+  3. `CopyButton` 始终接收完整 `block.text`，预览只影响渲染；
+  4. 未闭合代码块不折叠、复制按钮禁用并显示“生成中…”。
+- **预防措施**：新增文件避免与现有文件仅大小写不同；Windows 上尤其注意 `foo.ts`/`Foo.tsx`；flex 布局的卡片类组件要显式 `stretch` 或 `width:100%`。
+- **状态**：已落地（82 单测；E2E 复制/折叠/展开/再收起通过）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/CodeBlock.tsx`、`codeMeta.ts`、`styles.css`、`artifacts/real-model/p3-3-1-code-block.txt`
