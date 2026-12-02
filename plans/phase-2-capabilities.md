@@ -141,3 +141,21 @@ bash scripts/start-dcode.sh
 | MCP/Skills 协议未暴露 | 先只读探测 RPC，确认能力后再写 UI；不猜字段 |
 | 检查点核心不支持 | 记录结论，降级为“不可用”，不伪造 UI |
 | 范围膨胀 | 按本表顺序，单项独立提交；Gate 前不插入新 Must |
+
+## 7. P2-7 / P2-8 协议探测记录（2026-12-02）
+
+### 检查点 / 文件回滚（P2-7）
+
+- `turnHeader.actions.canRewindFiles` 表示该轮可回滚文件；
+- V4 命令 `applyFileRewind { target: { rowId, entityId } }` 存在，属于需要 `baseRevision` 的 CAS 命令；
+- 存在预览通道 `v4/conversation/fileRewindPreview`，返回 safe/unsafe/ignored 文件；
+- 结论：**核心支持**。UI 必须先预览、展示将恢复/冲突文件，再让用户确认；属于破坏性操作，不能一键静默执行。
+
+### 子 Agent / 并行任务（P2-8）
+
+- V4 有 `subagent` row：`subagentType`、`status`、`summaryText`、`childSessionId`；
+- snapshot 有 `subagents` 投影：`running`、`ended`、`endedTotal`、`childSessionIds`；
+- 客户端已暴露 `subagentsService`；
+- 结论：**数据链路存在**，当前 ChatView 未渲染 `subagent` 行。下一步先做只读卡片，再考虑下钻子会话。
+
+两项均未开始 UI 实现；P2-7 需先做预览与确认交互，P2-8 可先做只读卡片。
