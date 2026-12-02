@@ -593,6 +593,48 @@ async function run() {
     });
     log("计划/上下文面板通过");
 
+    log("检查命令面板与快捷键");
+    await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.keyboard.press("Control+K");
+    await page.waitForSelector(".command-palette", { timeout: 5000 });
+    const paletteInput = page.locator(".palette-input");
+    if (!(await paletteInput.evaluate((element) => element === document.activeElement))) {
+      throw new Error("命令面板输入框未聚焦");
+    }
+    const paletteCountBefore = await page.locator(".palette-item").count();
+    if (paletteCountBefore < 5) throw new Error("命令面板命令过少");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "palette.png") });
+    await paletteInput.fill("设置");
+    const paletteCountAfter = await page.locator(".palette-item").count();
+    if (paletteCountAfter < 1 || paletteCountAfter >= paletteCountBefore) {
+      throw new Error("命令面板过滤异常");
+    }
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".settings-view", { timeout: 5000 });
+
+    await page.keyboard.press("Control+K");
+    await page.waitForSelector(".command-palette", { timeout: 5000 });
+    await page.locator(".palette-input").fill("对话");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".conversation", { timeout: 5000 });
+
+    await page.keyboard.press("Shift+/");
+    await page.waitForSelector(".shortcut-help", { timeout: 5000 });
+    await page.screenshot({ path: join(ARTIFACT_DIR, "shortcuts.png") });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".shortcut-help"), null, {
+      timeout: 5000,
+    });
+
+    await page.keyboard.press("Control+K");
+    await page.waitForSelector(".command-palette", { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".command-palette"), null, {
+      timeout: 5000,
+    });
+    log("命令面板/快捷键通过");
+
     log("长会话性能基准（500 轮）");
     const perfStarted = Date.now();
     await page.goto(`${SERVER_BASE}/?perf=500`, { waitUntil: "domcontentloaded" });
