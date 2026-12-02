@@ -21,6 +21,8 @@
 - 2026-12-02：建立文档体系（章程、路线图、Phase 0 计划、经验库）。
 - 2026-12-02：**架构决策 ADR-001 通过**：ZCode Agent 核心 + DSH 风格 UI；核心默认只读，集成缝放在 UI/Agent 协议边界。
 - 2026-12-02：同步更新章程、路线图、Phase 0 计划、README、AGENTS 与工作台约定。
+- 2026-12-02：新增 [主执行计划](../plans/master-execution-plan.md)：Phase 0–4 分步、每步验证与提交、阶段 Gate 与 tag。
+- 2026-12-02：新增 [Phase 0.2 执行清单](../plans/phase-0.2-ux-baseline.md) 与 [UX 基线模板](../docs/research/ux-baseline.md)。
 
 ## 下一步（按顺序）
 

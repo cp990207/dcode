@@ -49,6 +49,7 @@ bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 refe
 ## 文档入口
 
 - 项目章程：[docs/charter.md](docs/charter.md)
+- 主执行计划：[plans/master-execution-plan.md](plans/master-execution-plan.md)
 - 架构决策：[ADR-001](docs/adr/ADR-001-integration-architecture.md)
 - 路线图：[plans/roadmap.md](plans/roadmap.md)
 - Phase 0 计划：[plans/phase-0-research.md](plans/phase-0-research.md)

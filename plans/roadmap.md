@@ -2,6 +2,7 @@
 
 > 状态：v0.2（2026-12-02）— 架构方向已定，待评审 Phase 0 细节
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
+> 分步执行与验证：[主执行计划](master-execution-plan.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
