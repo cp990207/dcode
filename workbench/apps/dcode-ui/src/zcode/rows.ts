@@ -10,8 +10,11 @@ export interface SessionView {
   control: Record<string, any>;
   config: Record<string, any>;
   availability: Record<string, any>;
-  plan: unknown;
+  plan: any;
   pendingInteractions: any[];
+  sessions: any[];
+  providers: any[];
+  sessionId: string;
 }
 
 export function emptyView(): SessionView {
@@ -24,6 +27,9 @@ export function emptyView(): SessionView {
     availability: {},
     plan: null,
     pendingInteractions: [],
+    sessions: [],
+    providers: [],
+    sessionId: "",
   };
 }
 
@@ -31,7 +37,10 @@ function sortRows(rows: Row[]): Row[] {
   return [...rows].sort((a, b) => a.rowId - b.rowId);
 }
 
-export function applySnapshot(snapshot: any): SessionView {
+export function applySnapshot(
+  snapshot: any,
+  context?: { sessions?: any[]; sessionId?: string; providers?: any[] },
+): SessionView {
   const rows = (snapshot?.rows?.window ?? []) as Row[];
   return {
     rows: sortRows(rows),
@@ -42,6 +51,9 @@ export function applySnapshot(snapshot: any): SessionView {
     availability: snapshot?.availability ?? {},
     plan: snapshot?.plan ?? null,
     pendingInteractions: snapshot?.pendingInteractions ?? [],
+    sessions: context?.sessions ?? [],
+    providers: context?.providers ?? [],
+    sessionId: context?.sessionId ?? "",
   };
 }
 
@@ -110,4 +122,16 @@ export function upsertRows(view: SessionView, rows: Row[]): SessionView {
   const byId = new Map<number, Row>(view.rows.map((row) => [row.rowId, row]));
   for (const row of rows) byId.set(row.rowId, row);
   return { ...view, rows: sortRows([...byId.values()]) };
+}
+
+export function applySessionsDelta(sessions: any[], deltas: any[]): any[] {
+  const byId = new Map<string, any>(sessions.map((session) => [session.sessionId, session]));
+  for (const delta of deltas ?? []) {
+    if (delta?.op === "session.upserted" && delta.session?.sessionId) {
+      byId.set(delta.session.sessionId, delta.session);
+    } else if (delta?.op === "session.removed" && delta.sessionId) {
+      byId.delete(delta.sessionId);
+    }
+  }
+  return [...byId.values()];
 }

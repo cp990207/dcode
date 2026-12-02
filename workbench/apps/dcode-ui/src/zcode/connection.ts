@@ -3,7 +3,7 @@ import {
   V4_WIRE_PROTOCOL_VERSION,
   type ClientHello,
 } from "@zcode/shared/zcode-protocol-v4";
-import { applyDeltas, applySnapshot, emptyView, type SessionView } from "./rows";
+import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type SessionView } from "./rows";
 
 export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
 
@@ -45,6 +45,7 @@ export class ZCodeSessionClient {
   private projectId = "";
   private sessionId = "";
   private subscriptionId = "";
+  private sessionsSubscriptionId = "";
   private clientId = getClientId();
   private disposers: Array<() => void> = [];
   private view: SessionView = emptyView();
@@ -85,11 +86,18 @@ export class ZCodeSessionClient {
       const project = await this.ensureProject(workspacePath);
       this.projectRoot = project.roots?.[0]?.rootPath ?? workspacePath;
       this.projectId = project.id;
+      await this.loadModels();
 
       const dispose = this.agent.onDynamicConversationFrame({
         workspacePath: this.projectRoot,
       })((frame: any) => this.onFrame(frame));
       this.disposers.push(() => dispose?.dispose?.());
+
+      const disposeIndex = this.agent.onDynamicSessionsIndexFrame({
+        workspacePath: this.projectRoot,
+      })((frame: any) => this.onSessionsFrame(frame));
+      this.disposers.push(() => disposeIndex?.dispose?.());
+      await this.subscribeSessionsIndex();
 
       if (!(await this.restoreSession())) {
         await this.createSession();
@@ -133,7 +141,12 @@ export class ZCodeSessionClient {
 
     this.removeStoredSessionId();
     this.sessionId = `sess_${crypto.randomUUID()}`;
-    this.view = emptyView();
+    this.view = {
+      ...emptyView(),
+      sessions: this.view.sessions,
+      providers: this.view.providers,
+      sessionId: this.sessionId,
+    };
     this.options.onView(this.view);
 
     const createAck = await this.agent.sendConversationCommandV4({
@@ -162,11 +175,76 @@ export class ZCodeSessionClient {
     this.subscriptionId = subscribeAck?.ack?.subscriptionId ?? "";
   }
 
+  private async subscribeSessionsIndex(): Promise<void> {
+    try {
+      const ack = await this.agent.subscribeSessionsIndexV4({
+        workspacePath: this.projectRoot,
+      });
+      this.sessionsSubscriptionId = ack?.ack?.subscriptionId ?? "";
+    } catch {
+      /* 列表订阅失败不阻塞会话。 */
+    }
+  }
+
+  private async loadModels(): Promise<void> {
+    try {
+      const view = await this.services.modelSelectionService.getView({ selection: null });
+      this.view = { ...this.view, providers: view?.providers ?? [] };
+      this.options.onView(this.view);
+    } catch {
+      /* 模型列表失败时保留当前模型显示。 */
+    }
+  }
+
+  async switchModel(providerId: string, modelId: string): Promise<void> {
+    if (!this.sessionId) throw new Error("会话未创建");
+    const ack = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("switchModelConfig", this.sessionId, {
+        provider: providerId,
+        model: modelId,
+        thought: this.view.config?.thought ?? "enabled",
+      }),
+    });
+    if (ack?.status !== "accepted") {
+      throw new Error(`switchModelConfig 失败：${ack?.status ?? "unknown"}`);
+    }
+  }
+
+  async openSession(sessionId: string): Promise<void> {
+    if (!sessionId || sessionId === this.sessionId) return;
+    if (this.subscriptionId) {
+      await this.agent
+        .unsubscribeConversationV4({
+          workspacePath: this.projectRoot,
+          subscriptionId: this.subscriptionId,
+        })
+        .catch(() => undefined);
+      this.subscriptionId = "";
+    }
+    this.sessionId = sessionId;
+    this.view = {
+      ...emptyView(),
+      sessions: this.view.sessions,
+      providers: this.view.providers,
+      sessionId,
+    };
+    this.options.onView(this.view);
+    await this.subscribeSession();
+    this.storeSessionId(sessionId);
+  }
+
   private async restoreSession(): Promise<boolean> {
     const saved = this.readStoredSessionId();
     if (!saved) return false;
     this.sessionId = saved;
-    this.view = emptyView();
+    this.view = {
+      ...emptyView(),
+      sessions: this.view.sessions,
+      providers: this.view.providers,
+      sessionId: saved,
+    };
     this.options.onView(this.view);
     try {
       await this.subscribeSession();
@@ -255,6 +333,14 @@ export class ZCodeSessionClient {
         })
         .catch(() => undefined);
     }
+    if (this.sessionsSubscriptionId) {
+      void this.agent
+        ?.unsubscribeSessionsIndexV4({
+          workspacePath: this.projectRoot,
+          subscriptionId: this.sessionsSubscriptionId,
+        })
+        .catch(() => undefined);
+    }
     for (const dispose of this.disposers.splice(0)) dispose();
     this.options.onStatus("closed");
   }
@@ -275,12 +361,34 @@ export class ZCodeSessionClient {
     const payload = frame?.frame?.payload;
     if (!payload) return;
     if (payload.kind === "snapshot" && payload.snapshot) {
-      this.view = applySnapshot(payload.snapshot);
+      this.view = applySnapshot(payload.snapshot, {
+        sessions: this.view.sessions,
+        providers: this.view.providers,
+        sessionId: this.sessionId,
+      });
       this.options.onView(this.view);
       return;
     }
     if (payload.kind === "deltas" && Array.isArray(payload.deltas)) {
       this.view = applyDeltas(this.view, payload.deltas);
+      this.options.onView(this.view);
+    }
+  }
+
+  private onSessionsFrame(frame: any): void {
+    if (this.closed) return;
+    const payload = frame?.frame?.payload;
+    if (!payload) return;
+    if (payload.kind === "snapshot" && payload.snapshot) {
+      this.view = { ...this.view, sessions: payload.snapshot.sessions ?? [] };
+      this.options.onView(this.view);
+      return;
+    }
+    if (payload.kind === "deltas" && Array.isArray(payload.deltas)) {
+      this.view = {
+        ...this.view,
+        sessions: applySessionsDelta(this.view.sessions, payload.deltas),
+      };
       this.options.onView(this.view);
     }
   }

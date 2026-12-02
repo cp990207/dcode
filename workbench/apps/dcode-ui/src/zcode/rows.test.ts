@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyDeltas, applySnapshot, emptyView } from "./rows";
+import { applyDeltas, applySessionsDelta, applySnapshot, emptyView } from "./rows";
 
 describe("conversation projection", () => {
   it("loads a snapshot", () => {
@@ -37,5 +37,18 @@ describe("conversation projection", () => {
 
     expect(view.rows[0].status).toBe("success");
     expect(view.rows[0].inputText).toBe("{}");
+  });
+
+  it("applies sessions-index deltas", () => {
+    const sessions = applySessionsDelta(
+      [{ sessionId: "a", title: "A" }],
+      [
+        { op: "session.upserted", session: { sessionId: "b", title: "B" } },
+        { op: "session.upserted", session: { sessionId: "a", title: "A2" } },
+        { op: "session.removed", sessionId: "b" },
+      ],
+    );
+
+    expect(sessions).toEqual([{ sessionId: "a", title: "A2" }]);
   });
 });

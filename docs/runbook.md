@@ -1,0 +1,135 @@
+# 运行手册（Runbook）
+
+## 1. 前置条件
+
+- Windows 10/11 + Git Bash
+- 本地 Node 24.23.0（`scripts/setup-toolchain.sh`）
+- 已安装 ZCode（用于复用 `zcode-runtime-host.exe`）
+- 参考源码已拉取（`references/LOCK.md`）
+
+## 2. 首次初始化
+
+```bash
+bash scripts/setup-toolchain.sh
+
+# 1) 复制 ZCode 工作副本（不污染 references）
+mkdir -p workbench/.work
+cp -r references/zcode workbench/.work/zcode
+
+# 2) 安装 ZCode 依赖
+cd workbench/.work/zcode
+source ../../../.tools/activate.sh
+pnpm install --frozen-lockfile
+
+# 3) 构建 Server 与 CLI（Windows 跳过 cmake 的 dev 脚本）
+(cd packages/server && pnpm exec tsup)
+pnpm --filter "@zcode/cli..." build
+
+# 4) 构建 dcode UI
+cd ../../..
+bash scripts/build-dcode-ui.sh
+```
+
+## 3. 日常启动
+
+```bash
+bash scripts/start-dcode.sh
+# 打开 http://127.0.0.1:3030
+```
+
+可通过参数指定 workspace：
+
+```bash
+bash scripts/start-dcode.sh D:/path/to/project
+```
+
+## 4. 模型配置
+
+dcode 沿用 ZCode 的 Provider 配置：
+
+`$ZCODE_DATA_BASE_DIR/.zcode/v2/provider_config.json`
+
+默认数据目录：`workbench/.work/zcode-data`。本地 mock 示例：
+
+```json
+{
+  "schemaVersion": 1,
+  "config": {
+    "providerOrder": ["mock"],
+    "providerConfigRules": {
+      "providerRules": [
+        {
+          "providerId": "mock",
+          "providerName": "Mock",
+          "enabled": true,
+          "config": {
+            "group": "standard-personal",
+            "visibility": "visible",
+            "access": { "type": "api-key", "apiKey": "mock-key" },
+            "api": { "type": "anthropic-messages", "baseUrl": "http://127.0.0.1:8000" },
+            "personalModelIds": ["mock-model"],
+            "modelOrder": ["mock-model"]
+          }
+        }
+      ]
+    },
+    "modelConfigRules": {
+      "providerModelRules": [
+        {
+          "providerId": "mock",
+          "modelId": "mock-model",
+          "config": { "enabled": true }
+        }
+      ],
+      "manualProviderModelRules": []
+    },
+    "defaultModelSelection": { "providerId": "mock", "modelId": "mock-model" }
+  }
+}
+```
+
+真实模型：把 `api` 换成实际协议与 baseURL，`access.apiKey` 换成密钥；或按 ZCode 文档配置内置 Provider。
+
+## 5. 数据与备份
+
+- 会话、配置、Provider：`workbench/.work/zcode-data/.zcode/`
+- 备份：停止 dcode 后复制整个 `zcode-data` 目录。
+- 恢复：把备份目录放回原位，再启动。
+
+## 6. 升级参考版本
+
+```bash
+bash scripts/update-references.sh
+# 重新复制工作副本（保留旧副本以便回滚）
+mv workbench/.work/zcode workbench/.work/zcode.bak
+cp -r references/zcode workbench/.work/zcode
+# 重新安装/构建
+...
+bash scripts/build-dcode-ui.sh
+```
+
+回归清单：
+
+- 连接、建会话、发消息
+- 工具卡、审批、diff
+- 会话列表与切换
+- 刷新恢复
+
+## 7. 常见问题
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `spawn cmake ENOENT` | ZCode dev 脚本要求 cmake/VS | 不要用 `pnpm dev:web`；直接构建 server/CLI |
+| `Windows runtime host is missing` | 未设置 runtime host | `ZCODE_RUNTIME_HOST_PATH` 指向已安装 ZCode 的 exe |
+| runtime host `win32Error: 193` | CLI 未构建，回退到 tsx shim | `pnpm --filter "@zcode/cli..." build` |
+| `project.remote-project-required` | 独立 Server 需要项目归属 | 先 `projectService.saveProject`（dcode UI 已自动处理） |
+| 收不到事件帧 | workspace 路径 `/` 与 `\` 不一致 | 统一使用 project rootPath |
+| Vite 5174 打不开 | 监听 localhost 而非 127.0.0.1 | 用 `http://localhost:5174` |
+| 模型列表为空 | Provider 配置未加载 | 检查 `provider_config.json` 与 mock/模型服务 |
+
+## 8. 当前限制
+
+- 仅验证了 mock 模型；真实模型需自行配置。
+- Phase 2 未完成：MCP/Skills/检查点/子 Agent 的可视化。
+- 没有自动化 Playwright 套件；已有单元测试与手工浏览器验证。
+- 会话恢复只恢复“上次打开的会话”，没有多窗口/多工作区管理。
