@@ -52,6 +52,7 @@
 - 2026-12-02：P2-3 完成：上下文面板（缓存/组成/累计）+ compact 标记；真实 `/compact` 验证。
 - 2026-12-02：P2-1 完成：Provider 设置页（模板 + Key + BaseURL）；隔离实例创建/更新并落盘校验。
 - 2026-12-02：Phase 2 Gate 通过：新增 `scripts/e2e-smoke.sh` 跨进程冒烟（mock LLM + 隔离 Server + Edge），连续 PASS，tag `phase-2-done`。
+- 2026-12-02：P3-1.1 完成：设计 token（暖白/墨色/黛青）+ 全局 focus/滚动条/动效原语；51 单测、构建、冒烟 EXIT 0；明暗截图与 AA 对比度记录。
 
 ## 下一步
 
@@ -86,3 +87,4 @@
 - 2026-12-02：P2-1 完成：Provider 设置页（模板/Key/BaseURL）。
 - 2026-12-02：Phase 2 Gate 通过；跨进程冒烟可重复执行。
 - 2026-12-02：Phase 3 启动；新增 `plans/phase-3-polish.md`（17 个增量），切分支 `phase/3-polish`。
+- 2026-12-02：P3-1.1 完成：设计 token 与全局原语，明暗对比度全部 AA。

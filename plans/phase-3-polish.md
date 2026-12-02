@@ -94,7 +94,7 @@
 
 | 编号 | 范围 | 验收标准 | 验证方式 | 预估 |
 | --- | --- | --- | --- | --- |
-| P3-1.1 | 设计 token + 全局原语 | token 分层（颜色/字号/间距/圆角/动效）；focus/selection/scrollbar/reduced-motion 生效；明暗一致 | 构建 + e2e 冒烟 + light/dark 截图 | 小 |
+| P3-1.1 ✅ | 设计 token + 全局原语 | token 分层（颜色/字号/间距/圆角/动效）；focus/selection/scrollbar/reduced-motion 生效；明暗一致 | 构建 + e2e 冒烟 + light/dark 截图 | 小 |
 | P3-1.2 | 应用外壳统一 | 侧栏/topbar/statusbar/composer 间距、边框、层级统一；无“拼装感” | 截图对比 + 响应式检查 | 小 |
 | P3-2.1 | Markdown 安全解析 | 支持标题/段落/列表/引用/表格/链接/行内代码；HTML 不执行；危险链接被拒 | 单测（含恶意输入）+ 构建 | 中 |
 | P3-2.2 | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
@@ -114,14 +114,21 @@
 
 > 顺序按“先地基、再内容、后交互、最后基线”。P3-1.x 完成前不改组件结构；P3-10.x 之前不冻结截图。
 
+### 2.1 进度记录
+
+| 增量 | 状态 | 证据 | 备注 |
+| --- | --- | --- | --- |
+| P3-1.1 设计 token | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`、`chat-dark.png`；`artifacts/real-model/p3-1-1-design-tokens.txt` | 51 单测、构建、冒烟 EXIT 0；AA 对比度全部通过；JS gzip 188KB |
+
 ## 3. 详细步骤
 
-### P3-1.1 设计 token 与全局原语
+### P3-1.1 设计 token 与全局原语 ✅
 
 - **动作**：在 `styles.css` 顶部建立 token 层（保留现有变量名做别名，避免大面积改组件）；补 `:focus-visible`、`::selection`、滚动条、`prefers-reduced-motion`、`tabular-nums`。
 - **产出**：token 区 + 全局原语；不改布局结构。
 - **验证**：`pnpm --filter @dcode/ui build`；`bash scripts/e2e-smoke.sh`；light/dark 截图各一张。
-- **证据**：`artifacts/e2e/phase3-p3-1-1-*.png`。
+- **证据**：`artifacts/e2e/chat-light.png`、`chat-dark.png`；`artifacts/real-model/p3-1-1-design-tokens.txt`。
+- **结果**：51 单测通过；构建通过（CSS gzip 5.6KB / JS gzip 188KB）；冒烟 EXIT 0；明暗对比度全部 AA。
 - **回滚**：单文件 CSS 改动，可整体 revert。
 - **提交**：`feat(ui): establish phase 3 design tokens`。
 
