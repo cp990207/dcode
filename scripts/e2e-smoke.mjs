@@ -251,6 +251,23 @@ async function run() {
     if (!/\d+\s*轮/.test(statusbar)) throw new Error(`轮次统计缺失：${statusbar}`);
     log(`收到回复，状态栏：${statusbar.replace(/\s+/g, " ")}`);
 
+    log("采集明暗主题截图");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-light.png") });
+    const themeButton = page.getByRole("button", { name: "切换主题" });
+    await themeButton.click();
+    await page.waitForFunction(
+      () => document.documentElement.dataset.theme === "dark",
+      null,
+      { timeout: 5000 },
+    );
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-dark.png") });
+    await themeButton.click();
+    await page.waitForFunction(
+      () => document.documentElement.dataset.theme === "light",
+      null,
+      { timeout: 5000 },
+    );
+
     log("新建会话");
     await page.getByRole("button", { name: /新建会话/ }).click();
     await page.waitForFunction(
