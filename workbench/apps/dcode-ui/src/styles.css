@@ -836,6 +836,12 @@ button {
   -webkit-box-orient: vertical;
 }
 
+.mcp-trace {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
 .mcp-error {
   margin-top: 4px;
   color: var(--danger);
@@ -858,6 +864,16 @@ button {
 }
 
 .mcp-status.failed {
+  background: #fdeceb;
+  color: var(--danger);
+}
+
+.mcp-status.success {
+  background: #e5f3ec;
+  color: var(--success);
+}
+
+.mcp-status.error {
   background: #fdeceb;
   color: var(--danger);
 }
@@ -1499,6 +1515,14 @@ button {
 }
 
 :root[data-theme="dark"] .mcp-status.failed {
+  background: #3b2020;
+}
+
+:root[data-theme="dark"] .mcp-status.success {
+  background: #1d3328;
+}
+
+:root[data-theme="dark"] .mcp-status.error {
   background: #3b2020;
 }
 

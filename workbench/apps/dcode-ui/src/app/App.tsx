@@ -4,6 +4,11 @@ import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
 import type { Row } from "../zcode/rows";
 import { summarizeMcp, type McpServerItem } from "../zcode/mcp";
+import {
+  collectObservedMcpTools,
+  mcpToolStatusLabel,
+  type ObservedMcpTool,
+} from "../zcode/mcpTools";
 import { filterSessions, type ArchivedSession } from "../zcode/sessions";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
@@ -96,6 +101,7 @@ export function App() {
   const turns = rows.filter((row) => row.kind === "turnHeader").length;
   const subagents = subagentCounts(view.subagents, rows);
   const subagentTotal = subagents.running + subagents.ended;
+  const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
   const permission = view.pendingInteractions?.find(
@@ -500,6 +506,7 @@ export function App() {
             loading={mcpLoading}
             error={mcpError}
             onRefresh={() => void refreshMcp()}
+            observedTools={observedMcpTools}
             skills={skills}
             skillsLoading={skillsLoading}
             skillsError={skillsError}
@@ -1054,6 +1061,7 @@ function CapabilitiesView({
   loading,
   error,
   onRefresh,
+  observedTools,
   skills,
   skillsLoading,
   skillsError,
@@ -1068,6 +1076,7 @@ function CapabilitiesView({
   loading: boolean;
   error?: string;
   onRefresh: () => void;
+  observedTools: ObservedMcpTool[];
   skills: SkillItem[];
   skillsLoading: boolean;
   skillsError?: string;
@@ -1131,6 +1140,48 @@ function CapabilitiesView({
             })}
           </ul>
         )}
+        {items.length > 0 ? (
+          <div className="cap-desc">
+            工具数来自 MCP 服务器清单；实际可调用工具以当前会话为准。
+          </div>
+        ) : null}
+
+        <div className="mcp-trace">
+          <div className="mcp-toolbar">
+            <span className="mcp-title">已观察到的 MCP 调用</span>
+            <span className="mcp-summary">
+              {observedTools.length} 个工具 · 来自当前会话
+            </span>
+          </div>
+          {observedTools.length === 0 ? (
+            <div className="cap-desc">
+              当前会话尚未观察到 MCP 工具调用。核心未提供完整工具清单接口，这里只展示实际发生过的调用。
+            </div>
+          ) : (
+            <ul className="mcp-list">
+              {observedTools.map((tool) => (
+                <li key={tool.name} className="mcp-item connected">
+                  <span className="mcp-dot" />
+                  <div className="mcp-main">
+                    <div className="mcp-name-row">
+                      <span className="mcp-name">{tool.name}</span>
+                      <span className="mcp-raw">
+                        {tool.server} · {tool.tool}
+                      </span>
+                    </div>
+                    <div className="mcp-meta">
+                      {tool.calls} 次调用 · 成功 {tool.success}
+                      {tool.failed > 0 ? ` · 失败 ${tool.failed}` : ""}
+                    </div>
+                  </div>
+                  <span className={`mcp-status ${tool.lastStatus}`}>
+                    {mcpToolStatusLabel(tool.lastStatus)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       <div className="cap-section">
