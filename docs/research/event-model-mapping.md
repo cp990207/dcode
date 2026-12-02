@@ -53,23 +53,70 @@ hooks
 request/context timeline
 ```
 
-## 3. 字段对照（待实测补全）
+## 2.1 S1 实测帧结构（2026-12-02）
+
+来自 `artifacts/spikes/s1-connect.log`：
+
+```jsonc
+{
+  "wireVersion": 3,
+  "kind": "complete",
+  "deliveryKind": "online",
+  "logicalFrameId": "...",
+  "logicalFrameOrdinal": 4,
+  "topic": "conversation/sess_...",
+  "subscriptionId": "sub-...",
+  "frame": {
+    "topic": "conversation/sess_...",
+    "subscriptionId": "sub-...",
+    "fromSeq": 23,
+    "toSeq": 24,
+    "payload": {
+      "kind": "snapshot" | "deltas",
+      // snapshot: { snapshot: ConversationSnapshot }
+      // deltas: { deltas: Delta[] }
+    }
+  }
+}
+```
+
+Delta ops observed：
+
+- `row.appended` / `row.upserted`：完整行对象（turnHeader/userInput/assistantText/toolCall）
+- `row.delta`：文本增量（`path: "text"` 等）
+- `state.updated`：`revision`、`usage`、`control`、`availability`
+
+实测行字段：
+
+| 行 | 字段 |
+| --- | --- |
+| `turnHeader` | `state`（running/completedSuccess）、`startedAt`、`endedAt`、`activeMs`、`outputTokens`、`origin` |
+| `assistantText` | `text`、`state`（streaming/complete）、`assistantResponseId`、`actions` |
+| `userInput` | 文本内容（S1 已出现） |
+| `usage.contextWindow` | `usedTokens`、`maxTokens`、`cache`、`breakdown[]` |
+| `usage.cumulative` | `inputTokens`、`outputTokens`、`cacheReadTokens`、`cacheWriteTokens` |
+| `control` | `phase`、`sessionEnded`、`canStop`、`lastError` |
+| `availability` | fork/compact/switchModelConfig/rewindFiles 等 |
+
+
+
+## 3. 字段对照（S1 后更新）
 
 | 展示字段 | ZCode V4 | 状态 |
 | --- | --- | --- |
-| 消息 id | row.id | 待确认 |
-| 角色 | row.kind (`userInput`/`assistantText`) | 待确认 |
+| 消息 id | `row.rowId` | 已确认 |
+| 角色 | `row.kind`（`userInput`/`assistantText`） | 已确认 |
 | 文本增量 | delta `{rowId, path:"text", append}` | 已确认 |
-| 工具名 | `toolCall.name` | 待确认 |
-| 工具参数 | `toolCall.input` / `inputText` | 已确认 |
-| 工具结果 | `toolCall.output` / `outputPreview` | 已确认 |
-| 工具状态 | `toolCall.status` | 已确认 |
-| 审批选项 | `pendingInteractions.payload` | 待确认具体 option 结构 |
-| diff hunks | `fileChanges.items[].patches[]` | 已确认 |
-| 用量 | `snapshot.usage` | 待确认字段 |
-| 上下文窗口 | 未知 | 待确认 |
+| 工具名 | `toolCall.toolName` | schema 已确认（运行待 Phase 1） |
+| 工具参数 | `toolCall.input` / `inputText` | schema 已确认 |
+| 工具结果 | `toolCall.output` / `outputPreview` | schema 已确认 |
+| 工具状态 | `toolCall.status` | schema 已确认 |
+| 审批选项 | `pendingInteractions.payload` | 待运行确认 |
+| diff hunks | `fileChanges.items[].patches[]` | schema 已确认（运行待 Phase 1） |
+| 用量 | `snapshot.usage`（contextWindow/cumulative） | 已确认 |
+| 上下文窗口 | `usage.contextWindow.usedTokens/maxTokens` | 已确认 |
 
-> 本表在 S4 Spike 中补全；无法映射的字段标注“隐藏/降级”，不阻塞 MVP。
+> 无法映射的字段标注“隐藏/降级”，不阻塞 MVP。
 
 ## 4. 设计决策
 

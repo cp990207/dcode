@@ -1,6 +1,6 @@
 # ADR-002：UI 集成实现方式
 
-- **状态**：提议（待 S1 Spike 验证运行时连接）
+- **状态**：接受（2026-12-02；S1 协议级验证通过，UI 渲染在 Phase 1 验证）
 - **日期**：2026-12-02
 - **决策者**：caope
 - **前置决策**：[ADR-001](ADR-001-integration-architecture.md)（ZCode Agent 核心 + DSH 风格 UI）
@@ -23,6 +23,8 @@ ADR-001 已确定架构底座与 UI 方向。本 ADR 选择具体实现方式：
 ## 决策
 
 采用 **I2：新 UI 壳 + `@zcode/client` + ZCode V4 协议**。
+
+**S1 验证结果（2026-12-02）**：新客户端在不修改核心的情况下完成连接、V4 握手、项目创建、建会话、订阅、发消息，并收到 snapshot/delta（turnHeader、userInput、assistantText、usage、control）。详见 `docs/research/spike-results.md` 与 `artifacts/spikes/s1-connect.log`。
 
 - 新 UI 位于 ZCode 工作副本的 pnpm workspace 中，依赖 `@zcode/client` / `@zcode/shared` / `@zcode/services` 类型。
 - Agent 核心、Server、Services、协议 schema **均不修改**。
