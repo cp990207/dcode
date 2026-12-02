@@ -12,6 +12,12 @@ import {
   type ObservedMcpTool,
 } from "../zcode/mcpTools";
 import { filterSessions, type ArchivedSession } from "../zcode/sessions";
+import {
+  groupTurnBody,
+  splitTurns,
+  summarizeToolRun,
+  type TurnGroup,
+} from "../zcode/turns";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
   describeRewindError,
@@ -628,6 +634,8 @@ export function App() {
   );
 }
 
+type TurnControl = { action: "expand" | "collapse"; nonce: number };
+
 function ChatView({
   rows,
   availability,
@@ -637,6 +645,9 @@ function ChatView({
   availability: Record<string, any>;
   onRewind: (row: Row) => void;
 }) {
+  const [turnControl, setTurnControl] = useState<TurnControl>({ action: "expand", nonce: 0 });
+  const { leading, turns } = splitTurns(rows);
+
   if (rows.length === 0) {
     return (
       <section className="conversation empty" aria-label="对话">
@@ -648,63 +659,192 @@ function ChatView({
     );
   }
 
+  const controlTurns = (action: TurnControl["action"]) => {
+    setTurnControl((current) => ({ action, nonce: current.nonce + 1 }));
+  };
+
   return (
     <section className="conversation" aria-label="对话">
-      {rows.map((row) => {
-        switch (row.kind) {
-          case "turnHeader":
-            return (
-              <TurnDivider
-                key={`${row.kind}-${row.rowId}`}
-                row={row}
+      {turns.length > 0 ? (
+        <div className="conversation-toolbar">
+          <span>{turns.length} 轮</span>
+          <span className="conversation-toolbar-spacer" />
+          <button type="button" onClick={() => controlTurns("expand")}>
+            展开全部
+          </button>
+          <button type="button" onClick={() => controlTurns("collapse")}>
+            收起全部
+          </button>
+        </div>
+      ) : null}
+      {leading.map((row) => (
+        <RowView
+          key={`${row.kind}-${row.rowId}`}
+          row={row}
+          availability={availability}
+          onRewind={onRewind}
+        />
+      ))}
+      {turns.map((turn) => (
+        <TurnBlock
+          key={`turn-${turn.header.rowId}`}
+          turn={turn}
+          availability={availability}
+          onRewind={onRewind}
+          control={turnControl}
+        />
+      ))}
+    </section>
+  );
+}
+
+function RowView({
+  row,
+  availability,
+  onRewind,
+}: {
+  row: Row;
+  availability: Record<string, any>;
+  onRewind: (row: Row) => void;
+}) {
+  switch (row.kind) {
+    case "userInput":
+      return (
+        <article className="message user">
+          <div className="bubble">{row.text}</div>
+        </article>
+      );
+    case "assistantText":
+      return (
+        <article className="message assistant">
+          <div className="assistant-text">
+            <MarkdownView source={row.text ?? ""} />
+            {row.state === "streaming" ? <span className="caret">▍</span> : null}
+          </div>
+          <MessageActions text={row.text ?? ""} />
+        </article>
+      );
+    case "toolCall":
+      return <ToolCard row={row} />;
+    case "subagent":
+      return <SubagentCard row={row} />;
+    case "reasoning":
+      return (
+        <details className="reasoning">
+          <summary>思考过程</summary>
+          <pre>{row.text}</pre>
+        </details>
+      );
+    case "timelineMarker": {
+      const compact = normalizeCompactMarker(row);
+      return compact ? <CompactMarkerCard marker={compact} /> : null;
+    }
+    case "unreadable":
+      return <div className="unreadable-row">无法解析的行：{row.sourceKind}</div>;
+    default:
+      return null;
+  }
+}
+
+function TurnBlock({
+  turn,
+  availability,
+  onRewind,
+  control,
+}: {
+  turn: TurnGroup;
+  availability: Record<string, any>;
+  onRewind: (row: Row) => void;
+  control: TurnControl;
+}) {
+  const [open, setOpen] = useState(true);
+  const [toolsOpen, setToolsOpen] = useState(turn.header.state === "running");
+
+  useEffect(() => {
+    if (control.nonce === 0) return;
+    const expand = control.action === "expand";
+    setOpen(expand);
+    setToolsOpen(expand);
+  }, [control]);
+
+  const items = groupTurnBody(turn.body);
+  const toolCount = turn.body.filter((row) => row.kind === "toolCall").length;
+
+  return (
+    <section className={`turn${open ? "" : " is-collapsed"}`}>
+      <TurnDivider
+        row={turn.header}
+        availability={availability}
+        onRewind={onRewind}
+        open={open}
+        onToggle={() => setOpen((value) => !value)}
+      />
+      {open ? (
+        <div className="turn-body">
+          {items.map((item) =>
+            item.type === "tools" ? (
+              <ToolGroup
+                key={`tools-${item.rows[0].rowId}`}
+                rows={item.rows}
+                open={toolsOpen}
+                onToggle={() => setToolsOpen((value) => !value)}
+              />
+            ) : (
+              <RowView
+                key={`${item.row.kind}-${item.row.rowId}`}
+                row={item.row}
                 availability={availability}
                 onRewind={onRewind}
               />
-            );
-          case "userInput":
-            return (
-              <article key={`${row.kind}-${row.rowId}`} className="message user">
-                <div className="bubble">{row.text}</div>
-              </article>
-            );
-          case "assistantText":
-            return (
-              <article key={`${row.kind}-${row.rowId}`} className="message assistant">
-                <div className="assistant-text">
-                  <MarkdownView source={row.text ?? ""} />
-                  {row.state === "streaming" ? <span className="caret">▍</span> : null}
-                </div>
-                <MessageActions text={row.text ?? ""} />
-              </article>
-            );
-          case "toolCall":
-            return <ToolCard key={`${row.kind}-${row.rowId}`} row={row} />;
-          case "subagent":
-            return <SubagentCard key={`${row.kind}-${row.rowId}`} row={row} />;
-          case "reasoning":
-            return (
-              <details key={`${row.kind}-${row.rowId}`} className="reasoning">
-                <summary>思考过程</summary>
-                <pre>{row.text}</pre>
-              </details>
-            );
-          case "timelineMarker": {
-            const compact = normalizeCompactMarker(row);
-            return compact ? (
-              <CompactMarkerCard key={`${row.kind}-${row.rowId}`} marker={compact} />
-            ) : null;
-          }
-          case "unreadable":
-            return (
-              <div key={`${row.kind}-${row.rowId}`} className="unreadable-row">
-                无法解析的行：{row.sourceKind}
-              </div>
-            );
-          default:
-            return null;
-        }
-      })}
+            ),
+          )}
+        </div>
+      ) : (
+        <div className="turn-collapsed">
+          已折叠 · {turn.body.length} 条事件
+          {toolCount > 0 ? ` · ${toolCount} 个工具调用` : ""}
+        </div>
+      )}
     </section>
+  );
+}
+
+function ToolGroup({
+  rows,
+  open,
+  onToggle,
+}: {
+  rows: Row[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const summary = summarizeToolRun(rows);
+  const names = Array.from(
+    new Set(rows.map((row) => row.toolName).filter((name): name is string => Boolean(name))),
+  ).slice(0, 3);
+
+  return (
+    <div className={`tool-group${open ? " is-open" : ""}`}>
+      <button type="button" className="tool-group-head" aria-expanded={open} onClick={onToggle}>
+        <span className="tool-group-caret">{open ? "▾" : "▸"}</span>
+        <span className="tool-group-title">本轮 {summary.total} 个工具调用</span>
+        {names.length > 0 ? <span className="tool-group-names">{names.join(" · ")}</span> : null}
+        <span className="tool-group-spacer" />
+        {summary.running > 0 ? (
+          <span className="tool-group-running">{summary.running} 运行中</span>
+        ) : null}
+        {summary.failed > 0 ? (
+          <span className="tool-group-failed">{summary.failed} 失败</span>
+        ) : null}
+      </button>
+      {open ? (
+        <div className="tool-group-body">
+          {rows.map((row) => (
+            <ToolCard key={`${row.kind}-${row.rowId}`} row={row} />
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -720,10 +860,14 @@ function TurnDivider({
   row,
   availability,
   onRewind,
+  open,
+  onToggle,
 }: {
   row: Row;
   availability: Record<string, any>;
   onRewind: (row: Row) => void;
+  open: boolean;
+  onToggle: () => void;
 }) {
   const label =
     row.state === "running"
@@ -737,7 +881,16 @@ function TurnDivider({
   const files = row.fileChanges;
   return (
     <div className={`turn-divider ${row.state ?? ""}`}>
-      <span>{label}</span>
+      <button
+        type="button"
+        className="turn-toggle"
+        aria-expanded={open}
+        title={open ? "折叠本轮" : "展开本轮"}
+        onClick={onToggle}
+      >
+        <span className="turn-caret">{open ? "▾" : "▸"}</span>
+        <span>{label}</span>
+      </button>
       {files ? (
         <span className="turn-files">
           {files.files} 个文件 · +{files.additions} −{files.deletions}

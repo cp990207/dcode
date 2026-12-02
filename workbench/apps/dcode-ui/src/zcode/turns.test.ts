@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import type { Row } from "./rows";
+import { groupTurnBody, splitTurns, summarizeToolRun } from "./turns";
+
+function row(rowId: number, kind: string, extra: Record<string, unknown> = {}): Row {
+  return { rowId, kind, ...extra } as Row;
+}
+
+describe("splitTurns", () => {
+  it("groups rows by turn header", () => {
+    const rows = [
+      row(1, "unreadable"),
+      row(2, "turnHeader", { state: "completed" }),
+      row(3, "userInput", { text: "hello" }),
+      row(4, "assistantText", { text: "hi" }),
+      row(5, "turnHeader", { state: "running" }),
+      row(6, "assistantText", { text: "working" }),
+    ];
+
+    const result = splitTurns(rows);
+    expect(result.leading.map((item) => item.rowId)).toEqual([1]);
+    expect(result.turns).toHaveLength(2);
+    expect(result.turns[0].header.rowId).toBe(2);
+    expect(result.turns[0].body.map((item) => item.rowId)).toEqual([3, 4]);
+    expect(result.turns[1].body.map((item) => item.rowId)).toEqual([6]);
+  });
+
+  it("keeps all rows as leading when there is no turn header", () => {
+    const rows = [row(1, "userInput"), row(2, "assistantText")];
+    const result = splitTurns(rows);
+    expect(result.turns).toEqual([]);
+    expect(result.leading).toHaveLength(2);
+  });
+
+  it("handles empty turns", () => {
+    const result = splitTurns([row(1, "turnHeader"), row(2, "turnHeader")]);
+    expect(result.turns.map((turn) => turn.body.length)).toEqual([0, 0]);
+  });
+});
+
+describe("groupTurnBody", () => {
+  it("groups consecutive tool calls without reordering other rows", () => {
+    const rows = [
+      row(1, "userInput"),
+      row(2, "toolCall", { toolName: "Read" }),
+      row(3, "toolCall", { toolName: "Read" }),
+      row(4, "assistantText"),
+      row(5, "toolCall", { toolName: "Write" }),
+    ];
+
+    const items = groupTurnBody(rows);
+    expect(items.map((item) => item.type)).toEqual(["row", "tools", "row", "tools"]);
+    expect(items[1].type === "tools" ? items[1].rows.map((item) => item.rowId) : []).toEqual([
+      2, 3,
+    ]);
+    expect(items[3].type === "tools" ? items[3].rows.map((item) => item.rowId) : []).toEqual([5]);
+  });
+
+  it("does not merge tool calls across non-tool rows", () => {
+    const rows = [
+      row(1, "toolCall"),
+      row(2, "subagent"),
+      row(3, "toolCall"),
+    ];
+    const items = groupTurnBody(rows);
+    expect(items.map((item) => item.type)).toEqual(["tools", "row", "tools"]);
+  });
+
+  it("returns an empty list for an empty turn", () => {
+    expect(groupTurnBody([])).toEqual([]);
+  });
+});
+
+describe("summarizeToolRun", () => {
+  it("counts running and failed tools", () => {
+    const rows = [
+      row(1, "toolCall", { status: "success" }),
+      row(2, "toolCall", { status: "running" }),
+      row(3, "toolCall", { status: "inputStreaming" }),
+      row(4, "toolCall", { status: "error" }),
+    ];
+    expect(summarizeToolRun(rows)).toEqual({ total: 4, running: 2, failed: 1 });
+  });
+});
