@@ -42,6 +42,7 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  --content-max: 960px;
 
   /* Shape */
   --radius-sm: 6px;
@@ -143,6 +144,27 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.icon-button,
+.new-session,
+.session,
+.footer-button,
+.view-tab,
+.section-action,
+.session-actions button,
+.composer,
+.composer-button,
+.model-select,
+.send-button,
+.context-button {
+  transition:
+    background-color var(--motion-fast) var(--ease),
+    border-color var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease),
+    box-shadow var(--motion-fast) var(--ease),
+    opacity var(--motion-fast) var(--ease),
+    transform var(--motion-fast) var(--ease);
+}
+
 a {
   color: var(--accent);
   text-underline-offset: 2px;
@@ -159,6 +181,12 @@ a {
   }
 }
 
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
+
 .app {
   display: grid;
   grid-template-columns: 260px 1fr;
@@ -172,10 +200,10 @@ a {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
   overflow: hidden;
-  padding: 14px 10px;
+  padding: 16px 12px 12px;
   background: var(--panel);
   border-right: 1px solid var(--border);
 }
@@ -188,25 +216,28 @@ a {
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 0 6px;
 }
 
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
   background: var(--text);
   color: var(--bg);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .brand-name {
-  font-weight: 700;
-  letter-spacing: 0.2px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .brand .icon-button {
@@ -216,9 +247,9 @@ a {
 .icon-button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
 }
 
@@ -231,15 +262,25 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-1);
+  font-size: 13px;
   text-align: left;
+}
+
+.new-session:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
 }
 
 .new-session kbd {
   margin-left: auto;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--panel);
   color: var(--muted);
   font-family: var(--mono);
   font-size: 10px;
@@ -248,7 +289,7 @@ a {
 .sidebar-section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-height: 0;
 }
 
@@ -258,29 +299,36 @@ a {
   justify-content: space-between;
   padding: 0 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
 }
 
 .workspace-row {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  background: var(--panel-strong);
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 13px;
 }
 
 .workspace-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--success);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .workspace-branch {
   margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--panel);
   color: var(--muted);
   font-family: var(--mono);
   font-size: 10px;
@@ -289,7 +337,7 @@ a {
 .session-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   max-height: 45vh;
   margin: 0;
   padding: 0;
@@ -301,8 +349,8 @@ a {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 9px;
-  border-radius: 8px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -312,18 +360,20 @@ a {
 
 .session.active {
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-1);
 }
 
 .session-title {
   overflow: hidden;
+  font-size: 13px;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .session-time {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 .section-action {
@@ -436,11 +486,13 @@ a {
   display: flex;
   gap: 6px;
   margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .footer-button {
   padding: 6px 9px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 12px;
 }
@@ -448,6 +500,12 @@ a {
 .footer-button:hover {
   background: var(--panel-strong);
   color: var(--text);
+}
+
+.footer-button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .main {
@@ -461,8 +519,8 @@ a {
 .topbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 18px;
+  gap: 14px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -474,32 +532,38 @@ a {
   display: grid;
 }
 
+.title-block {
+  min-width: 0;
+}
+
 .title-block h1 {
   margin: 0;
   max-width: 520px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .subtitle {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .view-tabs {
   display: flex;
   gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
+  margin-left: 4px;
+  padding: 3px;
+  border-radius: 9px;
   background: var(--panel);
 }
 
 .view-tab {
-  padding: 5px 12px;
-  border-radius: 6px;
+  padding: 5px 13px;
+  border-radius: 7px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -507,7 +571,8 @@ a {
 .view-tab.active {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  font-weight: 500;
+  box-shadow: var(--shadow-1);
 }
 
 .topbar-actions {
@@ -518,7 +583,7 @@ a {
 .trace {
   min-height: 0;
   overflow: auto;
-  padding: 22px max(24px, 8vw);
+  padding: 24px max(24px, calc((100% - var(--content-max)) / 2)) 40px;
 }
 
 .turn-divider {
@@ -1011,40 +1076,52 @@ a {
 }
 
 .composer {
-  margin: 0 max(24px, 8vw);
-  padding: 10px 12px 8px;
+  width: min(var(--content-max), calc(100% - 48px));
+  margin: 0 auto 4px;
+  padding: 12px 14px 10px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 5%);
+  box-shadow: var(--shadow-1);
+}
+
+.composer:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-2);
 }
 
 .composer textarea {
   width: 100%;
+  min-height: 44px;
   resize: none;
   border: none;
   outline: none;
   background: transparent;
   color: var(--text);
   font: inherit;
-  line-height: 1.5;
+  line-height: var(--leading-snug);
 }
 
 .composer-actions {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .composer-button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: var(--panel);
   color: var(--muted);
+}
+
+.composer-button:hover {
+  background: var(--panel-strong);
+  color: var(--text);
 }
 
 .access-mode {
@@ -1067,23 +1144,32 @@ a {
 .model-select {
   max-width: 220px;
   padding: 4px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 7px;
   background: var(--panel);
   color: var(--muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
+}
+
+.model-select:hover {
+  border-color: var(--border);
 }
 
 .send-button {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--text);
   color: var(--bg);
   font-size: 15px;
+}
+
+.send-button:not(:disabled):hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
 }
 
 .send-button:disabled {
@@ -1094,10 +1180,11 @@ a {
 .statusbar {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 7px max(24px, 8vw) 10px;
+  gap: 13px;
+  padding: 8px max(24px, calc((100% - var(--content-max)) / 2)) 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .statusbar-spacer {
@@ -1487,17 +1574,27 @@ a {
 }
 
 .empty-state {
-  display: grid;
-  place-items: center;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   height: 100%;
+  text-align: center;
   color: var(--muted);
 }
 
 .empty-title {
   color: var(--text);
-  font-size: 18px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 13px;
 }
 
 .caret {
@@ -1941,7 +2038,7 @@ a {
 
 @media (max-width: 900px) {
   .app {
-    grid-template-columns: 0 1fr;
+    grid-template-columns: 1fr;
   }
 
   .sidebar {
@@ -1955,11 +2052,16 @@ a {
   .conversation,
   .trace,
   .settings-view {
-    padding: 18px 16px;
+    padding: 18px 16px 32px;
   }
 
   .composer {
-    margin: 0 16px;
+    width: auto;
+    margin: 0 16px 4px;
+  }
+
+  .statusbar {
+    padding: 8px 16px 10px;
   }
 
   .provider-create {

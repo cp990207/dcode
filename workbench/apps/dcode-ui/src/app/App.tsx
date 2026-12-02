@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
@@ -134,13 +134,26 @@ export function App() {
     (interaction: any) => interaction.kind === "permission",
   );
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    // Theme colors must land in the same painted frame; without this the
+    // per-element color transitions briefly show light surfaces in dark mode.
+    root.classList.add("theme-switching");
+    root.dataset.theme = dark ? "dark" : "light";
     try {
       localStorage.setItem("dcode-theme", dark ? "dark" : "light");
     } catch {
       /* ignore */
     }
+    let inner = 0;
+    const frame = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => root.classList.remove("theme-switching"));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(inner);
+      root.classList.remove("theme-switching");
+    };
   }, [dark]);
 
   useEffect(() => {
