@@ -225,8 +225,12 @@ async function run() {
         "--api-key",
         "mock-key",
         "--sequence",
-        "success",
+        "tool_call_success,success",
         "--repeat-last",
+        "--tool-name",
+        "Read",
+        "--tool-arguments",
+        JSON.stringify({ file_path: "README.md" }),
         "--success-text",
         MOCK_REPLY,
         "--chunk-size",
@@ -274,6 +278,68 @@ async function run() {
     const statusbar = await page.locator(".statusbar").innerText();
     if (!/\d+\s*轮/.test(statusbar)) throw new Error(`轮次统计缺失：${statusbar}`);
     log(`收到回复，状态栏：${statusbar.replace(/\s+/g, " ")}`);
+
+    log("检查轮次分组与工具组");
+    await page.waitForSelector(".turn", { timeout: 10000 });
+    await page.waitForSelector(".tool-group", { timeout: 10000 });
+    const activeGroupHead = await page.locator(".tool-group-head").first().innerText();
+    if (!activeGroupHead.includes("1 个工具调用") || !activeGroupHead.includes("Read")) {
+      throw new Error(`工具组摘要异常：${activeGroupHead}`);
+    }
+    if ((await page.locator(".tool-group-body").count()) !== 1) {
+      throw new Error("当前轮工具组未自动展开");
+    }
+
+    log("刷新后历史轮工具组应默认折叠");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.waitForSelector(".turn", { timeout: 15000 });
+    await page.waitForSelector(".tool-group", { timeout: 10000 });
+    if ((await page.locator(".tool-group-body").count()) !== 0) {
+      throw new Error("历史轮工具组未默认折叠");
+    }
+
+    const toolGroupHead = page.locator(".tool-group-head").first();
+    await toolGroupHead.click();
+    await page.waitForSelector(".tool-group-body", { timeout: 5000 });
+    if (!(await page.locator(".tool-group-body .tool-card").first().innerText()).includes("Read")) {
+      throw new Error("展开后缺少 Read 工具卡");
+    }
+    await page.locator(".tool-group").first().screenshot({
+      path: join(ARTIFACT_DIR, "tool-group-expanded.png"),
+    });
+    await toolGroupHead.click();
+    await page.waitForFunction(() => !document.querySelector(".tool-group-body"), null, {
+      timeout: 5000,
+    });
+    await page.locator(".tool-group").first().screenshot({
+      path: join(ARTIFACT_DIR, "tool-group-collapsed.png"),
+    });
+
+    log("检查轮次折叠与展开全部");
+    const turnToggle = page.locator(".turn-toggle").first();
+    await turnToggle.click();
+    await page.waitForSelector(".turn-collapsed", { timeout: 5000 });
+    if ((await page.locator(".turn-body").count()) !== 0) throw new Error("轮次折叠后仍有正文");
+    await page.locator(".turn").first().screenshot({
+      path: join(ARTIFACT_DIR, "turn-collapsed.png"),
+    });
+    await turnToggle.click();
+    await page.waitForSelector(".turn-body", { timeout: 5000 });
+
+    await page.getByRole("button", { name: "收起全部", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".turn.is-collapsed").length > 0,
+      null,
+      { timeout: 5000 },
+    );
+    await page.getByRole("button", { name: "展开全部", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".turn.is-collapsed").length === 0,
+      null,
+      { timeout: 5000 },
+    );
+    log("轮次分组 / 工具组 / 折叠恢复通过");
 
     log("检查 Markdown 渲染、代码块折叠与复制");
     await page.waitForSelector(".markdown strong", { timeout: 10000 });
