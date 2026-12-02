@@ -1,0 +1,320 @@
+#!/usr/bin/env node
+/**
+ * Phase 2 跨进程冒烟：mock LLM + 独立 dcode server + Edge/Chromium。
+ * 覆盖：连接、发送/流式回复、轮次统计、新建会话、能力页、Provider 设置页、上下文面板。
+ *
+ * 运行：bash scripts/e2e-smoke.sh
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const WC = join(ROOT, "workbench", ".work", "zcode");
+const DIST = join(WC, "apps", "dcode-ui", "dist");
+const E2E_DIR = join(ROOT, "workbench", ".work", "e2e");
+const DATA_DIR = join(E2E_DIR, "data");
+const WORKSPACE_DIR = join(E2E_DIR, "workspace");
+const ARTIFACT_DIR = join(ROOT, "artifacts", "e2e");
+const LOG_PATH = join(ARTIFACT_DIR, "phase2-smoke.log");
+const MOCK_PORT = 18000;
+const SERVER_PORT = 18030;
+const MOCK_BASE = `http://127.0.0.1:${MOCK_PORT}`;
+const SERVER_BASE = `http://127.0.0.1:${SERVER_PORT}`;
+const MOCK_TEXT = "E2E mock reply.";
+const TSX_CLI = join(WC, "node_modules", "tsx", "dist", "cli.mjs");
+const MOCK_BIN = join(
+  ROOT,
+  "references",
+  "dsh",
+  "packages",
+  "test-support",
+  "llm-mock-server",
+  "src",
+  "bin.ts",
+);
+
+const logs = [];
+function log(line) {
+  const text = `[${new Date().toISOString()}] ${line}`;
+  logs.push(text);
+  console.log(text);
+}
+
+function required(path, hint) {
+  if (!existsSync(path)) throw new Error(`缺少 ${path}${hint ? `（${hint}）` : ""}`);
+}
+
+function mockProviderConfig() {
+  return {
+    schemaVersion: 1,
+    config: {
+      providerOrder: ["mock"],
+      providerConfigRules: {
+        providerRules: [
+          {
+            providerId: "mock",
+            providerName: "Mock",
+            enabled: true,
+            config: {
+              group: "standard-personal",
+              access: { type: "api-key", apiKey: "mock-key" },
+              api: { type: "anthropic-messages", baseUrl: MOCK_BASE },
+              personalModelIds: ["mock-model"],
+              modelOrder: ["mock-model"],
+              visibility: "visible",
+            },
+          },
+        ],
+      },
+      modelConfigRules: {
+        providerModelRules: [
+          {
+            modelId: "mock-model",
+            providerId: "mock",
+            config: {
+              enabled: true,
+              properties: {
+                requiresMfjsToolSchema: false,
+                contextWindow: 200000,
+                inputFormat: {
+                  supportsText: true,
+                  supportsImage: false,
+                  supportsVideo: false,
+                  supportsAudio: false,
+                  supportsPdf: false,
+                },
+                outputFormat: { supportsText: true },
+                supportsToolCall: true,
+                supportsJsonSchemaOutput: false,
+                supportsNativeWebSearch: false,
+                supportsMidConversationSystem: false,
+              },
+            },
+          },
+        ],
+        manualProviderModelRules: [],
+      },
+      defaultModelSelection: { providerId: "mock", modelId: "mock-model" },
+    },
+  };
+}
+
+function startProcess(label, command, args, options) {
+  log(`启动 ${label}: ${command} ${args.join(" ")}`);
+  const child = spawn(command, args, {
+    stdio: ["ignore", "pipe", "pipe"],
+    ...options,
+  });
+  child.stdout.on("data", (chunk) => {
+    const text = chunk.toString();
+    for (const line of text.split(/\r?\n/).filter(Boolean)) log(`[${label}] ${line}`);
+  });
+  child.stderr.on("data", (chunk) => {
+    const text = chunk.toString();
+    for (const line of text.split(/\r?\n/).filter(Boolean)) log(`[${label}:err] ${line}`);
+  });
+  child.on("exit", (code) => log(`${label} exited code=${code}`));
+  return child;
+}
+
+function killTree(child) {
+  if (!child || child.exitCode !== null) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  } else {
+    child.kill("SIGTERM");
+  }
+}
+
+async function waitForHttp(url, timeoutMs, label) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const response = await fetch(url, { cache: "no-store" });
+      if (response.ok) return;
+    } catch {
+      /* 服务尚未就绪 */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  throw new Error(`${label} 在 ${timeoutMs}ms 内未就绪：${url}`);
+}
+
+async function launchBrowser() {
+  const requireFromWc = createRequire(pathToFileURL(join(WC, "package.json")));
+  const { chromium } = requireFromWc("playwright-core");
+  try {
+    return await chromium.launch({ channel: "msedge", headless: true });
+  } catch (error) {
+    log(`msedge channel 启动失败，尝试本机浏览器路径：${error.message}`);
+  }
+  const candidates = [
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  ];
+  for (const executablePath of candidates) {
+    if (!existsSync(executablePath)) continue;
+    try {
+      return await chromium.launch({ executablePath, headless: true });
+    } catch (error) {
+      log(`浏览器启动失败 ${executablePath}: ${error.message}`);
+    }
+  }
+  throw new Error("找不到可用的 Edge/Chrome");
+}
+
+async function run() {
+  required(join(DIST, "index.html"), "先运行 bash scripts/build-dcode-ui.sh");
+  required(join(WC, "packages", "server", "dist", "entry-http.js"), "先构建 ZCode Server");
+  required(TSX_CLI, "ZCode 工作副本缺少 tsx");
+  required(MOCK_BIN, "references/dsh 未就绪");
+
+  await rm(E2E_DIR, { recursive: true, force: true });
+  await rm(ARTIFACT_DIR, { recursive: true, force: true });
+  await mkdir(join(DATA_DIR, ".zcode", "v2"), { recursive: true });
+  await mkdir(WORKSPACE_DIR, { recursive: true });
+  await mkdir(ARTIFACT_DIR, { recursive: true });
+  await writeFile(join(WORKSPACE_DIR, "README.md"), "# E2E workspace\n\nPhase 2 smoke.\n");
+  await writeFile(
+    join(DATA_DIR, ".zcode", "v2", "provider_config.json"),
+    `${JSON.stringify(mockProviderConfig(), null, 2)}\n`,
+  );
+
+  let mock;
+  let server;
+  let browser;
+  try {
+    mock = startProcess(
+      "mock",
+      process.execPath,
+      [
+        TSX_CLI,
+        MOCK_BIN,
+        "--port",
+        String(MOCK_PORT),
+        "--api-key",
+        "mock-key",
+        "--sequence",
+        "success",
+        "--repeat-last",
+        "--success-text",
+        MOCK_TEXT,
+        "--chunk-size",
+        "8",
+        "--chunk-delay-ms",
+        "5",
+      ],
+      { cwd: ROOT, env: process.env },
+    );
+
+    server = startProcess("server", process.execPath, [join(WC, "packages", "server", "dist", "entry-http.js")], {
+      cwd: WC,
+      env: {
+        ...process.env,
+        PORT: String(SERVER_PORT),
+        ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
+        ZCODE_DATA_BASE_DIR: DATA_DIR,
+        ZCODE_WEB_STATIC_ROOT: DIST,
+        ZCODE_RUNTIME_HOST_PATH:
+          process.env.ZCODE_RUNTIME_HOST_PATH ??
+          "D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe",
+      },
+    });
+
+    await waitForHttp(`${SERVER_BASE}/api/server-info`, 30000, "dcode server");
+    log("dcode server 就绪");
+
+    browser = await launchBrowser();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.setDefaultTimeout(10000);
+
+    log("打开页面并等待连接");
+    await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    log("连接成功");
+
+    log("发送消息并等待 mock 回复");
+    await page.locator(".composer textarea").fill("你好，E2E");
+    await page.locator("button.send-button").click();
+    await page.waitForFunction(
+      (text) => document.body.innerText.includes(text),
+      MOCK_TEXT,
+      { timeout: 30000 },
+    );
+    const statusbar = await page.locator(".statusbar").innerText();
+    if (!/\d+\s*轮/.test(statusbar)) throw new Error(`轮次统计缺失：${statusbar}`);
+    log(`收到回复，状态栏：${statusbar.replace(/\s+/g, " ")}`);
+
+    log("新建会话");
+    await page.getByRole("button", { name: /新建会话/ }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".title-block h1")?.textContent?.includes("新会话"),
+      null,
+      { timeout: 10000 },
+    );
+
+    log("打开能力页");
+    await page.getByRole("button", { name: "能力", exact: true }).click();
+    await page.waitForSelector(".capabilities-view", { timeout: 10000 });
+    for (const text of ["MCP 服务器", "Skills", "Commands", "已观察到的 MCP 调用"]) {
+      if (!(await page.getByText(text, { exact: true }).count())) {
+        throw new Error(`能力页缺少：${text}`);
+      }
+    }
+
+    log("打开设置页并等待模板加载");
+    await page.locator(".footer-button", { hasText: "设置" }).click();
+    await page.waitForSelector(".settings-view", { timeout: 10000 });
+    await page.waitForFunction(
+      () => document.querySelectorAll(".provider-create select option").length > 0,
+      null,
+      { timeout: 15000 },
+    );
+    if (!(await page.getByText("添加 Provider（内置模板）", { exact: true }).count())) {
+      throw new Error("设置页缺少 Provider 创建表单");
+    }
+
+    log("打开上下文面板");
+    await page.getByRole("button", { name: "对话", exact: true }).click();
+    await page.locator(".context-button").click();
+    await page.waitForSelector(".context-panel", { timeout: 10000 });
+    if (!(await page.getByText("上下文用量", { exact: true }).count())) {
+      throw new Error("上下文面板未打开");
+    }
+
+    await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
+    log("PASS：Phase 2 冒烟全部通过");
+  } catch (error) {
+    log(`FAIL：${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+    if (browser) {
+      const pages = browser.contexts().flatMap((context) => context.pages());
+      if (pages[0]) {
+        await pages[0].screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke-failure.png") }).catch(() => undefined);
+      }
+    }
+    process.exitCode = 1;
+  } finally {
+    if (browser) await browser.close().catch(() => undefined);
+    killTree(server);
+    killTree(mock);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await rm(E2E_DIR, { recursive: true, force: true });
+        break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+      }
+    }
+    await writeFile(LOG_PATH, `${logs.join("\n")}\n`).catch(() => undefined);
+    log(`日志：${LOG_PATH}`);
+  }
+}
+
+await run();
