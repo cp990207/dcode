@@ -4,6 +4,7 @@ import {
   type ClientHello,
 } from "@zcode/shared/zcode-protocol-v4";
 import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type SessionView } from "./rows";
+import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
 
 export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
 
@@ -194,6 +195,17 @@ export class ZCodeSessionClient {
     } catch {
       /* 模型列表失败时保留当前模型显示。 */
     }
+  }
+
+  async loadMcpServers(): Promise<McpServerItem[]> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const service = this.services?.mcpSyncService;
+    if (!service?.listWorkspaceMcpServerStatuses) throw new Error("MCP 服务不可用");
+    const result = await service.listWorkspaceMcpServerStatuses({
+      workspacePath: this.projectRoot,
+      mode: "connect",
+    });
+    return normalizeMcpStatuses(result);
   }
 
   async switchModel(providerId: string, modelId: string): Promise<void> {

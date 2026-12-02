@@ -3,12 +3,26 @@ import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from 
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
 import type { Row } from "../zcode/rows";
+import { summarizeMcp, type McpServerItem } from "../zcode/mcp";
 
-type View = "chat" | "trace";
+type View = "chat" | "trace" | "mcp";
 
 export function App() {
-  const { view, status, error, send, stop, newSession, openSession, switchModel, resolveInteraction } =
-    useZCodeSession();
+  const {
+    view,
+    status,
+    error,
+    send,
+    stop,
+    newSession,
+    openSession,
+    switchModel,
+    resolveInteraction,
+    mcpServers,
+    mcpLoading,
+    mcpError,
+    refreshMcp,
+  } = useZCodeSession();
   const [tab, setTab] = useState<View>("chat");
   const [collapsed, setCollapsed] = useState(false);
   const [draft, setDraft] = useState("");
@@ -60,6 +74,10 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [newSession]);
+
+  useEffect(() => {
+    if (tab === "mcp" && connected) void refreshMcp();
+  }, [tab, connected, refreshMcp]);
 
   const submit = async () => {
     const text = draft.trim();
@@ -142,7 +160,7 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <button className="footer-button" type="button">
+          <button className="footer-button" type="button" onClick={() => setTab("mcp")}>
             插件
           </button>
           <button className="footer-button" type="button">
@@ -182,6 +200,12 @@ export function App() {
             >
               轨迹
             </button>
+            <button
+              className={tab === "mcp" ? "view-tab active" : "view-tab"}
+              onClick={() => setTab("mcp")}
+            >
+              MCP
+            </button>
           </nav>
           <div className="topbar-actions">
             <button
@@ -209,7 +233,18 @@ export function App() {
 
         {view.plan?.items?.length ? <PlanPanel plan={view.plan} /> : null}
 
-        {tab === "chat" ? <ChatView rows={rows} /> : <TraceView rows={rows} />}
+        {tab === "chat" ? (
+          <ChatView rows={rows} />
+        ) : tab === "trace" ? (
+          <TraceView rows={rows} />
+        ) : (
+          <McpView
+            items={mcpServers}
+            loading={mcpLoading}
+            error={mcpError}
+            onRefresh={() => void refreshMcp()}
+          />
+        )}
 
         <Composer
           draft={draft}
@@ -490,6 +525,88 @@ function PlanPanel({ plan }: { plan: any }) {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+function mcpStatusLabel(status: string): string {
+  switch (status) {
+    case "connected":
+      return "已连接";
+    case "connecting":
+      return "连接中";
+    case "pending":
+      return "等待";
+    case "failed":
+      return "失败";
+    case "disconnected":
+      return "未连接";
+    default:
+      return status;
+  }
+}
+
+function McpView({
+  items,
+  loading,
+  error,
+  onRefresh,
+}: {
+  items: McpServerItem[];
+  loading: boolean;
+  error?: string;
+  onRefresh: () => void;
+}) {
+  const summary = summarizeMcp(items);
+  return (
+    <section className="mcp-view" aria-label="MCP 服务器">
+      <div className="mcp-toolbar">
+        <span className="mcp-title">MCP 服务器</span>
+        <span className="mcp-summary">
+          {summary.total} 个 · {summary.connected} 已连接 · {summary.tools} 个工具
+        </span>
+        <button className="mcp-refresh" type="button" onClick={onRefresh} disabled={loading}>
+          {loading ? "连接中…" : "刷新"}
+        </button>
+      </div>
+
+      {error ? (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      {loading && items.length === 0 ? (
+        <div className="mcp-empty">正在连接 MCP 服务器…</div>
+      ) : items.length === 0 ? (
+        <div className="mcp-empty">未发现 MCP 服务器。</div>
+      ) : (
+        <ul className="mcp-list">
+          {items.map((item) => {
+            const updated = Date.parse(item.updatedAt ?? "");
+            return (
+              <li key={item.name} className={`mcp-item ${item.status}`}>
+                <span className="mcp-dot" />
+                <div className="mcp-main">
+                  <div className="mcp-name-row">
+                    <span className="mcp-name">{item.label}</span>
+                    <span className="mcp-raw">{item.name}</span>
+                  </div>
+                  <div className="mcp-meta">
+                    {item.transport} · {item.toolCount} 个工具
+                    {item.protocolEra ? ` · ${item.protocolEra}` : ""}
+                    {Number.isFinite(updated) ? ` · ${formatRelativeTime(updated)}` : ""}
+                  </div>
+                  {item.error ? <div className="mcp-error">{item.error}</div> : null}
+                </div>
+                <span className={`mcp-status ${item.status}`}>
+                  {mcpStatusLabel(item.status)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
