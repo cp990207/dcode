@@ -5,6 +5,7 @@ import { MarkdownView } from "../markdown/MarkdownView";
 import { messageFoldMeta } from "../markdown/messageFold";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
+import type { FileDiffDisplay } from "./diff";
 import type { Row } from "../zcode/rows";
 import { summarizeMcp, type McpServerItem } from "../zcode/mcp";
 import {
@@ -118,6 +119,7 @@ export function App() {
   const [rewindResult, setRewindResult] = useState<string>();
   const [showContext, setShowContext] = useState(false);
   const [perfRows, setPerfRows] = useState<Row[]>();
+  const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dcode-theme") === "dark";
@@ -185,13 +187,20 @@ export function App() {
   }, [newSession]);
 
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get("perf");
-    const count = raw ? Number(raw) : 0;
-    if (!Number.isInteger(count) || count <= 0 || count > 2000) return;
+    const params = new URLSearchParams(window.location.search);
     let cancelled = false;
-    void import("./perfRows").then(({ makePerfRows }) => {
-      if (!cancelled) setPerfRows(makePerfRows(count));
-    });
+    const raw = params.get("perf");
+    const count = raw ? Number(raw) : 0;
+    if (Number.isInteger(count) && count > 0 && count <= 2000) {
+      void import("./perfRows").then(({ makePerfRows }) => {
+        if (!cancelled) setPerfRows(makePerfRows(count));
+      });
+    }
+    if (params.get("diff") === "1") {
+      void import("./diffFixture").then(({ DEMO_DIFF }) => {
+        if (!cancelled) setDiffDemo(DEMO_DIFF);
+      });
+    }
     return () => {
       cancelled = true;
     };
@@ -327,6 +336,18 @@ export function App() {
       setRewindApplying(false);
     }
   };
+
+  if (diffDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <div className="conversation">
+            <DiffView display={diffDemo} />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   if (perfRows) {
     return (

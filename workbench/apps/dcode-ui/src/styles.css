@@ -2229,7 +2229,6 @@ a {
 }
 
 .diff-truncated {
-  margin-left: auto;
   color: var(--muted);
 }
 
@@ -2261,6 +2260,81 @@ a {
 .diff-line.hunk {
   background: var(--panel);
   color: var(--muted);
+}
+
+.diff-spacer {
+  flex: 1;
+}
+
+.diff-mode {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.diff-mode button {
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.diff-mode button.active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+.diff-split-body {
+  max-height: 320px;
+  overflow: auto;
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.diff-split {
+  min-width: 640px;
+}
+
+.diff-split-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.diff-cell {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  border-right: 1px solid var(--border);
+  white-space: pre-wrap;
+}
+
+.diff-cell:last-child {
+  border-right: none;
+}
+
+.diff-cell.add {
+  background: #eaf6ef;
+}
+
+.diff-cell.del {
+  background: #fdeeed;
+}
+
+.diff-cell.empty {
+  background: var(--panel);
+}
+
+.diff-split-hunk {
+  padding: 0 10px;
+  background: var(--panel);
+  color: var(--muted);
+  white-space: pre-wrap;
 }
 
 .diff-sign {
@@ -2630,6 +2704,18 @@ a {
 
 :root[data-theme="dark"] .diff-line.del {
   background: #3b2020;
+}
+
+:root[data-theme="dark"] .diff-cell.add {
+  background: #1d3328;
+}
+
+:root[data-theme="dark"] .diff-cell.del {
+  background: #3b2020;
+}
+
+:root[data-theme="dark"] .diff-cell.empty {
+  background: #1a1b1f;
 }
 
 :root[data-theme="dark"] .approval {
