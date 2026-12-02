@@ -4,9 +4,19 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前阶段：Phase 0（集成缝验证与决策）**
-> 架构方向已定：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](docs/adr/ADR-001-integration-architecture.md)）。
-> 尚未开始写产品代码；UI 集成方式待 ADR-002，任何对 ZCode 核心的改动都必须另立 ADR。
+> **当前状态：Phase 1 MVP 完成；Phase 2/3 部分完成；可直接运行**
+> 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
+> 详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+
+## 运行 dcode（MVP）
+
+```bash
+bash scripts/build-dcode-ui.sh   # 同步并构建 UI
+bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
+# 打开 http://127.0.0.1:3030
+```
+
+更多说明：[运行手册](docs/runbook.md)。
 
 ## 目录导航
 
@@ -49,6 +59,8 @@ bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 refe
 ## 文档入口
 
 - 项目章程：[docs/charter.md](docs/charter.md)
+- 状态报告（完成矩阵/限制）：[docs/status-report.md](docs/status-report.md)
+- 运行手册：[docs/runbook.md](docs/runbook.md)
 - 主执行计划：[plans/master-execution-plan.md](plans/master-execution-plan.md)
 - 架构决策：[ADR-001](docs/adr/ADR-001-integration-architecture.md)
 - 路线图：[plans/roadmap.md](plans/roadmap.md)

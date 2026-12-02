@@ -14,6 +14,13 @@ export function App() {
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem("dcode-theme") === "dark";
+    } catch {
+      return false;
+    }
+  });
 
   const rows = view.rows;
   const sessions = [...(view.sessions ?? [])].sort(
@@ -33,6 +40,15 @@ export function App() {
   const permission = view.pendingInteractions?.find(
     (interaction: any) => interaction.kind === "permission",
   );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    try {
+      localStorage.setItem("dcode-theme", dark ? "dark" : "light");
+    } catch {
+      /* ignore */
+    }
+  }, [dark]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -168,6 +184,13 @@ export function App() {
             </button>
           </nav>
           <div className="topbar-actions">
+            <button
+              className="icon-button"
+              aria-label="切换主题"
+              onClick={() => setDark((value) => !value)}
+            >
+              {dark ? "☀" : "◐"}
+            </button>
             <button className="icon-button" aria-label="更多操作">
               ⋯
             </button>

@@ -1,50 +1,48 @@
 # 当前进度
 
 > 更新时间：2026-12-02
-> 当前阶段：Phase 0 完成，准备 G0 评审与 Phase 1
-> 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（ADR-001 接受）
-> UI 实现方式：**I2 新 UI 壳 + `@zcode/client`**（ADR-002 接受）
+> 当前状态：**Phase 1 MVP 完成**；Phase 2/3/4 部分完成
+> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002）
+> 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 
 ## 阶段状态
 
-| 任务 | 状态 | 备注 |
+| 阶段 | 状态 | 备注 |
 | --- | --- | --- |
-| 0.1 工作区初始化 | ✅ 完成 | 目录、Git、脚本、文档模板、参考仓 |
-| 0.2 双系统体验基线 | ✅ 完成 | DSH + ZCode 均跑通；截图与对比表在 `docs/research/ux-baseline.md` |
-| 0.3 ZCode 协议/核心边界 + DSH UI 盘点 | ✅ 完成 | `zcode-ui-protocol.md`、`zcode-agent-boundary.md`、`dsh-ui-inventory.md` |
-| 0.4 UI 集成方式与 Spike | ✅ 完成 | S1–S5 结论见 `spike-results.md`；S1 日志在 `artifacts/spikes/` |
-| 0.5 ADR-002 决策 | ✅ 完成 | I2 接受；MVP 范围见 `plans/phase-1-mvp.md` |
+| Phase 0 调研/决策 | ✅ 完成 | G0 通过；tag `phase-0-done` |
+| Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
+| Phase 2 能力对齐 | 🟡 部分 | 会话列表/切换、模型选择、用量、计划完成；MCP/Skills/检查点/子 Agent 未做 |
+| Phase 3 UI/UX | 🟡 部分 | diff、审批、轨迹搜索、主题、快捷键完成；虚拟滚动/高亮/布局记忆未做 |
+| Phase 4 稳定 | 🟡 部分 | 单进程托管、启动脚本、运行手册完成；升级演练/备份工具/dogfooding 未做 |
 
 ## 最近完成
 
-- 2026-12-02：工作区初始化、参考源码、文档体系、初始提交/tag。
-- 2026-12-02：本地 Node 24.23.0 + corepack 版本隔离；DSH 与 ZCode 工具链互不污染。
-- 2026-12-02：DSH Web 用 npm 包 + mock LLM 跑通，完成对话/轨迹/工具卡/用量基线。
-- 2026-12-02：ZCode 工作副本安装、Server/CLI 构建、Vite 前端启动成功；复用安装包 runtime host。
-- 2026-12-02：S1 通过：`@zcode/client` 连接 → V4 握手 → 项目 → 建会话 → 订阅 → 发消息 → 收到 snapshot/delta。
-- 2026-12-02：ADR-002 接受（I2）；事件映射、Spike 结论、经验库已更新。
+- 2026-12-02：Phase 0 完成（ADR-001/002、DSH/ZCode 基线、S1–S5、G0）。
+- 2026-12-02：Phase 1 MVP 完成：连接、时间线、工具卡、审批、diff、刷新恢复、真实 Read→Edit 闭环。
+- 2026-12-02：Phase 2 部分：sessions-index 会话列表/切换、模型选择、计划面板、用量。
+- 2026-12-02：Phase 3 部分：轨迹搜索、Ctrl+N、暗色/亮色主题（持久化）。
+- 2026-12-02：Phase 4 部分：ZCode Server 直接托管 dcode UI（3030）、启动脚本、运行手册、状态报告。
 
-## 下一步（Phase 2）
+## 下一步
 
-1. ✅ P2-1：模型选择器（`modelSelectionService` + `switchModelConfig`）。
-2. ✅ P2-2：会话列表与会话切换（sessions-index 订阅）。
-3. ✅ P2-3：token / 上下文用量展示。
-4. ✅ P2-4：计划面板（snapshot.plan 展示）。
-5. ⏳ P2-5~P2-8：MCP/工具可见性、Skills、检查点、子 Agent（未开始）。
-6. Phase 3：轨迹搜索/键盘/视觉细节已部分完成。
-7. Phase 4：单进程静态托管验证中。
+1. 真实模型验证（配置 Provider Key，跑完整任务）。
+2. Phase 2 收尾：MCP 工具列表、Skills/Commands、检查点回滚、子 Agent。
+3. 自动化 Playwright E2E。
+4. Phase 3：虚拟滚动、Markdown/代码高亮、布局记忆。
+5. Phase 4：升级演练、备份/恢复、连续 dogfooding。
 
 ## 阻塞项
 
-- 暂无。
+- 无（真实模型需用户提供 Provider 配置/Key）。
 
 ## 待决策
 
-- 无阻塞性决策。
-- 可选：远程 Git 仓库；真实模型 Key（当前用 mock 完成机制验证）。
+- 是否继续投入完成 Phase 2 剩余能力。
+- 是否配置远程 Git 仓库。
+- 是否引入真实模型做验收。
 
 ## 变更记录
 
-- 2026-12-02：初始化工作区。
-- 2026-12-02：ADR-001 接受。
-- 2026-12-02：Phase 0 完成；ADR-002 接受。
+- 2026-12-02：初始化工作区；Phase 0 完成。
+- 2026-12-02：Phase 1 MVP 完成并合并 main。
+- 2026-12-02：Phase 2/3/4 部分能力并入 `phase/2-capabilities`。
