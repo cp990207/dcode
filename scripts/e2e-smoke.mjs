@@ -26,6 +26,9 @@ const SERVER_PORT = 18030;
 const MOCK_BASE = `http://127.0.0.1:${MOCK_PORT}`;
 const SERVER_BASE = `http://127.0.0.1:${SERVER_PORT}`;
 const MOCK_TEXT = "E2E mock reply.";
+const LONG_CODE = Array.from({ length: 45 }, (_, index) => `const value${index} = ${index};`).join(
+  "\n",
+);
 const MOCK_REPLY = [
   "**E2E mock reply.**",
   "",
@@ -34,6 +37,10 @@ const MOCK_REPLY = [
   "",
   "```ts",
   "const ok = true;",
+  "```",
+  "",
+  "```ts",
+  LONG_CODE,
   "```",
 ].join("\n");
 const TSX_CLI = join(WC, "node_modules", "tsx", "dist", "cli.mjs");
@@ -268,17 +275,50 @@ async function run() {
     if (!/\d+\s*轮/.test(statusbar)) throw new Error(`轮次统计缺失：${statusbar}`);
     log(`收到回复，状态栏：${statusbar.replace(/\s+/g, " ")}`);
 
-    log("检查 Markdown 渲染与复制");
+    log("检查 Markdown 渲染、代码块折叠与复制");
     await page.waitForSelector(".markdown strong", { timeout: 10000 });
     const strongText = await page.locator(".markdown strong").first().innerText();
     if (!strongText.includes(MOCK_TEXT)) throw new Error(`加粗文本异常：${strongText}`);
     if ((await page.locator(".markdown li").count()) < 2) {
       throw new Error("Markdown 列表未渲染");
     }
-    const codeText = await page.locator(".markdown pre.md-code code").first().innerText();
+    await page.waitForSelector(".md-code.is-collapsed", { timeout: 10000 });
+    if ((await page.locator(".md-code-banner").count()) < 2) {
+      throw new Error("代码块 banner 数量不足");
+    }
+    const bannerText = await page.locator(".md-code-banner").first().innerText();
+    if (!bannerText.includes("ts")) throw new Error(`代码块语言标签异常：${bannerText}`);
+    const codeText = await page.locator(".md-code-body code").first().innerText();
     if (!codeText.includes("const ok = true;")) {
       throw new Error(`代码块内容异常：${codeText}`);
     }
+    const collapsedText = await page.locator(".md-code.is-collapsed .md-code-body").innerText();
+    if (collapsedText.includes("value44")) throw new Error("长代码块未折叠");
+    const toggle = page.locator(".md-code-toggle").first();
+    if (!(await toggle.innerText()).includes("45 行")) {
+      throw new Error(`折叠提示异常：${await toggle.innerText()}`);
+    }
+    await toggle.click();
+    await page.waitForFunction(() => document.body.innerText.includes("value44"), null, {
+      timeout: 5000,
+    });
+    if (!(await toggle.innerText()).includes("收起代码")) throw new Error("展开后按钮未变化");
+    await toggle.click();
+    await page.waitForFunction(() => !document.body.innerText.includes("value44"), null, {
+      timeout: 5000,
+    });
+    await page.locator(".md-code").nth(1).screenshot({
+      path: join(ARTIFACT_DIR, "codeblock-collapsed.png"),
+    });
+
+    await page.waitForSelector(".md-code-copy:not([disabled])", { timeout: 10000 });
+    await page.locator(".md-code-copy").first().click();
+    await page.waitForFunction(
+      () => document.querySelector(".md-code-copy")?.textContent?.includes("已复制"),
+      null,
+      { timeout: 5000 },
+    );
+
     await page.locator(".message.assistant").first().hover();
     await page.locator(".message-actions button").first().click();
     await page.waitForFunction(
@@ -286,9 +326,13 @@ async function run() {
       null,
       { timeout: 5000 },
     );
-    log("Markdown 标题/列表/代码块与复制通过");
+    log("Markdown / 代码块折叠 / 复制通过");
 
     log("采集明暗主题截图");
+    await page.locator(".conversation").evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await page.waitForTimeout(120);
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-light.png") });
     const themeButton = page.getByRole("button", { name: "切换主题" });
     await themeButton.click();
