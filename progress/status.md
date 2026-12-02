@@ -1,7 +1,8 @@
 # 当前进度
 
 > 更新时间：2026-12-02
-> 当前阶段：Phase 0（调研与决策）
+> 当前阶段：Phase 0（集成缝验证与决策）
+> 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md) 已接受）
 
 ## 阶段状态
 
@@ -9,26 +10,26 @@
 | --- | --- | --- |
 | 0.1 工作区初始化 | ✅ 完成 | 目录、Git、脚本、文档模板、参考仓 |
 | 0.2 双系统体验基线 | ⏳ 未开始 | 需先安装依赖并跑通两端 |
-| 0.3 架构研究 | ⏳ 未开始 | |
-| 0.4 候选方案与 Spike | ⏳ 未开始 | |
-| 0.5 ADR-001 | ⏳ 未开始 | |
+| 0.3 ZCode 协议/核心边界 + DSH UI 盘点 | ⏳ 未开始 | 方向已定，重点转向集成缝 |
+| 0.4 UI 集成方式与 Spike | ⏳ 未开始 | I1–I4 待验证 |
+| 0.5 ADR-002 决策 | ⏳ 未开始 | 锁定实现方式与 MVP 范围 |
 
 ## 最近完成
 
-- 2026-12-02：创建目录骨架与 Git 仓库（main）。
+- 2026-12-02：创建目录骨架与 Git 仓库（main），初始提交 `832d848`，tag `phase-0.1-init`。
 - 2026-12-02：拉取 4 个参考仓库并锁 commit：大仓库用 codeload tarball 快照（zcode / dsh / zcode-plugins），小仓库 cordis 用浅克隆；原因见 `experience/log.md` 的 EXP-0005。
 - 2026-12-02：建立文档体系（章程、路线图、Phase 0 计划、经验库）。
-- 2026-12-02：确认方向：先调研后定 / Web 优先 / 锁版本 / 额外参考 zcode-plugins、cordis。
+- 2026-12-02：**架构决策 ADR-001 通过**：ZCode Agent 核心 + DSH 风格 UI；核心默认只读，集成缝放在 UI/Agent 协议边界。
+- 2026-12-02：同步更新章程、路线图、Phase 0 计划、README、AGENTS 与工作台约定。
 
 ## 下一步（按顺序）
 
-1. 运行 `scripts/check-env.sh`，确认工具链与参考仓状态。
-2. 用 corepack 锁定 pnpm 10.33.2，安装 DSH 依赖并跑通 `pnpm dsh web`。
-3. 安装 ZCode 依赖并跑通 Web 模式（必要时用其 `.nvmrc` / mise 配置）。
-4. 按 Phase 0 计划做体验基线记录（`docs/research/ux-baseline.md`）。
-5. 进入架构研究，逐项回答 Z1–Z3 / D1–D3 / X1–X2。
-6. 执行 S1–S4 Spike，输出结论。
-7. 写 ADR-001，准备 G0 评审。
+1. Phase 0.2：跑通 DSH Web 与 ZCode Web，按同一组任务记录 UX 基线。
+2. Phase 0.3：阅读 ZCode 前端/后端协议与 Agent 核心边界，产出“不可动”清单。
+3. Phase 0.3：盘点 DSH UI 组件与数据模型，评估复用成本。
+4. Phase 0.4：执行 S1–S5 Spike，产出 `spike-results.md`。
+5. Phase 0.5：写 ADR-002（UI 集成实现方式）与 `plans/phase-1-mvp.md`。
+6. 准备 G0 评审材料。
 
 ## 阻塞项
 
@@ -36,9 +37,11 @@
 
 ## 待决策
 
-- ADR-001：集成底座与集成缝（Phase 0 结束后）。
-- 是否配置远程 Git 仓库（当前仅本地）。
+- ADR-002：UI 集成实现方式（I1 fork 前端 / I2 新壳 / I3 DSH 客户端适配 / I4 混合）。
+- 可选、不阻塞：是否配置远程 Git 仓库；是否在弱网恢复后切回 git 浅克隆。
+- 暂缓：初版计划中的 6 个偏好问题，按需在 Phase 0.2 / Phase 2 确认。
 
 ## 变更记录
 
-- 2026-12-02：初始化。
+- 2026-12-02：初始化工作区。
+- 2026-12-02：ADR-001 接受，计划与文档按“ZCode 核心 + DSH UI”收敛。

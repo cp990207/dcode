@@ -22,6 +22,13 @@
 - 需要历史时，可对 git 方式的仓库执行 `git fetch --unshallow`。
 - 需要切换版本时，重跑脚本（跟随分支 HEAD），或对 git 仓库 `git -C references/<name> checkout <commit>`。
 
+## 阅读重点（按 ADR-001）
+
+- **ZCode**：`apps/zcode-cli/`（协议、会话、Agent）、`packages/`（前端、服务端、共享 UI）、`UI_PLUGIN.md`
+- **DSH**：`apps/`、`packages/` 中 Web UI、时间线、工具卡、diff、审批相关组件与数据模型
+- **cordis**：仅作 DSH 插件架构参考，不作为集成底座
+- **zcode-plugins**：UI Plugin 示例，评估可复用的界面能力
+
 ## 阅读入口建议
 
 - ZCode：`README.md`、`AGENTS.md`、`CONTEXT.md`、`DESIGN.md`、`UI_PLUGIN.md`、`apps/zcode-cli/`

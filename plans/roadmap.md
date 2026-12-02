@@ -1,47 +1,48 @@
 # 路线图（Roadmap）
 
-> 状态：v0.1（2026-12-02）— 待评审
+> 状态：v0.2（2026-12-02）— 架构方向已定，待评审 Phase 0 细节
+> 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
 
 | 阶段 | 主题 | 核心产出 | Gate |
 | --- | --- | --- | --- |
-| Phase 0 | 调研与决策 | 双系统基线、架构笔记、候选方案、Spike、ADR-001 | G0 |
-| Phase 1 | 垂直切片 MVP | 单会话端到端闭环 + DSH 风格时间线 | G1 |
-| Phase 2 | 能力对齐 | ZCode 核心能力按优先级落地 | G2 |
-| Phase 3 | UI/UX 打磨 | 信息展示与交互细节 | G3 |
+| Phase 0 | 集成缝验证与决策 | 双系统基线、ZCode 协议/核心边界、DSH UI 盘点、Spike、ADR-002 | G0 |
+| Phase 1 | 垂直切片 MVP | 新 UI 驱动 ZCode 核心，单会话端到端闭环 | G1 |
+| Phase 2 | 能力暴露与对齐 | 把 ZCode 现有能力在新 UI 中完整暴露 | G2 |
+| Phase 3 | UI/UX 打磨 | DSH 风格的信息展示与交互细节 | G3 |
 | Phase 4 | 日常使用与稳定 | dogfooding、打包、升级机制 | G4 |
 
 ```mermaid
 flowchart LR
-  P0[Phase 0 调研] --> G0{G0 评审}
+  P0[Phase 0 集成缝] --> G0{G0 评审}
   G0 -->|通过| P1[Phase 1 MVP]
   P1 --> G1{G1 评审}
-  G1 --> P2[Phase 2 能力对齐]
+  G1 --> P2[Phase 2 能力暴露]
   P2 --> G2{G2 评审}
   G2 --> P3[Phase 3 UI/UX]
   P3 --> G3{G3 评审}
   G3 --> P4[Phase 4 稳定]
 ```
 
-## Phase 0：调研与决策（当前）
+## Phase 0：集成缝验证与决策（当前）
 
-**目标**：在写产品代码前，搞清楚两个系统怎么接、接哪一层、代价多大。
+**目标**：在写产品代码前，确定“如何在不改 ZCode Agent 核心的前提下，把 UI 换成 DSH 风格”。
 
 - 0.1 工作区初始化 ✅
 - 0.2 双系统体验基线
-- 0.3 架构研究
-- 0.4 候选方案与 Spike
-- 0.5 ADR-001 决策
+- 0.3 ZCode 协议/核心边界 + DSH UI 盘点
+- 0.4 UI 集成方式 Spike
+- 0.5 ADR-002 决策
 
 详细计划：[phase-0-research.md](phase-0-research.md)
 
-**Gate G0**：ADR-001 评审通过，锁定底座、集成缝、MVP 范围。
+**Gate G0**：ADR-002 评审通过，锁定 UI 集成方式与 MVP 范围；ZCode Agent 核心边界清单确认。
 
 ## Phase 1：垂直切片 MVP
 
-**目标**：打通一条最短的端到端链路，验证架构可行，而不是堆功能。
+**目标**：用新 UI 驱动 ZCode Agent 核心，打通一条最短的端到端链路。
 
 范围（Must）：
 
@@ -52,11 +53,13 @@ flowchart LR
 
 明确不做：多会话管理、MCP、Skills、子 Agent、远程开发。
 
-**Gate G1**：在一个真实小仓库完成一次完整修复任务；刷新后可恢复；关键事件有结构化日志。
+**Gate G1**：在一个真实小仓库完成一次完整修复任务；刷新后可恢复；关键事件有结构化日志；全过程未修改 ZCode Agent 核心。
 
-## Phase 2：能力对齐
+## Phase 2：能力暴露与对齐
 
-按“日常使用频率 × 实现成本”排序，逐步补齐 ZCode 能力。候选池：
+**目标**：ZCode 已有的能力，在新 UI 里“都能用、看得见”，而不是重新实现引擎能力。
+
+按“日常使用频率 × UI 工作量”排序，候选池：
 
 | 能力 | 优先级建议 | 说明 |
 | --- | --- | --- |
@@ -70,7 +73,7 @@ flowchart LR
 | 子 Agent / 并行任务 | Could | 复杂任务提效 |
 | 远程开发（SSH/WSL） | Could | 视实际需要 |
 
-**Gate G2**：日常任务 80% 场景可脱离 ZCode 使用；关键能力有回归用例。
+**Gate G2**：日常任务 80% 场景可由新 UI 完成；关键能力有回归用例；核心未改。
 
 ## Phase 3：UI/UX 打磨
 
@@ -106,10 +109,12 @@ flowchart LR
 
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
+| ZCode 前端与后端协议强耦合 | 无法自由替换 UI | Phase 0 优先验证协议与替换缝；保留“新壳接协议”备选 |
+| DSH UI 组件与 Cordis 运行时耦合 | 组件无法独立复用 | S3 先验证；必要时只借鉴设计与数据模型，重写组件 |
 | 上游快速迭代 / 破坏性变更 | 适配层反复返工 | 锁 commit；薄适配；每月固定同步窗口 |
-| 双引擎协议差异大，UI 无法解耦 | 方案不可行 | Phase 0 Spike 尽早证伪；保留备选方案 |
+| 误改 ZCode Agent 核心 | 行为不可预测 | 核心文件清单 + 变更需 ADR；Code Review 检查 |
 | Windows 兼容（中文路径、长路径、原生依赖） | 构建/运行异常 | 已配置 longpaths；准备 ASCII junction 预案 |
-| 依赖体积与构建时间 | 迭代慢 | 浅克隆；pnpm store；增量构建 |
+| 依赖体积与构建时间 | 迭代慢 | 参考源码用快照；pnpm store；增量构建 |
 | 范围膨胀 | 迟迟不可用 | Must/Should/Could 分级；Gate 裁剪 |
 | 许可合规 | 无法发布/使用 | 记录来源；保留 NOTICE；复制前确认许可 |
 | 密钥泄露 | 安全风险 | `.env` 忽略；本地密钥管理；提交前检查 |
@@ -118,5 +123,6 @@ flowchart LR
 
 - `main`：始终可运行、文档与计划同步。
 - `phase/N-*`：阶段开发分支；Gate 通过后合并并打 tag `phase-N-done`。
+- 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；调研类工作可直接在 main 提交文档。

@@ -4,7 +4,14 @@
 
 ## 当前阶段
 
-**Phase 0（调研与决策）**。在 `docs/adr/ADR-001` 评审通过前，禁止编写产品实现代码；只允许调研笔记、脚本、以及明确标注的 spike 验证（产物放 `artifacts/`）。
+**Phase 0（集成缝验证与决策）**。架构方向已由 [ADR-001](docs/adr/ADR-001-integration-architecture.md) 确定：**ZCode Agent 核心 + DSH 风格 UI**。在 ADR-002（UI 集成实现方式）通过前，禁止编写产品实现代码；只允许调研笔记、脚本、以及明确标注的 Spike（产物放 `artifacts/`）。
+
+## 架构不变式
+
+- ZCode Agent 核心默认只读：agent loop、工具、权限、会话、模型接入、上下文管理。
+- 需要修改核心时，必须先写 ADR，说明原因、范围、回滚方案，并在提交信息中标注。
+- UI 层可独立迭代；集成缝优先放在 ZCode 客户端/服务端协议边界。
+- 复用 DSH 代码需保留 MIT 声明；ZCode 侧遵守 Apache-2.0。
 
 ## 每次开始工作前
 
@@ -16,6 +23,7 @@
 ## 必须遵守
 
 - `references/` 只读；升级参考版本只通过 `scripts/update-references.sh`。
+- 不修改 ZCode Agent 核心；确需修改时先立 ADR。
 - 新发现的问题/方案先记录到 `experience/log.md` 或 `docs/research/`，再改代码。
 - 每个有意义的架构决策补一条 ADR，编号递增，状态明确（提议 / 接受 / 废弃）。
 - 提交前更新 `progress/status.md` 的进度与下一步。

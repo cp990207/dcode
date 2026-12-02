@@ -13,11 +13,12 @@ Phase 0 的调研产出放在这里。每份笔记必须能回答一个明确问
 
 | 文件 | 回答的问题 | 状态 |
 | --- | --- | --- |
-| `ux-baseline.md` | 两套 UI 的差异与偏好 | 待开始 |
-| `zcode-architecture.md` | ZCode 的通信、runtime、扩展点 | 待开始 |
-| `dsh-architecture.md` | DSH 的插件图、数据流、UI 组件 | 待开始 |
-| `event-model-mapping.md` | 两端事件模型对照与缺口 | 待开始 |
-| `spike-results.md` | S1–S4 的通过/失败结论 | 待开始 |
-| `integration-options.md` | 候选方案加权对比 | 待开始 |
+| `ux-baseline.md` | 两套 UI 的差异与 DSH 交互清单 | 待开始 |
+| `zcode-agent-boundary.md` | ZCode Agent 核心边界与“不可动”清单 | 待开始 |
+| `zcode-ui-protocol.md` | ZCode 前端/后端协议与会话生命周期 | 待开始 |
+| `dsh-ui-inventory.md` | DSH UI 组件、数据模型与复用成本 | 待开始 |
+| `event-model-mapping.md` | ZCode 事件 → DSH 展示模型映射 | 待开始 |
+| `spike-results.md` | S1–S5 的通过/失败结论 | 待开始 |
+| `ui-integration-options.md` | I1–I4 实现方式加权对比 | 待开始 |
 
 对应的研究问题、Spike 计划与 Gate 标准见 [`plans/phase-0-research.md`](../../plans/phase-0-research.md)。
