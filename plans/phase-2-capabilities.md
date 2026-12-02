@@ -55,6 +55,8 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 
 ## 3. 真实模型配置（已验证到配置层）
 
+> 决策记录：[ADR-003](../docs/adr/ADR-003-first-real-provider.md) — 首个真实 Provider 使用 DeepSeek 官方 API，默认模型 `deepseek-v4-pro`。
+
 ZCode 内置 Provider 模板已包含常见供应商的 API 协议、baseURL 与模型清单。使用模板时，个人配置只需 **providerId + templateId + API Key**；模型列表与能力元数据自动继承。
 
 示例（`$ZCODE_DATA_BASE_DIR/.zcode/v2/provider_config.json`，默认 `workbench/.work/zcode-data`）：
