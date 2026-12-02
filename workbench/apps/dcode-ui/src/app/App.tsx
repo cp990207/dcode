@@ -129,6 +129,7 @@ export function App() {
   const [perfRows, setPerfRows] = useState<Row[]>();
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
   const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
+  const [visualRows, setVisualRows] = useState<Row[]>();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dark, setDark] = useState(() => {
@@ -260,15 +261,20 @@ export function App() {
         if (!cancelled) setPanelsDemo(DEMO_PANELS);
       });
     }
+    if (params.get("visual") === "1") {
+      void import("./visualFixture").then(({ makeVisualRows }) => {
+        if (!cancelled) setVisualRows(makeVisualRows());
+      });
+    }
     return () => {
       cancelled = true;
     };
   }, []);
 
   useEffect(() => {
-    if (perfRows || diffDemo || panelsDemo) return;
+    if (perfRows || diffDemo || panelsDemo || visualRows) return;
     saveLayout(localStorage, { collapsed, tab, showContext });
-  }, [collapsed, tab, showContext, perfRows, diffDemo, panelsDemo]);
+  }, [collapsed, tab, showContext, perfRows, diffDemo, panelsDemo, visualRows]);
 
   useEffect(() => {
     if (tab === "mcp" && connected) {
@@ -449,6 +455,16 @@ export function App() {
       void openSession(id.slice("session:".length));
     }
   };
+
+  if (visualRows) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />
+        </main>
+      </div>
+    );
+  }
 
   if (panelsDemo) {
     return (
