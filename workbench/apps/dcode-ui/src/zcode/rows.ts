@@ -15,6 +15,9 @@ export interface SessionView {
   sessions: any[];
   providers: any[];
   sessionId: string;
+  /** 快照 CAS 水位；回滚预览/命令必须携带。 */
+  revision: number;
+  logEpoch: string;
 }
 
 export function emptyView(): SessionView {
@@ -30,6 +33,8 @@ export function emptyView(): SessionView {
     sessions: [],
     providers: [],
     sessionId: "",
+    revision: 0,
+    logEpoch: "",
   };
 }
 
@@ -54,6 +59,8 @@ export function applySnapshot(
     sessions: context?.sessions ?? [],
     providers: context?.providers ?? [],
     sessionId: context?.sessionId ?? "",
+    revision: typeof snapshot?.revision === "number" ? snapshot.revision : 0,
+    logEpoch: typeof snapshot?.logEpoch === "string" ? snapshot.logEpoch : "",
   };
 }
 
@@ -72,6 +79,8 @@ function mergeState(view: SessionView, patch: any): SessionView {
     pendingInteractions: patch.pendingInteractions
       ? patch.pendingInteractions
       : view.pendingInteractions,
+    revision: typeof patch.revision === "number" ? patch.revision : view.revision,
+    logEpoch: typeof patch.logEpoch === "string" ? patch.logEpoch : view.logEpoch,
   };
 }
 

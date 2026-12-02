@@ -6,6 +6,14 @@ import type { Row } from "../zcode/rows";
 import { summarizeMcp, type McpServerItem } from "../zcode/mcp";
 import { filterSessions, type ArchivedSession } from "../zcode/sessions";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
+import {
+  describeRewindError,
+  rewindActionLabel,
+  rewindEligibility,
+  rewindReasonLabel,
+  summarizeRewind,
+  type FileRewindPreview,
+} from "../zcode/rewind";
 
 type View = "chat" | "trace" | "mcp";
 
@@ -36,6 +44,8 @@ export function App() {
     archiveSession,
     unarchiveSession,
     loadArchivedSessions,
+    previewFileRewind,
+    applyFileRewind,
   } = useZCodeSession();
   const [tab, setTab] = useState<View>("chat");
   const [collapsed, setCollapsed] = useState(false);
@@ -49,6 +59,12 @@ export function App() {
   const [archived, setArchived] = useState<ArchivedSession[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
   const [sessionActionError, setSessionActionError] = useState<string>();
+  const [rewindTarget, setRewindTarget] = useState<Row>();
+  const [rewindPreview, setRewindPreview] = useState<FileRewindPreview>();
+  const [rewindLoading, setRewindLoading] = useState(false);
+  const [rewindApplying, setRewindApplying] = useState(false);
+  const [rewindError, setRewindError] = useState<string>();
+  const [rewindResult, setRewindResult] = useState<string>();
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dcode-theme") === "dark";
@@ -182,6 +198,46 @@ export function App() {
       setArchived((items) => items.filter((entry) => entry.sessionId !== sessionId));
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const openRewind = async (row: Row) => {
+    setRewindTarget(row);
+    setRewindPreview(undefined);
+    setRewindError(undefined);
+    setRewindResult(undefined);
+    setRewindLoading(true);
+    try {
+      setRewindPreview(await previewFileRewind(row));
+    } catch (cause) {
+      setRewindError(describeRewindError(cause));
+    } finally {
+      setRewindLoading(false);
+    }
+  };
+
+  const closeRewind = () => {
+    setRewindTarget(undefined);
+    setRewindPreview(undefined);
+    setRewindError(undefined);
+    setRewindResult(undefined);
+  };
+
+  const confirmRewind = async () => {
+    if (!rewindTarget) return;
+    setRewindApplying(true);
+    setRewindError(undefined);
+    try {
+      const result = await applyFileRewind(rewindTarget);
+      setRewindPreview(result.preview);
+      setRewindResult(
+        result.response ||
+          (result.applied ? "已回滚本轮文件改动。" : "没有可回滚的文件改动。"),
+      );
+    } catch (cause) {
+      setRewindError(describeRewindError(cause));
+    } finally {
+      setRewindApplying(false);
     }
   };
 
@@ -409,8 +465,25 @@ export function App() {
 
         {view.plan?.items?.length ? <PlanPanel plan={view.plan} /> : null}
 
+        {rewindTarget ? (
+          <RewindPanel
+            target={rewindTarget}
+            preview={rewindPreview}
+            loading={rewindLoading}
+            applying={rewindApplying}
+            error={rewindError}
+            result={rewindResult}
+            onClose={closeRewind}
+            onConfirm={() => void confirmRewind()}
+          />
+        ) : null}
+
         {tab === "chat" ? (
-          <ChatView rows={rows} />
+          <ChatView
+            rows={rows}
+            availability={view.availability}
+            onRewind={(row) => void openRewind(row)}
+          />
         ) : tab === "trace" ? (
           <TraceView rows={rows} />
         ) : (
@@ -465,7 +538,15 @@ export function App() {
   );
 }
 
-function ChatView({ rows }: { rows: Row[] }) {
+function ChatView({
+  rows,
+  availability,
+  onRewind,
+}: {
+  rows: Row[];
+  availability: Record<string, any>;
+  onRewind: (row: Row) => void;
+}) {
   if (rows.length === 0) {
     return (
       <section className="conversation empty" aria-label="对话">
@@ -482,7 +563,14 @@ function ChatView({ rows }: { rows: Row[] }) {
       {rows.map((row) => {
         switch (row.kind) {
           case "turnHeader":
-            return <TurnDivider key={`${row.kind}-${row.rowId}`} row={row} />;
+            return (
+              <TurnDivider
+                key={`${row.kind}-${row.rowId}`}
+                row={row}
+                availability={availability}
+                onRewind={onRewind}
+              />
+            );
           case "userInput":
             return (
               <article key={`${row.kind}-${row.rowId}`} className="message user">
@@ -527,7 +615,15 @@ function ChatView({ rows }: { rows: Row[] }) {
   );
 }
 
-function TurnDivider({ row }: { row: Row }) {
+function TurnDivider({
+  row,
+  availability,
+  onRewind,
+}: {
+  row: Row;
+  availability: Record<string, any>;
+  onRewind: (row: Row) => void;
+}) {
   const label =
     row.state === "running"
       ? "工作中…"
@@ -536,7 +632,181 @@ function TurnDivider({ row }: { row: Row }) {
         : row.activeMs
           ? `已工作 ${formatDuration(row.activeMs)}`
           : "已完成";
-  return <div className={`turn-divider ${row.state ?? ""}`}>{label}</div>;
+  const eligibility = rewindEligibility(row, availability);
+  const files = row.fileChanges;
+  return (
+    <div className={`turn-divider ${row.state ?? ""}`}>
+      <span>{label}</span>
+      {files ? (
+        <span className="turn-files">
+          {files.files} 个文件 · +{files.additions} −{files.deletions}
+        </span>
+      ) : null}
+      {eligibility.allowed ? (
+        <button
+          type="button"
+          className="rewind-button"
+          title="预览并回滚本轮产生的文件改动"
+          onClick={() => onRewind(row)}
+        >
+          回滚文件
+        </button>
+      ) : files?.state === "reverted" ? (
+        <span className="turn-reverted">已回滚</span>
+      ) : null}
+    </div>
+  );
+}
+
+function RewindPanel({
+  target,
+  preview,
+  loading,
+  applying,
+  error,
+  result,
+  onClose,
+  onConfirm,
+}: {
+  target: Row;
+  preview?: FileRewindPreview;
+  loading: boolean;
+  applying: boolean;
+  error?: string;
+  result?: string;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const summary = preview ? summarizeRewind(preview) : undefined;
+  const empty =
+    preview &&
+    preview.safeFiles.length === 0 &&
+    preview.unsafeFiles.length === 0 &&
+    preview.ignoredFiles.length === 0;
+  const canConfirm = Boolean(preview?.canApply) && !loading && !applying && !result;
+  return (
+    <section className="rewind-panel" aria-label="文件回滚">
+      <div className="rewind-head">
+        <span className="rewind-title">回滚本轮文件</span>
+        <span className="rewind-target">turn row #{target.rowId}</span>
+        <button type="button" className="rewind-close" aria-label="关闭回滚面板" onClick={onClose}>
+          ×
+        </button>
+      </div>
+
+      <div className="rewind-warning">
+        将按检查点恢复或删除下列文件；工作区当前内容会被覆盖，操作不可撤销。
+      </div>
+
+      {error ? (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      {result ? <div className="rewind-result">{result}</div> : null}
+
+      {loading ? (
+        <div className="rewind-empty">正在生成预览…</div>
+      ) : preview ? (
+        <>
+          <div className="rewind-summary">
+            <span>安全 {summary?.safe ?? 0}</span>
+            <span>冲突 {summary?.unsafe ?? 0}</span>
+            <span>忽略 {summary?.ignored ?? 0}</span>
+            {summary ? (
+              <span>
+                恢复 {summary.restores} · 删除 {summary.deletes}
+              </span>
+            ) : null}
+          </div>
+
+          {empty ? <div className="rewind-empty">本轮没有可回滚的文件改动。</div> : null}
+
+          {preview.safeFiles.length > 0 ? (
+            <div className="rewind-group">
+              <div className="rewind-group-title">将修改的文件</div>
+              <ul className="rewind-list">
+                {preview.safeFiles.map((file) => (
+                  <li key={file.path} className="rewind-file safe">
+                    <span className="rewind-action">{rewindActionLabel(file.action)}</span>
+                    <span className="rewind-path" title={file.path}>
+                      {file.path}
+                    </span>
+                    <span className="rewind-meta">
+                      {file.operationCount} 次操作
+                      {file.toolNames.length > 0 ? ` · ${file.toolNames.join(", ")}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {preview.unsafeFiles.length > 0 ? (
+            <div className="rewind-group">
+              <div className="rewind-group-title">冲突（不会自动改动）</div>
+              <ul className="rewind-list">
+                {preview.unsafeFiles.map((file) => (
+                  <li key={file.path} className="rewind-file unsafe">
+                    <span className="rewind-action">冲突</span>
+                    <span className="rewind-path" title={file.path}>
+                      {file.path}
+                    </span>
+                    <span className="rewind-meta">
+                      {rewindReasonLabel(file.reason)}
+                      {file.message ? ` · ${file.message}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {preview.ignoredFiles.length > 0 ? (
+            <div className="rewind-group">
+              <div className="rewind-group-title">忽略</div>
+              <ul className="rewind-list">
+                {preview.ignoredFiles.map((file) => (
+                  <li key={file.path} className="rewind-file ignored">
+                    <span className="rewind-action">忽略</span>
+                    <span className="rewind-path" title={file.path}>
+                      {file.path}
+                    </span>
+                    <span className="rewind-meta">{rewindReasonLabel(file.reason)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {!preview.canApply && !empty ? (
+            <div className="rewind-blocked">
+              存在冲突或当前会话不允许回滚，无法执行。请先处理冲突后重新预览。
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      <div className="rewind-actions">
+        <button type="button" className="rewind-cancel" onClick={onClose}>
+          取消
+        </button>
+        <button
+          type="button"
+          className="rewind-confirm"
+          disabled={!canConfirm}
+          onClick={onConfirm}
+        >
+          {applying
+            ? "正在回滚…"
+            : result
+              ? "已完成"
+              : `确认回滚${summary?.safe ? `（${summary.safe} 个）` : ""}`}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 function ToolCard({ row }: { row: Row }) {

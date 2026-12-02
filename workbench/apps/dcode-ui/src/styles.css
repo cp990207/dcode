@@ -405,9 +405,41 @@ button {
 }
 
 .turn-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 16px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.turn-files {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.rewind-button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.rewind-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.turn-reverted {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 10px;
 }
 
 .message {
@@ -1148,6 +1180,189 @@ button {
   background: var(--success);
 }
 
+.rewind-panel {
+  max-height: 48vh;
+  margin: 8px max(24px, 8vw) 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid #e3c9a8;
+  border-radius: 10px;
+  background: #fffdf7;
+}
+
+.rewind-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.rewind-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rewind-target {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.rewind-close {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.rewind-close:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.rewind-warning {
+  margin-bottom: 10px;
+  color: #8a5a12;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.rewind-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.rewind-summary span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.rewind-empty {
+  padding: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.rewind-group {
+  margin-bottom: 10px;
+}
+
+.rewind-group-title {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.rewind-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rewind-file {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 11px;
+}
+
+.rewind-action {
+  flex: none;
+  min-width: 30px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.rewind-file.safe .rewind-action {
+  color: var(--success);
+}
+
+.rewind-file.unsafe .rewind-action {
+  color: var(--danger);
+}
+
+.rewind-file.ignored .rewind-action {
+  color: #9a6512;
+}
+
+.rewind-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+
+.rewind-meta {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.rewind-blocked {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid #f0c9c7;
+  border-radius: 8px;
+  background: #fdf1f0;
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.rewind-result {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid #b7dfc9;
+  border-radius: 8px;
+  background: #eef9f3;
+  color: var(--success);
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+
+.rewind-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.rewind-cancel,
+.rewind-confirm {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.rewind-confirm {
+  border-color: #c98b3f;
+  background: #f4a641;
+  color: #2a1a05;
+  font-weight: 600;
+}
+
+.rewind-confirm:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 0 1fr;
@@ -1244,6 +1459,25 @@ button {
 }
 
 :root[data-theme="dark"] .error-banner {
+  border-color: #5a2f2c;
+  background: #3b2020;
+}
+
+:root[data-theme="dark"] .rewind-panel {
+  border-color: #5a4a24;
+  background: #241f15;
+}
+
+:root[data-theme="dark"] .rewind-warning {
+  color: #e0b25a;
+}
+
+:root[data-theme="dark"] .rewind-result {
+  border-color: #2f5a41;
+  background: #1d3328;
+}
+
+:root[data-theme="dark"] .rewind-blocked {
   border-color: #5a2f2c;
   background: #3b2020;
 }

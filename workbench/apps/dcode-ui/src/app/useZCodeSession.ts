@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ZCodeSessionClient, type ConnectionStatus } from "../zcode/connection";
-import { emptyView, type SessionView } from "../zcode/rows";
+import { emptyView, type Row, type SessionView } from "../zcode/rows";
 import type { McpServerItem } from "../zcode/mcp";
 import type { ArchivedSession } from "../zcode/sessions";
 import type { CommandItem, SkillItem } from "../zcode/capabilities";
+import type { FileRewindPreview } from "../zcode/rewind";
 
 export interface ZCodeSessionState {
   view: SessionView;
@@ -31,6 +32,12 @@ export interface ZCodeSessionState {
   archiveSession: (sessionId: string) => Promise<void>;
   unarchiveSession: (session: ArchivedSession) => Promise<void>;
   loadArchivedSessions: () => Promise<ArchivedSession[]>;
+  previewFileRewind: (row: Row) => Promise<FileRewindPreview>;
+  applyFileRewind: (row: Row) => Promise<{
+    applied: boolean;
+    response: string;
+    preview: FileRewindPreview;
+  }>;
 }
 
 export function useZCodeSession(): ZCodeSessionState {
@@ -172,6 +179,18 @@ export function useZCodeSession(): ZCodeSessionState {
     return client.loadArchivedSessions();
   }, []);
 
+  const previewFileRewind = useCallback(async (row: Row) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    return client.previewFileRewind(row);
+  }, []);
+
+  const applyFileRewind = useCallback(async (row: Row) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    return client.applyFileRewind(row);
+  }, []);
+
   return {
     view,
     status,
@@ -198,5 +217,7 @@ export function useZCodeSession(): ZCodeSessionState {
     archiveSession,
     unarchiveSession,
     loadArchivedSessions,
+    previewFileRewind,
+    applyFileRewind,
   };
 }

@@ -3,7 +3,7 @@ import {
   V4_WIRE_PROTOCOL_VERSION,
   type ClientHello,
 } from "@zcode/shared/zcode-protocol-v4";
-import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type SessionView } from "./rows";
+import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type Row, type SessionView } from "./rows";
 import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
 import { normalizeArchivedTasks, type ArchivedSession } from "./sessions";
 import {
@@ -12,6 +12,10 @@ import {
   type CommandItem,
   type SkillItem,
 } from "./capabilities";
+import {
+  normalizeFileRewindPreview,
+  type FileRewindPreview,
+} from "./rewind";
 
 export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
 
@@ -263,6 +267,62 @@ export class ZCodeSessionClient {
     return normalizeArchivedTasks(tasks);
   }
 
+  private rowTarget(row: Row): { rowId: number; entityId: string } {
+    if (typeof row?.rowId !== "number" || !row?.entityId) {
+      throw new Error("该轮缺少回滚定位信息");
+    }
+    return { rowId: row.rowId, entityId: String(row.entityId) };
+  }
+
+  private casWatermark(): { baseRevision: number; baseLogEpoch: string } {
+    if (typeof this.view.revision !== "number" || !this.view.logEpoch) {
+      throw new Error("会话快照尚未就绪，请稍后重试");
+    }
+    return { baseRevision: this.view.revision, baseLogEpoch: this.view.logEpoch };
+  }
+
+  async previewFileRewind(row: Row): Promise<FileRewindPreview> {
+    if (!this.sessionId) throw new Error("会话未创建");
+    if (!this.agent?.conversationFileRewindPreviewV4) {
+      throw new Error("当前客户端不支持文件回滚预览");
+    }
+    const target = this.rowTarget(row);
+    const result = await this.agent.conversationFileRewindPreviewV4({
+      workspacePath: this.projectRoot,
+      sessionId: this.sessionId,
+      target,
+      ...this.casWatermark(),
+    });
+    return normalizeFileRewindPreview(result);
+  }
+
+  async applyFileRewind(row: Row): Promise<{
+    applied: boolean;
+    response: string;
+    preview: FileRewindPreview;
+  }> {
+    if (!this.sessionId) throw new Error("会话未创建");
+    const target = this.rowTarget(row);
+    const ack = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("applyFileRewind", this.sessionId, { target }, true),
+    });
+    if (ack?.status !== "accepted") {
+      const detail = ack?.reasonCode ?? ack?.message ?? ack?.status ?? "unknown";
+      throw new Error(`applyFileRewind 失败：${detail}`);
+    }
+    const result = ack?.result;
+    if (result?.type !== "applyFileRewind") {
+      throw new Error("applyFileRewind 返回类型不符");
+    }
+    return {
+      applied: result.applied === true,
+      response: String(result.response ?? ""),
+      preview: normalizeFileRewindPreview(result.preview),
+    };
+  }
+
   async switchModel(providerId: string, modelId: string): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
     const ack = await this.agent.sendConversationCommandV4({
@@ -412,7 +472,12 @@ export class ZCodeSessionClient {
     this.options.onStatus("closed");
   }
 
-  private envelope(type: string, sessionId: string | null, payload: unknown) {
+  private envelope(
+    type: string,
+    sessionId: string | null,
+    payload: unknown,
+    withCas = false,
+  ) {
     return {
       commandId: crypto.randomUUID(),
       clientId: this.clientId,
@@ -420,6 +485,7 @@ export class ZCodeSessionClient {
       type,
       payload,
       issuedAt: Date.now(),
+      ...(withCas ? this.casWatermark() : {}),
     };
   }
 

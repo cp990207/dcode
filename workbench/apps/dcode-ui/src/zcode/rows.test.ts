@@ -8,12 +8,27 @@ describe("conversation projection", () => {
       usage: { cumulative: { outputTokens: 3 } },
       control: { phase: "draft" },
       config: { model: "mock-model" },
+      revision: 7,
+      logEpoch: "epoch-a",
       rows: { window: [{ rowId: 2, kind: "assistantText" }, { rowId: 1, kind: "userInput" }] },
       pendingInteractions: [],
     });
 
     expect(view.meta.title).toBe("hello");
     expect(view.rows.map((row) => row.rowId)).toEqual([1, 2]);
+    expect(view.revision).toBe(7);
+    expect(view.logEpoch).toBe("epoch-a");
+  });
+
+  it("tracks revision and logEpoch from state updates", () => {
+    let view = applySnapshot({ revision: 1, logEpoch: "epoch-a", rows: { window: [] } });
+    view = applyDeltas(view, [
+      { op: "state.updated", patch: { revision: 2 } },
+      { op: "state.updated", patch: { logEpoch: "epoch-b", revision: 1 } },
+    ]);
+
+    expect(view.revision).toBe(1);
+    expect(view.logEpoch).toBe("epoch-b");
   });
 
   it("applies appended rows, text deltas and state updates", () => {
