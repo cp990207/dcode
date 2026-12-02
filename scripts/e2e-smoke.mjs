@@ -280,13 +280,21 @@ async function run() {
       .then(() => true)
       .catch(() => false);
     if (needsApproval) {
-      const allow = page.locator(".approval-option.allowOnce").first();
-      if ((await allow.count()) > 0) await allow.click();
-      else await page.getByRole("button", { name: /允许一次|Allow once/ }).click();
+      const riskText = await page.locator(".approval-risk").innerText();
+      if (!riskText.includes("文件")) throw new Error(`审批风险说明异常：${riskText}`);
+      if (!(await page.locator(".approval-hint").innerText()).includes("Shift+A")) {
+        throw new Error("审批快捷键提示缺失");
+      }
+      const focused = await page
+        .locator(".approval-option.allowOnce")
+        .evaluate((element) => element === document.activeElement);
+      if (!focused) throw new Error("审批默认焦点未落在允许一次");
+      await page.screenshot({ path: join(ARTIFACT_DIR, "approval.png") });
+      await page.keyboard.press("a");
       await page.waitForFunction(() => !document.querySelector(".approval"), null, {
         timeout: 10000,
       });
-      log("审批 allowOnce 已通过");
+      log("审批键盘 A（允许一次）通过");
     }
 
     await page.waitForFunction(
