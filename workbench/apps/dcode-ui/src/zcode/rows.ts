@@ -11,6 +11,7 @@ export interface SessionView {
   config: Record<string, any>;
   availability: Record<string, any>;
   plan: any;
+  subagents: any;
   pendingInteractions: any[];
   sessions: any[];
   providers: any[];
@@ -29,6 +30,7 @@ export function emptyView(): SessionView {
     config: {},
     availability: {},
     plan: null,
+    subagents: null,
     pendingInteractions: [],
     sessions: [],
     providers: [],
@@ -55,6 +57,7 @@ export function applySnapshot(
     config: snapshot?.config ?? {},
     availability: snapshot?.availability ?? {},
     plan: snapshot?.plan ?? null,
+    subagents: snapshot?.subagents ?? null,
     pendingInteractions: snapshot?.pendingInteractions ?? [],
     sessions: context?.sessions ?? [],
     providers: context?.providers ?? [],
@@ -76,6 +79,7 @@ function mergeState(view: SessionView, patch: any): SessionView {
       ? { ...view.availability, ...patch.availability }
       : view.availability,
     plan: patch.plan !== undefined ? patch.plan : view.plan,
+    subagents: patch.subagents !== undefined ? patch.subagents : view.subagents,
     pendingInteractions: patch.pendingInteractions
       ? patch.pendingInteractions
       : view.pendingInteractions,

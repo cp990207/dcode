@@ -442,6 +442,85 @@ button {
   font-size: 10px;
 }
 
+.subagent-card {
+  max-width: 820px;
+  margin: 8px 0 18px 22px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.subagent-card.success {
+  border-left-color: var(--success);
+}
+
+.subagent-card.failed {
+  border-left-color: var(--danger);
+}
+
+.subagent-card.cancelled {
+  border-left-color: var(--muted);
+}
+
+.subagent-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subagent-icon {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.subagent-type {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.subagent-status {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.subagent-status.running {
+  background: #fff5df;
+  color: #9a6512;
+}
+
+.subagent-status.success {
+  background: #e5f3ec;
+  color: var(--success);
+}
+
+.subagent-status.failed {
+  background: #fdeceb;
+  color: var(--danger);
+}
+
+.subagent-summary {
+  margin-top: 5px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.subagent-meta {
+  margin-top: 5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  word-break: break-all;
+}
+
 .message {
   display: flex;
   margin-bottom: 18px;
@@ -1479,5 +1558,18 @@ button {
 
 :root[data-theme="dark"] .rewind-blocked {
   border-color: #5a2f2c;
+  background: #3b2020;
+}
+
+:root[data-theme="dark"] .subagent-status.running {
+  background: #3a2f17;
+  color: #e0b25a;
+}
+
+:root[data-theme="dark"] .subagent-status.success {
+  background: #1d3328;
+}
+
+:root[data-theme="dark"] .subagent-status.failed {
   background: #3b2020;
 }

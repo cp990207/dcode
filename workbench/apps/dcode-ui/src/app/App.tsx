@@ -14,6 +14,12 @@ import {
   summarizeRewind,
   type FileRewindPreview,
 } from "../zcode/rewind";
+import {
+  normalizeSubagentRow,
+  subagentCounts,
+  subagentDuration,
+  subagentStatusLabel,
+} from "../zcode/subagents";
 
 type View = "chat" | "trace" | "mcp";
 
@@ -88,6 +94,8 @@ export function App() {
   const max = contextWindow?.maxTokens ?? 0;
   const output = view.usage?.cumulative?.outputTokens ?? 0;
   const turns = rows.filter((row) => row.kind === "turnHeader").length;
+  const subagents = subagentCounts(view.subagents, rows);
+  const subagentTotal = subagents.running + subagents.ended;
   const running = view.control?.phase === "running";
   const connected = status === "connected";
   const permission = view.pendingInteractions?.find(
@@ -524,6 +532,11 @@ export function App() {
         <footer className="statusbar" aria-label="会话统计">
           <span>{turns} 轮</span>
           <span>{rows.length} 行</span>
+          {subagentTotal > 0 ? (
+            <span>
+              子 Agent {subagents.running} 运行 / {subagents.ended} 结束
+            </span>
+          ) : null}
           <span>{formatTokens(output)} tok</span>
           <span>
             上下文 {max > 0 ? formatPercent(used, max) : "—"}
@@ -594,6 +607,8 @@ function ChatView({
             );
           case "toolCall":
             return <ToolCard key={`${row.kind}-${row.rowId}`} row={row} />;
+          case "subagent":
+            return <SubagentCard key={`${row.kind}-${row.rowId}`} row={row} />;
           case "reasoning":
             return (
               <details key={`${row.kind}-${row.rowId}`} className="reasoning">
@@ -809,8 +824,35 @@ function RewindPanel({
   );
 }
 
-function ToolCard({ row }: { row: Row }) {
-  const [open, setOpen] = useState(true);
+function SubagentCard({ row }: { row: Row }) {
+  const item = normalizeSubagentRow(row);
+  const duration = subagentDuration(item);
+  const meta = [
+    duration,
+    item.backgrounded ? "后台运行" : undefined,
+    item.childSessionId ? `子会话 ${item.childSessionId}` : undefined,
+  ].filter(Boolean);
+  return (
+    <article
+      className={`subagent-card ${item.status}`}
+      aria-label={`子 Agent ${item.subagentType}`}
+    >
+      <div className="subagent-head">
+        <span className="subagent-icon">↳</span>
+        <span className="subagent-type">{item.subagentType}</span>
+        <span className={`subagent-status ${item.status}`}>
+          {subagentStatusLabel(item.status)}
+        </span>
+      </div>
+      <div className="subagent-summary">
+        {item.summaryText || (item.status === "running" ? "等待子 Agent 输出…" : "没有摘要")}
+      </div>
+      {meta.length > 0 ? <div className="subagent-meta">{meta.join(" · ")}</div> : null}
+    </article>
+  );
+}
+
+function ToolCard({ row }: { row: Row }) {  const [open, setOpen] = useState(true);
   const name = row.toolName ?? "tool";
   const status = row.status ?? "unknown";
   const args =
@@ -906,6 +948,8 @@ function rowSummary(row: Row): string {
       return String(row.text ?? "").slice(0, 160);
     case "toolCall":
       return `${row.toolName ?? "tool"} ${row.inputText ?? ""}`.slice(0, 160);
+    case "subagent":
+      return `${row.subagentType ?? "subagent"} ${row.summaryText ?? ""}`.slice(0, 160);
     case "turnHeader":
       return `turn ${row.rowId} · ${row.state ?? ""}`;
     default:
@@ -915,6 +959,7 @@ function rowSummary(row: Row): string {
 
 function rowDetail(row: Row): string {
   if (row.kind === "toolCall") return String(row.status ?? "");
+  if (row.kind === "subagent") return String(row.status ?? "");
   if (row.kind === "turnHeader" && row.activeMs) return formatDuration(row.activeMs);
   if (row.kind === "assistantText") return String(row.state ?? "");
   return "";
