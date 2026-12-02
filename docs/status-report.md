@@ -6,7 +6,7 @@
 
 - **G0（Phase 0 调研/决策）**：✅ 通过，tag `phase-0-done`。
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
-- **G2（Phase 2 能力对齐）**：🟡 进行中（真实模型 DeepSeek 已验证；MCP 状态可见；会话管理完成；MCP 工具名/调用追溯、Skills/检查点/子 Agent 未接入）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
+- **G2（Phase 2 能力对齐）**：🟡 进行中（真实模型 DeepSeek 已验证；MCP 状态、会话管理、Skills/Commands 已完成；MCP 工具名/调用追溯、检查点/子 Agent 未接入）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：🟡 部分完成（diff/审批/轨迹搜索/主题/快捷键；更细的视觉与性能打磨未做）。
 - **G4（Phase 4 稳定）**：🟡 部分完成（单进程静态托管、启动脚本、运行手册；升级演练/备份工具/两周 dogfooding 未完成）。
 
@@ -33,10 +33,10 @@
 | 单进程静态托管 | ✅ | 3030 直接提供 UI |
 | 启动脚本/运行手册 | ✅ | `scripts/start-dcode.sh`；脚本启动后发送“你好”收到 mock 回复 |
 | MCP/工具可见性 | 🟡 | 服务器状态/工具数/失败原因可见；工具名与调用追溯未做 |
-| Skills/Commands 管理 | ❌ | 未实现 |
+| Skills/Commands 管理 | ✅ | 15 Skills / 8 Commands 可见；命令可填入输入框；4 个归一化单测 |
 | 检查点/回滚 UI | ❌ | 未实现 |
 | 子 Agent 可视化 | ❌ | 未实现 |
-| 自动化 Playwright 套件 | ❌ | 17 个单元测试 + 手工浏览器验证 |
+| 自动化 Playwright 套件 | ❌ | 21 个单元测试 + 手工浏览器验证 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |
 | 真实模型验证 | ✅ | DeepSeek `deepseek-v4-pro`：读取、写入+审批、UI 展示；`artifacts/real-model/` |
 | 升级演练/备份工具 | ⚠️ | 仅文档，未执行完整演练 |
@@ -54,7 +54,8 @@
 8. **模型**：provider/model 下拉；`switchModelConfig`。
 9. **轨迹**：按行类型展示；搜索过滤。
 10. **真实模型**：DeepSeek `deepseek-v4-pro` 读取文件、写入文件（审批 `allowOnce`）、读回确认；UI 显示工具卡、结果与用量。
-11. **MCP 状态**：顶部 `MCP` 标签/左侧“插件”入口；6 个 server、连接状态、工具数、失败原因；刷新重新连接。
+11. **MCP 状态**：顶部“能力”标签/左侧“插件”入口；6 个 server、连接状态、工具数、失败原因；刷新重新连接。
+12. **能力页**：MCP / Skills / Commands 三个分区；Skills 15 个、Commands 8 个可见；命令“填入”到输入框。
 
 ## 4. 证据位置
 
@@ -64,6 +65,7 @@
 - 真实模型：`artifacts/real-model/p2-0-deepseek.log`、`p2-0-deepseek-approval.log`、`ui-observation.txt`
 - MCP 视图：`artifacts/real-model/p2-5-mcp-view.txt`
 - 会话管理：`artifacts/real-model/p2-2-session-management.txt`
+- 能力页：`artifacts/real-model/p2-6-capabilities.txt`
 - 研究：`docs/research/`
 - 计划：`plans/`
 - 经验：`experience/log.md`
@@ -71,8 +73,8 @@
 ## 5. 已知限制
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
-2. **Phase 2 未完成**：MCP 工具名/调用追溯、Skills、检查点、子 Agent 的可视化与操作。
-3. **测试**：没有 Playwright E2E；5 个文件 / 17 个 Vitest 单元测试；UI 流程为手工浏览器验证。
+2. **Phase 2 未完成**：MCP 工具名/调用追溯、检查点、子 Agent 的可视化与操作。
+3. **测试**：没有 Playwright E2E；6 个文件 / 21 个 Vitest 单元测试；UI 流程为手工浏览器验证。
 4. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 5. **数据**：会话恢复依赖 ZCode 数据目录；无导出/导入 UI。
 6. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
@@ -80,7 +82,7 @@
 
 ## 6. 建议的下一步（按优先级）
 
-1. **Phase 2 收尾**：MCP 工具名/调用追溯、Skills/Commands、检查点/子 Agent 视图。
+1. **Phase 2 收尾**：MCP 工具名/调用追溯、检查点/子 Agent 视图。
 2. **自动化 E2E**：Playwright 覆盖连接/发送/工具/审批/diff/恢复。
 3. **Phase 3 打磨**：虚拟滚动、Markdown/代码高亮、快捷键、布局记忆。
 4. **Phase 4**：升级演练、备份/恢复工具、连续 dogfooding。
@@ -108,12 +110,13 @@ bash scripts/start-dcode.sh
 | `main` 工作区 | 干净，无未提交改动 |
 | 阶段 tag | `phase-0.1-init`、`adr-001-accepted`、`phase-0-done`、`phase-1-done`、`mvp-0.2`、`p2-start`（均为 annotated tag；本次验证后追加 `p2-real-model`） |
 | 参考源码完整性 | `bash scripts/verify-references.sh` 通过 |
-| 单元测试 | `pnpm --filter @dcode/ui test`：5 文件 / 17 测试通过 |
+| 单元测试 | `pnpm --filter @dcode/ui test`：6 文件 / 21 测试通过 |
 | 文档阶段一致性 | `AGENTS.md`、`plans/roadmap.md`、`progress/status.md` 已同步到 Phase 2 |
 | Phase 2 计划 | `plans/phase-2-capabilities.md`（逐项状态 + 验证 + Gate 清单） |
 | 真实 Provider 配置 | `docs/research/provider-config-verification.md`（配置层 + 实机证据） |
 | 真实模型验证 | `artifacts/real-model/`（读取、写入+审批、UI 观察） |
 | MCP 状态视图 | `artifacts/real-model/p2-5-mcp-view.txt` |
 | 会话管理 | `artifacts/real-model/p2-2-session-management.txt` |
+| 能力页 | `artifacts/real-model/p2-6-capabilities.txt` |
 
 说明：`mvp-0.2` tag 打在能力增量合并点；其后的文档补充提交不改变功能基线。

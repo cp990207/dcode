@@ -190,3 +190,14 @@
 - **预防措施**：跨服务写操作要检查对应订阅是否广播；没有广播时做可回滚的乐观更新，不假设事件一定到。
 - **状态**：已落地（浏览器闭环验证）
 - **关联**：`workbench/apps/dcode-ui/src/app/useZCodeSession.ts`、`workbench/apps/dcode-ui/src/zcode/sessions.ts`
+
+## EXP-0015：Commands 的 name 可能已带 `/`，渲染时不要重复加前缀
+
+- **日期**：2026-12-02
+- **场景**：能力页展示 `commandsService.list` 的结果
+- **现象**：直接 `${"/"}${command.name}` 渲染出 `//site-analytics`。
+- **根因**：插件命令的 `name` 已包含前导 `/`；UI 又补了一次。
+- **解决方案**：归一化时去掉前导 `/`（`replace(/^\/+/, "")`），展示层统一补一个 `/`；加单测覆盖。
+- **预防措施**：展示插件/用户混合数据前先归一化，不假设 name 的格式；用浏览器实际渲染验证。
+- **状态**：已落地（能力页验证）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/capabilities.ts`、`capabilities.test.ts`

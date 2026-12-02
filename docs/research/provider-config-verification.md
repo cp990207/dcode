@@ -104,4 +104,4 @@ node packages/server/dist/entry-http.js
 
 ## 7. 结论
 
-“只缺一个真实 API Key”在配置层成立（前提是使用内置模板供应商）；DeepSeek 已完成真实请求验证。Phase 2 仍需补齐 MCP、会话管理、Skills/Commands、检查点、子 Agent 等能力项。
+“只缺一个真实 API Key”在配置层成立（前提是使用内置模板供应商）；DeepSeek 已完成真实请求验证。Phase 2 仍需补齐 MCP 工具名/调用追溯、检查点、子 Agent 等能力项。
