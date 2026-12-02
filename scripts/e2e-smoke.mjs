@@ -499,6 +499,94 @@ async function run() {
     }
 
     await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
+
+    log("长会话性能基准（500 轮）");
+    const perfStarted = Date.now();
+    await page.goto(`${SERVER_BASE}/?perf=500`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll(".turn").length >= 500, null, {
+      timeout: 60000,
+    });
+    const loadMs = Date.now() - perfStarted;
+
+    const firstFold = page.locator(".message-fold").first();
+    await firstFold.scrollIntoViewIfNeeded();
+    if (!(await firstFold.innerText()).includes("展开全文")) {
+      throw new Error("长消息折叠按钮缺失");
+    }
+    await mkdir(join(ROOT, "artifacts", "perf"), { recursive: true });
+    await page.screenshot({ path: join(ROOT, "artifacts", "perf", "long-session-fold.png") });
+    await firstFold.click();
+    await page.waitForFunction(
+      () => document.querySelector(".message-fold")?.textContent?.includes("收起全文"),
+      null,
+      { timeout: 10000 },
+    );
+    await page.locator(".message-fold").first().click();
+
+    const metrics = await page.evaluate(async () => {
+      const conversation = document.querySelector(".conversation");
+      if (!(conversation instanceof HTMLElement)) throw new Error("找不到会话滚动容器");
+      const nodes = document.querySelectorAll("*").length;
+      const foldCount = document.querySelectorAll(".message-fold").length;
+      const contentVisibility = getComputedStyle(
+        document.querySelector(".turn") ?? document.body,
+      ).contentVisibility;
+      const maxScroll = Math.max(0, conversation.scrollHeight - conversation.clientHeight);
+      let frames = 0;
+      let last = 0;
+      const deltas = [];
+      const started = performance.now();
+
+      await new Promise((resolve) => {
+        const step = (now) => {
+          if (last > 0) deltas.push(now - last);
+          last = now;
+          frames += 1;
+          conversation.scrollTop = maxScroll * Math.min(1, (now - started) / 1500);
+          if (now - started < 1500) requestAnimationFrame(step);
+          else resolve(undefined);
+        };
+        requestAnimationFrame(step);
+      });
+
+      const elapsed = performance.now() - started;
+      const avgFrameMs =
+        deltas.length > 0 ? deltas.reduce((sum, value) => sum + value, 0) / deltas.length : elapsed;
+      conversation.scrollTop = 0;
+      return {
+        nodes,
+        foldCount,
+        contentVisibility,
+        frames,
+        elapsedMs: Math.round(elapsed),
+        avgFrameMs: Number(avgFrameMs.toFixed(2)),
+        fps: Number((1000 / Math.max(avgFrameMs, 0.01)).toFixed(1)),
+        scrollHeight: conversation.scrollHeight,
+      };
+    });
+
+    const perf = {
+      turns: 500,
+      loadMs,
+      ...metrics,
+      recordedAt: new Date().toISOString(),
+    };
+    await mkdir(join(ROOT, "artifacts", "perf"), { recursive: true });
+    await writeFile(
+      join(ROOT, "artifacts", "perf", "long-session.json"),
+      `${JSON.stringify(perf, null, 2)}\n`,
+    );
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: join(ROOT, "artifacts", "perf", "long-session.png") });
+    log(
+      `perf: load=${loadMs}ms nodes=${perf.nodes} folds=${perf.foldCount} cv=${perf.contentVisibility} frames=${perf.frames} fps=${perf.fps} scrollHeight=${perf.scrollHeight}`,
+    );
+    if (perf.nodes > 120000) throw new Error(`DOM 节点过多：${perf.nodes}`);
+    if (perf.foldCount < 10) throw new Error(`长消息未折叠：${perf.foldCount}`);
+    if (perf.contentVisibility !== "auto") throw new Error("轮次未启用 content-visibility");
+    if (perf.fps < 30) throw new Error(`滚动帧率过低：${perf.fps}`);
+    if (loadMs > 20000) throw new Error(`长会话首屏过慢：${loadMs}ms`);
+
     log("PASS：Phase 2 冒烟全部通过");
   } catch (error) {
     log(`FAIL：${error instanceof Error ? error.stack ?? error.message : String(error)}`);
