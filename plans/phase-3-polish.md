@@ -105,7 +105,7 @@
 | P3-5.1 ✅ | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
 | P3-6.1 ✅ | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
 | P3-6.2 ✅ | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
-| P3-7.1 | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
+| P3-7.1 ✅ | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
 | P3-8.1 | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
 | P3-9.1 | 命令面板/快捷键 | `Ctrl+K` 命令面板；会话切换/搜索/主题/新建可达；`?` 帮助 | e2e 键盘路径 + 截图 | 中 |
 | P3-9.2 | 布局记忆/响应式 | 侧栏折叠、当前视图、面板状态记忆；≤900px 可用 | e2e 刷新恢复 + 窄屏截图 | 中 |
@@ -129,6 +129,7 @@
 | P3-5.1 长内容性能 | ✅ 2026-12-02 | `artifacts/perf/long-session.json`、`long-session-fold.png`；`artifacts/real-model/p3-5-1-performance.txt` | 20 文件 / 127 单测；500 轮：280ms / 19,919 节点 / 58.7fps；50 条长消息折叠 |
 | P3-6.1 Diff 视图 | ✅ 2026-12-02 | `artifacts/e2e/diff-split.png`、`diff-unified.png`；`artifacts/real-model/p3-6-1-diff-view.txt` | 21 文件 / 136 单测；并排配对 6 测；真实 Write 审批；`?diff=1` 切换验证 |
 | P3-6.2 大 diff 保护 | ✅ 2026-12-02 | `artifacts/e2e/diff-large-expanded.png`；`artifacts/real-model/p3-6-2-large-diff.txt` | 21 文件 / 141 单测；>1500 行默认 600；E2E 展开/收起 |
+| P3-7.1 审批体验 | ✅ 2026-12-02 | `artifacts/e2e/approval.png`；`artifacts/real-model/p3-7-1-approval.txt` | 22 文件 / 149 单测；风险说明；A/Shift+A/D；默认焦点；E2E 键盘允许一次 |
 
 ## 3. 详细步骤
 
@@ -234,10 +235,14 @@
 - **证据**：`artifacts/e2e/diff-large-expanded.png`；`artifacts/real-model/p3-6-2-large-diff.txt`。
 - **提交**：`feat(ui): guard large diffs`。
 
-### P3-7.1 审批体验
+### P3-7.1 审批体验 ✅
 
-- **动作**：审批卡显示工具名、风险级别、影响范围（文件/命令）；快捷键 `A` 允许一次、`D` 拒绝、`Shift+A` 总是；默认焦点在“拒绝”或“允许一次”（按风险）；输入框聚焦时不劫持按键。
-- **验证**：快捷键映射单测 + e2e 键盘决策 + 截图。
+- **动作**：审批卡显示工具名、风险级别、影响范围；快捷键 `A` 允许一次、`D` 拒绝、`Shift+A` 总是；默认焦点在安全项；输入框聚焦时不劫持按键。
+- **实现**：`approvalRisk`（file_diff/shell/写入/只读分级）+ `approvalShortcut`（忽略输入框/修饰键/repeat）；默认焦点高风险拒绝、其余允许一次；`pendingApproval` 状态显示“待审批”。
+- **验证**：approvals 8 测；E2E 真实 Write 审批断言风险文案/Shift+A 提示/默认焦点，按 `A` 后审批消失并完成；截图 approval.png。
+- **结果**：22 文件 / 149 单测；gzip 198.8KB；面板对齐 960px 内容列。
+- **限制**：Shift+A 与 D 仅单测（避免持久授权）；风险为启发式。
+- **证据**：`artifacts/e2e/approval.png`；`artifacts/real-model/p3-7-1-approval.txt`。
 - **提交**：`feat(ui): improve approval safety and keyboard flow`。
 
 ### P3-8.1 计划/上下文面板

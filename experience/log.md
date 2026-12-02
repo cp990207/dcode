@@ -526,3 +526,23 @@
 - **预防措施**：任何“截断/保护”实现，都要在最终渲染组件上断言实际输出的节点数；不要只测阈值函数。
 - **状态**：已落地（141 单测；E2E 大 diff 展开/收起通过）
 - **关联**：`workbench/apps/dcode-ui/src/app/diff.ts`、`DiffView.tsx`、`DiffView.test.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-6-2-large-diff.txt`
+
+## EXP-0033：审批快捷键要“全键盘可达但不劫持输入”；`pendingApproval` 是等待态的真实值
+
+- **日期**：2026-12-02
+- **场景**：审批体验（P3-7.1）
+- **现象/约束**：
+  1. 审批出现时焦点可能在 composer/其他输入框，直接监听 `a/d` 会把用户正在输入的内容变成审批决策；
+  2. 风险等级不能只按工具名判断，file_diff 的变更行数也应升级风险；
+  3. 工具行在等待审批时 status 是 `pendingApproval`，之前的标签映射显示“未知”；
+  4. `Shift+A` 会写入持久授权，不适合放进每次运行的 smoke。
+- **根因**：审批是阻塞交互，键盘监听范围与焦点策略必须显式设计；工具状态是闭集外的新增值。
+- **解决方案**：
+  1. `approvalShortcut` 纯函数：输入框/textarea/select/contenteditable、repeat、Ctrl/Meta/Alt 全部忽略；
+  2. 默认焦点：高风险落拒绝，其余落允许一次；按钮带 `aria-keyshortcuts` 和 kbd；
+  3. `pendingApproval` 映射“待审批”，tool state 加对应样式；
+  4. E2E 只按 `A` 允许一次；`D`/`Shift+A` 用单测覆盖，避免污染授权；
+  5. 审批面板宽度对齐 960px 内容列。
+- **预防措施**：任何全局快捷键都要先判断 typing target；审批默认焦点必须在安全项；新增状态值先查核心 schema/真实日志，不靠猜。
+- **状态**：已落地（149 单测；E2E 真实 Write 审批 + 键盘 A 通过）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/approvals.ts`、`toolDisplay.ts`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-7-1-approval.txt`
