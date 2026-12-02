@@ -292,6 +292,15 @@ async function run() {
     if (!codeText.includes("const ok = true;")) {
       throw new Error(`代码块内容异常：${codeText}`);
     }
+    if ((await page.locator(".md-code .tok-keyword").count()) < 1) {
+      throw new Error("代码块缺少关键字高亮");
+    }
+    if ((await page.locator(".md-code .tok-literal").count()) < 1) {
+      throw new Error("代码块缺少字面量高亮");
+    }
+    if ((await page.locator(".md-code .tok-number").count()) < 1) {
+      throw new Error("代码块缺少数字高亮");
+    }
     const collapsedText = await page.locator(".md-code.is-collapsed .md-code-body").innerText();
     if (collapsedText.includes("value44")) throw new Error("长代码块未折叠");
     const toggle = page.locator(".md-code-toggle").first();
