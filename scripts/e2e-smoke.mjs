@@ -302,12 +302,37 @@ async function run() {
     const toolGroupHead = page.locator(".tool-group-head").first();
     await toolGroupHead.click();
     await page.waitForSelector(".tool-group-body", { timeout: 5000 });
-    if (!(await page.locator(".tool-group-body .tool-card").first().innerText()).includes("Read")) {
-      throw new Error("展开后缺少 Read 工具卡");
+    const toolHead = page.locator(".tool-group-body .tool-head").first();
+    const toolHeadText = await toolHead.innerText();
+    if (!toolHeadText.includes("Read") || !toolHeadText.includes("成功")) {
+      throw new Error(`工具卡摘要异常：${toolHeadText}`);
+    }
+    if (!toolHeadText.includes("README.md")) {
+      throw new Error("工具卡摘要缺少文件路径");
+    }
+    if ((await page.locator(".tool-group-body .tool-body").count()) !== 0) {
+      throw new Error("工具卡默认未折叠");
     }
     await page.locator(".tool-group").first().screenshot({
       path: join(ARTIFACT_DIR, "tool-group-expanded.png"),
     });
+
+    await toolHead.click();
+    await page.waitForSelector(".tool-group-body .tool-result", { timeout: 5000 });
+    const toolResult = await page.locator(".tool-group-body .tool-result").first().innerText();
+    if (!toolResult.includes("E2E workspace")) {
+      throw new Error(`工具结果异常：${toolResult.slice(0, 80)}`);
+    }
+    await page.locator(".tool-card").first().screenshot({
+      path: join(ARTIFACT_DIR, "tool-card-expanded.png"),
+    });
+    await toolHead.click();
+    await page.waitForFunction(
+      () => !document.querySelector(".tool-group-body .tool-body"),
+      null,
+      { timeout: 5000 },
+    );
+
     await toolGroupHead.click();
     await page.waitForFunction(() => !document.querySelector(".tool-group-body"), null, {
       timeout: 5000,
