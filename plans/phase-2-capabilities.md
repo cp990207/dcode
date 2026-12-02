@@ -29,7 +29,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 | 编号 | 能力 | 状态 | 已完成 | 剩余 | 验收标准 |
 | --- | --- | --- | --- | --- | --- |
 | P2-0 | 真实模型验证 | ✅ 完成 | DeepSeek `deepseek-v4-pro`：读取任务、写入+审批任务、UI 展示 | — | 真实模型完成一次工具调用任务并留证据 |
-| P2-1 | 模型 / Provider 配置 | 🟡 部分 | 模型列表/切换；配置文件方式 | UI 配置 baseURL/Key、错误提示、保存后生效 | 不改文件即可配置并切换；错误可读 |
+| P2-1 | 模型 / Provider 配置 | ✅ 完成 | 设置页：模板列表、创建 Provider（Key + 可选 BaseURL）、更新 Key/BaseURL、错误提示、保存后刷新模型 | 任意自建模型清单仍走配置文件 | 不改文件即可配置并切换；错误可读 |
 | P2-2 | 会话管理 | ✅ 完成 | 列表、切换、恢复、重命名、归档、恢复归档、搜索 | — | 三个操作可用且有回归用例 |
 | P2-3 | 上下文与用量 | ✅ 完成 | token/上下文条；上下文面板（缓存、组成占比、累计）；compact timelineMarker（前/后 token、释放量） | 阈值依赖核心返回（常为 null，已如实展示） | 长会话能看到压缩/占用详情 |
 | P2-4 | 计划模式 | ✅ 展示 | 计划项、状态、进度 | 可选：与执行步骤关联 | 计划变化实时可见 |
@@ -49,7 +49,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 5. **P2-7 检查点** ✅：预览 → 冲突检查 → 显式确认；真实写入后回滚并校验文件删除。
 6. **P2-8 子 Agent** ✅：只读卡片 + 状态栏统计；真实 Explore 子 Agent 验证。
 7. **P2-3 上下文详情** ✅：用量面板 + compact 标记；真实 `/compact` 验证。
-8. **P2-1 Provider UI**：如果日常仍频繁改配置，再做表单与本地密钥保存。
+8. **P2-1 Provider UI** ✅：模板 + Key + BaseURL；隔离实例创建/更新验证。
 
 每项顺序可按验收反馈调整；未开始项不阻塞已可用能力。
 
@@ -130,9 +130,11 @@ bash scripts/start-dcode.sh
 - [x] P2-6 至少一个 Skill 或 Command 可用。
 - [x] P2-7 文件回滚完成预览 + 确认 + 真实回滚验证。
 - [x] P2-8 子 Agent 行可读（真实 Explore 子 Agent 验证）。
-- [ ] 关键路径回归用例可重复执行。
-- [ ] `scripts/verify-references.sh` 通过。
-- [ ] 更新状态报告并合并 `main`，tag `phase-2-done`。
+- [x] P2-1 Provider 设置页可用（模板 + Key + BaseURL，隔离实例验证）。
+- [x] P2-3 上下文用量/压缩标记可用（真实 `/compact` 验证）。
+- [ ] 关键路径回归用例可重复执行（51 个单测已覆盖归一化/构建；跨进程 E2E 仍为手工路径）。
+- [ ] `scripts/verify-references.sh` 通过（提交前复核）。
+- [ ] 更新状态报告并合并 `main`，tag `phase-2-done`（等待验收）。
 
 ## 6. 风险
 

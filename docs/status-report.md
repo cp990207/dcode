@@ -6,7 +6,7 @@
 
 - **G0（Phase 0 调研/决策）**：✅ 通过，tag `phase-0-done`。
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
-- **G2（Phase 2 能力对齐）**：🟡 接近完成（真实模型、MCP 状态与调用追溯、会话管理、Skills/Commands、检查点回滚、子 Agent 卡片、上下文压缩已完成；P2-1 Provider UI 仍为文件配置）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
+- **G2（Phase 2 能力对齐）**：🟡 能力项完成（真实模型、MCP 状态与调用追溯、会话管理、Skills/Commands、检查点回滚、子 Agent、上下文明细、Provider 设置页均可用；Gate 仍待跨进程 E2E 与验收）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：🟡 部分完成（diff/审批/轨迹搜索/主题/快捷键；更细的视觉与性能打磨未做）。
 - **G4（Phase 4 稳定）**：🟡 部分完成（单进程静态托管、启动脚本、运行手册；升级演练/备份工具/两周 dogfooding 未完成）。
 
@@ -26,6 +26,7 @@
 | 单会话刷新恢复 | ✅ | 刷新后标题/历史恢复 |
 | 会话管理（列表/切换/重命名/归档/搜索） | ✅ | sessions-index + `renameSession` + task archive/unarchive |
 | 模型列表与切换 | ✅ | `modelSelectionService` + `switchModelConfig` |
+| Provider 设置页 | ✅ | 模板 + Key + BaseURL 创建/更新；隔离实例落盘校验 |
 | token/上下文用量 | ✅ | 状态栏 + 上下文面板（缓存/组成/累计）；compact 标记 |
 | 计划面板 | ✅ | snapshot.plan 展示 |
 | 轨迹视图与搜索 | ✅ | `轨迹` tab + 过滤 |
@@ -36,7 +37,7 @@
 | Skills/Commands 管理 | ✅ | 15 Skills / 8 Commands 可见；命令可填入输入框；4 个归一化单测 |
 | 检查点/回滚 UI | ✅ | 预览 safe/unsafe/ignored + 冲突禁用 + 显式确认；真实写入后回滚删除 |
 | 子 Agent 可视化 | ✅ | `subagent` 只读卡片 + 状态栏统计；真实 Explore 子 Agent 验证 |
-| 自动化 Playwright 套件 | ❌ | 44 个单元测试 + 手工浏览器验证 |
+| 自动化 Playwright 套件 | ❌ | 51 个单元测试 + 手工浏览器验证 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |
 | 真实模型验证 | ✅ | DeepSeek `deepseek-v4-pro`：读取、写入+审批、UI 展示；`artifacts/real-model/` |
 | 升级演练/备份工具 | ⚠️ | 仅文档，未执行完整演练 |
@@ -60,6 +61,7 @@
 14. **子 Agent**：`subagent` 行渲染为只读卡片（类型/状态/摘要/耗时/后台/子会话）；状态栏显示运行与结束数量。
 15. **MCP 调用追溯**：能力页按 `mcp__server__tool` 聚合实际调用（次数/成功/失败/最后状态）；注明服务器清单不等于会话可用集合。
 16. **上下文与压缩**：状态栏“上下文 N%”打开明细（缓存/组成占比/累计）；`/compact` 生成“已压缩（手动/自动）”标记，显示压缩前后 token 与释放量。
+17. **Provider 设置**：设置页列出账户/模板/内置 Provider；可用模板 + Key（+ 可选 BaseURL）创建，或更新已有个人 Provider 的 Key/BaseURL；保存后刷新模型下拉。
 
 ## 4. 证据位置
 
@@ -74,6 +76,7 @@
 - 子 Agent：`artifacts/real-model/p2-8-subagent.txt`
 - MCP 工具追溯：`artifacts/real-model/p2-5-mcp-tools.txt`
 - 上下文与压缩：`artifacts/real-model/p2-3-context.txt`
+- Provider 设置：`artifacts/real-model/p2-1-provider-ui.txt`
 - 研究：`docs/research/`
 - 计划：`plans/`
 - 经验：`experience/log.md`
@@ -81,8 +84,9 @@
 ## 5. 已知限制
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
-2. **Phase 2 未收口**：P2-1 Provider UI 仍为文件配置；MCP 完整工具清单接口核心未暴露（只展示实际调用）；自动压缩阈值常为 null。
-3. **测试**：没有 Playwright E2E；10 个文件 / 44 个 Vitest 单元测试；UI 流程为手工浏览器验证。
+2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
+3. **测试**：没有 Playwright E2E；11 个文件 / 51 个 Vitest 单元测试；UI 流程为手工浏览器验证。
+4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 4. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 5. **数据**：会话恢复依赖 ZCode 数据目录；无导出/导入 UI。
 6. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
@@ -90,10 +94,9 @@
 
 ## 6. 建议的下一步（按优先级）
 
-1. **Phase 2 收尾**：P2-1 Provider UI；补 Playwright 回归。
-2. **自动化 E2E**：Playwright 覆盖连接/发送/工具/审批/diff/恢复。
-3. **Phase 3 打磨**：虚拟滚动、Markdown/代码高亮、快捷键、布局记忆。
-4. **Phase 4**：升级演练、备份/恢复工具、连续 dogfooding。
+1. **Gate G2 收尾**：补 Playwright 跨进程回归（连接/发送/工具/审批/diff/会话/回滚），然后合并与验收。
+2. **Phase 3 打磨**：虚拟滚动、Markdown/代码高亮、布局记忆。
+3. **Phase 4**：升级演练、备份/恢复工具、连续 dogfooding。
 
 ## 7. 验收方式
 
@@ -118,7 +121,7 @@ bash scripts/start-dcode.sh
 | `main` 工作区 | 干净，无未提交改动 |
 | 阶段 tag | `phase-0.1-init`、`adr-001-accepted`、`phase-0-done`、`phase-1-done`、`mvp-0.2`、`p2-start`（均为 annotated tag；本次验证后追加 `p2-real-model`） |
 | 参考源码完整性 | `bash scripts/verify-references.sh` 通过 |
-| 单元测试 | `pnpm --filter @dcode/ui test`：10 文件 / 44 测试通过 |
+| 单元测试 | `pnpm --filter @dcode/ui test`：11 文件 / 51 测试通过 |
 | 文档阶段一致性 | `AGENTS.md`、`plans/roadmap.md`、`progress/status.md` 已同步到 Phase 2 |
 | Phase 2 计划 | `plans/phase-2-capabilities.md`（逐项状态 + 验证 + Gate 清单） |
 | 真实 Provider 配置 | `docs/research/provider-config-verification.md`（配置层 + 实机证据） |
@@ -130,5 +133,6 @@ bash scripts/start-dcode.sh
 | 子 Agent | `artifacts/real-model/p2-8-subagent.txt` |
 | MCP 工具追溯 | `artifacts/real-model/p2-5-mcp-tools.txt` |
 | 上下文与压缩 | `artifacts/real-model/p2-3-context.txt` |
+| Provider 设置 | `artifacts/real-model/p2-1-provider-ui.txt` |
 
 说明：`mvp-0.2` tag 打在能力增量合并点；其后的文档补充提交不改变功能基线。

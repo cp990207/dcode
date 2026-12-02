@@ -273,3 +273,24 @@
 - **预防措施**：不要用 `used/max` 反推自动压缩阈值；不要假设每个 Provider 都会返回压缩阈值。
 - **状态**：已落地（真实 `/compact`：27.5k → 7.8k，marker 显示 8.0k → 7.8k / 释放 265）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/context.ts`、`App.tsx`、`artifacts/real-model/p2-3-context.txt`
+
+## EXP-0020：Provider Settings 的模板可能晚于页面就绪；创建与更新要区分“模板继承”和“个人覆盖”
+
+- **日期**：2026-12-02
+- **场景**：做 Provider 设置 UI（P2-1）
+- **现象/约束**：
+  1. 冷启动后首次 `providerSettingsService.getView()` 的 `providerTemplates` 为空，点击“刷新”（或稍后重试）才出现 15 个内置模板；
+  2. `createPersonalProvider.initialConfig` 不允许包含 `group` 与 `builtinModelIds`（服务端显式抛错），这两项必须由模板继承；
+  3. `savePersonalProviderOverlay` 需要传完整的个人覆盖配置；以 `personalConfig` 为基线、只覆盖用户填写的 Key/BaseURL 最稳；
+  4. `getView` 的 `personalConfig.access.apiKey` 会回传真实 Key（本地可信 UI），因此绝不能直接渲染；UI 只显示“已配置/未配置”；
+  5. 账户 Provider 没有 `templateId` 也没有个人 Key，不能按“Key 未配置”展示。
+- **根因**：Provider 模板由内置 Registry 异步装载；个人配置是覆盖层，不是完整配置；账户 Provider 与个人 Provider 是两类实体。
+- **解决方案**：
+  1. 模板为空时自动延迟 1.2s 重试一次；
+  2. 新建只写 `access/visibility`（可选 `api.baseUrl`），不写 `group/builtinModelIds`；
+  3. 更新以 `personalConfig` 为基线，Key 留空保留原值，BaseURL 留空保留原值；
+  4. UI 按 `account/template/custom/builtin` 分类展示，账户状态与 Key 状态分开；
+  5. 创建/保存后调用 `modelSelectionService.getView` 刷新模型下拉。
+- **预防措施**：不要在 UI 中回显 API Key；不要把账户 Provider 当成“缺 Key 的个人 Provider”；覆盖层写入必须先读基线。
+- **状态**：已落地（隔离实例创建 DeepSeek Provider + 更新 Key/BaseURL，落盘校验通过）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/providers.ts`、`connection.ts`、`App.tsx`、`artifacts/real-model/p2-1-provider-ui.txt`

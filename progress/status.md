@@ -1,6 +1,6 @@
 # 当前进度
 
-> 更新时间：2026-12-02（P2-3 完成）
+> 更新时间：2026-12-02（P2 能力项完成）
 > 当前状态：**Phase 0/1 已通过 Gate；Phase 2 能力对齐进行中（真实模型已验证）**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Phase 0 调研/决策 | ✅ 完成 | G0 通过；tag `phase-0-done` |
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
-| Phase 2 能力对齐 | 🟡 接近完成 | 真实模型、MCP 状态与调用追溯、会话管理、Skills/Commands、检查点回滚、子 Agent 卡片、上下文明细与压缩、模型切换、用量、计划已完成；P2-1 Provider UI 仍为文件配置 |
+| Phase 2 能力对齐 | 🟡 能力项完成 | 真实模型、MCP、会话、Skills/Commands、回滚、子 Agent、上下文、Provider 设置均可用；Gate 待 E2E/验收 |
 | Phase 3 UI/UX | 🟡 部分 | diff、审批、轨迹搜索、主题、快捷键完成；虚拟滚动/高亮/布局记忆未做 |
 | Phase 4 稳定 | 🟡 部分 | 单进程托管、启动脚本、运行手册完成；升级演练/备份工具/dogfooding 未做 |
 
@@ -28,7 +28,7 @@
 ## 2026-12-02 复核结果
 
 - Git：`main` 工作区干净；6 个 annotated tag（`phase-0.1-init`、`adr-001-accepted`、`phase-0-done`、`phase-1-done`、`mvp-0.2`、`p2-start`），P2-0 完成后追加 `p2-real-model`。
-- 测试：`pnpm --filter @dcode/ui test` → 10 个文件 / 44 个测试全部通过。
+- 测试：`pnpm --filter @dcode/ui test` → 11 个文件 / 51 个测试全部通过。
 - 核心边界：`bash scripts/verify-references.sh` → 参考源码未被修改。
 - 文档一致性：`AGENTS.md`、`plans/roadmap.md`、`progress/status.md` 已同步到 Phase 2；新增 ADR-003 与 P2 计划。
 - 密钥边界：Key 仅写入 gitignored 的 `provider_config.json`；`git grep` 确认未进入版本库。
@@ -50,11 +50,12 @@
 - 2026-12-02：P2-8 完成：subagent 只读卡片 + 状态栏统计；真实 DeepSeek Explore 子 Agent 验证。
 - 2026-12-02：P2-5 完成：MCP 实际调用工具名/次数/状态追溯；真实 documents get_view 调用验证。
 - 2026-12-02：P2-3 完成：上下文面板（缓存/组成/累计）+ compact 标记；真实 `/compact` 验证。
+- 2026-12-02：P2-1 完成：Provider 设置页（模板 + Key + BaseURL）；隔离实例创建/更新并落盘校验。
 
 ## 下一步
 
-1. **P2-1 Provider UI**：评估现有 Provider 配置服务，做最小可用表单（模板 + Key + 默认模型）。
-2. 补 Playwright 回归；Phase 3：虚拟滚动、Markdown/代码高亮、布局记忆。
+1. **Gate G2 收尾**：补 Playwright 跨进程回归（连接/发送/工具/审批/diff/会话/回滚），再合并与验收。
+2. Phase 3：虚拟滚动、Markdown/代码高亮、布局记忆。
 3. Phase 4：升级演练、备份/恢复工具、持续 dogfooding。
 
 ## 阻塞项
@@ -80,3 +81,4 @@
 - 2026-12-02：P2-8 完成：子 Agent 只读卡片与状态栏统计。
 - 2026-12-02：P2-5 完成：MCP 实际调用追溯（工具名/次数/状态）。
 - 2026-12-02：P2-3 完成：上下文用量明细与压缩标记。
+- 2026-12-02：P2-1 完成：Provider 设置页（模板/Key/BaseURL）。
