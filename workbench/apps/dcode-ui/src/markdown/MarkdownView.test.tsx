@@ -32,6 +32,7 @@ describe("MarkdownView", () => {
     expect(html).toContain("<h2");
     expect(html).toContain("<ul>");
     expect(html).toContain("<li>one</li>");
-    expect(html).toContain("const ok = true;");
+    expect(html).toContain("tok-keyword");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("const ok = true;");
   });
 });

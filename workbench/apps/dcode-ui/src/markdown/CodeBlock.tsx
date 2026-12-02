@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CopyButton } from "../components/CopyButton";
 import { codeBlockMeta } from "./codeMeta";
+import { highlightCode } from "./highlight";
 import type { Block } from "./parse";
 
 export function CodeBlock({ block }: { block: Extract<Block, { type: "code" }> }) {
@@ -10,6 +11,7 @@ export function CodeBlock({ block }: { block: Extract<Block, { type: "code" }> }
   const collapsible = block.closed && meta.long;
   const collapsed = collapsible && !expanded;
   const code = collapsed ? meta.preview : block.text;
+  const tokens = useMemo(() => highlightCode(code, meta.language), [code, meta.language]);
 
   const summary =
     meta.lines > 1
@@ -26,7 +28,17 @@ export function CodeBlock({ block }: { block: Extract<Block, { type: "code" }> }
         <CopyButton className="md-code-copy" text={block.text} disabled={!block.closed} />
       </div>
       <pre className="md-code-body">
-        <code>{code}</code>
+        <code>
+          {tokens.map((token, index) =>
+            token.kind === "plain" ? (
+              token.text
+            ) : (
+              <span key={`${token.kind}-${index}`} className={`tok-${token.kind}`}>
+                {token.text}
+              </span>
+            ),
+          )}
+        </code>
       </pre>
       {collapsible ? (
         <button

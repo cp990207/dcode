@@ -22,8 +22,8 @@ describe("CodeBlock", () => {
     const text = Array.from({ length: 45 }, (_, index) => `line ${index}`).join("\n");
     const html = render(text);
     expect(html).toContain("md-code is-collapsed");
-    expect(html).toContain("line 0");
-    expect(html).not.toContain("line 44");
+    expect(html).toContain('line <span class="tok-number">0</span>');
+    expect(html).not.toContain('line <span class="tok-number">44</span>');
     expect(html).toContain("展开全部（45 行");
   });
 
@@ -31,7 +31,7 @@ describe("CodeBlock", () => {
     const text = Array.from({ length: 45 }, (_, index) => `line ${index}`).join("\n");
     const html = render(text, "ts", false);
     expect(html).not.toContain("is-collapsed");
-    expect(html).toContain("line 44");
+    expect(html).toContain('line <span class="tok-number">44</span>');
     expect(html).not.toContain("md-code-toggle");
     expect(html).toContain("生成中…");
     expect(html).toContain("disabled");
@@ -47,5 +47,19 @@ describe("CodeBlock", () => {
     expect(html).toContain(">text<");
     expect(html).toContain(">0 行<");
     expect(html).not.toContain("md-code-toggle");
+  });
+
+  it("highlights tokens and escapes raw HTML inside code", () => {
+    const html = render("const x = \"<script>\";", "ts");
+    expect(html).toContain("tok-keyword");
+    expect(html).toContain("tok-string");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("leaves unknown languages as plain text", () => {
+    const html = render("const x = 1;", "unknown-lang");
+    expect(html).not.toContain("tok-keyword");
+    expect(html).toContain("const x = 1;");
   });
 });

@@ -20,6 +20,21 @@
   --focus-ring: rgba(47, 91, 87, 0.45);
   --shadow-color: rgba(29, 31, 34, 0.12);
 
+  /* Syntax — restrained, low-saturation ink colors. */
+  --syntax-keyword: #8a4b6b;
+  --syntax-string: #2f6b4f;
+  --syntax-number: #8a5a1f;
+  --syntax-comment: #62666c;
+  --syntax-function: #315b7a;
+  --syntax-type: #5b4a7a;
+  --syntax-property: #4a5d7a;
+  --syntax-tag: #9a4b3f;
+  --syntax-attr: #7a641f;
+  --syntax-operator: #5a6066;
+  --syntax-literal: #7a3e65;
+  --syntax-variable: #2f5b57;
+  --syntax-builtin: #4a5d7a;
+
   /* Type */
   --font: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-display: Georgia, "Times New Roman", "Songti SC", serif;
@@ -877,6 +892,61 @@ a {
   font-size: 12.5px;
   line-height: 1.55;
   white-space: pre;
+}
+
+.tok-keyword {
+  color: var(--syntax-keyword);
+  font-weight: 500;
+}
+
+.tok-string {
+  color: var(--syntax-string);
+}
+
+.tok-number {
+  color: var(--syntax-number);
+}
+
+.tok-comment {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.tok-function {
+  color: var(--syntax-function);
+}
+
+.tok-type {
+  color: var(--syntax-type);
+}
+
+.tok-property {
+  color: var(--syntax-property);
+}
+
+.tok-tag {
+  color: var(--syntax-tag);
+}
+
+.tok-attr {
+  color: var(--syntax-attr);
+}
+
+.tok-operator,
+.tok-punctuation {
+  color: var(--syntax-operator);
+}
+
+.tok-literal {
+  color: var(--syntax-literal);
+}
+
+.tok-variable {
+  color: var(--syntax-variable);
+}
+
+.tok-builtin {
+  color: var(--syntax-builtin);
 }
 
 .md-code-toggle {
@@ -2317,6 +2387,19 @@ a {
   --warning: #d8b26a;
   --focus-ring: rgba(138, 184, 174, 0.55);
   --shadow-color: rgba(0, 0, 0, 0.5);
+  --syntax-keyword: #d7a3c4;
+  --syntax-string: #8fc7a8;
+  --syntax-number: #d9b27a;
+  --syntax-comment: #8b9088;
+  --syntax-function: #9fc3de;
+  --syntax-type: #c0b1e0;
+  --syntax-property: #a9bcd8;
+  --syntax-tag: #e0a093;
+  --syntax-attr: #d9c27a;
+  --syntax-operator: #a7adb5;
+  --syntax-literal: #d7a3c4;
+  --syntax-variable: #8ab8ae;
+  --syntax-builtin: #a9bcd8;
   --shadow-1: 0 1px 2px var(--shadow-color);
   --shadow-2: 0 1px 2px var(--shadow-color), 0 16px 40px var(--shadow-color);
 }
