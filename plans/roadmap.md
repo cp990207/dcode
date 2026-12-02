@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.5（2026-12-02）— Phase 0/1/2 已通过 Gate；Phase 3 进行中
+> 状态：v0.6（2026-12-02）— Phase 0/1/2/3 已通过 Gate；下一阶段 Phase 4
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -80,18 +80,18 @@ flowchart LR
 
 **Gate G2**：✅ 已通过（tag `phase-2-done`）：日常场景可用；`scripts/e2e-smoke.sh` 跨进程冒烟通过；核心未改。
 
-## Phase 3：UI/UX 打磨（进行中）
+## Phase 3：UI/UX 打磨 ✅
 
 **目标**：DSH 风格的信息密度与交互手感；基调“安静、克制、纸感、精细”。
 
-详细拆分、验收与验证方式：[phase-3-polish.md](phase-3-polish.md)。按 17 个小增量推进，每项独立提交：
+详细拆分、验收与验证方式：[phase-3-polish.md](phase-3-polish.md)。17 个增量已全部完成：
 
-- 设计 token、应用外壳、消息 Markdown/代码块/高亮；
-- 轮次分组、工具卡密度、长会话性能；
-- Diff 并排/大文件保护、审批键盘流、计划/上下文面板；
-- 命令面板、布局记忆、响应式、视觉基线。
+- 设计 token、应用外壳、安全 Markdown、代码块/高亮；
+- 轮次分组、工具卡密度、长会话性能（500 轮 60fps）；
+- Diff 并排/大文件保护、审批风险与键盘流、计划/上下文面板；
+- 命令面板、布局记忆、响应式抽屉、24 张视觉基线。
 
-**Gate G3**：个人满意度评审；无关键交互阻塞；形成 light/dark 截图基线；长会话性能达标。
+**Gate G3**：✅ 通过（tag `phase-3-done`）：165 单测、e2e EXIT 0、视觉基线 24 张零差异、核心零修改。
 
 ## Phase 4：日常使用与稳定
 

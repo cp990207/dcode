@@ -1,7 +1,7 @@
 # Phase 3：UI/UX 打磨 — 执行计划
 
-> 状态：**🟡 进行中（2026-12-02 启动）**
-> 分支：`phase/3-polish`（每个增量独立提交；Gate 通过后合并 `main`）
+> 状态：**✅ 完成（2026-12-02，Gate G3 通过，tag `phase-3-done`）**
+> 分支：`phase/3-polish`（已合并 `main`；每个增量独立提交）
 > 目标：在不改 ZCode Agent 核心的前提下，把 dcode 的**信息呈现、交互手感、长会话性能**打磨到可日用、耐看的水平。
 > 设计基调：**安静、克制、纸感、精细**——暖白纸面 + 墨色文字 + 黛青点缀，靠层级、留白与动效体现高级感，而不是靠高饱和色和大阴影。
 > Gate G3：视觉/交互验收通过（light/dark、桌面/窄屏），长会话可用，关键路径有可重复验证，核心零修改。
@@ -134,6 +134,7 @@
 | P3-9.1 命令面板/快捷键 | ✅ 2026-12-02 | `artifacts/e2e/palette.png`、`shortcuts.png`；`artifacts/real-model/p3-9-1-navigation.txt` | 25 文件 / 160 单测；Ctrl+K/过滤/执行/? 帮助/Esc；输入框不劫持 |
 | P3-9.2 布局记忆/响应式 | ✅ 2026-12-02 | `artifacts/e2e/chat-narrow-drawer.png`；`artifacts/real-model/p3-9-2-layout.txt` | 26 文件 / 165 单测；layout 5 测；刷新恢复侧栏/视图/面板；抽屉/状态栏精简 |
 | P3-10.1 视觉基线 | ✅ 2026-12-02 | `docs/visual-baseline.json`、`docs/visual-baseline.md`；`artifacts/visual/baseline/`（gitignored） | 24 张（6 目标 × 明暗 × 1280/768）；连续两次零差异 |
+| P3-10.2 G3 收口 | ✅ 2026-12-02 | `docs/status-report.md` 9.2–9.4；tag `phase-3-done` | 165 单测 / 构建 / e2e EXIT 0 / 视觉 24 零差异 / 参考校验通过 |
 
 ## 3. 详细步骤
 
@@ -288,11 +289,12 @@
 - **证据**：`docs/visual-baseline.json`、`docs/visual-baseline.md`；`artifacts/real-model/p3-10-1-visual.txt`。
 - **提交**：`test(visual): add phase 3 screenshot baseline`。
 
-### P3-10.2 G3 验收
+### P3-10.2 G3 验收 ✅
 
 - **动作**：全量单测、构建、e2e 冒烟、视觉基线、参考源码校验；更新状态报告/经验/运行手册/README/AGENTS；合并 `main` 并打 tag。
-- **验证**：全部命令 EXIT 0；工作区干净；文档矩阵逐项勾选。
-- **提交**：`docs(p3): close phase 3 gate` + tag `phase-3-done`。
+- **结果**：26 文件 / 165 单测；构建成功（JS gzip 201.6KB / CSS gzip 8.3KB）；`e2e-smoke.sh` EXIT 0（500 轮 275ms / 19,919 节点 / 60fps）；`e2e-visual.sh` 24 张零差异；`verify-references.sh` 通过。
+- **文档**：`docs/status-report.md` 第 9 节、本计划 Gate 清单、`progress/status.md`、`plans/roadmap.md`、README/AGENTS/runbook 同步。
+- **提交**：`docs(p3): close phase 3 gate` + tag `phase-3-done`；`phase/3-polish` 已合并 `main`。
 
 ## 4. 验证策略
 
@@ -322,17 +324,18 @@
 
 ## 5. Gate G3 检查清单
 
-- [ ] 助手消息 Markdown 正确渲染；代码块有语言标签与复制；未知语言可读。
-- [ ] 恶意 HTML/链接不执行、不可点击为危险协议。
-- [ ] 长会话（500 轮基准）可滚动、可搜索、无明显卡顿。
-- [ ] 每轮消息可折叠；工具噪音默认收纳；错误态默认可见。
-- [ ] Diff 统一/并排可切换；大 diff 有保护。
-- [ ] 审批可全键盘完成，风险说明清晰，输入框内不劫持按键。
-- [ ] 主题、侧栏、面板状态刷新后保留；≤900px 可用。
-- [ ] `Ctrl+K` 命令面板与 `?` 帮助可用。
-- [ ] 视觉基线连续两次零差异；light/dark 对比度检查通过。
-- [ ] 单测/构建/e2e 冒烟全绿；`scripts/verify-references.sh` 通过。
-- [ ] 文档、状态、经验更新；合并 `main`；tag `phase-3-done`。
+- [x] 助手消息 Markdown 正确渲染；代码块有语言标签与复制；未知语言可读。
+- [x] 恶意 HTML/链接不执行、不可点击为危险协议。
+- [x] 长会话（500 轮基准）可滚动、可搜索、无明显卡顿。
+- [x] 每轮消息可折叠；工具噪音默认收纳；错误态默认可见。
+- [x] Diff 统一/并排可切换；大 diff 有保护。
+- [x] 审批可全键盘完成，风险说明清晰，输入框内不劫持按键。
+- [x] 主题、侧栏、面板状态刷新后保留；≤900px 可用。
+- [x] `Ctrl+K` 命令面板与 `?` 帮助可用。
+- [x] 视觉基线连续两次零差异；light/dark 对比度检查通过。
+- [x] 单测/构建/e2e 冒烟全绿；`scripts/verify-references.sh` 通过。
+- [x] 文档、状态、经验更新；合并 `main`；tag `phase-3-done`。
+- [x] 最终回归：26 文件 / 165 单测；构建成功；e2e-smoke EXIT 0；e2e-visual 24 张零差异。
 
 ## 6. 风险与应对
 

@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-02（P3-10.1 完成）
-> 当前状态：**Phase 0/1/2 已通过 Gate；Phase 3 UI/UX 打磨进行中（分支 `phase/3-polish`，已完成 16/17 增量）**
+> 更新时间：2026-12-02（Phase 3 Gate 通过）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 3 已合并 `main`（tag `phase-3-done`）；下一阶段 Phase 4 稳定**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 3 计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)
@@ -13,7 +13,7 @@
 | Phase 0 调研/决策 | ✅ 完成 | G0 通过；tag `phase-0-done` |
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
-| Phase 3 UI/UX | 🟡 进行中 | 17 个增量已完成 16 个；仅剩 P3-10.2 Gate G3 收口（全量回归/状态报告/合并 main/tag） |
+| Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
 | Phase 4 稳定 | 🟡 部分 | 单进程托管、启动脚本、运行手册完成；升级演练/备份工具/dogfooding 未做 |
 
 ## P2-0 真实模型结果（2026-12-02）
@@ -68,12 +68,13 @@
 - 2026-12-02：P3-9.1 完成：`Ctrl+K` 命令面板、`?` 快捷键帮助、Esc 关闭；160 单测；E2E 键盘路径通过。
 - 2026-12-02：P3-9.2 完成：布局持久化（侧栏/视图/上下文）、窄屏抽屉、状态栏精简；165 单测；刷新恢复 E2E 通过。
 - 2026-12-02：P3-10.1 完成：视觉基线脚本与 24 张基线（6 目标 × 明暗 × 1280/768），连续两次零差异；manifest 入库。
+- 2026-12-02：**Phase 3 Gate 通过**：165 单测、构建、e2e EXIT 0、视觉 24 张零差异、参考源码通过；合并 `main`，tag `phase-3-done`。
 
 ## 下一步
 
-1. Phase 3：执行 P3-10.2 Gate G3（全量单测/构建/冒烟/视觉基线/参考校验；更新状态报告；合并 main；tag `phase-3-done`）。
-2. 每个增量：实现 → 单测/构建/冒烟/截图 → 更新本文档 → 独立提交。
-3. Phase 3 Gate 通过后再启动 Phase 4（升级演练、备份/恢复、dogfooding）。
+1. Phase 4：升级演练、备份/恢复工具、崩溃恢复/日志、持续 dogfooding。
+2. 每次改动后跑：单测 + `bash scripts/e2e-smoke.sh` + `bash scripts/e2e-visual.sh`。
+3. Phase 4 Gate 前用真实仓库做连续使用验证。
 
 ## 阻塞项
 
@@ -118,3 +119,4 @@
 - 2026-12-02：P3-9.1 完成：命令面板/快捷键帮助；160 单测。
 - 2026-12-02：P3-9.2 完成：布局记忆/窄屏抽屉；165 单测。
 - 2026-12-02：P3-10.1 完成：24 张视觉基线，连续两次零差异。
+- 2026-12-02：P3-10.2 完成：G3 收口；合并 main；tag `phase-3-done`。
