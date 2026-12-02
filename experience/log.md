@@ -78,3 +78,53 @@
 - **预防措施**：任何网络命令都加超时；解析结果用正则校验，避免把错误响应当成 SHA
 - **状态**：已落地
 - **关联**：`scripts/update-references.sh`
+
+## EXP-0008：ZCode 与 DSH 的 Node/pnpm 版本要求不同
+
+- **日期**：2026-12-02
+- **场景**：准备在本机同时运行/构建 ZCode 与 DSH
+- **现象**：本机 Node 24.18.0 / pnpm 11.7.0；ZCode 要求 pnpm 10.33.2、Node ≥24；DSH 源码要求 Node `^24.22.3 || >=26.13.1`、pnpm 11.28.5。Node 24.18 不满足 DSH 的引擎约束
+- **根因**：两个上游锁定不同工具链版本；全局升级会互相影响
+- **解决方案**：
+  1. 下载 Node 24.23.0 便携版到 `.tools/`（gitignore），不污染系统；
+  2. 用 corepack 按各仓库 `package.json#packageManager` 自动切换 pnpm（已验证 DSH→11.28.5、ZCode→10.33.2）；
+  3. 运行命令前 `source .tools/activate.sh`
+- **预防措施**：进入任一上游仓库前先读 `packageManager`/`engines`；不要用全局 pnpm 直接安装
+- **状态**：已落地
+- **关联**：`scripts/setup-toolchain.sh`、`.tools/activate.sh`
+
+## EXP-0009：ZCode Windows dev server 依赖 cmake/VS，且 tsx shim 触发 ERROR_BAD_EXE_FORMAT
+
+- **日期**：2026-12-02
+- **场景**：在 Windows 上从源码运行 ZCode Web/Server
+- **现象**：
+  1. `pnpm dev:web` 失败：`spawn cmake ENOENT`（脚本要先构建 CUA 的 Windows runtime host）；
+  2. 绕过 dev 脚本、直接 `tsup` + `node dist/entry-http.js` 后，Agent 启动报 `Windows runtime host is missing`；
+  3. 设置 `ZCODE_RUNTIME_HOST_PATH` 指向已安装 ZCode 自带的 exe 后，runtime host 以 `win32Error: 193`（ERROR_BAD_EXE_FORMAT）退出。
+- **根因**：
+  - dev 脚本在 Windows 上强制 `cmake + Visual Studio 17 2022` 构建 C++ 辅助程序；
+  - 源码树没有构建 CLI dist 时，命令解析回退到 `node_modules/.bin/tsx`，它是 shell 脚本而不是 Win32 exe，runtime host 无法 CreateProcess。
+- **解决方案**：
+  1. 跳过 dev 脚本，直接 `pnpm --filter @zcode/server exec tsup` 构建并 `node dist/entry-http.js`；
+  2. 复用已安装 ZCode 的 runtime host：`ZCODE_RUNTIME_HOST_PATH="D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe"`；
+  3. 先构建 CLI：`pnpm --filter @zcode/cli... build`，让解析器找到 `apps/zcode-cli/packages/cli/dist/zcode.cjs`，从而用 `node.exe` 启动。
+- **预防措施**：Windows 源码运行 ZCode 时，优先构建 CLI dist；不要依赖 `tsx` shim；runtime host 可用安装包内的二进制。
+- **状态**：处理中（CLI 构建进行中）
+- **关联**：`workbench/.work/zcode`、`docs/research/spike-results.md`
+
+## EXP-0010：ZCode 独立 Server 建会话需要项目归属与路径规范化
+
+- **日期**：2026-12-02
+- **场景**：用 `@zcode/client` 在独立 ZCode Server 中 `createSession`
+- **现象**：
+  1. `project.remote-project-required`（无项目归属）；
+  2. 创建项目后 `project.cwd-not-in-roots`（项目 rootPath 为 `D:\...`，命令传的是 `D:/...`）；
+  3. 事件订阅收不到帧（事件过滤使用 `/` 路径，订阅使用 `\` 路径）。
+- **根因**：独立 Server 是 remote host（`hostId=remote:server:<id>`），任务必须有项目；Windows 路径在项目存储与命令参数间未自动归一化；事件按 workspace 路径精确匹配。
+- **解决方案**：
+  1. 先 `projectService.saveProject({ name, roots:[workspacePath] })`；
+  2. 后续命令、订阅、事件监听统一使用 `project.roots[0].rootPath`；
+  3. `createSession`/`sendText` 的 params 带 `projectId`。
+- **预防措施**：把“项目 rootPath”作为会话 workspace 的唯一规范值；UI 层维护 projectId ↔ rootPath 映射。
+- **状态**：已落地（S1 通过）
+- **关联**：`workbench/spikes/s1-connect.ts`、`docs/research/event-model-mapping.md`

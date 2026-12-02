@@ -110,6 +110,13 @@ fetch_tarball() { # name slug branch
     echo "[error] 写入快照元数据失败：$name" >&2
     return 1
   fi
+
+  # 生成内容基线，供 scripts/verify-references.sh 校验未被修改
+  if ! (cd "$dir" && find . -type f ! -name '.dcode-manifest.sha256' -print0 |
+    sort -z | xargs -0 sha256sum > .dcode-manifest.sha256); then
+    echo "[error] 生成快照清单失败：$name" >&2
+    return 1
+  fi
 }
 
 fetch_git() { # name slug branch

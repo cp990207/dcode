@@ -17,6 +17,7 @@ coverage/
 .cache/
 .turbo/
 .pnpm-store/
+/workbench/.work/
 
 # ---- Logs / Temp ----
 *.log
@@ -24,6 +25,9 @@ logs/
 tmp/
 temp/
 *.tmp
+
+# ---- Local toolchain ----
+/.tools/
 
 # ---- Secrets / Local env ----
 .env
