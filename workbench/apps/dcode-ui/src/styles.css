@@ -1199,6 +1199,158 @@ button {
   font-size: 10px;
 }
 
+.settings-view {
+  min-height: 0;
+  overflow: auto;
+  padding: 22px max(24px, 8vw);
+}
+
+.settings-section {
+  margin-bottom: 26px;
+}
+
+.settings-section + .settings-section {
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.settings-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-summary {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-note {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-item {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.provider-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.provider-name {
+  font-weight: 600;
+}
+
+.provider-template {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.provider-meta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.provider-issues {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.provider-editor {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.provider-editor summary {
+  cursor: pointer;
+}
+
+.provider-editor form,
+.provider-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+
+.provider-editor form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.provider-editor label,
+.provider-create label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.provider-editor input,
+.provider-create input,
+.provider-create select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.provider-form-error {
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.provider-form-notice {
+  color: var(--success);
+  font-size: 11px;
+}
+
+.provider-create {
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.provider-create .rewind-confirm,
+.provider-editor .restore-button {
+  justify-self: start;
+}
+
 .conn-state.connected {
   color: var(--success);
 }
@@ -1684,12 +1836,17 @@ button {
   }
 
   .conversation,
-  .trace {
+  .trace,
+  .settings-view {
     padding: 18px 16px;
   }
 
   .composer {
     margin: 0 16px;
+  }
+
+  .provider-create {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

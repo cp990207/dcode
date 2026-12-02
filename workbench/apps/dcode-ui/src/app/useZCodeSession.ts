@@ -5,6 +5,7 @@ import type { McpServerItem } from "../zcode/mcp";
 import type { ArchivedSession } from "../zcode/sessions";
 import type { CommandItem, SkillItem } from "../zcode/capabilities";
 import type { FileRewindPreview } from "../zcode/rewind";
+import type { ProviderSettingsView } from "@zcode/services";
 
 export interface ZCodeSessionState {
   view: SessionView;
@@ -38,6 +39,20 @@ export interface ZCodeSessionState {
     response: string;
     preview: FileRewindPreview;
   }>;
+  providerSettings?: ProviderSettingsView;
+  providerSettingsLoading: boolean;
+  providerSettingsError?: string;
+  refreshProviderSettings: () => Promise<void>;
+  createProvider: (input: {
+    templateId: string;
+    providerName?: string;
+    initialConfig: Record<string, any>;
+  }) => Promise<void>;
+  saveProvider: (
+    providerId: string,
+    config: Record<string, any>,
+    metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
+  ) => Promise<void>;
 }
 
 export function useZCodeSession(): ZCodeSessionState {
@@ -53,6 +68,9 @@ export function useZCodeSession(): ZCodeSessionState {
   const [commands, setCommands] = useState<CommandItem[]>([]);
   const [commandsLoading, setCommandsLoading] = useState(false);
   const [commandsError, setCommandsError] = useState<string>();
+  const [providerSettings, setProviderSettings] = useState<ProviderSettingsView>();
+  const [providerSettingsLoading, setProviderSettingsLoading] = useState(false);
+  const [providerSettingsError, setProviderSettingsError] = useState<string>();
   const clientRef = useRef<ZCodeSessionClient | null>(null);
 
   useEffect(() => {
@@ -191,6 +209,52 @@ export function useZCodeSession(): ZCodeSessionState {
     return client.applyFileRewind(row);
   }, []);
 
+  const refreshProviderSettings = useCallback(async () => {
+    if (!clientRef.current) return;
+    setProviderSettingsLoading(true);
+    setProviderSettingsError(undefined);
+    try {
+      const view = await clientRef.current.loadProviderSettings();
+      if ((view?.providerTemplates?.length ?? 0) === 0) {
+        // 冷启动时内置 Provider 模板可能还没写入 Registry；稍后重试一次，不要求用户手动刷新。
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        setProviderSettings(await clientRef.current.loadProviderSettings());
+      } else {
+        setProviderSettings(view);
+      }
+    } catch (cause) {
+      setProviderSettingsError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setProviderSettingsLoading(false);
+    }
+  }, []);
+
+  const createProvider = useCallback(
+    async (input: {
+      templateId: string;
+      providerName?: string;
+      initialConfig: Record<string, any>;
+    }) => {
+      const client = clientRef.current;
+      if (!client) throw new Error("客户端未连接");
+      setProviderSettings(await client.createProvider(input));
+    },
+    [],
+  );
+
+  const saveProvider = useCallback(
+    async (
+      providerId: string,
+      config: Record<string, any>,
+      metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
+    ) => {
+      const client = clientRef.current;
+      if (!client) throw new Error("客户端未连接");
+      setProviderSettings(await client.saveProvider(providerId, config, metadata));
+    },
+    [],
+  );
+
   return {
     view,
     status,
@@ -219,5 +283,11 @@ export function useZCodeSession(): ZCodeSessionState {
     loadArchivedSessions,
     previewFileRewind,
     applyFileRewind,
+    providerSettings,
+    providerSettingsLoading,
+    providerSettingsError,
+    refreshProviderSettings,
+    createProvider,
+    saveProvider,
   };
 }

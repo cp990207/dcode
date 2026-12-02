@@ -16,6 +16,7 @@ import {
   normalizeFileRewindPreview,
   type FileRewindPreview,
 } from "./rewind";
+import type { ProviderSettingsView } from "@zcode/services";
 
 export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
 
@@ -231,6 +232,36 @@ export class ZCodeSessionClient {
     const service = this.services?.commandsService;
     if (!service?.list) throw new Error("Commands 服务不可用");
     return normalizeCommands(await service.list({ workspacePath: this.projectRoot }));
+  }
+
+  async loadProviderSettings(): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.getView) throw new Error("Provider 设置服务不可用");
+    return service.getView();
+  }
+
+  async createProvider(input: {
+    templateId: string;
+    providerName?: string;
+    initialConfig: Record<string, any>;
+  }): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.createPersonalProvider) throw new Error("Provider 设置服务不可用");
+    const result = await service.createPersonalProvider(input);
+    await this.loadModels();
+    return result?.view ?? this.loadProviderSettings();
+  }
+
+  async saveProvider(
+    providerId: string,
+    config: Record<string, any>,
+    metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
+  ): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.savePersonalProviderOverlay) throw new Error("Provider 设置服务不可用");
+    const view = await service.savePersonalProviderOverlay(providerId, config, metadata);
+    await this.loadModels();
+    return view;
   }
 
   async renameSession(sessionId: string, title: string): Promise<void> {

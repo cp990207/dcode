@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import {
+  accountStatusLabel,
+  buildNewProviderConfig,
+  buildProviderOverlay,
+  providerKeyConfigured,
+  providerKind,
+  providerModelNames,
+  providerTemplateLabel,
+} from "./providers";
+
+const template = {
+  templateId: "deepseek",
+  templateNameMap: { "zh-CN": "DeepSeek", "en-US": "DeepSeek" },
+  config: { api: { type: "anthropic-messages", baseUrl: "https://api.deepseek.com/anthropic" } },
+};
+
+describe("new provider config", () => {
+  it("builds an api-key overlay without group or builtin model ids", () => {
+    const config = buildNewProviderConfig(template, {
+      apiKey: "  sk-test  ",
+      baseUrl: "https://proxy.example.com",
+    });
+
+    expect(config).toEqual({
+      access: { type: "api-key", apiKey: "sk-test" },
+      visibility: "visible",
+      api: { type: "anthropic-messages", baseUrl: "https://proxy.example.com" },
+    });
+    expect(config.group).toBeUndefined();
+    expect(config.builtinModelIds).toBeUndefined();
+  });
+
+  it("rejects an empty key and a base URL without a template api type", () => {
+    expect(() => buildNewProviderConfig(template, { apiKey: " " })).toThrow("API Key");
+    expect(() =>
+      buildNewProviderConfig({ templateId: "custom", config: {} }, {
+        apiKey: "sk-test",
+        baseUrl: "https://proxy.example.com",
+      }),
+    ).toThrow("Base URL");
+  });
+});
+
+describe("provider overlay", () => {
+  const provider = {
+    personalConfig: {
+      group: "standard-personal",
+      access: { type: "api-key", apiKey: "old-key" },
+      api: { type: "anthropic-messages", baseUrl: "https://old.example.com" },
+      modelOrder: ["deepseek-v4-pro"],
+    },
+    effectiveConfig: { api: { type: "anthropic-messages" } },
+  };
+
+  it("keeps the stored key when the input key is blank", () => {
+    const config = buildProviderOverlay(provider, {
+      baseUrl: "https://new.example.com",
+    });
+
+    expect(config.access.apiKey).toBe("old-key");
+    expect(config.api).toEqual({
+      type: "anthropic-messages",
+      baseUrl: "https://new.example.com",
+    });
+    expect(config.modelOrder).toEqual(["deepseek-v4-pro"]);
+    expect(config.visibility).toBe("visible");
+  });
+
+  it("replaces the key only when a new one is provided", () => {
+    const config = buildProviderOverlay(provider, { apiKey: "  sk-new  " });
+
+    expect(config.access).toEqual({ type: "api-key", apiKey: "sk-new" });
+    expect(config.api.baseUrl).toBe("https://old.example.com");
+  });
+
+  it("works for a provider without a personal layer", () => {
+    const config = buildProviderOverlay(
+      { effectiveConfig: { api: { type: "openai-completions" } } },
+      { apiKey: "sk-new", baseUrl: "https://new.example.com" },
+    );
+
+    expect(config).toEqual({
+      access: { type: "api-key", apiKey: "sk-new" },
+      visibility: "visible",
+      api: { type: "openai-completions", baseUrl: "https://new.example.com" },
+    });
+  });
+});
+
+describe("provider display helpers", () => {
+  it("reads template names, key presence and model names", () => {
+    expect(providerTemplateLabel(template)).toBe("DeepSeek");
+    expect(
+      providerKeyConfigured({ personalConfig: { access: { type: "api-key", apiKey: "x" } } }),
+    ).toBe(true);
+    expect(providerKeyConfigured({ personalConfig: { access: { type: "api-key" } } })).toBe(false);
+    expect(
+      providerModelNames({
+        models: [{ modelId: "a" }, { modelId: "b" }, { modelId: "c" }],
+      }, 2),
+    ).toEqual(["a", "b"]);
+  });
+
+  it("distinguishes account, template, custom and builtin providers", () => {
+    expect(providerKind({ accountState: { availability: "available" } })).toBe("account");
+    expect(providerKind({ templateId: "deepseek" })).toBe("template");
+    expect(providerKind({ personalConfig: {} })).toBe("custom");
+    expect(providerKind({})).toBe("builtin");
+    expect(accountStatusLabel({ availability: "available", entitled: true })).toBe("账户可用");
+    expect(accountStatusLabel({ availability: "pending" })).toBe("待授权");
+  });
+});

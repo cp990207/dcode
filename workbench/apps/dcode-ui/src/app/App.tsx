@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
@@ -32,8 +32,19 @@ import {
   type CompactMarker,
   type ContextInfo,
 } from "../zcode/context";
+import {
+  accountStatusLabel,
+  buildNewProviderConfig,
+  buildProviderOverlay,
+  providerKeyConfigured,
+  providerKind,
+  providerModelNames,
+  providerModelTotal,
+  providerTemplateLabel,
+} from "../zcode/providers";
+import type { ProviderSettingsView } from "@zcode/services";
 
-type View = "chat" | "trace" | "mcp";
+type View = "chat" | "trace" | "mcp" | "settings";
 
 export function App() {
   const {
@@ -64,6 +75,12 @@ export function App() {
     loadArchivedSessions,
     previewFileRewind,
     applyFileRewind,
+    providerSettings,
+    providerSettingsLoading,
+    providerSettingsError,
+    refreshProviderSettings,
+    createProvider,
+    saveProvider,
   } = useZCodeSession();
   const [tab, setTab] = useState<View>("chat");
   const [collapsed, setCollapsed] = useState(false);
@@ -144,6 +161,10 @@ export function App() {
       void refreshCommands();
     }
   }, [tab, connected, refreshMcp, refreshSkills, refreshCommands]);
+
+  useEffect(() => {
+    if (tab === "settings" && connected) void refreshProviderSettings();
+  }, [tab, connected, refreshProviderSettings]);
 
   const submit = async () => {
     const text = draft.trim();
@@ -418,7 +439,11 @@ export function App() {
           <button className="footer-button" type="button" onClick={() => setTab("mcp")}>
             插件
           </button>
-          <button className="footer-button" type="button">
+          <button
+            className={tab === "settings" ? "footer-button active" : "footer-button"}
+            type="button"
+            onClick={() => setTab("settings")}
+          >
             设置
           </button>
         </div>
@@ -513,6 +538,15 @@ export function App() {
           />
         ) : tab === "trace" ? (
           <TraceView rows={rows} />
+        ) : tab === "settings" ? (
+          <SettingsView
+            settings={providerSettings}
+            loading={providerSettingsLoading}
+            error={providerSettingsError}
+            onRefresh={() => void refreshProviderSettings()}
+            onCreate={createProvider}
+            onSave={saveProvider}
+          />
         ) : (
           <CapabilitiesView
             items={mcpServers}
@@ -535,19 +569,21 @@ export function App() {
           />
         )}
 
-        <Composer
-          draft={draft}
-          setDraft={setDraft}
-          disabled={!connected || sending}
-          running={running}
-          providers={view.providers}
-          config={view.config}
-          model={model}
-          onSwitchModel={switchModel}
-          onKeyDown={onComposerKeyDown}
-          onSend={() => void submit()}
-          onStop={stop}
-        />
+        {tab !== "settings" ? (
+          <Composer
+            draft={draft}
+            setDraft={setDraft}
+            disabled={!connected || sending}
+            running={running}
+            providers={view.providers}
+            config={view.config}
+            model={model}
+            onSwitchModel={switchModel}
+            onKeyDown={onComposerKeyDown}
+            onSend={() => void submit()}
+            onStop={stop}
+          />
+        ) : null}
 
         <footer className="statusbar" aria-label="会话统计">
           <span>{turns} 轮</span>
@@ -1458,6 +1494,302 @@ function CapabilitiesView({
         )}
       </div>
     </section>
+  );
+}
+
+function SettingsView({
+  settings,
+  loading,
+  error,
+  onRefresh,
+  onCreate,
+  onSave,
+}: {
+  settings?: ProviderSettingsView;
+  loading: boolean;
+  error?: string;
+  onRefresh: () => void;
+  onCreate: (input: {
+    templateId: string;
+    providerName?: string;
+    initialConfig: Record<string, any>;
+  }) => Promise<void>;
+  onSave: (
+    providerId: string,
+    config: Record<string, any>,
+    metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
+  ) => Promise<void>;
+}) {
+  const providers = settings?.providers ?? [];
+  const templates = settings?.providerTemplates ?? [];
+  const personalProviders = providers.filter((provider) => {
+    const kind = providerKind(provider);
+    return kind === "template" || kind === "custom";
+  });
+  const configured = personalProviders.filter((provider) => providerKeyConfigured(provider)).length;
+  return (
+    <section className="settings-view" aria-label="设置">
+      <div className="settings-section">
+        <div className="settings-toolbar">
+          <span className="settings-title">模型 Provider</span>
+          <span className="settings-summary">
+            {providers.length} 个 · {configured} 个个人 Key 已配置
+          </span>
+          <button className="mcp-refresh" type="button" onClick={onRefresh} disabled={loading}>
+            {loading ? "加载中…" : "刷新"}
+          </button>
+        </div>
+        <div className="settings-note">
+          API Key 只保存在本机 gitignored 数据目录。保存后如果模型下拉未更新，请重启 dcode
+          Server。
+        </div>
+        {error ? (
+          <div className="error-banner" role="alert">
+            {error}
+          </div>
+        ) : null}
+        {loading && providers.length === 0 ? (
+          <div className="mcp-empty">正在加载 Provider 配置…</div>
+        ) : providers.length === 0 ? (
+          <div className="mcp-empty">还没有配置 Provider，使用下方表单添加。</div>
+        ) : (
+          <ul className="provider-list">
+            {providers.map((provider) => {
+              const kind = providerKind(provider);
+              const keyed = providerKeyConfigured(provider);
+              const account = accountStatusLabel(provider.accountState);
+              const models = providerModelNames(provider);
+              const kindLabel =
+                kind === "account"
+                  ? "账户登录"
+                  : kind === "template"
+                    ? `模板 ${provider.templateId}`
+                    : kind === "custom"
+                      ? "个人自定义"
+                      : "内置";
+              return (
+                <li key={provider.providerId} className="provider-item">
+                  <div className="provider-head">
+                    <span className="provider-name">{provider.providerName}</span>
+                    <span className="provider-template">{kindLabel}</span>
+                    {kind === "account" && account ? (
+                      <span
+                        className={`mcp-status ${provider.accountState?.availability === "available" ? "connected" : "failed"}`}
+                      >
+                        {account}
+                      </span>
+                    ) : null}
+                    {kind !== "account" && kind !== "builtin" ? (
+                      <span className={`mcp-status ${keyed ? "connected" : "failed"}`}>
+                        {keyed ? "Key 已配置" : "Key 未配置"}
+                      </span>
+                    ) : null}
+                    {!provider.executable ? (
+                      <span className="mcp-status failed">不可执行</span>
+                    ) : null}
+                  </div>
+                  <div className="provider-meta">
+                    {providerModelTotal(provider)} 个模型
+                    {models.length > 0 ? ` · ${models.join(", ")}` : ""}
+                    {providerModelTotal(provider) > models.length ? " …" : ""}
+                  </div>
+                  {provider.issues?.length ? (
+                    <ul className="provider-issues">
+                      {provider.issues.map((issue, index) => (
+                        <li key={`${issue.path ?? "issue"}-${index}`}>
+                          {issue.path ? `${issue.path}: ` : ""}
+                          {issue.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <ProviderEditor provider={provider} onSave={onSave} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <ProviderCreateForm templates={templates} onCreate={onCreate} />
+    </section>
+  );
+}
+
+function ProviderEditor({
+  provider,
+  onSave,
+}: {
+  provider: any;
+  onSave: (
+    providerId: string,
+    config: Record<string, any>,
+    metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
+  ) => Promise<void>;
+}) {
+  const [apiKey, setApiKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const config = buildProviderOverlay(provider, { apiKey, baseUrl });
+      await onSave(provider.providerId, config, {
+        providerName: provider.providerName,
+        templateId: provider.templateId,
+        enabled: provider.enabled,
+      });
+      setApiKey("");
+      setBaseUrl("");
+      setNotice("已保存；如模型下拉未更新请重启 Server。");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <details className="provider-editor">
+      <summary>更新 Key / Base URL</summary>
+      <form onSubmit={(event) => void submit(event)}>
+        <label>
+          <span>新 API Key（留空保留原值）</span>
+          <input
+            type="password"
+            autoComplete="off"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>Base URL（留空保留原值）</span>
+          <input
+            type="text"
+            value={baseUrl}
+            placeholder={provider?.effectiveConfig?.api?.baseUrl ?? ""}
+            onChange={(event) => setBaseUrl(event.target.value)}
+          />
+        </label>
+        {error ? <div className="provider-form-error">{error}</div> : null}
+        {notice ? <div className="provider-form-notice">{notice}</div> : null}
+        <button type="submit" className="restore-button" disabled={busy}>
+          {busy ? "保存中…" : "保存"}
+        </button>
+      </form>
+    </details>
+  );
+}
+
+function ProviderCreateForm({
+  templates,
+  onCreate,
+}: {
+  templates: readonly any[];
+  onCreate: (input: {
+    templateId: string;
+    providerName?: string;
+    initialConfig: Record<string, any>;
+  }) => Promise<void>;
+}) {
+  const [templateId, setTemplateId] = useState("");
+  const [providerName, setProviderName] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+
+  useEffect(() => {
+    if (!templateId && templates.length > 0) setTemplateId(templates[0].templateId);
+  }, [templateId, templates]);
+
+  const template = templates.find((item: any) => item.templateId === templateId);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const initialConfig = buildNewProviderConfig(template, { apiKey, baseUrl });
+      await onCreate({
+        templateId,
+        ...(providerName.trim() ? { providerName: providerName.trim() } : {}),
+        initialConfig,
+      });
+      setApiKey("");
+      setBaseUrl("");
+      setProviderName("");
+      setNotice("已创建 Provider；如模型下拉未更新请重启 Server。");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="settings-section">
+      <div className="settings-toolbar">
+        <span className="settings-title">添加 Provider（内置模板）</span>
+        <span className="settings-summary">只需要模板 + API Key</span>
+      </div>
+      <form className="provider-create" onSubmit={(event) => void submit(event)}>
+        <label>
+          <span>模板</span>
+          <select
+            value={templateId}
+            onChange={(event) => setTemplateId(event.target.value)}
+            disabled={templates.length === 0}
+          >
+            {templates.map((item: any) => (
+              <option key={item.templateId} value={item.templateId}>
+                {providerTemplateLabel(item)} ({item.templateId})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>名称（可选）</span>
+          <input
+            type="text"
+            value={providerName}
+            onChange={(event) => setProviderName(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>API Key</span>
+          <input
+            type="password"
+            autoComplete="off"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>Base URL（可选）</span>
+          <input
+            type="text"
+            value={baseUrl}
+            placeholder={template?.config?.api?.baseUrl ?? "覆盖模板 Base URL"}
+            onChange={(event) => setBaseUrl(event.target.value)}
+          />
+        </label>
+        {error ? <div className="provider-form-error">{error}</div> : null}
+        {notice ? <div className="provider-form-notice">{notice}</div> : null}
+        <button
+          type="submit"
+          className="rewind-confirm"
+          disabled={busy || !templateId || !apiKey.trim()}
+        >
+          {busy ? "创建中…" : "添加 Provider"}
+        </button>
+      </form>
+    </div>
   );
 }
 
