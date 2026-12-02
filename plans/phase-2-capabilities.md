@@ -20,7 +20,7 @@
 验证命令：
 
 ```bash
-cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 9 passed
+cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 13 passed
 bash scripts/verify-references.sh                          # 参考源码未被修改
 ```
 
@@ -33,7 +33,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 | P2-2 | 会话管理 | 🟡 部分 | 列表、切换、恢复 | 重命名、归档、搜索 | 三个操作可用且有回归用例 |
 | P2-3 | 上下文与用量 | 🟡 部分 | token/上下文条 | 上下文详情、压缩提示 | 长会话能看到压缩/占用详情 |
 | P2-4 | 计划模式 | ✅ 展示 | 计划项、状态、进度 | 可选：与执行步骤关联 | 计划变化实时可见 |
-| P2-5 | MCP / 工具可见性 | ❌ | — | 已连接 MCP、工具清单、调用可追溯 | 能看到 MCP server 与工具并调用 |
+| P2-5 | MCP / 工具可见性 | 🟡 部分 | MCP 服务器状态、连接数、工具数、失败原因可见 | 工具名列表、调用追溯 | 能看到 MCP server 与工具并调用 |
 | P2-6 | Skills / Commands | ❌ | — | 可用列表、触发、结果展示 | 至少一个 Skill/Command 可用 |
 | P2-7 | 检查点 / 回滚 | ❌ | — | 先调研核心是否暴露，再做 UI | 能查看并恢复检查点（若核心支持） |
 | P2-8 | 子 Agent / 并行任务 | ❌ | — | 任务树、状态、输出 | 子 Agent 行可读、可追踪 |
@@ -43,7 +43,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 ## 2. 执行顺序（按日常使用价值）
 
 1. **P2-0 真实模型验收** ✅：DeepSeek `deepseek-v4-pro` 已完成读取与写入+审批任务，证据在 `artifacts/real-model/`。
-2. **P2-5 MCP 可见性**：先只读展示已连接 server/tool，再补调用结果追溯。
+2. **P2-5 MCP 可见性** 🟡：服务器状态/工具数/失败原因已可见；下一步补工具名与调用追溯。
 3. **P2-2 会话管理**：重命名、归档、搜索，补齐列表操作。
 4. **P2-6 Skills / Commands**：列表 + 触发 + 结果展示。
 5. **P2-7 检查点**：先做核心能力调研（只读），确认协议暴露后再做 UI。

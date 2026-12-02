@@ -176,6 +176,6 @@ bash scripts/build-dcode-ui.sh
 ## 8. 当前限制
 
 - DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点与错误分支未验证。
-- Phase 2 未完成：MCP/Skills/检查点/子 Agent 的可视化。
+- Phase 2 未完成：MCP 工具名/调用追溯、Skills、检查点、子 Agent 的可视化。
 - 没有自动化 Playwright 套件；已有单元测试与手工浏览器验证。
 - 会话恢复只恢复“上次打开的会话”，没有多窗口/多工作区管理。

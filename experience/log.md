@@ -162,3 +162,17 @@
 - **预防措施**：配置默认模型后，用 `getView` 检查 `preferredSelection` 是否与预期一致；不要只看模型列表。
 - **状态**：已落地（实机验证 `deepseek-v4-pro`）
 - **关联**：`docs/adr/ADR-003-first-real-provider.md`、`docs/research/provider-config-verification.md`
+
+## EXP-0013：MCP 状态接口只给 toolCount，不给工具名
+
+- **日期**：2026-12-02
+- **场景**：在 dcode UI 中展示 MCP 服务器与工具
+- **现象**：`mcpSyncService.listWorkspaceMcpServerStatuses({ mode: "connect" })` 能返回 6 个 server、连接状态、transport、`toolCount` 和失败原因，但没有工具名列表。
+- **根因**：公开的 `ZCodeMcpListResult` 只定义 `statuses`，每项只有 `toolCount`；工具名/调用归 agent 运行时的 plugin UI 通道，未在此接口暴露。
+- **解决方案**：
+  1. 先做服务器级可见性（状态、工具数、错误），已满足日常排障；
+  2. 工具名列表需要另找协议/服务，未确认前不猜字段；
+  3. `mode: "connect"` 会实际拉起 MCP server，UI 中按需触发而不是启动即连。
+- **预防措施**：MCP 视图不要把“工具数”写成“工具列表”；未验证的字段不要伪造。
+- **状态**：部分落地（服务器级可见；工具名待协议确认）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/mcp.ts`、`plans/phase-2-capabilities.md`
