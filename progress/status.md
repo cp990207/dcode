@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-02（Phase 3 启动）
-> 当前状态：**Phase 0/1/2 已通过 Gate；Phase 3 UI/UX 打磨进行中（分支 `phase/3-polish`）**
+> 更新时间：2026-12-02（P3-3.1 完成）
+> 当前状态：**Phase 0/1/2 已通过 Gate；Phase 3 UI/UX 打磨进行中（分支 `phase/3-polish`，已完成 6/17 增量）**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 3 计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)
@@ -13,7 +13,7 @@
 | Phase 0 调研/决策 | ✅ 完成 | G0 通过；tag `phase-0-done` |
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
-| Phase 3 UI/UX | 🟡 进行中 | 计划已拆 17 个增量（`phase/3-polish`）；已有主题/diff/轨迹搜索；待做 Markdown、高亮、分组、性能、命令面板、视觉基线 |
+| Phase 3 UI/UX | 🟡 进行中 | 17 个增量已完成 6 个：token、外壳、Markdown 解析/渲染、代码块；下一步语法高亮、轮次分组、性能、diff、命令面板、视觉基线 |
 | Phase 4 稳定 | 🟡 部分 | 单进程托管、启动脚本、运行手册完成；升级演练/备份工具/dogfooding 未做 |
 
 ## P2-0 真实模型结果（2026-12-02）
@@ -60,7 +60,7 @@
 
 ## 下一步
 
-1. Phase 3：按 `plans/phase-3-polish.md` 顺序推进；当前从 P3-1.1（设计 token）开始。
+1. Phase 3：按 `plans/phase-3-polish.md` 顺序推进；下一步 P3-3.2（轻量语法高亮），随后 P3-4.1 轮次分组。
 2. 每个增量：实现 → 单测/构建/冒烟/截图 → 更新本文档 → 独立提交。
 3. Phase 3 Gate 通过后再启动 Phase 4（升级演练、备份/恢复、dogfooding）。
 
