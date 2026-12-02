@@ -25,6 +25,9 @@ tmp/
 temp/
 *.tmp
 
+# ---- Local toolchain ----
+/.tools/
+
 # ---- Secrets / Local env ----
 .env
 .env.*

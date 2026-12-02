@@ -78,3 +78,17 @@
 - **预防措施**：任何网络命令都加超时；解析结果用正则校验，避免把错误响应当成 SHA
 - **状态**：已落地
 - **关联**：`scripts/update-references.sh`
+
+## EXP-0008：ZCode 与 DSH 的 Node/pnpm 版本要求不同
+
+- **日期**：2026-12-02
+- **场景**：准备在本机同时运行/构建 ZCode 与 DSH
+- **现象**：本机 Node 24.18.0 / pnpm 11.7.0；ZCode 要求 pnpm 10.33.2、Node ≥24；DSH 源码要求 Node `^24.22.3 || >=26.13.1`、pnpm 11.28.5。Node 24.18 不满足 DSH 的引擎约束
+- **根因**：两个上游锁定不同工具链版本；全局升级会互相影响
+- **解决方案**：
+  1. 下载 Node 24.23.0 便携版到 `.tools/`（gitignore），不污染系统；
+  2. 用 corepack 按各仓库 `package.json#packageManager` 自动切换 pnpm（已验证 DSH→11.28.5、ZCode→10.33.2）；
+  3. 运行命令前 `source .tools/activate.sh`
+- **预防措施**：进入任一上游仓库前先读 `packageManager`/`engines`；不要用全局 pnpm 直接安装
+- **状态**：已落地
+- **关联**：`scripts/setup-toolchain.sh`、`.tools/activate.sh`
