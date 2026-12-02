@@ -11,6 +11,9 @@
 
 ## 工程约定（暂定）
 
+- 新 UI 源码：`workbench/apps/dcode-ui`（React 19 + Vite）。
+- 同步到 ZCode 工作副本：`bash workbench/scripts/sync-app.sh`。
+- 构建/测试：`pnpm --filter @dcode/ui build` / `test`。
 - 未来作为独立 workspace 根（如 pnpm workspace），不直接依赖 `references/` 下的源码路径。
 - 需要复用上游代码时，以包/适配层形式引入，并记录来源与许可。
 - 构建产物、截图、实验数据放 `artifacts/`，不提交。

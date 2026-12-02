@@ -26,12 +26,9 @@
 
 ## 下一步（Phase 1）
 
-1. G0 评审：逐项核对 `docs/research/gate-0-review.md`。
-2. 合并 `phase/0-research` → `main`，tag `phase-0-done`。
-3. 创建 `phase/1-mvp` 分支。
-4. P1-1：在 working copy 中建 `apps/dcode-ui`（React 19 + Vite），同步脚本与测试骨架。
-5. P1-2：把 S1 连接代码产品化为 `src/zcode/` 连接层。
-6. P1-3 起：时间线、工具卡、审批、diff、持久化。
+1. ✅ P1-1：`workbench/apps/dcode-ui` 骨架（React 19 + Vite），build/test 通过。
+2. P1-2：把 S1 连接代码产品化为 `src/zcode/` 连接层，接入真实会话。
+3. P1-3 起：时间线、工具卡、审批、diff、持久化。
 
 ## 阻塞项
 
