@@ -94,7 +94,17 @@ export function toolStatusLabel(status: string): string {
       return "运行中";
     case "inputStreaming":
       return "输入中";
+    case "waiting":
+      return "等待";
+    case "blocked":
+    case "requested":
+      return "待确认";
+    case "pendingApproval":
+      return "待审批";
+    case "resultPending":
+      return "处理中";
     case "error":
+    case "failed":
       return "失败";
     case "pending":
       return "等待";

@@ -83,7 +83,11 @@ describe("tool status and duration", () => {
     expect(toolStatusLabel("success")).toBe("成功");
     expect(toolStatusLabel("running")).toBe("运行中");
     expect(toolStatusLabel("inputStreaming")).toBe("输入中");
+    expect(toolStatusLabel("waiting")).toBe("等待");
+    expect(toolStatusLabel("blocked")).toBe("待确认");
+    expect(toolStatusLabel("pendingApproval")).toBe("待审批");
     expect(toolStatusLabel("error")).toBe("失败");
+    expect(toolStatusLabel("failed")).toBe("失败");
     expect(toolStatusLabel("cancelled")).toBe("已取消");
     expect(toolStatusLabel("mystery")).toBe("未知");
   });

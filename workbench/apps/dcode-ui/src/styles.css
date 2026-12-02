@@ -1267,6 +1267,14 @@ a {
   color: var(--success);
 }
 
+.tool-state.pending,
+.tool-state.waiting,
+.tool-state.blocked,
+.tool-state.pendingApproval {
+  background: var(--panel);
+  color: var(--muted);
+}
+
 .tool-duration {
   color: var(--muted);
   font-size: 11px;
@@ -2130,7 +2138,8 @@ a {
 }
 
 .approval {
-  margin: 8px max(24px, 8vw) 0;
+  width: min(var(--content-max), calc(100% - 48px));
+  margin: 8px auto 0;
   padding: 12px 14px;
   border: 1px solid #f0d7a8;
   border-radius: 10px;
@@ -2196,6 +2205,52 @@ a {
 .approval-option:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.approval-option kbd {
+  margin-left: 6px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 8%);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+.approval-risk {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.approval-risk-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.approval-risk.high .approval-risk-dot {
+  background: var(--danger);
+}
+
+.approval-risk.medium .approval-risk-dot {
+  background: var(--warning);
+}
+
+.approval-risk.low .approval-risk-dot {
+  background: var(--success);
+}
+
+.approval-hint {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 10.5px;
 }
 
 .diff {
@@ -2641,6 +2696,10 @@ a {
 
   .statusbar {
     padding: 8px 16px 10px;
+  }
+
+  .approval {
+    width: calc(100% - 32px);
   }
 
   .provider-create {

@@ -68,7 +68,7 @@ export function summarizeToolRun(rows: Row[]): ToolRunSummary {
   let failed = 0;
   for (const row of rows) {
     if (row.status === "running" || row.status === "inputStreaming") running += 1;
-    else if (row.status === "error") failed += 1;
+    else if (row.status === "error" || row.status === "failed") failed += 1;
   }
   return { total: rows.length, running, failed };
 }

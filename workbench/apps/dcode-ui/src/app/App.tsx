@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
@@ -27,6 +27,7 @@ import {
   toolStatusLabel,
   toolSummary,
 } from "../zcode/toolDisplay";
+import { approvalRisk, approvalShortcut } from "../zcode/approvals";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
   describeRewindError,
@@ -1292,7 +1293,7 @@ function ContextPanel({ info, onClose }: { info: ContextInfo; onClose: () => voi
 }
 
 function ToolCard({ row }: { row: Row }) {
-  const status = row.status ?? "unknown";
+  const status = row.status === "unknown" || row.status === undefined ? "pending" : row.status;
   const [open, setOpen] = useState(status === "error");
   const name = row.toolName ?? "tool";
   const summary = toolSummary(row);
@@ -1434,7 +1435,12 @@ function ApprovalPanel({
   const [busy, setBusy] = useState<string>();
   const payload = interaction.payload ?? {};
   const options = payload.options ?? [];
+  const risk = approvalRisk(payload);
+  const allowRef = useRef<HTMLButtonElement>(null);
+  const denyRef = useRef<HTMLButtonElement>(null);
+
   const choose = async (optionId: string) => {
+    if (busy) return;
     setBusy(optionId);
     try {
       await onResolve(interaction.interactionId, optionId);
@@ -1442,27 +1448,92 @@ function ApprovalPanel({
       setBusy(undefined);
     }
   };
+
+  useEffect(() => {
+    const target =
+      risk.level === "high" ? denyRef.current ?? allowRef.current : allowRef.current ?? denyRef.current;
+    target?.focus({ preventScroll: true });
+  }, [interaction.interactionId, risk.level]);
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (busy) return;
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(
+        target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable),
+      );
+      const action = approvalShortcut({
+        key: event.key,
+        shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        repeat: event.repeat,
+        typing,
+      });
+      if (!action) return;
+      const option = options.find((item: any) => item.kind === action);
+      if (!option) return;
+      event.preventDefault();
+      void choose(option.optionId);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const shortcutFor = (kind: string): string | undefined => {
+    if (kind === "allowOnce") return "A";
+    if (kind === "allowAlways") return "⇧A";
+    if (kind === "deny") return "D";
+    return undefined;
+  };
+
   return (
     <section className="approval" aria-label="权限审批">
       <div className="approval-head">
         <span className="approval-badge">需要确认</span>
         <span className="approval-tool">{payload.toolName ?? "tool"}</span>
       </div>
+      <div className={`approval-risk ${risk.level}`}>
+        <span className="approval-risk-dot" />
+        <span>{risk.reason}</span>
+      </div>
       <div className="approval-summary">
         {payload.summary ?? "Agent 请求执行一个操作，请确认是否允许。"}
       </div>
       <div className="approval-options">
-        {options.map((option: any) => (
-          <button
-            key={option.optionId}
-            className={`approval-option ${option.kind ?? ""}`}
-            disabled={Boolean(busy)}
-            onClick={() => void choose(option.optionId)}
-          >
-            {busy === option.optionId ? "处理中…" : option.label}
-          </button>
-        ))}
+        {options.map((option: any) => {
+          const shortcut = shortcutFor(option.kind);
+          return (
+            <button
+              key={option.optionId}
+              ref={
+                option.kind === "allowOnce"
+                  ? allowRef
+                  : option.kind === "deny"
+                    ? denyRef
+                    : undefined
+              }
+              className={`approval-option ${option.kind ?? ""}`}
+              disabled={Boolean(busy)}
+              aria-keyshortcuts={
+                shortcut === "⇧A" ? "Shift+A" : shortcut
+              }
+              onClick={() => void choose(option.optionId)}
+            >
+              {busy === option.optionId ? "处理中…" : option.label}
+              {shortcut ? <kbd>{shortcut}</kbd> : null}
+            </button>
+          );
+        })}
         {options.length === 0 ? <span className="approval-summary">没有可用的审批选项。</span> : null}
+      </div>
+      <div className="approval-hint">
+        A 允许一次 · Shift+A 总是允许 · D 拒绝；输入框内不触发快捷键
       </div>
     </section>
   );
