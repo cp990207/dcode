@@ -167,6 +167,7 @@ button:disabled {
 .section-action,
 .session-actions button,
 .message-actions button,
+.message-fold,
 .turn-toggle,
 .conversation-toolbar button,
 .tool-group-head,
@@ -214,6 +215,14 @@ a {
 
 .app.sidebar-collapsed {
   grid-template-columns: 0 1fr;
+}
+
+.app.perf-mode {
+  grid-template-columns: 1fr;
+}
+
+.app.perf-mode .main {
+  grid-template-rows: 1fr;
 }
 
 .sidebar {
@@ -631,6 +640,11 @@ a {
   width: 10px;
   color: var(--muted);
   font-size: 9px;
+}
+
+.turn {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
 }
 
 .turn-body {
@@ -1143,6 +1157,23 @@ a {
   gap: 4px;
   margin-top: 6px;
   opacity: 0.55;
+}
+
+.message-fold {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.message-fold:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .message.assistant:hover .message-actions,

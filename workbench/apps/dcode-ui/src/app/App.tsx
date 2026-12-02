@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, type FormEvent, type KeyboardEven
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
+import { messageFoldMeta } from "../markdown/messageFold";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
 import type { Row } from "../zcode/rows";
@@ -116,6 +117,7 @@ export function App() {
   const [rewindError, setRewindError] = useState<string>();
   const [rewindResult, setRewindResult] = useState<string>();
   const [showContext, setShowContext] = useState(false);
+  const [perfRows, setPerfRows] = useState<Row[]>();
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dcode-theme") === "dark";
@@ -181,6 +183,19 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [newSession]);
+
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get("perf");
+    const count = raw ? Number(raw) : 0;
+    if (!Number.isInteger(count) || count <= 0 || count > 2000) return;
+    let cancelled = false;
+    void import("./perfRows").then(({ makePerfRows }) => {
+      if (!cancelled) setPerfRows(makePerfRows(count));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (tab === "mcp" && connected) {
@@ -312,6 +327,16 @@ export function App() {
       setRewindApplying(false);
     }
   };
+
+  if (perfRows) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <ChatView rows={perfRows} availability={{}} onRewind={() => undefined} />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className={collapsed ? "app sidebar-collapsed" : "app"}>
@@ -722,15 +747,7 @@ function RowView({
         </article>
       );
     case "assistantText":
-      return (
-        <article className="message assistant">
-          <div className="assistant-text">
-            <MarkdownView source={row.text ?? ""} />
-            {row.state === "streaming" ? <span className="caret">▍</span> : null}
-          </div>
-          <MessageActions text={row.text ?? ""} />
-        </article>
-      );
+      return <AssistantMessage row={row} />;
     case "toolCall":
       return <ToolCard row={row} />;
     case "subagent":
@@ -751,6 +768,36 @@ function RowView({
     default:
       return null;
   }
+}
+
+function AssistantMessage({ row }: { row: Row }) {
+  const [expanded, setExpanded] = useState(false);
+  const text = row.text ?? "";
+  const fold = messageFoldMeta(text);
+  const folded = fold.long && row.state !== "streaming" && !expanded;
+  const source = folded ? fold.preview : text;
+
+  return (
+    <article className="message assistant">
+      <div className="assistant-text">
+        <MarkdownView source={source} />
+        {fold.long && row.state !== "streaming" ? (
+          <button
+            type="button"
+            className="message-fold"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded
+              ? "收起全文"
+              : `展开全文（共 ${fold.chars.toLocaleString("zh-CN")} 字符）`}
+          </button>
+        ) : null}
+        {row.state === "streaming" ? <span className="caret">▍</span> : null}
+      </div>
+      <MessageActions text={text} />
+    </article>
+  );
 }
 
 function TurnBlock({
