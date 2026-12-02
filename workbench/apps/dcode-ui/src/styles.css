@@ -1915,6 +1915,10 @@ a {
   padding: 22px max(24px, 8vw);
 }
 
+.mobile-sidebar-backdrop {
+  display: none;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -2871,8 +2875,32 @@ a {
     grid-template-columns: 1fr;
   }
 
-  .sidebar {
-    display: none;
+  .sidebar,
+  .sidebar-collapsed .sidebar {
+    display: flex;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 45;
+    width: min(280px, 82vw);
+    padding: 16px 12px 12px;
+    border-right: 1px solid var(--border);
+    transform: translateX(-100%);
+    transition: transform var(--motion) var(--ease);
+  }
+
+  .app.mobile-sidebar-open .sidebar {
+    transform: translateX(0);
+    box-shadow: var(--shadow-2);
+  }
+
+  .mobile-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    background: rgb(20 21 23 / 35%);
   }
 
   .sidebar-toggle {
@@ -2881,7 +2909,8 @@ a {
 
   .conversation,
   .trace,
-  .settings-view {
+  .settings-view,
+  .capabilities-view {
     padding: 18px 16px 32px;
   }
 
@@ -2892,6 +2921,11 @@ a {
 
   .statusbar {
     padding: 8px 16px 10px;
+  }
+
+  .status-rows,
+  .status-context-numbers {
+    display: none;
   }
 
   .approval {
@@ -2905,6 +2939,25 @@ a {
 
   .provider-create {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .subtitle {
+    display: none;
+  }
+
+  .title-block h1 {
+    max-width: 42vw;
+  }
+
+  .view-tab {
+    padding: 5px 9px;
   }
 }
 

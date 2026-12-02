@@ -8,6 +8,7 @@ import { ContextPanel } from "./ContextPanel";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import type { CommandItem as PaletteCommand } from "./commands";
+import { loadLayout, saveLayout, type LayoutView } from "./layout";
 import type { PanelsFixture } from "./panelsFixture";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
@@ -67,7 +68,7 @@ import {
 } from "../zcode/providers";
 import type { ProviderSettingsView } from "@zcode/services";
 
-type View = "chat" | "trace" | "mcp" | "settings";
+type View = LayoutView;
 
 export function App() {
   const {
@@ -105,8 +106,9 @@ export function App() {
     createProvider,
     saveProvider,
   } = useZCodeSession();
-  const [tab, setTab] = useState<View>("chat");
-  const [collapsed, setCollapsed] = useState(false);
+  const [tab, setTab] = useState<View>(() => loadLayout(localStorage).tab);
+  const [collapsed, setCollapsed] = useState(() => loadLayout(localStorage).collapsed);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -123,7 +125,7 @@ export function App() {
   const [rewindApplying, setRewindApplying] = useState(false);
   const [rewindError, setRewindError] = useState<string>();
   const [rewindResult, setRewindResult] = useState<string>();
-  const [showContext, setShowContext] = useState(false);
+  const [showContext, setShowContext] = useState(() => loadLayout(localStorage).showContext);
   const [perfRows, setPerfRows] = useState<Row[]>();
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
   const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
@@ -262,6 +264,11 @@ export function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (perfRows || diffDemo || panelsDemo) return;
+    saveLayout(localStorage, { collapsed, tab, showContext });
+  }, [collapsed, tab, showContext, perfRows, diffDemo, panelsDemo]);
 
   useEffect(() => {
     if (tab === "mcp" && connected) {
@@ -431,7 +438,8 @@ export function App() {
     } else if (id === "tab-settings") {
       setTab("settings");
     } else if (id === "focus-search") {
-      setCollapsed(false);
+      if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(true);
+      else setCollapsed(false);
       requestAnimationFrame(() => {
         document.querySelector<HTMLInputElement>(".session-search")?.focus();
       });
@@ -482,7 +490,7 @@ export function App() {
   }
 
   return (
-    <div className={collapsed ? "app sidebar-collapsed" : "app"}>
+    <div className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}>
       <aside className="sidebar" aria-label="会话导航">
         <div className="brand">
           <span className="brand-mark">dc</span>
@@ -490,13 +498,23 @@ export function App() {
           <button
             className="icon-button"
             aria-label="收起侧边栏"
-            onClick={() => setCollapsed(true)}
+            onClick={() => {
+              if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(false);
+              else setCollapsed(true);
+            }}
           >
             ⟨
           </button>
         </div>
 
-        <button className="new-session" type="button" onClick={newSession}>
+        <button
+          className="new-session"
+          type="button"
+          onClick={() => {
+            newSession();
+            setMobileSidebarOpen(false);
+          }}
+        >
           <span>＋</span> 新建会话
           <kbd>Ctrl N</kbd>
         </button>
@@ -540,7 +558,10 @@ export function App() {
                   className={
                     session.sessionId === view.sessionId ? "session active" : "session"
                   }
-                  onClick={() => openSession(session.sessionId)}
+                  onClick={() => {
+                    openSession(session.sessionId);
+                    setMobileSidebarOpen(false);
+                  }}
                 >
                   <div className="session-row">
                     {renamingId === session.sessionId ? (
@@ -632,25 +653,42 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <button className="footer-button" type="button" onClick={() => setTab("mcp")}>
+          <button
+            className="footer-button"
+            type="button"
+            onClick={() => {
+              setTab("mcp");
+              setMobileSidebarOpen(false);
+            }}
+          >
             插件
           </button>
           <button
             className={tab === "settings" ? "footer-button active" : "footer-button"}
             type="button"
-            onClick={() => setTab("settings")}
+            onClick={() => {
+              setTab("settings");
+              setMobileSidebarOpen(false);
+            }}
           >
             设置
           </button>
         </div>
       </aside>
 
+      {mobileSidebarOpen ? (
+        <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+      ) : null}
+
       <main className="main">
         <header className="topbar">
           <button
             className="icon-button sidebar-toggle"
             aria-label="展开侧边栏"
-            onClick={() => setCollapsed(false)}
+            onClick={() => {
+              if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(true);
+              else setCollapsed(false);
+            }}
           >
             ☰
           </button>
@@ -782,14 +820,14 @@ export function App() {
         ) : null}
 
         <footer className="statusbar" aria-label="会话统计">
-          <span>{turns} 轮</span>
-          <span>{rows.length} 行</span>
+          <span className="status-turns">{turns} 轮</span>
+          <span className="status-rows">{rows.length} 行</span>
           {subagentTotal > 0 ? (
-            <span>
+            <span className="status-subagents">
               子 Agent {subagents.running} 运行 / {subagents.ended} 结束
             </span>
           ) : null}
-          <span>{formatTokens(output)} tok</span>
+          <span className="status-tokens">{formatTokens(output)} tok</span>
           <button
             type="button"
             className={`context-button ${contextInfo.level}`}
@@ -800,7 +838,7 @@ export function App() {
             {contextInfo.level !== "ok" ? " ⚠" : ""}
           </button>
           <span className="statusbar-spacer" />
-          <span>
+          <span className="status-context-numbers">
             {max > 0 ? `${formatTokens(used)} / ${formatTokens(max)}` : "无上下文数据"}
           </span>
         </footer>
