@@ -133,7 +133,7 @@ bash scripts/start-dcode.sh
 - [x] P2-1 Provider 设置页可用（模板 + Key + BaseURL，隔离实例验证）。
 - [x] P2-3 上下文用量/压缩标记可用（真实 `/compact` 验证）。
 - [ ] 关键路径回归用例可重复执行（51 个单测已覆盖归一化/构建；跨进程 E2E 仍为手工路径）。
-- [ ] `scripts/verify-references.sh` 通过（提交前复核）。
+- [x] `scripts/verify-references.sh` 通过（提交前复核）。
 - [ ] 更新状态报告并合并 `main`，tag `phase-2-done`（等待验收）。
 
 ## 6. 风险
