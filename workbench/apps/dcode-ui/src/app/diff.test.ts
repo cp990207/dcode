@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSideBySide, parseDiffLines } from "./diff";
+import { buildSideBySide, diffGuard, parseDiffLines } from "./diff";
 
 describe("parseDiffLines", () => {
   it("classifies hunk, add, delete and context lines", () => {
@@ -77,5 +77,36 @@ describe("buildSideBySide", () => {
 
   it("returns an empty list for empty input", () => {
     expect(buildSideBySide([])).toEqual([]);
+  });
+});
+
+describe("diffGuard", () => {
+  it("leaves diffs at or below 1500 lines unguarded", () => {
+    const lines = Array.from({ length: 1500 }, () => ({ type: "context" as const, text: "x" }));
+    const guard = diffGuard(lines);
+    expect(guard.truncated).toBe(false);
+    expect(guard.visibleLimit).toBe(1500);
+    expect(guard.hiddenLines).toBe(0);
+  });
+
+  it("guards diffs over 1500 lines", () => {
+    const lines = Array.from({ length: 1501 }, () => ({ type: "add" as const, text: "x" }));
+    const guard = diffGuard(lines);
+    expect(guard.truncated).toBe(true);
+    expect(guard.reason).toBe("lines");
+    expect(guard.visibleLimit).toBe(600);
+    expect(guard.hiddenLines).toBe(901);
+  });
+
+  it("guards diffs over 200KB even when under 1500 lines", () => {
+    const lines = [{ type: "add" as const, text: "x".repeat(200_001) }];
+    const guard = diffGuard(lines);
+    expect(guard.truncated).toBe(true);
+    expect(guard.reason).toBe("chars");
+    expect(guard.hiddenLines).toBe(0);
+  });
+
+  it("handles empty input", () => {
+    expect(diffGuard([])).toMatchObject({ truncated: false, totalLines: 0, totalChars: 0 });
   });
 });

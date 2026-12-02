@@ -196,9 +196,10 @@ export function App() {
         if (!cancelled) setPerfRows(makePerfRows(count));
       });
     }
-    if (params.get("diff") === "1") {
-      void import("./diffFixture").then(({ DEMO_DIFF }) => {
-        if (!cancelled) setDiffDemo(DEMO_DIFF);
+    const diffMode = params.get("diff");
+    if (diffMode === "1" || diffMode === "large") {
+      void import("./diffFixture").then(({ DEMO_DIFF, DEMO_LARGE_DIFF }) => {
+        if (!cancelled) setDiffDemo(diffMode === "large" ? DEMO_LARGE_DIFF : DEMO_DIFF);
       });
     }
     return () => {

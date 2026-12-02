@@ -34,4 +34,22 @@ describe("DiffView", () => {
     const html = renderToStaticMarkup(<DiffView display={{ ...display, truncated: true }} />);
     expect(html).toContain("已截断");
   });
+
+  it("guards diffs over 1500 lines", () => {
+    const large: FileDiffDisplay = {
+      filePath: "large.ts",
+      additions: 1600,
+      deletions: 0,
+      structuredPatch: [
+        {
+          lines: Array.from({ length: 1600 }, (_, index) => `+line ${index}`),
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(<DiffView display={large} />);
+    expect((html.match(/diff-line /g) ?? []).length).toBe(600);
+    expect(html).toContain("大 diff");
+    expect(html).toContain("展开全部（剩余 1000 行）");
+    expect(html).not.toContain("line 1599");
+  });
 });

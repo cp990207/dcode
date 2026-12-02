@@ -17,6 +17,35 @@ export type SideBySideRow =
   | { type: "context"; text: string }
   | { type: "change"; left?: string; right?: string; change: "replace" | "del" | "add" };
 
+const GUARD_MAX_LINES = 1500;
+const GUARD_MAX_CHARS = 200_000;
+const GUARD_VISIBLE_LINES = 600;
+
+export interface DiffGuard {
+  truncated: boolean;
+  visibleLimit: number;
+  hiddenLines: number;
+  totalLines: number;
+  totalChars: number;
+  reason?: "lines" | "chars";
+}
+
+export function diffGuard(lines: DiffLine[]): DiffGuard {
+  const totalChars = lines.reduce((sum, line) => sum + line.text.length + 1, 0);
+  const byLines = lines.length > GUARD_MAX_LINES;
+  const byChars = totalChars > GUARD_MAX_CHARS;
+  const truncated = byLines || byChars;
+
+  return {
+    truncated,
+    visibleLimit: truncated ? Math.min(GUARD_VISIBLE_LINES, lines.length) : lines.length,
+    hiddenLines: truncated ? Math.max(0, lines.length - GUARD_VISIBLE_LINES) : 0,
+    totalLines: lines.length,
+    totalChars,
+    reason: byLines ? "lines" : byChars ? "chars" : undefined,
+  };
+}
+
 export function parseDiffLines(display: FileDiffDisplay): DiffLine[] {
   const lines: DiffLine[] = [];
   for (const hunk of display.structuredPatch ?? []) {

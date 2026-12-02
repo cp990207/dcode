@@ -2337,6 +2337,28 @@ a {
   white-space: pre-wrap;
 }
 
+.diff-guard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.diff-guard button {
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 10.5px;
+}
+
+.diff-guard button:hover {
+  background: var(--surface);
+}
+
 .diff-sign {
   width: 10px;
   flex: none;

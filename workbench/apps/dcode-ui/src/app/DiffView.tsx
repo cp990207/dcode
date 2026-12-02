@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { buildSideBySide, parseDiffLines, type FileDiffDisplay } from "./diff";
+import { buildSideBySide, diffGuard, parseDiffLines, type FileDiffDisplay } from "./diff";
 
 type DiffMode = "unified" | "split";
 
@@ -11,8 +11,11 @@ export function DiffView({
   initialMode?: DiffMode;
 }) {
   const [mode, setMode] = useState<DiffMode>(initialMode);
+  const [expanded, setExpanded] = useState(false);
   const lines = parseDiffLines(display);
-  const splitRows = mode === "split" ? buildSideBySide(lines) : [];
+  const guard = diffGuard(lines);
+  const visibleLines = guard.truncated && !expanded ? lines.slice(0, guard.visibleLimit) : lines;
+  const splitRows = mode === "split" ? buildSideBySide(visibleLines) : [];
 
   return (
     <div className="diff">
@@ -46,7 +49,7 @@ export function DiffView({
 
       {mode === "unified" ? (
         <pre className="diff-body">
-          {lines.map((line, index) => (
+          {visibleLines.map((line, index) => (
             <div key={`${line.type}-${index}`} className={`diff-line ${line.type}`}>
               <span className="diff-sign">
                 {line.type === "add" ? "+" : line.type === "del" ? "-" : " "}
@@ -96,6 +99,29 @@ export function DiffView({
           </div>
         </div>
       )}
+
+      {guard.truncated ? (
+        <div className="diff-guard">
+          <span className="diff-guard-reason">
+            {guard.reason === "lines"
+              ? `大 diff（${guard.totalLines} 行）`
+              : `大 diff（${Math.round(guard.totalChars / 1024)}KB）`}
+            {expanded ? " · 已展开全部" : ` · 已显示前 ${guard.visibleLimit} 行`}
+          </span>
+          <span className="diff-spacer" />
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded
+              ? "收起大 diff"
+              : guard.hiddenLines > 0
+                ? `展开全部（剩余 ${guard.hiddenLines} 行）`
+                : "展开全部"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

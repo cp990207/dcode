@@ -21,3 +21,15 @@ export const DEMO_DIFF: FileDiffDisplay = {
     },
   ],
 };
+
+export const DEMO_LARGE_DIFF: FileDiffDisplay = {
+  kind: "file_diff",
+  filePath: "src/large.ts",
+  additions: 1600,
+  deletions: 0,
+  structuredPatch: [
+    {
+      lines: Array.from({ length: 1600 }, (_, index) => `+const value${index} = ${index};`),
+    },
+  ],
+};
