@@ -25,6 +25,13 @@ import {
   subagentDuration,
   subagentStatusLabel,
 } from "../zcode/subagents";
+import {
+  compactStatusLabel,
+  normalizeCompactMarker,
+  normalizeContextUsage,
+  type CompactMarker,
+  type ContextInfo,
+} from "../zcode/context";
 
 type View = "chat" | "trace" | "mcp";
 
@@ -76,6 +83,7 @@ export function App() {
   const [rewindApplying, setRewindApplying] = useState(false);
   const [rewindError, setRewindError] = useState<string>();
   const [rewindResult, setRewindResult] = useState<string>();
+  const [showContext, setShowContext] = useState(false);
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dcode-theme") === "dark";
@@ -97,6 +105,7 @@ export function App() {
   const contextWindow = view.usage?.contextWindow;
   const used = contextWindow?.usedTokens ?? 0;
   const max = contextWindow?.maxTokens ?? 0;
+  const contextInfo = normalizeContextUsage(view.usage);
   const output = view.usage?.cumulative?.outputTokens ?? 0;
   const turns = rows.filter((row) => row.kind === "turnHeader").length;
   const subagents = subagentCounts(view.subagents, rows);
@@ -492,6 +501,10 @@ export function App() {
           />
         ) : null}
 
+        {showContext ? (
+          <ContextPanel info={contextInfo} onClose={() => setShowContext(false)} />
+        ) : null}
+
         {tab === "chat" ? (
           <ChatView
             rows={rows}
@@ -545,9 +558,15 @@ export function App() {
             </span>
           ) : null}
           <span>{formatTokens(output)} tok</span>
-          <span>
+          <button
+            type="button"
+            className={`context-button ${contextInfo.level}`}
+            title="查看上下文用量明细"
+            onClick={() => setShowContext((value) => !value)}
+          >
             上下文 {max > 0 ? formatPercent(used, max) : "—"}
-          </span>
+            {contextInfo.level !== "ok" ? " ⚠" : ""}
+          </button>
           <span className="statusbar-spacer" />
           <span>
             {max > 0 ? `${formatTokens(used)} / ${formatTokens(max)}` : "无上下文数据"}
@@ -623,6 +642,12 @@ function ChatView({
                 <pre>{row.text}</pre>
               </details>
             );
+          case "timelineMarker": {
+            const compact = normalizeCompactMarker(row);
+            return compact ? (
+              <CompactMarkerCard key={`${row.kind}-${row.rowId}`} marker={compact} />
+            ) : null;
+          }
           case "unreadable":
             return (
               <div key={`${row.kind}-${row.rowId}`} className="unreadable-row">
@@ -859,6 +884,130 @@ function SubagentCard({ row }: { row: Row }) {
   );
 }
 
+function CompactMarkerCard({ marker }: { marker: CompactMarker }) {
+  const tokens =
+    marker.tokensBefore !== undefined && marker.tokensAfter !== undefined
+      ? `${formatTokens(marker.tokensBefore)} → ${formatTokens(marker.tokensAfter)}`
+      : marker.tokensBefore !== undefined
+        ? `压缩前 ${formatTokens(marker.tokensBefore)}`
+        : "";
+  return (
+    <div className={`compact-marker ${marker.status}`}>
+      <span className="compact-icon">⇣</span>
+      <span>
+        上下文{compactStatusLabel(marker.status)}（{marker.origin === "manual" ? "手动" : "自动"}）
+      </span>
+      {tokens ? <span className="compact-tokens">{tokens}</span> : null}
+      {marker.saved !== undefined && marker.saved > 0 ? (
+        <span className="compact-tokens">释放 {formatTokens(marker.saved)}</span>
+      ) : null}
+    </div>
+  );
+}
+
+function ContextPanel({ info, onClose }: { info: ContextInfo; onClose: () => void }) {
+  return (
+    <section className="context-panel" aria-label="上下文用量">
+      <div className="context-head">
+        <span className="context-title">上下文用量</span>
+        <span className="context-ratio">
+          {formatTokens(info.used)} / {info.max > 0 ? formatTokens(info.max) : "—"}
+        </span>
+        <button
+          type="button"
+          className="context-close"
+          aria-label="关闭上下文面板"
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="context-bar">
+        <span className="context-fill" style={{ width: `${info.percent}%` }} />
+        {info.thresholdPercent !== undefined ? (
+          <span
+            className="context-threshold-line"
+            style={{ left: `${info.thresholdPercent}%` }}
+            title="自动压缩阈值"
+          />
+        ) : null}
+      </div>
+      <div className="context-scale">
+        <span>已用 {info.max > 0 ? formatPercent(info.used, info.max) : "—"}</span>
+        {info.threshold !== undefined ? (
+          <span>自动压缩阈值 {formatTokens(info.threshold)}</span>
+        ) : (
+          <span>核心未返回自动压缩阈值</span>
+        )}
+      </div>
+
+      {info.level !== "ok" ? (
+        <div className={`context-alert ${info.level}`}>
+          {info.level === "critical"
+            ? "已达到自动压缩阈值，下一轮可能先压缩上下文。"
+            : "接近自动压缩阈值（80% 预警线）。"}
+        </div>
+      ) : null}
+
+      {info.cache ? (
+        <div className="context-section">
+          <div className="context-section-title">缓存</div>
+          <div className="context-grid">
+            <span>命中率</span>
+            <span>
+              {info.cache.hitRate !== undefined
+                ? `${Math.round(info.cache.hitRate * 100)}%`
+                : "—"}
+            </span>
+            <span>输入 / 缓存读 / 缓存写</span>
+            <span>
+              {formatTokens(info.cache.inputTokens)} / {formatTokens(info.cache.cacheReadTokens)} /{" "}
+              {formatTokens(info.cache.cacheWriteTokens)}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="context-section">
+        <div className="context-section-title">上下文组成</div>
+        {info.breakdown.length === 0 ? (
+          <div className="context-empty">核心未返回上下文组成明细。</div>
+        ) : (
+          <ul className="context-breakdown">
+            {info.breakdown.map((item) => (
+              <li key={item.source} className="context-breakdown-item">
+                <span className="context-source">{item.label}</span>
+                <span className="context-bar-mini">
+                  <span style={{ width: `${Math.max(2, item.share * 100)}%` }} />
+                </span>
+                <span className="context-chars">
+                  {formatTokens(item.chars)} 字符 · {Math.round(item.share * 100)}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="context-section">
+        <div className="context-section-title">累计用量</div>
+        <div className="context-grid">
+          <span>输入</span>
+          <span>{formatTokens(info.cumulative.inputTokens)}</span>
+          <span>输出</span>
+          <span>{formatTokens(info.cumulative.outputTokens)}</span>
+          <span>缓存读 / 写</span>
+          <span>
+            {formatTokens(info.cumulative.cacheReadTokens)} /{" "}
+            {formatTokens(info.cumulative.cacheWriteTokens)}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ToolCard({ row }: { row: Row }) {  const [open, setOpen] = useState(true);
   const name = row.toolName ?? "tool";
   const status = row.status ?? "unknown";
@@ -957,6 +1106,10 @@ function rowSummary(row: Row): string {
       return `${row.toolName ?? "tool"} ${row.inputText ?? ""}`.slice(0, 160);
     case "subagent":
       return `${row.subagentType ?? "subagent"} ${row.summaryText ?? ""}`.slice(0, 160);
+    case "timelineMarker":
+      return row.marker?.type === "compact"
+        ? `上下文压缩 · ${row.marker.status ?? ""}`
+        : String(row.marker?.type ?? "marker");
     case "turnHeader":
       return `turn ${row.rowId} · ${row.state ?? ""}`;
     default:
@@ -967,6 +1120,7 @@ function rowSummary(row: Row): string {
 function rowDetail(row: Row): string {
   if (row.kind === "toolCall") return String(row.status ?? "");
   if (row.kind === "subagent") return String(row.status ?? "");
+  if (row.kind === "timelineMarker") return String(row.marker?.status ?? "");
   if (row.kind === "turnHeader" && row.activeMs) return formatDuration(row.activeMs);
   if (row.kind === "assistantText") return String(row.state ?? "");
   return "";
