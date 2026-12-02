@@ -7,7 +7,7 @@
 - **G0（Phase 0 调研/决策）**：✅ 通过，tag `phase-0-done`。
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
-- **G3（Phase 3 UI/UX）**：🟡 部分完成（diff/审批/轨迹搜索/主题/快捷键；更细的视觉与性能打磨未做）。
+- **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
 - **G4（Phase 4 稳定）**：🟡 部分完成（单进程静态托管、启动脚本、运行手册；升级演练/备份工具/两周 dogfooding 未完成）。
 
 **可运行产物**：`http://127.0.0.1:3030`，ZCode Server 直接托管 dcode UI。
@@ -37,7 +37,16 @@
 | Skills/Commands 管理 | ✅ | 15 Skills / 8 Commands 可见；命令可填入输入框；4 个归一化单测 |
 | 检查点/回滚 UI | ✅ | 预览 safe/unsafe/ignored + 冲突禁用 + 显式确认；真实写入后回滚删除 |
 | 子 Agent 可视化 | ✅ | `subagent` 只读卡片 + 状态栏统计；真实 Explore 子 Agent 验证 |
-| 自动化 Playwright 套件 | ✅ | `scripts/e2e-smoke.sh`：连接/发送/新建会话/能力页/设置页/上下文；51 个单测 |
+| 自动化 Playwright 套件 | ✅ | `scripts/e2e-smoke.sh`：连接/发送/工具审批/轮次分组/Diff/大 diff/命令面板/布局/性能；165 个单测 |
+| Markdown / 代码块 / 高亮 | ✅ | 安全 Markdown 渲染；代码块 banner/复制/折叠；零依赖 TS/JS/JSON/CSS/HTML/Bash/Python 高亮 |
+| 轮次分组 / 工具卡 | ✅ | turn 分组、工具组折叠、历史轮默认折叠、当前轮展开；工具卡一行摘要/中文状态/耗时 |
+| 长内容性能 | ✅ | 长消息折叠；`content-visibility:auto`；500 轮基准 275ms / 19,919 节点 / 60fps |
+| Diff 统一/并排 + 大 diff | ✅ | 统一/并排切换；>1500 行/200KB 默认 600 行并可展开 |
+| 审批体验 | ✅ | 风险说明、A/Shift+A/D、默认安全焦点、输入框不劫持；真实 Write 审批 |
+| 计划/上下文面板 | ✅ | 进度条/状态点、上下文空态一行、明暗一致；flex 主布局修复 |
+| 命令面板/快捷键 | ✅ | Ctrl+K 面板、过滤/执行、? 帮助、Esc 关闭、会话命令 |
+| 布局记忆/响应式 | ✅ | 侧栏/视图/上下文持久化；≤900 抽屉；状态栏精简 |
+| 视觉基线 | ✅ | `scripts/e2e-visual.sh`：24 张（6 目标 × 明暗 × 1280/768），连续两次零差异 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |
 | 真实模型验证 | ✅ | DeepSeek `deepseek-v4-pro`：读取、写入+审批、UI 展示；`artifacts/real-model/` |
 | 升级演练/备份工具 | ⚠️ | 仅文档，未执行完整演练 |
@@ -62,7 +71,13 @@
 15. **MCP 调用追溯**：能力页按 `mcp__server__tool` 聚合实际调用（次数/成功/失败/最后状态）；注明服务器清单不等于会话可用集合。
 16. **上下文与压缩**：状态栏“上下文 N%”打开明细（缓存/组成占比/累计）；`/compact` 生成“已压缩（手动/自动）”标记，显示压缩前后 token 与释放量。
 17. **Provider 设置**：设置页列出账户/模板/内置 Provider；可用模板 + Key（+ 可选 BaseURL）创建，或更新已有个人 Provider 的 Key/BaseURL；保存后刷新模型下拉。
-18. **跨进程冒烟**：`scripts/e2e-smoke.sh` 启动 mock LLM + 隔离 dcode Server + 本机 Edge，覆盖连接、发送/流式回复、新建会话、能力页、设置页、上下文面板。
+18. **跨进程冒烟**：`scripts/e2e-smoke.sh` 启动 mock LLM + 隔离 dcode Server + 本机 Edge，覆盖连接、发送/流式回复、Write 审批、轮次/工具组、Diff 切换、大 diff、命令面板、布局恢复与 500 轮性能基准。
+19. **消息呈现**：安全 Markdown（标题/列表/表格/引用/链接）；代码块 banner/复制/折叠；TS/JS/JSON/CSS/HTML/Bash/Python 轻量高亮；复制按钮真正可用。
+20. **轮次/工具**：turn 分组与整体折叠；连续 toolCall 收纳为工具组；历史轮默认折叠、当前轮展开；工具卡一行摘要，点击展开参数/结果。
+21. **长内容**：>12k 字符或 >200 行折叠为 40 行/4k 预览；轮次 `content-visibility:auto`；500 轮合成基准写入 `artifacts/perf/long-session.json`。
+22. **Diff**：统一/并排切换；并排按变更段配对；>1500 行/200KB 默认只渲染 600 行，显式展开。
+23. **审批**：风险等级/影响范围；A 允许一次、Shift+A 总是、D 拒绝；默认焦点落在安全项；modal/输入框不劫持。
+24. **导航/布局**：Ctrl+K 命令面板（会话/视图/主题/搜索/帮助）；? 快捷键帮助；侧栏/视图/上下文面板 localStorage 恢复；≤900 侧栏抽屉。
 
 ## 4. 证据位置
 
@@ -87,18 +102,20 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：跨进程冒烟覆盖 6 条关键 UI 路径；11 个文件 / 51 个 Vitest 单元测试。
+3. **测试**：26 个文件 / 165 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-visual.sh` 覆盖 24 张视觉基线。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
-4. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
-5. **数据**：会话恢复依赖 ZCode 数据目录；无导出/导入 UI。
-6. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
-7. **性能**：大 diff/长轨迹未做虚拟滚动。
+5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
+6. **数据**：会话恢复依赖 ZCode 数据目录；无导出/导入 UI。
+7. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
+8. **性能**：采用折叠 + `content-visibility`，未引入虚拟滚动；500 轮基准通过，但超大展开消息仍是显式高成本操作。
+9. **视觉基线**：SHA-256 与机器/字体环境相关，跨 OS/浏览器需重新生成；不覆盖真实 Provider/MCP 动态页面。
+10. **移动/快捷**：≤900 抽屉与 ≤640 顶栏收窄；无触控手势；`Shift+A`/`D` 仅单测，未在 smoke 中触发持久授权。
 
 ## 6. 建议的下一步（按优先级）
 
-1. **Phase 3 打磨**：虚拟滚动、Markdown/代码高亮、布局记忆、更多快捷键。
-2. **Phase 4**：升级演练、备份/恢复工具、连续 dogfooding。
-3. **持续回归**：每次改动后跑 `bash scripts/e2e-smoke.sh` 与 UI 单测。
+1. **Phase 4 稳定**：升级演练、备份/恢复工具、连续 dogfooding、崩溃恢复与日志轮转。
+2. **持续回归**：每次改动后跑 `bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh` 与 UI 单测。
+3. **可选打磨**：像素级视觉 diff、移动端手势、真实其他 Provider 验证。
 
 ## 7. 验收方式
 
@@ -116,7 +133,7 @@ bash scripts/start-dcode.sh
 5. 刷新页面 → 会话恢复。
 6. 切换暗色主题。
 
-## 8. 可追溯性检查（2026-12-02）
+## 8. 可追溯性检查（Phase 2 收口，2026-12-02）
 
 | 检查项 | 结果 |
 | --- | --- |
@@ -140,3 +157,47 @@ bash scripts/start-dcode.sh
 | 跨进程冒烟 | `artifacts/e2e/phase2-smoke.txt` |
 
 说明：`mvp-0.2` tag 打在能力增量合并点；其后的文档补充提交不改变功能基线。
+
+## 9. Phase 3 收口验收（2026-12-02）
+
+### 9.1 结论
+
+- G3 ✅ 通过；分支 `phase/3-polish` 已合并 `main`；tag `phase-3-done`。
+- 17 个增量全部完成：设计 token/外壳、Markdown/代码块/高亮、轮次/工具组、工具卡、长会话性能、Diff/大 diff、审批、面板、命令面板、布局记忆、视觉基线、Gate 收口。
+- ZCode Agent 核心零修改；所有改动在 `workbench/` 与 `scripts/`。
+
+### 9.2 回归结果
+
+| 项 | 结果 |
+| --- | --- |
+| 单元/渲染测试 | `pnpm --filter @dcode/ui test`：**26 文件 / 165 测试通过** |
+| 构建 | `bash scripts/build-dcode-ui.sh`：成功；JS gzip 201.6KB、CSS gzip 8.3KB |
+| 功能 E2E | `bash scripts/e2e-smoke.sh`：**EXIT 0**；Write 审批、工具组、Diff、大 diff、命令面板、布局恢复、500 轮基准 |
+| 长会话基准 | 500 轮：load 275ms、19,919 DOM 节点、滚动 60fps、50 条长消息折叠 |
+| 视觉基线 | `bash scripts/e2e-visual.sh`：24 张零差异（连续两次） |
+| 参考源码 | `bash scripts/verify-references.sh`：通过 |
+| 工作区 | 干净；`main` 包含 Phase 3 全部提交 |
+
+### 9.3 Gate G3 清单（对应 `plans/phase-3-polish.md`）
+
+- [x] 助手消息 Markdown 正确渲染；代码块有语言标签与复制；未知语言可读。
+- [x] 恶意 HTML/链接不执行、不可点击为危险协议（解析/渲染测试 + 代码内 HTML 转义）。
+- [x] 长会话（500 轮基准）可滚动、可搜索、无明显卡顿（60fps）。
+- [x] 每轮消息可折叠；工具噪音默认收纳；错误态默认可见。
+- [x] Diff 统一/并排可切换；大 diff 有保护。
+- [x] 审批可全键盘完成，风险说明清晰，输入框内不劫持按键。
+- [x] 主题、侧栏、面板状态刷新后保留；≤900px 可用。
+- [x] `Ctrl+K` 命令面板与 `?` 帮助可用。
+- [x] 视觉基线连续两次零差异；light/dark 对比度检查通过。
+- [x] 单测/构建/e2e 冒烟全绿；`scripts/verify-references.sh` 通过。
+- [x] 文档、状态、经验更新；合并 `main`；tag `phase-3-done`。
+
+### 9.4 Phase 3 证据索引
+
+- 计划/逐项状态：`plans/phase-3-polish.md`
+- 视觉基线说明：`docs/visual-baseline.md`；清单：`docs/visual-baseline.json`
+- 分项证据（gitignored）：`artifacts/real-model/p3-*.txt`
+- 功能/元素截图：`artifacts/e2e/`（approval、tool-group、diff、panels、palette、shortcuts、narrow-drawer）
+- 性能：`artifacts/perf/long-session.json`、`long-session.png`、`long-session-fold.png`
+- 视觉基线图：`artifacts/visual/baseline/`（24 张，gitignored）
+- Git：`git log --oneline phase/3-polish`；tag `phase-3-done`。

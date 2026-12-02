@@ -8,14 +8,15 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const DIST = join(WC, "apps", "dcode-ui", "dist");
-const E2E_DIR = join(ROOT, "workbench", ".work", "e2e");
+const E2E_ROOT = join(ROOT, "workbench", ".work", "e2e");
+const E2E_DIR = join(E2E_ROOT, `run-${Date.now()}`);
 const DATA_DIR = join(E2E_DIR, "data");
 const WORKSPACE_DIR = join(E2E_DIR, "workspace");
 const ARTIFACT_DIR = join(ROOT, "artifacts", "e2e");
@@ -25,6 +26,23 @@ const SERVER_PORT = 18030;
 const MOCK_BASE = `http://127.0.0.1:${MOCK_PORT}`;
 const SERVER_BASE = `http://127.0.0.1:${SERVER_PORT}`;
 const MOCK_TEXT = "E2E mock reply.";
+const LONG_CODE = Array.from({ length: 45 }, (_, index) => `const value${index} = ${index};`).join(
+  "\n",
+);
+const MOCK_REPLY = [
+  "**E2E mock reply.**",
+  "",
+  "- markdown list",
+  "- second item",
+  "",
+  "```ts",
+  "const ok = true;",
+  "```",
+  "",
+  "```ts",
+  LONG_CODE,
+  "```",
+].join("\n");
 const TSX_CLI = join(WC, "node_modules", "tsx", "dist", "cli.mjs");
 const MOCK_BIN = join(
   ROOT,
@@ -175,6 +193,12 @@ async function run() {
   required(TSX_CLI, "ZCode 工作副本缺少 tsx");
   required(MOCK_BIN, "references/dsh 未就绪");
 
+  // 每次使用独立数据目录；上一轮残留（Windows 可能仍被 agent 进程占用）不参与本轮。
+  for (const entry of await readdir(E2E_ROOT).catch(() => [])) {
+    if (entry.startsWith("run-")) {
+      await rm(join(E2E_ROOT, entry), { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
   await rm(E2E_DIR, { recursive: true, force: true });
   await rm(ARTIFACT_DIR, { recursive: true, force: true });
   await mkdir(join(DATA_DIR, ".zcode", "v2"), { recursive: true });
@@ -201,10 +225,17 @@ async function run() {
         "--api-key",
         "mock-key",
         "--sequence",
-        "success",
+        "tool_call_success,success",
         "--repeat-last",
+        "--tool-name",
+        "Write",
+        "--tool-arguments",
+        JSON.stringify({
+          file_path: "diff-demo.txt",
+          content: "line one\nline two\nline three\n",
+        }),
         "--success-text",
-        MOCK_TEXT,
+        MOCK_REPLY,
         "--chunk-size",
         "8",
         "--chunk-delay-ms",
@@ -242,6 +273,30 @@ async function run() {
     log("发送消息并等待 mock 回复");
     await page.locator(".composer textarea").fill("你好，E2E");
     await page.locator("button.send-button").click();
+
+    const approval = page.locator(".approval");
+    const needsApproval = await approval
+      .waitFor({ state: "visible", timeout: 8000 })
+      .then(() => true)
+      .catch(() => false);
+    if (needsApproval) {
+      const riskText = await page.locator(".approval-risk").innerText();
+      if (!riskText.includes("文件")) throw new Error(`审批风险说明异常：${riskText}`);
+      if (!(await page.locator(".approval-hint").innerText()).includes("Shift+A")) {
+        throw new Error("审批快捷键提示缺失");
+      }
+      const focused = await page
+        .locator(".approval-option.allowOnce")
+        .evaluate((element) => element === document.activeElement);
+      if (!focused) throw new Error("审批默认焦点未落在允许一次");
+      await page.screenshot({ path: join(ARTIFACT_DIR, "approval.png") });
+      await page.keyboard.press("a");
+      await page.waitForFunction(() => !document.querySelector(".approval"), null, {
+        timeout: 10000,
+      });
+      log("审批键盘 A（允许一次）通过");
+    }
+
     await page.waitForFunction(
       (text) => document.body.innerText.includes(text),
       MOCK_TEXT,
@@ -250,6 +305,202 @@ async function run() {
     const statusbar = await page.locator(".statusbar").innerText();
     if (!/\d+\s*轮/.test(statusbar)) throw new Error(`轮次统计缺失：${statusbar}`);
     log(`收到回复，状态栏：${statusbar.replace(/\s+/g, " ")}`);
+
+    log("检查轮次分组与工具组");
+    await page.waitForSelector(".turn", { timeout: 10000 });
+    await page.waitForSelector(".tool-group", { timeout: 10000 });
+    const activeGroupHead = await page.locator(".tool-group-head").first().innerText();
+    if (!activeGroupHead.includes("1 个工具调用") || !activeGroupHead.includes("Write")) {
+      throw new Error(`工具组摘要异常：${activeGroupHead}`);
+    }
+    if ((await page.locator(".tool-group-body").count()) !== 1) {
+      throw new Error("当前轮工具组未自动展开");
+    }
+
+    log("刷新后历史轮工具组应默认折叠");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.waitForSelector(".turn", { timeout: 15000 });
+    await page.waitForSelector(".tool-group", { timeout: 10000 });
+    if ((await page.locator(".tool-group-body").count()) !== 0) {
+      throw new Error("历史轮工具组未默认折叠");
+    }
+
+    const toolGroupHead = page.locator(".tool-group-head").first();
+    await toolGroupHead.click();
+    await page.waitForSelector(".tool-group-body", { timeout: 5000 });
+    const toolHead = page.locator(".tool-group-body .tool-head").first();
+    const toolHeadText = await toolHead.innerText();
+    if (!toolHeadText.includes("Write") || !toolHeadText.includes("成功")) {
+      throw new Error(`工具卡摘要异常：${toolHeadText}`);
+    }
+    if (!toolHeadText.includes("diff-demo.txt")) {
+      throw new Error("工具卡摘要缺少文件路径");
+    }
+    if ((await page.locator(".tool-group-body .tool-body").count()) !== 0) {
+      throw new Error("工具卡默认未折叠");
+    }
+    await page.locator(".tool-group").first().screenshot({
+      path: join(ARTIFACT_DIR, "tool-group-expanded.png"),
+    });
+
+    await toolHead.click();
+    await page.waitForSelector(".tool-group-body .tool-result", { timeout: 5000 });
+    const toolResult = await page.locator(".tool-group-body .tool-result").first().innerText();
+    if (!toolResult.includes("File created successfully")) {
+      throw new Error(`工具结果异常：${toolResult.slice(0, 80)}`);
+    }
+    await page.locator(".tool-card").first().screenshot({
+      path: join(ARTIFACT_DIR, "tool-card-expanded.png"),
+    });
+    await toolHead.click();
+    await page.waitForFunction(
+      () => !document.querySelector(".tool-group-body .tool-body"),
+      null,
+      { timeout: 5000 },
+    );
+
+    await toolGroupHead.click();
+    await page.waitForFunction(() => !document.querySelector(".tool-group-body"), null, {
+      timeout: 5000,
+    });
+    await page.locator(".tool-group").first().screenshot({
+      path: join(ARTIFACT_DIR, "tool-group-collapsed.png"),
+    });
+
+    log("检查轮次折叠与展开全部");
+    const turnToggle = page.locator(".turn-toggle").first();
+    await turnToggle.click();
+    await page.waitForSelector(".turn-collapsed", { timeout: 5000 });
+    if ((await page.locator(".turn-body").count()) !== 0) throw new Error("轮次折叠后仍有正文");
+    await page.locator(".turn").first().screenshot({
+      path: join(ARTIFACT_DIR, "turn-collapsed.png"),
+    });
+    await turnToggle.click();
+    await page.waitForSelector(".turn-body", { timeout: 5000 });
+
+    await page.getByRole("button", { name: "收起全部", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".turn.is-collapsed").length > 0,
+      null,
+      { timeout: 5000 },
+    );
+    await page.getByRole("button", { name: "展开全部", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".turn.is-collapsed").length === 0,
+      null,
+      { timeout: 5000 },
+    );
+    log("轮次分组 / 工具组 / 折叠恢复通过");
+
+    log("检查 Markdown 渲染、代码块折叠与复制");
+    await page.waitForSelector(".markdown strong", { timeout: 10000 });
+    const strongText = await page.locator(".markdown strong").first().innerText();
+    if (!strongText.includes(MOCK_TEXT)) throw new Error(`加粗文本异常：${strongText}`);
+    if ((await page.locator(".markdown li").count()) < 2) {
+      throw new Error("Markdown 列表未渲染");
+    }
+    await page.waitForSelector(".md-code.is-collapsed", { timeout: 10000 });
+    if ((await page.locator(".md-code-banner").count()) < 2) {
+      throw new Error("代码块 banner 数量不足");
+    }
+    const bannerText = await page.locator(".md-code-banner").first().innerText();
+    if (!bannerText.includes("ts")) throw new Error(`代码块语言标签异常：${bannerText}`);
+    const codeText = await page.locator(".md-code-body code").first().innerText();
+    if (!codeText.includes("const ok = true;")) {
+      throw new Error(`代码块内容异常：${codeText}`);
+    }
+    if ((await page.locator(".md-code .tok-keyword").count()) < 1) {
+      throw new Error("代码块缺少关键字高亮");
+    }
+    if ((await page.locator(".md-code .tok-literal").count()) < 1) {
+      throw new Error("代码块缺少字面量高亮");
+    }
+    if ((await page.locator(".md-code .tok-number").count()) < 1) {
+      throw new Error("代码块缺少数字高亮");
+    }
+    const collapsedText = await page.locator(".md-code.is-collapsed .md-code-body").innerText();
+    if (collapsedText.includes("value44")) throw new Error("长代码块未折叠");
+    const toggle = page.locator(".md-code-toggle").first();
+    if (!(await toggle.innerText()).includes("45 行")) {
+      throw new Error(`折叠提示异常：${await toggle.innerText()}`);
+    }
+    await toggle.click();
+    await page.waitForFunction(() => document.body.innerText.includes("value44"), null, {
+      timeout: 5000,
+    });
+    if (!(await toggle.innerText()).includes("收起代码")) throw new Error("展开后按钮未变化");
+    await toggle.click();
+    await page.waitForFunction(() => !document.body.innerText.includes("value44"), null, {
+      timeout: 5000,
+    });
+    await page.locator(".md-code").nth(1).screenshot({
+      path: join(ARTIFACT_DIR, "codeblock-collapsed.png"),
+    });
+
+    await page.waitForSelector(".md-code-copy:not([disabled])", { timeout: 10000 });
+    await page.locator(".md-code-copy").first().click();
+    await page.waitForFunction(
+      () => document.querySelector(".md-code-copy")?.textContent?.includes("已复制"),
+      null,
+      { timeout: 5000 },
+    );
+
+    await page.locator(".message.assistant").first().hover();
+    await page.locator(".message-actions button").first().click();
+    await page.waitForFunction(
+      () => document.querySelector(".message-actions button")?.textContent?.includes("已复制"),
+      null,
+      { timeout: 5000 },
+    );
+    log("Markdown / 代码块折叠 / 复制通过");
+
+    log("采集明暗主题截图");
+    await page.locator(".conversation").evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-light.png") });
+    const themeButton = page.getByRole("button", { name: "切换主题" });
+    await themeButton.click();
+    await page.waitForFunction(
+      () => document.documentElement.dataset.theme === "dark",
+      null,
+      { timeout: 5000 },
+    );
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-dark.png") });
+    await themeButton.click();
+    await page.waitForFunction(
+      () => document.documentElement.dataset.theme === "light",
+      null,
+      { timeout: 5000 },
+    );
+    await page.waitForTimeout(120);
+    log("检查窄屏布局");
+    await page.setViewportSize({ width: 820, height: 900 });
+    await page.waitForTimeout(150);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    if (overflow) throw new Error("窄屏出现横向滚动");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-narrow.png") });
+    await page.getByRole("button", { name: "展开侧边栏" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".app")?.classList.contains("mobile-sidebar-open"),
+      null,
+      { timeout: 5000 },
+    );
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-narrow-drawer.png") });
+    await page.locator(".mobile-sidebar-backdrop").click({ position: { x: 790, y: 400 } });
+    await page.waitForFunction(
+      () => !document.querySelector(".app")?.classList.contains("mobile-sidebar-open"),
+      null,
+      { timeout: 5000 },
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(100);
 
     log("新建会话");
     await page.getByRole("button", { name: /新建会话/ }).click();
@@ -289,6 +540,231 @@ async function run() {
     }
 
     await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
+
+    log("检查 Diff 统一/并排切换");
+    await page.goto(`${SERVER_BASE}/?diff=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".diff", { timeout: 10000 });
+    if ((await page.locator(".diff-line.add").count()) < 1) throw new Error("统一 diff 未渲染");
+    await page.locator(".diff-mode button", { hasText: "并排" }).click();
+    await page.waitForSelector(".diff-split-row", { timeout: 5000 });
+    await page.locator(".diff").screenshot({
+      path: join(ARTIFACT_DIR, "diff-split.png"),
+    });
+    await page.locator(".diff-mode button", { hasText: "统一" }).click();
+    await page.waitForSelector(".diff-line.add", { timeout: 5000 });
+    await page.locator(".diff").screenshot({
+      path: join(ARTIFACT_DIR, "diff-unified.png"),
+    });
+    log("Diff 统一/并排通过");
+
+    log("检查大 diff 保护");
+    await page.goto(`${SERVER_BASE}/?diff=large`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".diff-guard", { timeout: 10000 });
+    const guardText = await page.locator(".diff-guard").innerText();
+    if (!guardText.includes("1600 行") || !guardText.includes("展开全部")) {
+      throw new Error(`大 diff 提示异常：${guardText}`);
+    }
+    if ((await page.locator(".diff-line").count()) !== 600) {
+      throw new Error("大 diff 默认渲染行数异常");
+    }
+    if ((await page.locator(".diff-line", { hasText: "value1599" }).count()) !== 0) {
+      throw new Error("大 diff 未截断");
+    }
+    await page.locator(".diff-guard button").click();
+    await page.waitForFunction(() => document.body.innerText.includes("value1599"), null, {
+      timeout: 10000,
+    });
+    if (!(await page.locator(".diff-guard button").innerText()).includes("收起")) {
+      throw new Error("大 diff 展开按钮未变化");
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "diff-large-expanded.png") });
+    await page.locator(".diff-guard button").click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".diff-line").length === 600,
+      null,
+      { timeout: 10000 },
+    );
+    log("大 diff 保护通过");
+
+    log("检查计划/上下文面板");
+    await page.goto(`${SERVER_BASE}/?panels=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".plan-panel", { timeout: 10000 });
+    await page.waitForSelector(".context-panel", { timeout: 10000 });
+    if (!(await page.locator(".plan-progress").innerText()).includes("2/4")) {
+      throw new Error("计划进度异常");
+    }
+    if (!(await page.locator(".context-breakdown").innerText()).includes("系统工具定义")) {
+      throw new Error("上下文组成未渲染");
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "panels-light.png") });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "dark";
+    });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: join(ARTIFACT_DIR, "panels-dark.png") });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "light";
+    });
+    log("计划/上下文面板通过");
+
+    log("检查命令面板与快捷键");
+    await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.keyboard.press("Control+K");
+    await page.waitForSelector(".command-palette", { timeout: 5000 });
+    const paletteInput = page.locator(".palette-input");
+    if (!(await paletteInput.evaluate((element) => element === document.activeElement))) {
+      throw new Error("命令面板输入框未聚焦");
+    }
+    const paletteCountBefore = await page.locator(".palette-item").count();
+    if (paletteCountBefore < 5) throw new Error("命令面板命令过少");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "palette.png") });
+    await paletteInput.fill("设置");
+    const paletteCountAfter = await page.locator(".palette-item").count();
+    if (paletteCountAfter < 1 || paletteCountAfter >= paletteCountBefore) {
+      throw new Error("命令面板过滤异常");
+    }
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".settings-view", { timeout: 5000 });
+
+    await page.keyboard.press("Control+K");
+    await page.waitForSelector(".command-palette", { timeout: 5000 });
+    await page.locator(".palette-input").fill("对话");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".conversation", { timeout: 5000 });
+
+    await page.keyboard.press("Shift+/");
+    await page.waitForSelector(".shortcut-help", { timeout: 5000 });
+    await page.screenshot({ path: join(ARTIFACT_DIR, "shortcuts.png") });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".shortcut-help"), null, {
+      timeout: 5000,
+    });
+
+    await page.keyboard.press("Control+K");
+    await page.waitForSelector(".command-palette", { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".command-palette"), null, {
+      timeout: 5000,
+    });
+    log("命令面板/快捷键通过");
+
+    log("检查布局记忆");
+    await page.getByRole("button", { name: "收起侧边栏" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".app")?.classList.contains("sidebar-collapsed"),
+      null,
+      { timeout: 5000 },
+    );
+    await page.getByRole("button", { name: "轨迹", exact: true }).click();
+    await page.waitForSelector(".trace", { timeout: 5000 });
+    await page.locator(".context-button").click();
+    await page.waitForSelector(".context-panel", { timeout: 5000 });
+    await page.waitForTimeout(150);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.waitForSelector(".trace", { timeout: 10000 });
+    if (!(await page.locator(".app").evaluate((element) => element.classList.contains("sidebar-collapsed")))) {
+      throw new Error("刷新后侧栏折叠状态丢失");
+    }
+    if ((await page.locator(".context-panel").count()) !== 1) {
+      throw new Error("刷新后上下文面板状态丢失");
+    }
+    await page.getByRole("button", { name: "展开侧边栏" }).click();
+    await page.getByRole("button", { name: "对话", exact: true }).click();
+    await page.locator(".context-close").click();
+    await page.waitForFunction(() => !document.querySelector(".context-panel"), null, {
+      timeout: 5000,
+    });
+    log("布局记忆通过");
+
+    log("长会话性能基准（500 轮）");
+    const perfStarted = Date.now();
+    await page.goto(`${SERVER_BASE}/?perf=500`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll(".turn").length >= 500, null, {
+      timeout: 60000,
+    });
+    const loadMs = Date.now() - perfStarted;
+
+    const firstFold = page.locator(".message-fold").first();
+    await firstFold.scrollIntoViewIfNeeded();
+    if (!(await firstFold.innerText()).includes("展开全文")) {
+      throw new Error("长消息折叠按钮缺失");
+    }
+    await mkdir(join(ROOT, "artifacts", "perf"), { recursive: true });
+    await page.screenshot({ path: join(ROOT, "artifacts", "perf", "long-session-fold.png") });
+    await firstFold.click();
+    await page.waitForFunction(
+      () => document.querySelector(".message-fold")?.textContent?.includes("收起全文"),
+      null,
+      { timeout: 10000 },
+    );
+    await page.locator(".message-fold").first().click();
+
+    const metrics = await page.evaluate(async () => {
+      const conversation = document.querySelector(".conversation");
+      if (!(conversation instanceof HTMLElement)) throw new Error("找不到会话滚动容器");
+      const nodes = document.querySelectorAll("*").length;
+      const foldCount = document.querySelectorAll(".message-fold").length;
+      const contentVisibility = getComputedStyle(
+        document.querySelector(".turn") ?? document.body,
+      ).contentVisibility;
+      const maxScroll = Math.max(0, conversation.scrollHeight - conversation.clientHeight);
+      let frames = 0;
+      let last = 0;
+      const deltas = [];
+      const started = performance.now();
+
+      await new Promise((resolve) => {
+        const step = (now) => {
+          if (last > 0) deltas.push(now - last);
+          last = now;
+          frames += 1;
+          conversation.scrollTop = maxScroll * Math.min(1, (now - started) / 1500);
+          if (now - started < 1500) requestAnimationFrame(step);
+          else resolve(undefined);
+        };
+        requestAnimationFrame(step);
+      });
+
+      const elapsed = performance.now() - started;
+      const avgFrameMs =
+        deltas.length > 0 ? deltas.reduce((sum, value) => sum + value, 0) / deltas.length : elapsed;
+      conversation.scrollTop = 0;
+      return {
+        nodes,
+        foldCount,
+        contentVisibility,
+        frames,
+        elapsedMs: Math.round(elapsed),
+        avgFrameMs: Number(avgFrameMs.toFixed(2)),
+        fps: Number((1000 / Math.max(avgFrameMs, 0.01)).toFixed(1)),
+        scrollHeight: conversation.scrollHeight,
+      };
+    });
+
+    const perf = {
+      turns: 500,
+      loadMs,
+      ...metrics,
+      recordedAt: new Date().toISOString(),
+    };
+    await mkdir(join(ROOT, "artifacts", "perf"), { recursive: true });
+    await writeFile(
+      join(ROOT, "artifacts", "perf", "long-session.json"),
+      `${JSON.stringify(perf, null, 2)}\n`,
+    );
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: join(ROOT, "artifacts", "perf", "long-session.png") });
+    log(
+      `perf: load=${loadMs}ms nodes=${perf.nodes} folds=${perf.foldCount} cv=${perf.contentVisibility} frames=${perf.frames} fps=${perf.fps} scrollHeight=${perf.scrollHeight}`,
+    );
+    if (perf.nodes > 120000) throw new Error(`DOM 节点过多：${perf.nodes}`);
+    if (perf.foldCount < 10) throw new Error(`长消息未折叠：${perf.foldCount}`);
+    if (perf.contentVisibility !== "auto") throw new Error("轮次未启用 content-visibility");
+    if (perf.fps < 30) throw new Error(`滚动帧率过低：${perf.fps}`);
+    if (loadMs > 20000) throw new Error(`长会话首屏过慢：${loadMs}ms`);
+
     log("PASS：Phase 2 冒烟全部通过");
   } catch (error) {
     log(`FAIL：${error instanceof Error ? error.stack ?? error.message : String(error)}`);

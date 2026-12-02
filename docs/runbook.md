@@ -165,10 +165,13 @@ bash scripts/build-dcode-ui.sh
 
 ```bash
 cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 单元测试
-bash scripts/e2e-smoke.sh                                  # 跨进程冒烟
+bash scripts/e2e-smoke.sh                                  # 跨进程功能/性能冒烟
+bash scripts/e2e-visual.sh                                 # 视觉基线对比（差异则非 0）
 ```
 
-`e2e-smoke.sh` 会启动 mock LLM（18000）与隔离 dcode Server（18030），用本机 Edge/Chrome 验证连接、发送、新建会话、能力页、设置页、上下文面板；日志与截图写入 `artifacts/e2e/`。
+`e2e-visual.sh` 启动隔离 Server（18031）与静态夹具，截取 light/dark × 1280/768 的对话、面板、Diff、大 diff、命令面板共 24 张，与 `docs/visual-baseline.json` 的 SHA-256 对比；有意修改视觉后运行 `bash scripts/e2e-visual.sh --update` 更新基线。详见 [视觉基线](visual-baseline.md)。
+
+`e2e-smoke.sh` 会启动 mock LLM（18000）与隔离 dcode Server（18030），用本机 Edge/Chrome 验证连接、发送、新建会话、能力页、设置页、上下文面板；并用真实 `Read` 工具调用验证轮次分组。脚本末尾执行 500 轮合成会话性能基准，结果写入 `artifacts/perf/long-session.json`；日志与截图写入 `artifacts/e2e/` 与 `artifacts/perf/`。
 
 ## 7. 常见问题
 
@@ -187,4 +190,7 @@ bash scripts/e2e-smoke.sh                                  # 跨进程冒烟
 - DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点与错误分支未验证。
 - MCP 完整工具清单接口未暴露，能力页只展示实际发生过的调用。
 - Provider UI 覆盖内置模板；任意自建模型清单仍走 `provider_config.json`。
+- 长会话采用消息折叠 + `content-visibility`，未引入虚拟滚动；超大展开消息仍是显式高成本操作。
+- 视觉基线 SHA-256 与机器/字体相关，跨 OS/浏览器需重新生成（`e2e-visual.sh --update`）。
+- 窄屏只做 ≤900px 抽屉与 ≤640 顶栏收窄，无触控手势。
 - 会话恢复只恢复“上次打开的会话”，没有多窗口/多工作区管理。

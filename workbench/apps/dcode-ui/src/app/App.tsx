@@ -1,7 +1,18 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
+import { CopyButton } from "../components/CopyButton";
+import { MarkdownView } from "../markdown/MarkdownView";
+import { messageFoldMeta } from "../markdown/messageFold";
+import { PlanPanel } from "./PlanPanel";
+import { ContextPanel } from "./ContextPanel";
+import { CommandPalette } from "./CommandPalette";
+import { ShortcutHelp } from "./ShortcutHelp";
+import type { CommandItem as PaletteCommand } from "./commands";
+import { loadLayout, saveLayout, type LayoutView } from "./layout";
+import type { PanelsFixture } from "./panelsFixture";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
+import type { FileDiffDisplay } from "./diff";
 import type { Row } from "../zcode/rows";
 import { summarizeMcp, type McpServerItem } from "../zcode/mcp";
 import {
@@ -10,6 +21,20 @@ import {
   type ObservedMcpTool,
 } from "../zcode/mcpTools";
 import { filterSessions, type ArchivedSession } from "../zcode/sessions";
+import {
+  groupTurnBody,
+  splitTurns,
+  summarizeToolRun,
+  type TurnGroup,
+} from "../zcode/turns";
+import {
+  toolArgsText,
+  toolDurationMs,
+  toolResultText,
+  toolStatusLabel,
+  toolSummary,
+} from "../zcode/toolDisplay";
+import { approvalRisk, approvalShortcut } from "../zcode/approvals";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
   describeRewindError,
@@ -30,7 +55,6 @@ import {
   normalizeCompactMarker,
   normalizeContextUsage,
   type CompactMarker,
-  type ContextInfo,
 } from "../zcode/context";
 import {
   accountStatusLabel,
@@ -44,7 +68,7 @@ import {
 } from "../zcode/providers";
 import type { ProviderSettingsView } from "@zcode/services";
 
-type View = "chat" | "trace" | "mcp" | "settings";
+type View = LayoutView;
 
 export function App() {
   const {
@@ -82,8 +106,9 @@ export function App() {
     createProvider,
     saveProvider,
   } = useZCodeSession();
-  const [tab, setTab] = useState<View>("chat");
-  const [collapsed, setCollapsed] = useState(false);
+  const [tab, setTab] = useState<View>(() => loadLayout(localStorage).tab);
+  const [collapsed, setCollapsed] = useState(() => loadLayout(localStorage).collapsed);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string>();
   const [sending, setSending] = useState(false);
@@ -100,7 +125,13 @@ export function App() {
   const [rewindApplying, setRewindApplying] = useState(false);
   const [rewindError, setRewindError] = useState<string>();
   const [rewindResult, setRewindResult] = useState<string>();
-  const [showContext, setShowContext] = useState(false);
+  const [showContext, setShowContext] = useState(() => loadLayout(localStorage).showContext);
+  const [perfRows, setPerfRows] = useState<Row[]>();
+  const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
+  const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
+  const [visualRows, setVisualRows] = useState<Row[]>();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dcode-theme") === "dark";
@@ -134,25 +165,116 @@ export function App() {
     (interaction: any) => interaction.kind === "permission",
   );
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    // Theme colors must land in the same painted frame; without this the
+    // per-element color transitions briefly show light surfaces in dark mode.
+    root.classList.add("theme-switching");
+    root.dataset.theme = dark ? "dark" : "light";
     try {
       localStorage.setItem("dcode-theme", dark ? "dark" : "light");
     } catch {
       /* ignore */
     }
+    let inner = 0;
+    const frame = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => root.classList.remove("theme-switching"));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(inner);
+      root.classList.remove("theme-switching");
+    };
   }, [dark]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(
+        target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable),
+      );
+
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+        setHelpOpen(false);
+        return;
+      }
+
+      if (paletteOpen || helpOpen) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setPaletteOpen(false);
+          setHelpOpen(false);
+        }
+        return;
+      }
+
       if (event.ctrlKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
         newSession();
+        return;
+      }
+
+      if (
+        !typing &&
+        (event.key === "?" || (event.key === "/" && event.shiftKey)) &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        setHelpOpen(true);
+        return;
+      }
+
+      if (event.key === "Escape" && showContext) {
+        setShowContext(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [newSession]);
+  }, [newSession, paletteOpen, helpOpen, showContext]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    let cancelled = false;
+    const raw = params.get("perf");
+    const count = raw ? Number(raw) : 0;
+    if (Number.isInteger(count) && count > 0 && count <= 2000) {
+      void import("./perfRows").then(({ makePerfRows }) => {
+        if (!cancelled) setPerfRows(makePerfRows(count));
+      });
+    }
+    const diffMode = params.get("diff");
+    if (diffMode === "1" || diffMode === "large") {
+      void import("./diffFixture").then(({ DEMO_DIFF, DEMO_LARGE_DIFF }) => {
+        if (!cancelled) setDiffDemo(diffMode === "large" ? DEMO_LARGE_DIFF : DEMO_DIFF);
+      });
+    }
+    if (params.get("panels") === "1") {
+      void import("./panelsFixture").then(({ DEMO_PANELS }) => {
+        if (!cancelled) setPanelsDemo(DEMO_PANELS);
+      });
+    }
+    if (params.get("visual") === "1") {
+      void import("./visualFixture").then(({ makeVisualRows }) => {
+        if (!cancelled) setVisualRows(makeVisualRows());
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (perfRows || diffDemo || panelsDemo || visualRows) return;
+    saveLayout(localStorage, { collapsed, tab, showContext });
+  }, [collapsed, tab, showContext, perfRows, diffDemo, panelsDemo, visualRows]);
 
   useEffect(() => {
     if (tab === "mcp" && connected) {
@@ -285,8 +407,106 @@ export function App() {
     }
   };
 
+  const paletteCommands: PaletteCommand[] = [
+    { id: "new-session", label: "新建会话", group: "操作", keywords: "new session", hint: "Ctrl N" },
+    {
+      id: "toggle-theme",
+      label: dark ? "切换到亮色主题" : "切换到暗色主题",
+      group: "外观",
+      keywords: "theme dark light 主题",
+    },
+    { id: "tab-chat", label: "回到对话", group: "视图", keywords: "chat 对话" },
+    { id: "tab-trace", label: "查看轨迹", group: "视图", keywords: "trace 轨迹" },
+    { id: "tab-mcp", label: "打开能力页", group: "视图", keywords: "capabilities mcp skills" },
+    { id: "tab-settings", label: "打开设置", group: "视图", keywords: "settings provider 模型" },
+    { id: "focus-search", label: "聚焦会话搜索", group: "导航", keywords: "search session 搜索" },
+    { id: "help", label: "查看快捷键帮助", group: "帮助", keywords: "shortcut help", hint: "?" },
+    ...sessions.slice(0, 8).map((session) => ({
+      id: `session:${session.sessionId}`,
+      label: `会话：${session.title || "新会话"}`,
+      group: "会话",
+      keywords: session.title ?? "",
+    })),
+  ];
+
+  const runCommand = (id: string) => {
+    setPaletteOpen(false);
+    if (id === "new-session") {
+      newSession();
+    } else if (id === "toggle-theme") {
+      setDark((value) => !value);
+    } else if (id === "tab-chat") {
+      setTab("chat");
+    } else if (id === "tab-trace") {
+      setTab("trace");
+    } else if (id === "tab-mcp") {
+      setTab("mcp");
+    } else if (id === "tab-settings") {
+      setTab("settings");
+    } else if (id === "focus-search") {
+      if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(true);
+      else setCollapsed(false);
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLInputElement>(".session-search")?.focus();
+      });
+    } else if (id === "help") {
+      setHelpOpen(true);
+    } else if (id.startsWith("session:")) {
+      void openSession(id.slice("session:".length));
+    }
+  };
+
+  if (visualRows) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />
+        </main>
+      </div>
+    );
+  }
+
+  if (panelsDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <PlanPanel plan={panelsDemo.plan} />
+          <ContextPanel info={panelsDemo.context} onClose={() => undefined} />
+          <div className="conversation">
+            <div className="empty-state">
+              <div className="empty-title">面板预览</div>
+              <p>计划与上下文面板合成数据。</p>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (diffDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <div className="conversation">
+            <DiffView display={diffDemo} />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (perfRows) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <ChatView rows={perfRows} availability={{}} onRewind={() => undefined} />
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className={collapsed ? "app sidebar-collapsed" : "app"}>
+    <div className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}>
       <aside className="sidebar" aria-label="会话导航">
         <div className="brand">
           <span className="brand-mark">dc</span>
@@ -294,13 +514,23 @@ export function App() {
           <button
             className="icon-button"
             aria-label="收起侧边栏"
-            onClick={() => setCollapsed(true)}
+            onClick={() => {
+              if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(false);
+              else setCollapsed(true);
+            }}
           >
             ⟨
           </button>
         </div>
 
-        <button className="new-session" type="button" onClick={newSession}>
+        <button
+          className="new-session"
+          type="button"
+          onClick={() => {
+            newSession();
+            setMobileSidebarOpen(false);
+          }}
+        >
           <span>＋</span> 新建会话
           <kbd>Ctrl N</kbd>
         </button>
@@ -344,7 +574,10 @@ export function App() {
                   className={
                     session.sessionId === view.sessionId ? "session active" : "session"
                   }
-                  onClick={() => openSession(session.sessionId)}
+                  onClick={() => {
+                    openSession(session.sessionId);
+                    setMobileSidebarOpen(false);
+                  }}
                 >
                   <div className="session-row">
                     {renamingId === session.sessionId ? (
@@ -436,25 +669,42 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
-          <button className="footer-button" type="button" onClick={() => setTab("mcp")}>
+          <button
+            className="footer-button"
+            type="button"
+            onClick={() => {
+              setTab("mcp");
+              setMobileSidebarOpen(false);
+            }}
+          >
             插件
           </button>
           <button
             className={tab === "settings" ? "footer-button active" : "footer-button"}
             type="button"
-            onClick={() => setTab("settings")}
+            onClick={() => {
+              setTab("settings");
+              setMobileSidebarOpen(false);
+            }}
           >
             设置
           </button>
         </div>
       </aside>
 
+      {mobileSidebarOpen ? (
+        <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+      ) : null}
+
       <main className="main">
         <header className="topbar">
           <button
             className="icon-button sidebar-toggle"
             aria-label="展开侧边栏"
-            onClick={() => setCollapsed(false)}
+            onClick={() => {
+              if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(true);
+              else setCollapsed(false);
+            }}
           >
             ☰
           </button>
@@ -511,7 +761,7 @@ export function App() {
           <ApprovalPanel interaction={permission} onResolve={resolveInteraction} />
         ) : null}
 
-        {view.plan?.items?.length ? <PlanPanel plan={view.plan} /> : null}
+        {view.plan ? <PlanPanel plan={view.plan} /> : null}
 
         {rewindTarget ? (
           <RewindPanel
@@ -586,14 +836,14 @@ export function App() {
         ) : null}
 
         <footer className="statusbar" aria-label="会话统计">
-          <span>{turns} 轮</span>
-          <span>{rows.length} 行</span>
+          <span className="status-turns">{turns} 轮</span>
+          <span className="status-rows">{rows.length} 行</span>
           {subagentTotal > 0 ? (
-            <span>
+            <span className="status-subagents">
               子 Agent {subagents.running} 运行 / {subagents.ended} 结束
             </span>
           ) : null}
-          <span>{formatTokens(output)} tok</span>
+          <span className="status-tokens">{formatTokens(output)} tok</span>
           <button
             type="button"
             className={`context-button ${contextInfo.level}`}
@@ -604,14 +854,25 @@ export function App() {
             {contextInfo.level !== "ok" ? " ⚠" : ""}
           </button>
           <span className="statusbar-spacer" />
-          <span>
+          <span className="status-context-numbers">
             {max > 0 ? `${formatTokens(used)} / ${formatTokens(max)}` : "无上下文数据"}
           </span>
         </footer>
       </main>
+
+      {paletteOpen ? (
+        <CommandPalette
+          commands={paletteCommands}
+          onRun={runCommand}
+          onClose={() => setPaletteOpen(false)}
+        />
+      ) : null}
+      {helpOpen ? <ShortcutHelp onClose={() => setHelpOpen(false)} /> : null}
     </div>
   );
 }
+
+type TurnControl = { action: "expand" | "collapse"; nonce: number };
 
 function ChatView({
   rows,
@@ -622,6 +883,9 @@ function ChatView({
   availability: Record<string, any>;
   onRewind: (row: Row) => void;
 }) {
+  const [turnControl, setTurnControl] = useState<TurnControl>({ action: "expand", nonce: 0 });
+  const { leading, turns } = splitTurns(rows);
+
   if (rows.length === 0) {
     return (
       <section className="conversation empty" aria-label="对话">
@@ -633,72 +897,46 @@ function ChatView({
     );
   }
 
+  const controlTurns = (action: TurnControl["action"]) => {
+    setTurnControl((current) => ({ action, nonce: current.nonce + 1 }));
+  };
+
   return (
     <section className="conversation" aria-label="对话">
-      {rows.map((row) => {
-        switch (row.kind) {
-          case "turnHeader":
-            return (
-              <TurnDivider
-                key={`${row.kind}-${row.rowId}`}
-                row={row}
-                availability={availability}
-                onRewind={onRewind}
-              />
-            );
-          case "userInput":
-            return (
-              <article key={`${row.kind}-${row.rowId}`} className="message user">
-                <div className="bubble">{row.text}</div>
-              </article>
-            );
-          case "assistantText":
-            return (
-              <article key={`${row.kind}-${row.rowId}`} className="message assistant">
-                <div className="assistant-text">
-                  {row.text}
-                  {row.state === "streaming" ? <span className="caret">▍</span> : null}
-                </div>
-                <div className="message-actions">
-                  <button type="button">复制</button>
-                  <button type="button">赞</button>
-                  <button type="button">踩</button>
-                  <button type="button">分叉</button>
-                </div>
-              </article>
-            );
-          case "toolCall":
-            return <ToolCard key={`${row.kind}-${row.rowId}`} row={row} />;
-          case "subagent":
-            return <SubagentCard key={`${row.kind}-${row.rowId}`} row={row} />;
-          case "reasoning":
-            return (
-              <details key={`${row.kind}-${row.rowId}`} className="reasoning">
-                <summary>思考过程</summary>
-                <pre>{row.text}</pre>
-              </details>
-            );
-          case "timelineMarker": {
-            const compact = normalizeCompactMarker(row);
-            return compact ? (
-              <CompactMarkerCard key={`${row.kind}-${row.rowId}`} marker={compact} />
-            ) : null;
-          }
-          case "unreadable":
-            return (
-              <div key={`${row.kind}-${row.rowId}`} className="unreadable-row">
-                无法解析的行：{row.sourceKind}
-              </div>
-            );
-          default:
-            return null;
-        }
-      })}
+      {turns.length > 0 ? (
+        <div className="conversation-toolbar">
+          <span>{turns.length} 轮</span>
+          <span className="conversation-toolbar-spacer" />
+          <button type="button" onClick={() => controlTurns("expand")}>
+            展开全部
+          </button>
+          <button type="button" onClick={() => controlTurns("collapse")}>
+            收起全部
+          </button>
+        </div>
+      ) : null}
+      {leading.map((row) => (
+        <RowView
+          key={`${row.kind}-${row.rowId}`}
+          row={row}
+          availability={availability}
+          onRewind={onRewind}
+        />
+      ))}
+      {turns.map((turn) => (
+        <TurnBlock
+          key={`turn-${turn.header.rowId}`}
+          turn={turn}
+          availability={availability}
+          onRewind={onRewind}
+          control={turnControl}
+        />
+      ))}
     </section>
   );
 }
 
-function TurnDivider({
+function RowView({
   row,
   availability,
   onRewind,
@@ -706,6 +944,190 @@ function TurnDivider({
   row: Row;
   availability: Record<string, any>;
   onRewind: (row: Row) => void;
+}) {
+  switch (row.kind) {
+    case "userInput":
+      return (
+        <article className="message user">
+          <div className="bubble">{row.text}</div>
+        </article>
+      );
+    case "assistantText":
+      return <AssistantMessage row={row} />;
+    case "toolCall":
+      return <ToolCard row={row} />;
+    case "subagent":
+      return <SubagentCard row={row} />;
+    case "reasoning":
+      return (
+        <details className="reasoning">
+          <summary>思考过程</summary>
+          <pre>{row.text}</pre>
+        </details>
+      );
+    case "timelineMarker": {
+      const compact = normalizeCompactMarker(row);
+      return compact ? <CompactMarkerCard marker={compact} /> : null;
+    }
+    case "unreadable":
+      return <div className="unreadable-row">无法解析的行：{row.sourceKind}</div>;
+    default:
+      return null;
+  }
+}
+
+function AssistantMessage({ row }: { row: Row }) {
+  const [expanded, setExpanded] = useState(false);
+  const text = row.text ?? "";
+  const fold = messageFoldMeta(text);
+  const folded = fold.long && row.state !== "streaming" && !expanded;
+  const source = folded ? fold.preview : text;
+
+  return (
+    <article className="message assistant">
+      <div className="assistant-text">
+        <MarkdownView source={source} />
+        {fold.long && row.state !== "streaming" ? (
+          <button
+            type="button"
+            className="message-fold"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded
+              ? "收起全文"
+              : `展开全文（共 ${fold.chars.toLocaleString("zh-CN")} 字符）`}
+          </button>
+        ) : null}
+        {row.state === "streaming" ? <span className="caret">▍</span> : null}
+      </div>
+      <MessageActions text={text} />
+    </article>
+  );
+}
+
+function TurnBlock({
+  turn,
+  availability,
+  onRewind,
+  control,
+}: {
+  turn: TurnGroup;
+  availability: Record<string, any>;
+  onRewind: (row: Row) => void;
+  control: TurnControl;
+}) {
+  const [open, setOpen] = useState(true);
+  const [toolsOpen, setToolsOpen] = useState(turn.header.state === "running");
+
+  useEffect(() => {
+    if (control.nonce === 0) return;
+    const expand = control.action === "expand";
+    setOpen(expand);
+    setToolsOpen(expand);
+  }, [control]);
+
+  const items = groupTurnBody(turn.body);
+  const toolCount = turn.body.filter((row) => row.kind === "toolCall").length;
+
+  return (
+    <section className={`turn${open ? "" : " is-collapsed"}`}>
+      <TurnDivider
+        row={turn.header}
+        availability={availability}
+        onRewind={onRewind}
+        open={open}
+        onToggle={() => setOpen((value) => !value)}
+      />
+      {open ? (
+        <div className="turn-body">
+          {items.map((item) =>
+            item.type === "tools" ? (
+              <ToolGroup
+                key={`tools-${item.rows[0].rowId}`}
+                rows={item.rows}
+                open={toolsOpen}
+                onToggle={() => setToolsOpen((value) => !value)}
+              />
+            ) : (
+              <RowView
+                key={`${item.row.kind}-${item.row.rowId}`}
+                row={item.row}
+                availability={availability}
+                onRewind={onRewind}
+              />
+            ),
+          )}
+        </div>
+      ) : (
+        <div className="turn-collapsed">
+          已折叠 · {turn.body.length} 条事件
+          {toolCount > 0 ? ` · ${toolCount} 个工具调用` : ""}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ToolGroup({
+  rows,
+  open,
+  onToggle,
+}: {
+  rows: Row[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const summary = summarizeToolRun(rows);
+  const names = Array.from(
+    new Set(rows.map((row) => row.toolName).filter((name): name is string => Boolean(name))),
+  ).slice(0, 3);
+
+  return (
+    <div className={`tool-group${open ? " is-open" : ""}`}>
+      <button type="button" className="tool-group-head" aria-expanded={open} onClick={onToggle}>
+        <span className="tool-group-caret">{open ? "▾" : "▸"}</span>
+        <span className="tool-group-title">本轮 {summary.total} 个工具调用</span>
+        {names.length > 0 ? <span className="tool-group-names">{names.join(" · ")}</span> : null}
+        <span className="tool-group-spacer" />
+        {summary.running > 0 ? (
+          <span className="tool-group-running">{summary.running} 运行中</span>
+        ) : null}
+        {summary.failed > 0 ? (
+          <span className="tool-group-failed">{summary.failed} 失败</span>
+        ) : null}
+      </button>
+      {open ? (
+        <div className="tool-group-body">
+          {rows.map((row) => (
+            <ToolCard key={`${row.kind}-${row.rowId}`} row={row} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MessageActions({ text }: { text: string }) {
+  return (
+    <div className="message-actions">
+      <CopyButton text={text} title="复制消息" />
+    </div>
+  );
+}
+
+function TurnDivider({
+  row,
+  availability,
+  onRewind,
+  open,
+  onToggle,
+}: {
+  row: Row;
+  availability: Record<string, any>;
+  onRewind: (row: Row) => void;
+  open: boolean;
+  onToggle: () => void;
 }) {
   const label =
     row.state === "running"
@@ -719,7 +1141,16 @@ function TurnDivider({
   const files = row.fileChanges;
   return (
     <div className={`turn-divider ${row.state ?? ""}`}>
-      <span>{label}</span>
+      <button
+        type="button"
+        className="turn-toggle"
+        aria-expanded={open}
+        title={open ? "折叠本轮" : "展开本轮"}
+        onClick={onToggle}
+      >
+        <span className="turn-caret">{open ? "▾" : "▸"}</span>
+        <span>{label}</span>
+      </button>
       {files ? (
         <span className="turn-files">
           {files.files} 个文件 · +{files.additions} −{files.deletions}
@@ -941,132 +1372,45 @@ function CompactMarkerCard({ marker }: { marker: CompactMarker }) {
   );
 }
 
-function ContextPanel({ info, onClose }: { info: ContextInfo; onClose: () => void }) {
-  return (
-    <section className="context-panel" aria-label="上下文用量">
-      <div className="context-head">
-        <span className="context-title">上下文用量</span>
-        <span className="context-ratio">
-          {formatTokens(info.used)} / {info.max > 0 ? formatTokens(info.max) : "—"}
-        </span>
-        <button
-          type="button"
-          className="context-close"
-          aria-label="关闭上下文面板"
-          onClick={onClose}
-        >
-          ×
-        </button>
-      </div>
 
-      <div className="context-bar">
-        <span className="context-fill" style={{ width: `${info.percent}%` }} />
-        {info.thresholdPercent !== undefined ? (
-          <span
-            className="context-threshold-line"
-            style={{ left: `${info.thresholdPercent}%` }}
-            title="自动压缩阈值"
-          />
-        ) : null}
-      </div>
-      <div className="context-scale">
-        <span>已用 {info.max > 0 ? formatPercent(info.used, info.max) : "—"}</span>
-        {info.threshold !== undefined ? (
-          <span>自动压缩阈值 {formatTokens(info.threshold)}</span>
-        ) : (
-          <span>核心未返回自动压缩阈值</span>
-        )}
-      </div>
-
-      {info.level !== "ok" ? (
-        <div className={`context-alert ${info.level}`}>
-          {info.level === "critical"
-            ? "已达到自动压缩阈值，下一轮可能先压缩上下文。"
-            : "接近自动压缩阈值（80% 预警线）。"}
-        </div>
-      ) : null}
-
-      {info.cache ? (
-        <div className="context-section">
-          <div className="context-section-title">缓存</div>
-          <div className="context-grid">
-            <span>命中率</span>
-            <span>
-              {info.cache.hitRate !== undefined
-                ? `${Math.round(info.cache.hitRate * 100)}%`
-                : "—"}
-            </span>
-            <span>输入 / 缓存读 / 缓存写</span>
-            <span>
-              {formatTokens(info.cache.inputTokens)} / {formatTokens(info.cache.cacheReadTokens)} /{" "}
-              {formatTokens(info.cache.cacheWriteTokens)}
-            </span>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="context-section">
-        <div className="context-section-title">上下文组成</div>
-        {info.breakdown.length === 0 ? (
-          <div className="context-empty">核心未返回上下文组成明细。</div>
-        ) : (
-          <ul className="context-breakdown">
-            {info.breakdown.map((item) => (
-              <li key={item.source} className="context-breakdown-item">
-                <span className="context-source">{item.label}</span>
-                <span className="context-bar-mini">
-                  <span style={{ width: `${Math.max(2, item.share * 100)}%` }} />
-                </span>
-                <span className="context-chars">
-                  {formatTokens(item.chars)} 字符 · {Math.round(item.share * 100)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="context-section">
-        <div className="context-section-title">累计用量</div>
-        <div className="context-grid">
-          <span>输入</span>
-          <span>{formatTokens(info.cumulative.inputTokens)}</span>
-          <span>输出</span>
-          <span>{formatTokens(info.cumulative.outputTokens)}</span>
-          <span>缓存读 / 写</span>
-          <span>
-            {formatTokens(info.cumulative.cacheReadTokens)} /{" "}
-            {formatTokens(info.cumulative.cacheWriteTokens)}
-          </span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ToolCard({ row }: { row: Row }) {  const [open, setOpen] = useState(true);
+function ToolCard({ row }: { row: Row }) {
+  const status = row.status === "unknown" || row.status === undefined ? "pending" : row.status;
+  const [open, setOpen] = useState(status === "error");
   const name = row.toolName ?? "tool";
-  const status = row.status ?? "unknown";
-  const args =
-    row.inputText ||
-    (row.input !== undefined ? JSON.stringify(row.input, null, 2) : "{}");
-  const result =
-    row.error?.message ??
-    row.outputPreview?.text ??
-    (row.output !== undefined ? JSON.stringify(row.output, null, 2) : "");
+  const summary = toolSummary(row);
+  const args = toolArgsText(row);
+  const result = toolResultText(row);
+  const duration = toolDurationMs(row);
   const diff =
     row.output?.display?.kind === "file_diff" ? row.output.display : undefined;
+
   return (
     <article className="tool-card" aria-label={`工具调用 ${name}`}>
-      <button className="tool-head" type="button" onClick={() => setOpen((value) => !value)}>
+      <button
+        className="tool-head"
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
         <span className="tool-icon">⌘</span>
         <span className="tool-name">{name}</span>
-        <span className="tool-args">{args}</span>
-        <span className={`tool-state ${status}`}>{status}</span>
+        {summary ? (
+          <span className="tool-args" title={summary}>
+            {summary}
+          </span>
+        ) : (
+          <span className="tool-args" />
+        )}
+        <span className={`tool-state ${status}`}>{toolStatusLabel(status)}</span>
+        {duration !== undefined ? (
+          <span className="tool-duration">{formatDuration(duration)}</span>
+        ) : null}
         <span className="tool-chevron">{open ? "▾" : "▸"}</span>
       </button>
       {open ? (
         <div className="tool-body">
+          <div className="tool-label">参数</div>
+          <pre className="tool-args-body">{args}</pre>
           {diff ? (
             <DiffView display={diff} />
           ) : result ? (
@@ -1172,7 +1516,12 @@ function ApprovalPanel({
   const [busy, setBusy] = useState<string>();
   const payload = interaction.payload ?? {};
   const options = payload.options ?? [];
+  const risk = approvalRisk(payload);
+  const allowRef = useRef<HTMLButtonElement>(null);
+  const denyRef = useRef<HTMLButtonElement>(null);
+
   const choose = async (optionId: string) => {
+    if (busy) return;
     setBusy(optionId);
     try {
       await onResolve(interaction.interactionId, optionId);
@@ -1180,54 +1529,98 @@ function ApprovalPanel({
       setBusy(undefined);
     }
   };
+
+  useEffect(() => {
+    const target =
+      risk.level === "high" ? denyRef.current ?? allowRef.current : allowRef.current ?? denyRef.current;
+    target?.focus({ preventScroll: true });
+  }, [interaction.interactionId, risk.level]);
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (busy) return;
+      if (document.querySelector(".modal-backdrop")) return;
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(
+        target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable),
+      );
+      const action = approvalShortcut({
+        key: event.key,
+        shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        repeat: event.repeat,
+        typing,
+      });
+      if (!action) return;
+      const option = options.find((item: any) => item.kind === action);
+      if (!option) return;
+      event.preventDefault();
+      void choose(option.optionId);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const shortcutFor = (kind: string): string | undefined => {
+    if (kind === "allowOnce") return "A";
+    if (kind === "allowAlways") return "⇧A";
+    if (kind === "deny") return "D";
+    return undefined;
+  };
+
   return (
     <section className="approval" aria-label="权限审批">
       <div className="approval-head">
         <span className="approval-badge">需要确认</span>
         <span className="approval-tool">{payload.toolName ?? "tool"}</span>
       </div>
+      <div className={`approval-risk ${risk.level}`}>
+        <span className="approval-risk-dot" />
+        <span>{risk.reason}</span>
+      </div>
       <div className="approval-summary">
         {payload.summary ?? "Agent 请求执行一个操作，请确认是否允许。"}
       </div>
       <div className="approval-options">
-        {options.map((option: any) => (
-          <button
-            key={option.optionId}
-            className={`approval-option ${option.kind ?? ""}`}
-            disabled={Boolean(busy)}
-            onClick={() => void choose(option.optionId)}
-          >
-            {busy === option.optionId ? "处理中…" : option.label}
-          </button>
-        ))}
+        {options.map((option: any) => {
+          const shortcut = shortcutFor(option.kind);
+          return (
+            <button
+              key={option.optionId}
+              ref={
+                option.kind === "allowOnce"
+                  ? allowRef
+                  : option.kind === "deny"
+                    ? denyRef
+                    : undefined
+              }
+              className={`approval-option ${option.kind ?? ""}`}
+              disabled={Boolean(busy)}
+              aria-keyshortcuts={
+                shortcut === "⇧A" ? "Shift+A" : shortcut
+              }
+              onClick={() => void choose(option.optionId)}
+            >
+              {busy === option.optionId ? "处理中…" : option.label}
+              {shortcut ? <kbd>{shortcut}</kbd> : null}
+            </button>
+          );
+        })}
         {options.length === 0 ? <span className="approval-summary">没有可用的审批选项。</span> : null}
+      </div>
+      <div className="approval-hint">
+        A 允许一次 · Shift+A 总是允许 · D 拒绝；输入框内不触发快捷键
       </div>
     </section>
   );
 }
 
-function PlanPanel({ plan }: { plan: any }) {
-  const items = plan?.items ?? [];
-  const completed = items.filter((item: any) => item.status === "completed").length;
-  return (
-    <section className="plan-panel" aria-label="计划">
-      <div className="plan-head">
-        <span className="plan-title">计划</span>
-        <span className="plan-progress">
-          {completed}/{items.length}
-        </span>
-      </div>
-      <ol className="plan-list">
-        {items.map((item: any) => (
-          <li key={item.id} className={`plan-item ${item.status}`}>
-            <span className="plan-dot" />
-            <span>{item.content}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
 
 function mcpStatusLabel(status: string): string {
   switch (status) {

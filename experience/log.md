@@ -311,3 +311,316 @@
 - **预防措施**：E2E 断言只依赖真实投影行为；测试脚本的输出目录与临时数据目录分开，避免自删日志。
 - **状态**：已落地（连续两次 EXIT 0）
 - **关联**：`scripts/e2e-smoke.mjs`、`artifacts/e2e/phase2-smoke.txt`
+
+## EXP-0022：设计 token 先“换值不换名”，对比度要用计算验证而不是目测
+
+- **日期**：2026-12-02
+- **场景**：Phase 3 第一步建立设计 token 与全局原语（P3-1.1）
+- **现象/约束**：
+  1. 现有样式有 1900+ 行，组件大量直接使用 `--bg/--panel/--text/--accent`；直接重命名变量会引发大面积改动；
+  2. 目测暖灰次要文字“够灰”，但 `--muted` 在原面板底色上只有 4.29:1，低于 WCAG AA 的 4.5:1；
+  3. 冒烟脚本原先只在流程末尾截一张空会话图，无法评估真实消息区的排版；
+  4. 截图暴露出助手正文与“复制/赞/踩/分叉”同行，且这些按钮没有行为——是既有问题，不是 token 引入的。
+- **根因**：设计变量缺少分层与验证；测试脚本的截图时机不代表真实内容状态。
+- **解决方案**：
+  1. 保留既有变量名作为语义别名，只替换值与新增 token，组件零改动；
+  2. 用脚本计算关键前景/背景组合的对比度，把 `--muted` 调到 `#62666c`（panel-strong 上 4.54:1）；
+  3. 冒烟在收到 mock 回复后、新建会话前截 light/dark 两张图，主题切换后再切回，避免影响后续断言；
+  4. 把“消息操作占位/同行”记入 P3-2.2，不在 token 步骤顺手改结构。
+- **预防措施**：设计 token 变更必须附对比度计算与明暗截图；测试截图要选有内容的状态；发现既有问题只记录、按计划项处理，避免一步跨太多。
+- **状态**：已落地（51 单测、构建、冒烟 EXIT 0；AA 全部通过）
+- **关联**：`workbench/apps/dcode-ui/src/styles.css`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-1-1-design-tokens.txt`
+
+## EXP-0023：主题切换要“同帧落色”；隐藏 sidebar 后网格列会让 main 掉进 0px 列
+
+- **日期**：2026-12-02
+- **场景**：Phase 3 外壳打磨（P3-1.2）与明暗/窄屏截图验证
+- **现象/约束**：
+  1. 给 `.session/.composer` 等元素加 `background-color/color` 过渡后，点击主题切换的下一帧截图出现暗色页面里输入区仍是白底、侧栏会话标题消失（文字仍接近黑色）；
+  2. 820px 窄屏下输入区只有 288px 宽、顶栏中文 tab 竖排；计算样式显示 `.main` 宽度为 0，而 `.app` 仍为 820px；
+  3. E2E 使用固定 `workbench/.work/e2e` 时，Windows 上 agent 子进程可能仍占用目录，清理失败导致多次运行积累出 6 条同名会话；
+  4. 空态用 `display:grid; place-items:center` 时，两行内容被拉伸到上下两端（标题与说明相距数百像素）。
+- **根因**：
+  1. 主题变量瞬间切换，但元素的颜色过渡仍在 120ms 中，前景/背景不同步；
+  2. `grid-template-columns: 0 1fr` + `.sidebar { display:none }` 会把 sidebar 从网格中移除，`.main` 自动落到第一列（0px），第二列空着；
+  3. 固定目录 + 进程树未完全退出；
+  4. grid 默认 `align-content: stretch` 把行拉满高度。
+- **解决方案**：
+  1. 主题变更放到 `useLayoutEffect`，给 `<html>` 加 `theme-switching`，两个 rAF 后移除；该 class 下 `transition: none !important`；
+  2. 窄屏网格改为单列 `grid-template-columns: 1fr`；
+  3. E2E 每次使用 `run-<timestamp>` 独立目录，启动时 best-effort 清理旧 run；
+  4. 空态改为 flex 纵向居中。
+- **预防措施**：主题切换必须用截图或计算样式验证首帧；响应式改动必须断言 `scrollWidth <= innerWidth` 和关键容器宽度；测试数据目录不要跨轮复用。
+- **状态**：已落地（820px：main 820 / composer 788 / 无横向滚动；暗色首帧正确）
+- **关联**：`workbench/apps/dcode-ui/src/styles.css`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-1-2-shell.txt`
+
+## EXP-0024：Markdown 渲染以 React 元素为出口；动作按钮要么可用要么删掉
+
+- **日期**：2026-12-02
+- **场景**：把安全 Markdown 解析接入助手消息（P3-2.2）
+- **现象/约束**：
+  1. 解析器输出 token 后，若用 `dangerouslySetInnerHTML` 渲染，原始 HTML/链接会重新变成注入面；用 React 元素渲染则天然转义；
+  2. 列表项解析结果是 `blocks: [paragraph]`，直接渲染得到 `<li><p>one</p></li>`，虽然合法但多一层段落边距；
+  3. 原消息下方有“复制/赞/踩/分叉”四个按钮，后三个没有任何行为；用户会误以为功能存在；
+  4. `navigator.clipboard.writeText` 在无权限/非安全上下文会 reject，需要 execCommand 回退；
+  5. E2E 的 mock 回复是纯文本，无法覆盖 Markdown 渲染；断言文本若包含 `**` 又会与渲染后的 innerText 不一致。
+- **根因**：渲染出口决定安全边界；占位按钮制造假可用性；剪贴板 API 有上下文限制。
+- **解决方案**：
+  1. 渲染只返回 React 元素（strong/em/code/a/ul/ol/table…），禁止 `dangerouslySetInnerHTML`；链接属性固定 `noreferrer noopener`；
+  2. 列表项只有单段落时直接渲染 inline，减少无意义 `<p>`；
+  3. 删除赞/踩/分叉，只保留真正可用的“复制”，并给出“已复制/复制失败”反馈；
+  4. `copyText` 先 Clipboard API，失败回退 textarea + execCommand；
+  5. E2E mock 回复改为“加粗 + 列表 + 代码块”，断言渲染后的 strong/li/pre，而不是原始标记。
+- **预防措施**：新增 Markdown 语法必须同时加解析与渲染测试；安全测试至少覆盖 `<script>`、`javascript:`、`data:`；动作按钮没有实现就不要出现在 UI。
+- **状态**：已落地（13 文件 / 71 单测；E2E Markdown/复制通过）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/`、`src/lib/clipboard.ts`、`App.tsx`、`artifacts/real-model/p3-2-2-message-rendering.txt`
+
+## EXP-0025：Windows 文件名只差大小写会撞车；flex 列里的代码块会被“内容宽度”收缩
+
+- **日期**：2026-12-02
+- **场景**：实现代码块 banner/折叠（P3-3.1）
+- **现象/约束**：
+  1. 新建了 `codeBlock.ts`（元数据）和 `CodeBlock.tsx`（组件），在 Windows 上 `tsc` 报 TS1149/TS1261：两个路径仅大小写不同，被视为同一文件；
+  2. 助手消息使用 `display:flex; flex-direction:column; align-items:flex-start`，代码块按最长行收缩到约 190px，banner/代码挤在一起；
+  3. 代码块折叠后仍需要复制完整源码，不能只复制预览；
+  4. 流式生成中的代码块如果立即折叠，会把新内容藏起来。
+- **根因**：文件系统大小写不敏感；flex 交叉轴 `flex-start` 让子项按 max-content 收缩；折叠/复制是两套数据路径。
+- **解决方案**：
+  1. 元数据文件改名 `codeMeta.ts`，组件保留 `CodeBlock.tsx`；避免仅靠大小写区分模块；
+  2. `.message.assistant { align-items: stretch; }`，让代码块/表格撑满 72ch 内容列；
+  3. `CopyButton` 始终接收完整 `block.text`，预览只影响渲染；
+  4. 未闭合代码块不折叠、复制按钮禁用并显示“生成中…”。
+- **预防措施**：新增文件避免与现有文件仅大小写不同；Windows 上尤其注意 `foo.ts`/`Foo.tsx`；flex 布局的卡片类组件要显式 `stretch` 或 `width:100%`。
+- **状态**：已落地（82 单测；E2E 复制/折叠/展开/再收起通过）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/CodeBlock.tsx`、`codeMeta.ts`、`styles.css`、`artifacts/real-model/p3-3-1-code-block.txt`
+
+## EXP-0026：轻量 tokenizer 以“字符守恒”为第一约束，渲染出口仍是 React 文本
+
+- **日期**：2026-12-02
+- **场景**：为代码块增加零依赖语法高亮（P3-3.2）
+- **现象/约束**：
+  1. 引入 shiki/highlight.js 会增加数百 KB 与 WASM/构建复杂度，而当前只需要常见语言的“可读高亮”；
+  2. 高亮若输出 HTML 字符串，会重新引入注入面；代码内容本身可能包含 `<script>`；
+  3. 分词器出错最危险的症状不是“颜色不对”，而是**吞字符/改字符**，复制内容与显示不一致；
+  4. 流式代码块只闭合时才折叠，但 tokenizer 仍要能处理未闭合字符串/注释；
+  5. 86KB/2000 行代码约 22k token，展开渲染大量 span 有性能风险。
+- **根因**：聊天代码块需要的是低成本的词法着色，不是完整语法树；安全边界由渲染方式决定。
+- **解决方案**：
+  1. 自写零依赖 tokenizer，输出 `{kind,text}[]`；React 渲染 span，文本节点天然转义；
+  2. 每个分支都必须推进索引，所有样例断言 `tokens.map(t=>t.text).join("") === source`；
+  3. 未闭合字符串/注释按“到行尾/到文件尾”的单个 token 保留；
+  4. 未知语言返回单个 plain token，不做猜测；
+  5. 长代码块默认折叠，展开后的 span 性能交给 P3-5.1；
+  6. 明暗两套低饱和色板，按 WCAG 计算对比度（light 4.93–6.69，dark 7.70–9.90）。
+- **预防措施**：新增语言先加“字符守恒 + 代表性 token”测试；不要用 `dangerouslySetInnerHTML` 渲染高亮；大代码块必须保留折叠/性能兜底。
+- **状态**：已落地（96 单测；JS gzip 196.36KB，+2.98KB；2000 行约 8–13ms）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/highlight.ts`、`CodeBlock.tsx`、`styles.css`、`artifacts/real-model/p3-3-2-syntax-highlighting.txt`
+
+## EXP-0027：`sync-app.sh` 会删除 dist；有高亮 span 后不能再断言连续源码文本
+
+- **日期**：2026-12-02
+- **场景**：P3-3.2 测试与 E2E 验证过程
+- **现象/约束**：
+  1. 为跑单测执行 `bash workbench/scripts/sync-app.sh` 后，E2E 立即失败“缺少 dist/index.html”；因为 sync 会 `rm -rf dist`；
+  2. 高亮把 `const ok = true;` 拆成多个 span，原先 `renderToStaticMarkup` 断言连续字符串的测试失败；`line 44` 也同样被拆成 `line ` + number span；
+  3. 这些失败不是产品缺陷，而是测试断言依赖了“未高亮时的 DOM 形态”。
+- **根因**：同步脚本把 dist 当作可重建产物删除；测试断言绑定了具体 DOM 结构。
+- **解决方案**：
+  1. 单测前可以只 sync；E2E 前必须 `bash scripts/build-dcode-ui.sh` 重新生成 dist；
+  2. 结构断言改为 token 级（如 `line <span class="tok-number">44</span>`），或在静态 HTML 上剥掉标签再断言文本；
+  3. E2E 增加 `.tok-keyword/.tok-literal/.tok-number` 存在性断言，确认高亮真实生效。
+- **预防措施**：测试脚本链路固定为“sync → test → build → e2e”；断言渲染结果时优先用可访问文本/角色或剥标签文本，不绑定内部 span 结构。
+- **状态**：已落地（E2E EXIT 0）
+- **关联**：`workbench/scripts/sync-app.sh`、`scripts/e2e-smoke.mjs`、`workbench/apps/dcode-ui/src/markdown/*.test.*`
+
+## EXP-0028：用 mock 的 `tool_call_success → success` 序列产生真实工具行；运行轮默认展开要保留到轮次结束
+
+- **日期**：2026-12-02
+- **场景**：时间线轮次分组与工具组折叠（P3-4.1）
+- **现象/约束**：
+  1. 只发文本的 E2E 无法覆盖 toolCall 行、工具组折叠；DSH mock LLM 支持 `tool_call_success`，但需要后续一个 `success` 才能结束本轮；
+  2. `tool_call_success` 必须给出真实工具名与合法参数，否则 agent 会报工具不存在/参数错误；
+  3. 工具组默认折叠不能简单按“turnHeader.state !== running”实时计算：当前轮开始时是 running（展开），结束后会立刻变成 completed 并突然收起，体验不好；
+  4. 刷新后历史轮应默认折叠，需要区分“本轮正在运行”和“历史回放”。
+- **根因**：工具行需要真实模型协议序列；默认折叠是“首次挂载时”的决策，不是每次 render 的实时计算结果。
+- **解决方案**：
+  1. mock 参数：`--sequence tool_call_success,success --repeat-last --tool-name Read --tool-arguments '{"file_path":"README.md"}'`；workspace 预置 README.md；
+  2. E2E 先断言当前轮工具组展开，再 reload，断言历史轮工具组默认折叠；
+  3. `TurnBlock` 用 `useState(header.state === "running")` 固化首次展开状态，轮次结束后不重置；全局“展开全部/收起全部”通过 control nonce 显式控制；
+  4. 工具组只合并连续 toolCall，遇到 assistantText/subagent 断开，保持时间顺序。
+- **预防措施**：时间线默认状态在挂载时决定，避免运行状态变化导致内容跳动；E2E 至少保留一条真实工具调用链，不要只测纯文本。
+- **状态**：已落地（103 单测；E2E 真实 Read 工具行 + 刷新折叠 + 轮次折叠/展开全部通过）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/turns.ts`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-4-1-turn-grouping.txt`
+
+## EXP-0029：工具卡默认折叠 + `{text}` 解包，信息密度和可读性同时改善
+
+- **日期**：2026-12-02
+- **场景**：工具卡密度（P3-4.2）
+- **现象/约束**：
+  1. 工具组展开后，每张工具卡默认全展开会把参数/结果 JSON 全部铺开，长结果尤其占空间；
+  2. 结果 JSON 常是 `{"text":"...\n..."}`，直接 `JSON.stringify` 会把换行显示成 `\n`，可读性差；
+  3. 旧头部把完整 `inputText` 当摘要，长命令/长路径会撑满一行；
+  4. 工具行可能有 `durationMs` 或 `startedAt/endedAt`，旧 UI 没有利用。
+- **根因**：详情与摘要没有分层；结果文本需要“解包一层”再展示。
+- **解决方案**：
+  1. 默认折叠，仅 `status === "error"` 自动展开；头部一行显示工具名/摘要/中文状态/耗时；
+  2. 摘要按 `file_path/path/command/...` 启发式提取，90 字符截断、压平换行；
+  3. 结果先尝试 JSON parse：单字段 `text` 解包为原始文本，其余 pretty-print；参数同样 pretty；
+  4. 耗时优先 `durationMs`，其次 `startedAt/endedAt`；
+  5. 参数限高 180px、结果限高 320px，内部滚动。
+- **预防措施**：工具卡默认只给“是否需要关注”的信息（状态/耗时/目标），细节按需展开；结果展示前先判断是否为 `{text}` 包装。
+- **状态**：已落地（118 单测；E2E 真实 Read 一行摘要 + 展开结果含 README 内容）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/toolDisplay.ts`、`App.tsx`、`styles.css`、`artifacts/real-model/p3-4-2-tool-density.txt`
+
+## EXP-0030：先用折叠 + content-visibility，数据不够再上虚拟滚动
+
+- **日期**：2026-12-02
+- **场景**：长会话/长内容性能（P3-5.1）
+- **现象/约束**：
+  1. 500 轮全量渲染的 DOM 约 2 万个，滚动仍可 58.7fps；直接上虚拟滚动会引入高度测量、搜索索引、锚点/查找兼容等复杂度；
+  2. 单条助手输出可能 >200 行，Markdown 解析和 DOM 都按全文增长；
+  3. 流式期间如果折叠长消息，会把新生成内容藏起来；
+  4. 没有真实合成数据就无法重复衡量“首屏/滚动”，只靠感觉不可靠。
+- **根因**：长会话成本主要是离屏布局/绘制与超长消息，而不是 React 组件数量本身；流式与历史消息的展示策略应不同。
+- **解决方案**：
+  1. `content-visibility: auto` + `contain-intrinsic-size: auto 360px` 跳过离屏轮次布局/绘制；
+  2. `messageFoldMeta`：>12k 字符或 >200 行折叠，预览 40 行/4k 字符，优先换行截断；流式不折叠；
+  3. `?perf=500` 动态加载独立 perfRows chunk，复用真实 ChatView/CSS；E2E 采集 load/DOM/fold/fps 并写 JSON；
+  4. 500 轮结果 load 280ms、19,919 节点、58.7fps，决定暂不引入虚拟滚动。
+- **预防措施**：性能项必须用可重复合成数据 + 真实页面测；先做低复杂度优化（折叠/containment），有数据证明不足再引入虚拟化；流式内容不折叠。
+- **状态**：已落地（127 单测；500 轮基准通过；perf 夹具仅在 ?perf= 时加载）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/messageFold.ts`、`src/app/perfRows.ts`、`scripts/e2e-smoke.mjs`、`artifacts/perf/long-session.json`
+
+## EXP-0031：并排 diff 先做“行配对”；Write 工具输出不等于 file_diff 展示
+
+- **日期**：2026-12-02
+- **场景**：Diff 统一/并排（P3-6.1）
+- **现象/约束**：
+  1. 统一 diff 的删除/新增段长度不等，并排不能简单按索引一一对应；需要按“连续变更段”先聚合 del/add，再按索引配对；
+  2. `Write` 工具成功后只返回文本 “File created successfully…”，tool 行没有 `output.display.kind=file_diff`；turnHeader 只有文件统计，不能拿来渲染行级 diff；
+  3. 直接 `Edit` 失败（疑似同一会话需先 Read），mock 序列又是固定同一工具名，无法先 Read 再 Edit；
+  4. 因此不能为了 E2E 方便去伪造 tool 输出，否则验证的不是真实链路。
+- **根因**：工具结果展示形态随工具不同；DiffView 的输入是 file_diff display，不是任意文件变更统计。
+- **解决方案**：
+  1. `buildSideBySide`：hunk/context 直接成行；连续 add/del 段聚合后按索引配对，多出的 del/add 单侧显示；
+  2. E2E 用真实 `Write` + allowOnce 验证审批/工具卡/成功结果；
+  3. 新增 `?diff=1` 动态夹具渲染真实 DiffView，验证统一/并排切换与截图；不伪造 tool row；
+  4. 在证据中明确：tool→DiffView 接线沿用 Phase 1 真实 Edit 验证，本次未改。
+- **预防措施**：验证 UI 组件时优先用独立夹具，不要为了走通 E2E 篡改工具输出；工具级 diff 与 turn 级文件统计要区分。
+- **状态**：已落地（136 单测；E2E Write 审批 + diff 模式切换通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/diff.ts`、`DiffView.tsx`、`diffFixture.ts`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-6-1-diff-view.txt`
+
+## EXP-0032：保护逻辑必须作用到最终渲染路径；统一视图漏用 visibleLines 被 DOM 行数测试抓到
+
+- **日期**：2026-12-02
+- **场景**：大 diff 保护（P3-6.2）
+- **现象/约束**：
+  1. `diffGuard` 已算出前 600 行，并排视图用了 `visibleLines`，但统一视图仍 `lines.map(...)`，默认渲染全部 1600 行；
+  2. 单元测试如果只断言 `diffGuard` 返回值，会全部通过；只有渲染测试按最终 DOM `.diff-line` 数量断言才暴露；
+  3. 大 diff 体已有 320px 最大高度，但 DOM 节点仍会全部创建，保护必须在“生成节点”之前生效。
+- **根因**：保护逻辑与渲染路径脱节；测试层级只覆盖纯函数。
+- **解决方案**：
+  1. 统一/并排都只消费 `visibleLines`；
+  2. DiffView 测试增加“默认 DOM 行数 = 600”和“不包含 value1599”的断言；
+  3. E2E `?diff=large` 走真实展开/收起，验证 600 ↔ 1600。
+- **预防措施**：任何“截断/保护”实现，都要在最终渲染组件上断言实际输出的节点数；不要只测阈值函数。
+- **状态**：已落地（141 单测；E2E 大 diff 展开/收起通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/diff.ts`、`DiffView.tsx`、`DiffView.test.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-6-2-large-diff.txt`
+
+## EXP-0033：审批快捷键要“全键盘可达但不劫持输入”；`pendingApproval` 是等待态的真实值
+
+- **日期**：2026-12-02
+- **场景**：审批体验（P3-7.1）
+- **现象/约束**：
+  1. 审批出现时焦点可能在 composer/其他输入框，直接监听 `a/d` 会把用户正在输入的内容变成审批决策；
+  2. 风险等级不能只按工具名判断，file_diff 的变更行数也应升级风险；
+  3. 工具行在等待审批时 status 是 `pendingApproval`，之前的标签映射显示“未知”；
+  4. `Shift+A` 会写入持久授权，不适合放进每次运行的 smoke。
+- **根因**：审批是阻塞交互，键盘监听范围与焦点策略必须显式设计；工具状态是闭集外的新增值。
+- **解决方案**：
+  1. `approvalShortcut` 纯函数：输入框/textarea/select/contenteditable、repeat、Ctrl/Meta/Alt 全部忽略；
+  2. 默认焦点：高风险落拒绝，其余落允许一次；按钮带 `aria-keyshortcuts` 和 kbd；
+  3. `pendingApproval` 映射“待审批”，tool state 加对应样式；
+  4. E2E 只按 `A` 允许一次；`D`/`Shift+A` 用单测覆盖，避免污染授权；
+  5. 审批面板宽度对齐 960px 内容列。
+- **预防措施**：任何全局快捷键都要先判断 typing target；审批默认焦点必须在安全项；新增状态值先查核心 schema/真实日志，不靠猜。
+- **状态**：已落地（149 单测；E2E 真实 Write 审批 + 键盘 A 通过）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/approvals.ts`、`toolDisplay.ts`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-7-1-approval.txt`
+
+## EXP-0034：固定行数的 grid 装不下条件面板；`.main` 必须按 flex 列布局
+
+- **日期**：2026-12-02
+- **场景**：计划/上下文面板打磨（P3-8.1）
+- **现象/约束**：
+  1. `.main` 原为 `grid-template-rows: auto 1fr auto auto`，但实际子节点包含 topbar、error、approval、plan、rewind、context、conversation、composer、statusbar；
+  2. 条件面板插入后，上下文面板会落到 `1fr` 行并被拉高到约 400px，空态占满整屏；
+  3. 面板宽度使用 `max(24px, 8vw)`，和 960px 内容列不一致；
+  4. 计划面板没有进度条，上下文空态仍渲染组成/累计分段。
+- **根因**：grid 显式行数假设了固定子节点数量；条件渲染破坏了这个假设。空态没有提前返回。
+- **解决方案**：
+  1. `.main` 改为 flex column；会话/设置/能力 `flex:1`，面板/审批/错误条 `flex:none`；
+  2. 面板统一 `width: min(--content-max, calc(100% - 48px))` + 居中；窄屏 16px 边距；
+  3. 上下文空态提前返回一行文案；缓存为 0 不渲染缓存段；
+  4. 计划增加 3px 进度条，状态点/删除线保留；
+  5. 抽出 `PlanPanel`/`ContextPanel` 独立组件并加渲染测试；`?panels=1` 明暗截图。
+- **预防措施**：主布局不要用固定行数的 grid 承载可变数量的面板；有条件的卡片应 `flex:none`，滚动区 `flex:1; min-height:0`。
+- **状态**：已落地（153 单测；空上下文一行；明暗截图通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/PlanPanel.tsx`、`ContextPanel.tsx`、`styles.css`、`artifacts/real-model/p3-8-1-panels.txt`
+
+## EXP-0035：`Shift+/` 的 event.key 可能是 `/`；命令面板类型与 capabilities 重名
+
+- **日期**：2026-12-02
+- **场景**：命令面板/快捷键（P3-9.1）
+- **现象/约束**：
+  1. Playwright `press("Shift+/")` 时 `event.key` 不一定是 `?`，只判断 `?` 会导致帮助打不开；
+  2. `CommandItem` 与 capabilities 模块的类型重名，`tsc` 报重复标识符，且把 capabilities 的字段误当命令字段；
+  3. 审批面板的全局 A/D 监听在命令面板/帮助打开时仍会响应；
+  4. 全局 `?` 快捷键在输入框内会劫持用户输入。
+- **根因**：键盘布局/Shift 映射有差异；全局命名空间冲突；多个全局键盘监听缺少互斥。
+- **解决方案**：
+  1. 帮助键同时接受 `event.key === "?"` 与 `Shift+/`；
+  2. palette 类型导入别名 `PaletteCommand`，避免与 capabilities 的 `CommandItem` 冲突；
+  3. ApprovalPanel keydown 检测 `.modal-backdrop`，modal 打开时不响应审批快捷键；
+  4. 全局 `?` 判断 target 是否 input/textarea/select/contenteditable；Ctrl+K 例外（允许在输入框打开）。
+- **预防措施**：键盘快捷键必须按 `key` + `shiftKey` 组合兼容不同布局；全局监听要有 modal/输入框互斥；跨模块类型先看是否已有同名导出。
+- **状态**：已落地（160 单测；E2E Ctrl+K/过滤/执行/? 帮助/Esc 全路径通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/CommandPalette.tsx`、`ShortcutHelp.tsx`、`commands.ts`、`App.tsx`、`artifacts/real-model/p3-9-1-navigation.txt`
+
+## EXP-0036：抽屉截图要等过渡结束；布局持久化要跳过测试夹具
+
+- **日期**：2026-12-02
+- **场景**：布局记忆/响应式（P3-9.2）
+- **现象/约束**：
+  1. 点击 ☰ 后立即截图，drawer 只滑出约 32px（180ms transition 尚未结束），看起来像“侧栏被裁切”；
+  2. 布局保存 effect 在 `?panels=1`/`?diff=1`/`?perf=500` 夹具页也会运行，可能覆盖真实布局；
+  3. 窄屏原 `.sidebar { display:none }` 让顶栏 ☰ 无法打开任何东西；
+  4. 状态栏在 820px 已很挤，390px 更不可能放下全部统计。
+- **根因**：CSS 过渡是异步视觉状态；测试夹具和真实 App 共用布局状态；旧窄屏规则只隐藏不提供替代交互。
+- **解决方案**：
+  1. E2E 等到 class 后再 `waitForTimeout(250)` 截图；抽屉使用 transform transition；
+  2. 保存 effect 在 `perfRows/diffDemo/panelsDemo` 存在时直接 return；
+  3. 窄屏 sidebar 改 fixed drawer + backdrop + `mobile-sidebar-open`；打开/关闭按钮按 `matchMedia` 分流桌面/移动；
+  4. 状态栏给行数/右侧明细加 class，≤900 隐藏；≤640 隐藏 subtitle/收窄 tab。
+- **预防措施**：测试动画态时必须等待 transition 完成；测试夹具不要写入用户偏好；响应式不是“隐藏”，要给出替代交互。
+- **状态**：已落地（165 单测；820px 抽屉/无横向滚动/刷新恢复通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/layout.ts`、`App.tsx`、`styles.css`、`artifacts/real-model/p3-9-2-layout.txt`
+
+## EXP-0037：视觉基线用“确定性夹具 + 哈希”，先别引入像素 diff 依赖
+
+- **日期**：2026-12-02
+- **场景**：视觉基线（P3-10.1）
+- **现象/约束**：
+  1. 真实会话截图含时间（“已工作 842ms”）、动态 token/会话标题、Provider/MCP 状态，哈希每次都会变；
+  2. 引入 pngjs/pixelmatch 增加依赖与维护面，而当前只需要“有没有变”；
+  3. 动画/过渡/caret 会让截图在过渡中间，哈希不稳定；
+  4. 视觉夹具如果走真实 App，需要连接/会话/布局状态，容易受环境干扰。
+- **根因**：视觉回归的前提是输入完全确定；动态数据与动画是主要噪声源。
+- **解决方案**：
+  1. 静态夹具：`?visual=1` 固定对话、`?panels=1` 固定计划/上下文、`?diff=1/large` 固定 diff、根页 + Ctrl+K 固定命令面板；
+  2. 每个目标固定 2 主题 × 2 视口，元素级截图；
+  3. 截图前 `animation:none; transition:none; caret-color:transparent`，等待 `document.fonts.ready`，停止 150ms；
+  4. SHA-256 写入 `docs/visual-baseline.json`；图片放 artifacts；`--update` 显式更新；
+  5. 连续两次默认对比零差异，证明确定性。
+- **预防措施**：视觉基线的夹具不能含时间/随机/真实网络数据；动画必须禁用；跨机器需重新生成基线；只有需要像素级定位时才引入 diff 图依赖。
+- **状态**：已落地（24 张，连续两次零差异；EXIT 0）
+- **关联**：`scripts/e2e-visual.mjs`、`src/app/visualFixture.ts`、`docs/visual-baseline.json`、`docs/visual-baseline.md`

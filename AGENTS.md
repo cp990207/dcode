@@ -4,11 +4,11 @@
 
 ## 当前阶段
 
-**Phase 2（能力对齐）已完成，Gate G2 通过（tag `phase-2-done`）；下一阶段 Phase 3（UI/UX 打磨）**。Phase 0/1/2 均已合并 `main`。当前目标：在能力完整的基础上打磨信息密度、性能与日常手感。Phase 2 详细记录见 [plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)，Phase 3 计划见 [plans/roadmap.md](plans/roadmap.md)。
+**Phase 3（UI/UX 打磨）已完成，Gate G3 通过（tag `phase-3-done`）；下一阶段 Phase 4（稳定/日用）**。Phase 0/1/2/3 均已合并 `main`。当前目标：在完整 UI 基础上做升级演练、备份/恢复、崩溃恢复与持续 dogfooding。Phase 3 记录见 [plans/phase-3-polish.md](plans/phase-3-polish.md)，Phase 4 计划见 [plans/roadmap.md](plans/roadmap.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
-- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`。
+- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）。
 
 ## 架构不变式
 
