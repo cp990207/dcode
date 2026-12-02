@@ -5,6 +5,7 @@ import {
 } from "@zcode/shared/zcode-protocol-v4";
 import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type SessionView } from "./rows";
 import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
+import { normalizeArchivedTasks, type ArchivedSession } from "./sessions";
 
 export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
 
@@ -206,6 +207,40 @@ export class ZCodeSessionClient {
       mode: "connect",
     });
     return normalizeMcpStatuses(result);
+  }
+
+  async renameSession(sessionId: string, title: string): Promise<void> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const ack = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("renameSession", sessionId, { title }),
+    });
+    if (ack?.status !== "accepted") {
+      throw new Error(`renameSession 失败：${ack?.status ?? "unknown"}`);
+    }
+  }
+
+  async archiveSession(sessionId: string): Promise<void> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const service = this.services?.zcodeTaskService;
+    if (!service?.archiveTask) throw new Error("会话归档服务不可用");
+    await service.archiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+  }
+
+  async unarchiveSession(sessionId: string): Promise<void> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const service = this.services?.zcodeTaskService;
+    if (!service?.unarchiveTask) throw new Error("会话归档服务不可用");
+    await service.unarchiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+  }
+
+  async loadArchivedSessions(): Promise<ArchivedSession[]> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const service = this.services?.zcodeTaskService;
+    if (!service?.listArchivedTasks) throw new Error("会话归档服务不可用");
+    const tasks = await service.listArchivedTasks({ workspacePath: this.projectRoot });
+    return normalizeArchivedTasks(tasks);
   }
 
   async switchModel(providerId: string, modelId: string): Promise<void> {

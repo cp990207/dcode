@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ZCodeSessionClient, type ConnectionStatus } from "../zcode/connection";
 import { emptyView, type SessionView } from "../zcode/rows";
 import type { McpServerItem } from "../zcode/mcp";
+import type { ArchivedSession } from "../zcode/sessions";
 
 export interface ZCodeSessionState {
   view: SessionView;
@@ -17,6 +18,10 @@ export interface ZCodeSessionState {
   mcpLoading: boolean;
   mcpError?: string;
   refreshMcp: () => Promise<void>;
+  renameSession: (sessionId: string, title: string) => Promise<void>;
+  archiveSession: (sessionId: string) => Promise<void>;
+  unarchiveSession: (session: ArchivedSession) => Promise<void>;
+  loadArchivedSessions: () => Promise<ArchivedSession[]>;
 }
 
 export function useZCodeSession(): ZCodeSessionState {
@@ -82,6 +87,50 @@ export function useZCodeSession(): ZCodeSessionState {
     }
   }, []);
 
+  const renameSession = useCallback(async (sessionId: string, title: string) => {
+    await clientRef.current?.renameSession(sessionId, title);
+    setView((current) => ({
+      ...current,
+      sessions: current.sessions.map((session: any) =>
+        session.sessionId === sessionId ? { ...session, title } : session,
+      ),
+      meta: current.sessionId === sessionId ? { ...current.meta, title } : current.meta,
+    }));
+  }, []);
+
+  const archiveSession = useCallback(async (sessionId: string) => {
+    await clientRef.current?.archiveSession(sessionId);
+    setView((current) => ({
+      ...current,
+      sessions: current.sessions.filter((session: any) => session.sessionId !== sessionId),
+    }));
+  }, []);
+
+  const unarchiveSession = useCallback(async (session: ArchivedSession) => {
+    await clientRef.current?.unarchiveSession(session.sessionId);
+    setView((current) =>
+      current.sessions.some((item: any) => item.sessionId === session.sessionId)
+        ? current
+        : {
+            ...current,
+            sessions: [
+              ...current.sessions,
+              {
+                sessionId: session.sessionId,
+                title: session.title,
+                lastActivityAt: session.updatedAt,
+              },
+            ],
+          },
+    );
+  }, []);
+
+  const loadArchivedSessions = useCallback(async () => {
+    const client = clientRef.current;
+    if (!client) return [];
+    return client.loadArchivedSessions();
+  }, []);
+
   return {
     view,
     status,
@@ -96,5 +145,9 @@ export function useZCodeSession(): ZCodeSessionState {
     mcpLoading,
     mcpError,
     refreshMcp,
+    renameSession,
+    archiveSession,
+    unarchiveSession,
+    loadArchivedSessions,
   };
 }
