@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
+import { copyText } from "../lib/clipboard";
+import { MarkdownView } from "../markdown/MarkdownView";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
 import type { Row } from "../zcode/rows";
@@ -669,15 +671,10 @@ function ChatView({
             return (
               <article key={`${row.kind}-${row.rowId}`} className="message assistant">
                 <div className="assistant-text">
-                  {row.text}
+                  <MarkdownView source={row.text ?? ""} />
                   {row.state === "streaming" ? <span className="caret">▍</span> : null}
                 </div>
-                <div className="message-actions">
-                  <button type="button">复制</button>
-                  <button type="button">赞</button>
-                  <button type="button">踩</button>
-                  <button type="button">分叉</button>
-                </div>
+                <MessageActions text={row.text ?? ""} />
               </article>
             );
           case "toolCall":
@@ -708,6 +705,24 @@ function ChatView({
         }
       })}
     </section>
+  );
+}
+
+function MessageActions({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+
+  const copy = async () => {
+    const copied = await copyText(text);
+    setState(copied ? "copied" : "failed");
+    window.setTimeout(() => setState("idle"), 1500);
+  };
+
+  return (
+    <div className="message-actions">
+      <button type="button" aria-label="复制消息" disabled={!text} onClick={() => void copy()}>
+        {state === "copied" ? "已复制" : state === "failed" ? "复制失败" : "复制"}
+      </button>
+    </div>
   );
 }
 
