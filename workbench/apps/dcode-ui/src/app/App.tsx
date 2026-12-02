@@ -1603,7 +1603,9 @@ function SettingsView({
                       ))}
                     </ul>
                   ) : null}
-                  <ProviderEditor provider={provider} onSave={onSave} />
+                  {kind === "template" || kind === "custom" ? (
+                    <ProviderEditor provider={provider} onSave={onSave} />
+                  ) : null}
                 </li>
               );
             })}
