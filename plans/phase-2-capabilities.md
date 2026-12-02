@@ -1,7 +1,7 @@
 # Phase 2：能力暴露与对齐 — 执行计划
 
-> 状态：**进行中**（2026-12-02 起）
-> 分支：`phase/2-capabilities`（首个增量已合并 `main`，tag `mvp-0.2`）
+> 状态：**✅ 完成（2026-12-02，Gate G2 通过，tag `phase-2-done`）**
+> 分支：`main`（Phase 2 增量逐个提交；tag `p2-start` … `p2-feature-complete`、`phase-2-done`）
 > 目标：ZCode 已有能力在新 UI 中“能用、看得见”；不重新实现引擎，不修改 ZCode Agent 核心。
 > Gate G2：日常任务 80% 场景可由新 UI 完成；关键能力有回归用例；核心零修改。
 
@@ -132,9 +132,9 @@ bash scripts/start-dcode.sh
 - [x] P2-8 子 Agent 行可读（真实 Explore 子 Agent 验证）。
 - [x] P2-1 Provider 设置页可用（模板 + Key + BaseURL，隔离实例验证）。
 - [x] P2-3 上下文用量/压缩标记可用（真实 `/compact` 验证）。
-- [ ] 关键路径回归用例可重复执行（51 个单测已覆盖归一化/构建；跨进程 E2E 仍为手工路径）。
+- [x] 关键路径回归用例可重复执行：`bash scripts/e2e-smoke.sh`（mock LLM + 隔离 Server + Edge）连续 PASS。
 - [x] `scripts/verify-references.sh` 通过（提交前复核）。
-- [ ] 更新状态报告并合并 `main`，tag `phase-2-done`（等待验收）。
+- [x] 更新状态报告并合并 `main`，tag `phase-2-done`。
 
 ## 6. 风险
 
@@ -146,7 +146,6 @@ bash scripts/start-dcode.sh
 | 范围膨胀 | 按本表顺序，单项独立提交；Gate 前不插入新 Must |
 
 ## 7. P2-7 / P2-8 协议探测记录（2026-12-02）
-
 ### 检查点 / 文件回滚（P2-7）
 
 - `turnHeader.actions.canRewindFiles` 表示该轮可回滚文件；

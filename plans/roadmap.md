@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.3（2026-12-02）— Phase 0/1 已通过 Gate；Phase 2 进行中
+> 状态：v0.4（2026-12-02）— Phase 0/1/2 已通过 Gate；下一阶段 Phase 3
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -57,7 +57,7 @@ flowchart LR
 
 **Gate G1**：✅ 已通过（tag `phase-1-done`）：完整闭环、刷新恢复、核心未修改；真实模型验证顺延到 Phase 2（P2-0）。
 
-## Phase 2：能力暴露与对齐（当前）
+## Phase 2：能力暴露与对齐 ✅
 
 **目标**：ZCode 已有的能力，在新 UI 里“都能用、看得见”，而不是重新实现引擎能力。
 
@@ -67,19 +67,19 @@ flowchart LR
 
 | 能力 | 优先级建议 | 当前状态 | 说明 |
 | --- | --- | --- | --- |
-| 模型 / Provider 配置 | Must | 🟡 真实模型已验证 | 多模型切换、baseURL、密钥管理 |
-| 会话管理 | Must | 🟡 列表/切换已有 | 历史、重命名、归档、搜索 |
-| 上下文压缩 | Must | 🟡 用量已有 | 长会话可用性 |
+| 模型 / Provider 配置 | Must | ✅ | 多模型切换、设置页 Key/BaseURL、配置文件兜底 |
+| 会话管理 | Must | ✅ | 列表、切换、重命名、归档、恢复、搜索 |
+| 上下文压缩 | Must | ✅ | 用量明细、compact 标记 |
 | 计划模式 | Should | ✅ 展示 | 先计划后执行 |
-| MCP | Should | ❌ | 复用现有工具生态 |
-| Skills / Commands / Hooks | Should | ❌ | 复用 ZCode 扩展资产 |
-| 检查点 / 回滚 | Should | ❌ | 改坏了能退 |
-| 子 Agent / 并行任务 | Could | ❌ | 复杂任务提效 |
+| MCP | Should | ✅ | 服务器状态 + 实际调用追溯 |
+| Skills / Commands / Hooks | Should | ✅ Skills/Commands | Hooks 仍是核心能力，UI 未单列 |
+| 检查点 / 回滚 | Should | ✅ | 预览 + 冲突 + 确认 |
+| 子 Agent / 并行任务 | Could | ✅ 只读 | 卡片 + 状态栏；下钻未做 |
 | 远程开发（SSH/WSL） | Could | ❌ | 视实际需要 |
 
-**Gate G2**：日常任务 80% 场景可由新 UI 完成；关键能力有回归用例；核心未改。
+**Gate G2**：✅ 已通过（tag `phase-2-done`）：日常场景可用；`scripts/e2e-smoke.sh` 跨进程冒烟通过；核心未改。
 
-## Phase 3：UI/UX 打磨
+## Phase 3：UI/UX 打磨（下一阶段）
 
 - 时间线折叠/展开、工具卡片密度、长输出虚拟滚动；
 - diff 视图（行内/并排、语法高亮、跳转）；

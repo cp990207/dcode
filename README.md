@@ -4,7 +4,7 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1 已通过 Gate；Phase 2 能力项完成（真实模型、MCP、会话管理、检查点回滚、子 Agent、上下文、Provider 设置），待 Gate 验收；可直接运行**
+> **当前状态：Phase 0/1/2 已通过 Gate（tag `phase-2-done`）；下一阶段 Phase 3 UI/UX 打磨；可直接运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
 > Phase 2 计划：[plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
@@ -36,6 +36,7 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 ```bash
 bash scripts/check-env.sh           # 检查本机工具链与参考仓状态
 bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 references/LOCK.md
+bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server + 本机浏览器
 ```
 
 ## 参考版本

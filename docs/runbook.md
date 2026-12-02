@@ -161,6 +161,15 @@ bash scripts/build-dcode-ui.sh
 - 会话列表与切换
 - 刷新恢复
 
+自动化回归：
+
+```bash
+cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 单元测试
+bash scripts/e2e-smoke.sh                                  # 跨进程冒烟
+```
+
+`e2e-smoke.sh` 会启动 mock LLM（18000）与隔离 dcode Server（18030），用本机 Edge/Chrome 验证连接、发送、新建会话、能力页、设置页、上下文面板；日志与截图写入 `artifacts/e2e/`。
+
 ## 7. 常见问题
 
 | 现象 | 原因 | 处理 |
@@ -176,6 +185,6 @@ bash scripts/build-dcode-ui.sh
 ## 8. 当前限制
 
 - DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点与错误分支未验证。
-- Phase 2 未完成：MCP 工具名/调用追溯、Skills、检查点、子 Agent 的可视化。
-- 没有自动化 Playwright 套件；已有单元测试与手工浏览器验证。
+- MCP 完整工具清单接口未暴露，能力页只展示实际发生过的调用。
+- Provider UI 覆盖内置模板；任意自建模型清单仍走 `provider_config.json`。
 - 会话恢复只恢复“上次打开的会话”，没有多窗口/多工作区管理。

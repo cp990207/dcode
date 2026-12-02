@@ -4,11 +4,11 @@
 
 ## 当前阶段
 
-**Phase 2（能力对齐）进行中**。Phase 0/1 已通过 Gate 并合并 `main`（tag `phase-0-done`、`phase-1-done`、`mvp-0.2`）。当前目标：在 Phase 1 MVP 基础上，把 ZCode 已有能力在新 UI 中补齐为“可用、可见”，并完成真实模型验证。详细步骤与验收标准见 [plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)。
+**Phase 2（能力对齐）已完成，Gate G2 通过（tag `phase-2-done`）；下一阶段 Phase 3（UI/UX 打磨）**。Phase 0/1/2 均已合并 `main`。当前目标：在能力完整的基础上打磨信息密度、性能与日常手感。Phase 2 详细记录见 [plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)，Phase 3 计划见 [plans/roadmap.md](plans/roadmap.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
-- 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档。
-- Phase 3/4 的打磨与稳定性项在 Phase 2 Gate 通过后推进。
+- 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
+- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`。
 
 ## 架构不变式
 

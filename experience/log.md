@@ -294,3 +294,20 @@
 - **预防措施**：不要在 UI 中回显 API Key；不要把账户 Provider 当成“缺 Key 的个人 Provider”；覆盖层写入必须先读基线。
 - **状态**：已落地（隔离实例创建 DeepSeek Provider + 更新 Key/BaseURL，落盘校验通过）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/providers.ts`、`connection.ts`、`App.tsx`、`artifacts/real-model/p2-1-provider-ui.txt`
+
+## EXP-0021：跨进程冒烟的两个坑：空会话不进 sessions-index、日志别写进会被清理的产物目录
+
+- **日期**：2026-12-02
+- **场景**：为 Gate G2 增加可重复的 Playwright 冒烟（mock LLM + 隔离 Server + Edge）
+- **现象/约束**：
+  1. “新建会话”后标题变成“新会话”，但空会话不会立即进入 sessions-index，因此侧栏数量仍为 1；按“应出现 2 条会话”断言会超时；
+  2. 把 shell stdout 重定向到 `artifacts/e2e/console.log` 时，脚本启动阶段会先清理 `artifacts/e2e/`，重定向文件被删除，后续 grep 找不到；
+  3. `playwright-core` 只有库没有浏览器；`channel: "msedge"` 可直接使用本机 Edge，失败时再回退到显式 executablePath。
+- **根因**：sessions-index 只收录有活动/标题变化的会话；测试脚本把日志目录当成纯输出目录，却在启动时清空它。
+- **解决方案**：
+  1. 空会话只断言标题，不断言侧栏数量；
+  2. 日志由脚本自己写入固定文件，shell 输出重定向到系统临时目录；
+  3. 浏览器先用 msedge channel，再回退 Edge/Chrome 路径；进程清理用 `taskkill /T /F`。
+- **预防措施**：E2E 断言只依赖真实投影行为；测试脚本的输出目录与临时数据目录分开，避免自删日志。
+- **状态**：已落地（连续两次 EXIT 0）
+- **关联**：`scripts/e2e-smoke.mjs`、`artifacts/e2e/phase2-smoke.txt`
