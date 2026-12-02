@@ -95,7 +95,7 @@
 | 编号 | 范围 | 验收标准 | 验证方式 | 预估 |
 | --- | --- | --- | --- | --- |
 | P3-1.1 ✅ | 设计 token + 全局原语 | token 分层（颜色/字号/间距/圆角/动效）；focus/selection/scrollbar/reduced-motion 生效；明暗一致 | 构建 + e2e 冒烟 + light/dark 截图 | 小 |
-| P3-1.2 | 应用外壳统一 | 侧栏/topbar/statusbar/composer 间距、边框、层级统一；无“拼装感” | 截图对比 + 响应式检查 | 小 |
+| P3-1.2 ✅ | 应用外壳统一 | 侧栏/topbar/statusbar/composer 间距、边框、层级统一；无“拼装感” | 截图对比 + 响应式检查 | 小 |
 | P3-2.1 | Markdown 安全解析 | 支持标题/段落/列表/引用/表格/链接/行内代码；HTML 不执行；危险链接被拒 | 单测（含恶意输入）+ 构建 | 中 |
 | P3-2.2 | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
 | P3-3.1 | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
@@ -119,6 +119,7 @@
 | 增量 | 状态 | 证据 | 备注 |
 | --- | --- | --- | --- |
 | P3-1.1 设计 token | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`、`chat-dark.png`；`artifacts/real-model/p3-1-1-design-tokens.txt` | 51 单测、构建、冒烟 EXIT 0；AA 对比度全部通过；JS gzip 188KB |
+| P3-1.2 应用外壳 | ✅ 2026-12-02 | `artifacts/e2e/chat-narrow.png`；`artifacts/real-model/p3-1-2-shell.txt` | 960px 内容列；主题切换无闪白；820px 无横向滚动；E2E 独立数据目录 |
 
 ## 3. 详细步骤
 
@@ -132,11 +133,16 @@
 - **回滚**：单文件 CSS 改动，可整体 revert。
 - **提交**：`feat(ui): establish phase 3 design tokens`。
 
-### P3-1.2 应用外壳统一
+### P3-1.2 应用外壳统一 ✅
 
-- **动作**：统一 sidebar/topbar/statusbar/composer 的高度节奏、内边距、分隔线、hover/active 态；侧栏分组标题与操作对齐；状态栏数字等宽。
-- **验证**：桌面 1280×800、窄屏 820×900 截图；确认无溢出/换行错位。
-- **提交**：`feat(ui): refine app chrome spacing and hierarchy`。
+- **动作**：统一 sidebar/topbar/statusbar/composer 的高度节奏、内边距、分隔线、hover/active 态；侧栏分组标题与操作对齐；状态栏数字等宽；
+- **附加修复**：
+  - 主题切换使用 `useLayoutEffect` + `theme-switching` 单帧禁用过渡，消除暗色首帧白块/文字消失；
+  - 窄屏网格由 `0 1fr` 改为 `1fr`（sidebar 隐藏后 main 落入 0px 第一列）；
+  - 空态改为 flex 纵向居中（原 grid 行拉伸导致标题/说明相距过远）。
+- **验证**：桌面 1280×800、窄屏 820×900 截图；`scrollWidth` 断言无横向滚动；`artifacts/e2e/chat-{light,dark,narrow}.png`。
+- **结果**：main 820px / composer 788px；51 单测、构建、冒烟 EXIT 0。
+- **提交**：`feat(ui): refine app chrome and theme switching`。
 
 ### P3-2.1 Markdown 安全解析
 

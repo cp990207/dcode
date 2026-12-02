@@ -330,3 +330,26 @@
 - **预防措施**：设计 token 变更必须附对比度计算与明暗截图；测试截图要选有内容的状态；发现既有问题只记录、按计划项处理，避免一步跨太多。
 - **状态**：已落地（51 单测、构建、冒烟 EXIT 0；AA 全部通过）
 - **关联**：`workbench/apps/dcode-ui/src/styles.css`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-1-1-design-tokens.txt`
+
+## EXP-0023：主题切换要“同帧落色”；隐藏 sidebar 后网格列会让 main 掉进 0px 列
+
+- **日期**：2026-12-02
+- **场景**：Phase 3 外壳打磨（P3-1.2）与明暗/窄屏截图验证
+- **现象/约束**：
+  1. 给 `.session/.composer` 等元素加 `background-color/color` 过渡后，点击主题切换的下一帧截图出现暗色页面里输入区仍是白底、侧栏会话标题消失（文字仍接近黑色）；
+  2. 820px 窄屏下输入区只有 288px 宽、顶栏中文 tab 竖排；计算样式显示 `.main` 宽度为 0，而 `.app` 仍为 820px；
+  3. E2E 使用固定 `workbench/.work/e2e` 时，Windows 上 agent 子进程可能仍占用目录，清理失败导致多次运行积累出 6 条同名会话；
+  4. 空态用 `display:grid; place-items:center` 时，两行内容被拉伸到上下两端（标题与说明相距数百像素）。
+- **根因**：
+  1. 主题变量瞬间切换，但元素的颜色过渡仍在 120ms 中，前景/背景不同步；
+  2. `grid-template-columns: 0 1fr` + `.sidebar { display:none }` 会把 sidebar 从网格中移除，`.main` 自动落到第一列（0px），第二列空着；
+  3. 固定目录 + 进程树未完全退出；
+  4. grid 默认 `align-content: stretch` 把行拉满高度。
+- **解决方案**：
+  1. 主题变更放到 `useLayoutEffect`，给 `<html>` 加 `theme-switching`，两个 rAF 后移除；该 class 下 `transition: none !important`；
+  2. 窄屏网格改为单列 `grid-template-columns: 1fr`；
+  3. E2E 每次使用 `run-<timestamp>` 独立目录，启动时 best-effort 清理旧 run；
+  4. 空态改为 flex 纵向居中。
+- **预防措施**：主题切换必须用截图或计算样式验证首帧；响应式改动必须断言 `scrollWidth <= innerWidth` 和关键容器宽度；测试数据目录不要跨轮复用。
+- **状态**：已落地（820px：main 820 / composer 788 / 无横向滚动；暗色首帧正确）
+- **关联**：`workbench/apps/dcode-ui/src/styles.css`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-1-2-shell.txt`
