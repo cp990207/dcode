@@ -31,7 +31,7 @@
 | 轨迹视图与搜索 | ✅ | `轨迹` tab + 过滤 |
 | 暗色/亮色主题 | ✅ | `dcode-ui-dark.png`；localStorage 持久化 |
 | 单进程静态托管 | ✅ | 3030 直接提供 UI |
-| 启动脚本/运行手册 | ✅ | `scripts/start-dcode.sh`、`docs/runbook.md` |
+| 启动脚本/运行手册 | ✅ | `scripts/start-dcode.sh`；脚本启动后发送“你好”收到 mock 回复 |
 | MCP/工具可见性 | ❌ | 未实现 |
 | Skills/Commands 管理 | ❌ | 未实现 |
 | 检查点/回滚 UI | ❌ | 未实现 |
