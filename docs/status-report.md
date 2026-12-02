@@ -7,7 +7,7 @@
 - **G0（Phase 0 调研/决策）**：✅ 通过，tag `phase-0-done`。
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
-- **G3（Phase 3 UI/UX）**：🟡 部分完成（diff/审批/轨迹搜索/主题/快捷键；更细的视觉与性能打磨未做）。
+- **G3（Phase 3 UI/UX）**：🟡 进行中（分支 `phase/3-polish`）；计划拆 17 个增量，已具备主题/diff/轨迹搜索/基础快捷键，待做 Markdown、代码块/高亮、轮次分组、长会话性能、命令面板与视觉基线。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
 - **G4（Phase 4 稳定）**：🟡 部分完成（单进程静态托管、启动脚本、运行手册；升级演练/备份工具/两周 dogfooding 未完成）。
 
 **可运行产物**：`http://127.0.0.1:3030`，ZCode Server 直接托管 dcode UI。
