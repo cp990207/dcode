@@ -37,6 +37,7 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 bash scripts/check-env.sh           # 检查本机工具链与参考仓状态
 bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 references/LOCK.md
 bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server + 本机浏览器
+bash scripts/e2e-visual.sh          # 视觉基线：24 张确定性截图哈希对比
 ```
 
 ## 参考版本

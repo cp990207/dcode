@@ -165,8 +165,11 @@ bash scripts/build-dcode-ui.sh
 
 ```bash
 cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 单元测试
-bash scripts/e2e-smoke.sh                                  # 跨进程冒烟
+bash scripts/e2e-smoke.sh                                  # 跨进程功能/性能冒烟
+bash scripts/e2e-visual.sh                                 # 视觉基线对比（差异则非 0）
 ```
+
+`e2e-visual.sh` 启动隔离 Server（18031）与静态夹具，截取 light/dark × 1280/768 的对话、面板、Diff、大 diff、命令面板共 24 张，与 `docs/visual-baseline.json` 的 SHA-256 对比；有意修改视觉后运行 `bash scripts/e2e-visual.sh --update` 更新基线。详见 [视觉基线](visual-baseline.md)。
 
 `e2e-smoke.sh` 会启动 mock LLM（18000）与隔离 dcode Server（18030），用本机 Edge/Chrome 验证连接、发送、新建会话、能力页、设置页、上下文面板；并用真实 `Read` 工具调用验证轮次分组。脚本末尾执行 500 轮合成会话性能基准，结果写入 `artifacts/perf/long-session.json`；日志与截图写入 `artifacts/e2e/` 与 `artifacts/perf/`。
 

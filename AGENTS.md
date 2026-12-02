@@ -8,7 +8,7 @@
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
-- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；视觉改动追加 light/dark 截图证据。
+- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）。
 
 ## 架构不变式
 

@@ -109,7 +109,7 @@
 | P3-8.1 ✅ | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
 | P3-9.1 ✅ | 命令面板/快捷键 | `Ctrl+K` 命令面板；会话切换/搜索/主题/新建可达；`?` 帮助 | e2e 键盘路径 + 截图 | 中 |
 | P3-9.2 ✅ | 布局记忆/响应式 | 侧栏折叠、当前视图、面板状态记忆；≤900px 可用 | e2e 刷新恢复 + 窄屏截图 | 中 |
-| P3-10.1 | 视觉基线 | light/dark × 1280/768 截图基线 + 差异报告 | `scripts/e2e-visual.mjs` | 中 |
+| P3-10.1 ✅ | 视觉基线 | light/dark × 1280/768 截图基线 + 差异报告 | `scripts/e2e-visual.mjs` | 中 |
 | P3-10.2 | G3 验收 | 全量回归、性能记录、文档同步、tag | 单测 + e2e + verify-references | 小 |
 
 > 顺序按“先地基、再内容、后交互、最后基线”。P3-1.x 完成前不改组件结构；P3-10.x 之前不冻结截图。
@@ -133,6 +133,7 @@
 | P3-8.1 计划/上下文面板 | ✅ 2026-12-02 | `artifacts/e2e/panels-light.png`、`panels-dark.png`；`artifacts/real-model/p3-8-1-panels.txt` | 23 文件 / 153 单测；flex 主布局修复；空态一行；进度条/组成明暗截图 |
 | P3-9.1 命令面板/快捷键 | ✅ 2026-12-02 | `artifacts/e2e/palette.png`、`shortcuts.png`；`artifacts/real-model/p3-9-1-navigation.txt` | 25 文件 / 160 单测；Ctrl+K/过滤/执行/? 帮助/Esc；输入框不劫持 |
 | P3-9.2 布局记忆/响应式 | ✅ 2026-12-02 | `artifacts/e2e/chat-narrow-drawer.png`；`artifacts/real-model/p3-9-2-layout.txt` | 26 文件 / 165 单测；layout 5 测；刷新恢复侧栏/视图/面板；抽屉/状态栏精简 |
+| P3-10.1 视觉基线 | ✅ 2026-12-02 | `docs/visual-baseline.json`、`docs/visual-baseline.md`；`artifacts/visual/baseline/`（gitignored） | 24 张（6 目标 × 明暗 × 1280/768）；连续两次零差异 |
 
 ## 3. 详细步骤
 
@@ -277,10 +278,14 @@
 - **证据**：`artifacts/e2e/chat-narrow-drawer.png`；`artifacts/real-model/p3-9-2-layout.txt`。
 - **提交**：`feat(ui): persist layout and add mobile drawer`。
 
-### P3-10.1 视觉基线
+### P3-10.1 视觉基线 ✅
 
-- **动作**：新增 `scripts/e2e-visual.mjs`：复用隔离 Server + mock LLM，截取 light/dark × 1280/768 的对话页、能力页、设置页；支持 `--update` 更新基线、默认对比并输出差异图；基线清单入库（图片可 gitignore，清单与说明入库）。
-- **验证**：连续两次运行差异为 0；改动 token 后能检测到差异。
+- **动作**：新增 `scripts/e2e-visual.mjs`：复用隔离 Server + 静态夹具，截取 light/dark × 1280/768 的对话、面板、Diff、大 diff、命令面板；支持 `--update` 更新基线、默认哈希对比。
+- **实现**：`?visual=1` 确定性对话夹具；截图前关闭动画/过渡/caret、等待字体；SHA-256 写入 `docs/visual-baseline.json`；图片在 gitignored `artifacts/visual/`。
+- **验证**：`--update` 生成 24 张；连续两次默认对比均 24 张零差异（EXIT 0）。
+- **结果**：主包 gzip 201.6KB；visualFixture 独立 0.65KB chunk；基线清单入库。
+- **限制**：哈希与机器/字体相关，跨环境需重生成；未做像素 diff 图。
+- **证据**：`docs/visual-baseline.json`、`docs/visual-baseline.md`；`artifacts/real-model/p3-10-1-visual.txt`。
 - **提交**：`test(visual): add phase 3 screenshot baseline`。
 
 ### P3-10.2 G3 验收

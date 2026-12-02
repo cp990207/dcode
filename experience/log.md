@@ -604,3 +604,23 @@
 - **预防措施**：测试动画态时必须等待 transition 完成；测试夹具不要写入用户偏好；响应式不是“隐藏”，要给出替代交互。
 - **状态**：已落地（165 单测；820px 抽屉/无横向滚动/刷新恢复通过）
 - **关联**：`workbench/apps/dcode-ui/src/app/layout.ts`、`App.tsx`、`styles.css`、`artifacts/real-model/p3-9-2-layout.txt`
+
+## EXP-0037：视觉基线用“确定性夹具 + 哈希”，先别引入像素 diff 依赖
+
+- **日期**：2026-12-02
+- **场景**：视觉基线（P3-10.1）
+- **现象/约束**：
+  1. 真实会话截图含时间（“已工作 842ms”）、动态 token/会话标题、Provider/MCP 状态，哈希每次都会变；
+  2. 引入 pngjs/pixelmatch 增加依赖与维护面，而当前只需要“有没有变”；
+  3. 动画/过渡/caret 会让截图在过渡中间，哈希不稳定；
+  4. 视觉夹具如果走真实 App，需要连接/会话/布局状态，容易受环境干扰。
+- **根因**：视觉回归的前提是输入完全确定；动态数据与动画是主要噪声源。
+- **解决方案**：
+  1. 静态夹具：`?visual=1` 固定对话、`?panels=1` 固定计划/上下文、`?diff=1/large` 固定 diff、根页 + Ctrl+K 固定命令面板；
+  2. 每个目标固定 2 主题 × 2 视口，元素级截图；
+  3. 截图前 `animation:none; transition:none; caret-color:transparent`，等待 `document.fonts.ready`，停止 150ms；
+  4. SHA-256 写入 `docs/visual-baseline.json`；图片放 artifacts；`--update` 显式更新；
+  5. 连续两次默认对比零差异，证明确定性。
+- **预防措施**：视觉基线的夹具不能含时间/随机/真实网络数据；动画必须禁用；跨机器需重新生成基线；只有需要像素级定位时才引入 diff 图依赖。
+- **状态**：已落地（24 张，连续两次零差异；EXIT 0）
+- **关联**：`scripts/e2e-visual.mjs`、`src/app/visualFixture.ts`、`docs/visual-baseline.json`、`docs/visual-baseline.md`
