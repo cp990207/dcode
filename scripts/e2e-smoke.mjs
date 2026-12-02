@@ -535,6 +535,35 @@ async function run() {
     });
     log("Diff 统一/并排通过");
 
+    log("检查大 diff 保护");
+    await page.goto(`${SERVER_BASE}/?diff=large`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".diff-guard", { timeout: 10000 });
+    const guardText = await page.locator(".diff-guard").innerText();
+    if (!guardText.includes("1600 行") || !guardText.includes("展开全部")) {
+      throw new Error(`大 diff 提示异常：${guardText}`);
+    }
+    if ((await page.locator(".diff-line").count()) !== 600) {
+      throw new Error("大 diff 默认渲染行数异常");
+    }
+    if ((await page.locator(".diff-line", { hasText: "value1599" }).count()) !== 0) {
+      throw new Error("大 diff 未截断");
+    }
+    await page.locator(".diff-guard button").click();
+    await page.waitForFunction(() => document.body.innerText.includes("value1599"), null, {
+      timeout: 10000,
+    });
+    if (!(await page.locator(".diff-guard button").innerText()).includes("收起")) {
+      throw new Error("大 diff 展开按钮未变化");
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "diff-large-expanded.png") });
+    await page.locator(".diff-guard button").click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".diff-line").length === 600,
+      null,
+      { timeout: 10000 },
+    );
+    log("大 diff 保护通过");
+
     log("长会话性能基准（500 轮）");
     const perfStarted = Date.now();
     await page.goto(`${SERVER_BASE}/?perf=500`, { waitUntil: "domcontentloaded" });
