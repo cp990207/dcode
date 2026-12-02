@@ -24,7 +24,7 @@
 
 ## 下一步（按顺序）
 
-1. Phase 0.2：跑通 DSH Web 与 ZCode Web，按同一组任务记录 UX 基线。
+1. Phase 0.2：按 [执行清单](../plans/phase-0.2-ux-baseline.md) 跑通 DSH Web 与 ZCode Web，填写 [UX 基线模板](../docs/research/ux-baseline.md)。
 2. Phase 0.3：阅读 ZCode 前端/后端协议与 Agent 核心边界，产出“不可动”清单。
 3. Phase 0.3：盘点 DSH UI 组件与数据模型，评估复用成本。
 4. Phase 0.4：执行 S1–S5 Spike，产出 `spike-results.md`。

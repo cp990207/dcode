@@ -25,6 +25,9 @@
 
 ### 0.2 双系统体验基线（建议 1–2 天）
 
+> 执行清单：[phase-0.2-ux-baseline.md](phase-0.2-ux-baseline.md)
+> 记录模板：[docs/research/ux-baseline.md](../docs/research/ux-baseline.md)
+
 **目的**：把“喜欢 DSH 的 UI”拆成可执行的 UI 需求清单，同时记录 ZCode 现有界面作为对照。
 
 步骤：

@@ -31,7 +31,7 @@ flowchart LR
 **目标**：在写产品代码前，确定“如何在不改 ZCode Agent 核心的前提下，把 UI 换成 DSH 风格”。
 
 - 0.1 工作区初始化 ✅
-- 0.2 双系统体验基线
+- 0.2 双系统体验基线（[执行清单](phase-0.2-ux-baseline.md)）
 - 0.3 ZCode 协议/核心边界 + DSH UI 盘点
 - 0.4 UI 集成方式 Spike
 - 0.5 ADR-002 决策

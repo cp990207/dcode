@@ -13,7 +13,7 @@ Phase 0 的调研产出放在这里。每份笔记必须能回答一个明确问
 
 | 文件 | 回答的问题 | 状态 |
 | --- | --- | --- |
-| `ux-baseline.md` | 两套 UI 的差异与 DSH 交互清单 | 待开始 |
+| `ux-baseline.md` | 两套 UI 的差异与 DSH 交互清单 | 模板已建 |
 | `zcode-agent-boundary.md` | ZCode Agent 核心边界与“不可动”清单 | 待开始 |
 | `zcode-ui-protocol.md` | ZCode 前端/后端协议与会话生命周期 | 待开始 |
 | `dsh-ui-inventory.md` | DSH UI 组件、数据模型与复用成本 | 待开始 |
