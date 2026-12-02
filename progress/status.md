@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-02（P3-3.1 完成）
-> 当前状态：**Phase 0/1/2 已通过 Gate；Phase 3 UI/UX 打磨进行中（分支 `phase/3-polish`，已完成 6/17 增量）**
+> 更新时间：2026-12-02（P3-3.2 完成）
+> 当前状态：**Phase 0/1/2 已通过 Gate；Phase 3 UI/UX 打磨进行中（分支 `phase/3-polish`，已完成 7/17 增量）**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 3 计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)
