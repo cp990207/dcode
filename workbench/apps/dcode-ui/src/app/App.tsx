@@ -5,6 +5,7 @@ import { DiffView } from "./DiffView";
 import type { Row } from "../zcode/rows";
 import { summarizeMcp, type McpServerItem } from "../zcode/mcp";
 import { filterSessions, type ArchivedSession } from "../zcode/sessions";
+import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 
 type View = "chat" | "trace" | "mcp";
 
@@ -23,6 +24,14 @@ export function App() {
     mcpLoading,
     mcpError,
     refreshMcp,
+    skills,
+    skillsLoading,
+    skillsError,
+    refreshSkills,
+    commands,
+    commandsLoading,
+    commandsError,
+    refreshCommands,
     renameSession,
     archiveSession,
     unarchiveSession,
@@ -90,8 +99,12 @@ export function App() {
   }, [newSession]);
 
   useEffect(() => {
-    if (tab === "mcp" && connected) void refreshMcp();
-  }, [tab, connected, refreshMcp]);
+    if (tab === "mcp" && connected) {
+      void refreshMcp();
+      void refreshSkills();
+      void refreshCommands();
+    }
+  }, [tab, connected, refreshMcp, refreshSkills, refreshCommands]);
 
   const submit = async () => {
     const text = draft.trim();
@@ -367,7 +380,7 @@ export function App() {
               className={tab === "mcp" ? "view-tab active" : "view-tab"}
               onClick={() => setTab("mcp")}
             >
-              MCP
+              能力
             </button>
           </nav>
           <div className="topbar-actions">
@@ -401,11 +414,23 @@ export function App() {
         ) : tab === "trace" ? (
           <TraceView rows={rows} />
         ) : (
-          <McpView
+          <CapabilitiesView
             items={mcpServers}
             loading={mcpLoading}
             error={mcpError}
             onRefresh={() => void refreshMcp()}
+            skills={skills}
+            skillsLoading={skillsLoading}
+            skillsError={skillsError}
+            onRefreshSkills={() => void refreshSkills()}
+            commands={commands}
+            commandsLoading={commandsLoading}
+            commandsError={commandsError}
+            onRefreshCommands={() => void refreshCommands()}
+            onUseCommand={(name) => {
+              setDraft(`/${name} `);
+              setTab("chat");
+            }}
           />
         )}
 
@@ -709,67 +734,209 @@ function mcpStatusLabel(status: string): string {
   }
 }
 
-function McpView({
+function CapabilitiesView({
   items,
   loading,
   error,
   onRefresh,
+  skills,
+  skillsLoading,
+  skillsError,
+  onRefreshSkills,
+  commands,
+  commandsLoading,
+  commandsError,
+  onRefreshCommands,
+  onUseCommand,
 }: {
   items: McpServerItem[];
   loading: boolean;
   error?: string;
   onRefresh: () => void;
+  skills: SkillItem[];
+  skillsLoading: boolean;
+  skillsError?: string;
+  onRefreshSkills: () => void;
+  commands: CommandItem[];
+  commandsLoading: boolean;
+  commandsError?: string;
+  onRefreshCommands: () => void;
+  onUseCommand: (name: string) => void;
 }) {
   const summary = summarizeMcp(items);
+  const skillSummary = summarizeCapabilities(skills);
+  const commandSummary = summarizeCapabilities(commands);
   return (
-    <section className="mcp-view" aria-label="MCP 服务器">
-      <div className="mcp-toolbar">
-        <span className="mcp-title">MCP 服务器</span>
-        <span className="mcp-summary">
-          {summary.total} 个 · {summary.connected} 已连接 · {summary.tools} 个工具
-        </span>
-        <button className="mcp-refresh" type="button" onClick={onRefresh} disabled={loading}>
-          {loading ? "连接中…" : "刷新"}
-        </button>
+    <section className="capabilities-view" aria-label="能力">
+      <div className="cap-section">
+        <div className="mcp-toolbar">
+          <span className="mcp-title">MCP 服务器</span>
+          <span className="mcp-summary">
+            {summary.total} 个 · {summary.connected} 已连接 · {summary.tools} 个工具
+          </span>
+          <button className="mcp-refresh" type="button" onClick={onRefresh} disabled={loading}>
+            {loading ? "连接中…" : "刷新"}
+          </button>
+        </div>
+
+        {error ? (
+          <div className="error-banner" role="alert">
+            {error}
+          </div>
+        ) : null}
+
+        {loading && items.length === 0 ? (
+          <div className="mcp-empty">正在连接 MCP 服务器…</div>
+        ) : items.length === 0 ? (
+          <div className="mcp-empty">未发现 MCP 服务器。</div>
+        ) : (
+          <ul className="mcp-list">
+            {items.map((item) => {
+              const updated = Date.parse(item.updatedAt ?? "");
+              return (
+                <li key={item.name} className={`mcp-item ${item.status}`}>
+                  <span className="mcp-dot" />
+                  <div className="mcp-main">
+                    <div className="mcp-name-row">
+                      <span className="mcp-name">{item.label}</span>
+                      <span className="mcp-raw">{item.name}</span>
+                    </div>
+                    <div className="mcp-meta">
+                      {item.transport} · {item.toolCount} 个工具
+                      {item.protocolEra ? ` · ${item.protocolEra}` : ""}
+                      {Number.isFinite(updated) ? ` · ${formatRelativeTime(updated)}` : ""}
+                    </div>
+                    {item.error ? <div className="mcp-error">{item.error}</div> : null}
+                  </div>
+                  <span className={`mcp-status ${item.status}`}>
+                    {mcpStatusLabel(item.status)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
-      {error ? (
-        <div className="error-banner" role="alert">
-          {error}
+      <div className="cap-section">
+        <div className="mcp-toolbar">
+          <span className="mcp-title">Skills</span>
+          <span className="mcp-summary">
+            {skillSummary.total} 个 · {skillSummary.enabled} 启用 · 自动匹配
+          </span>
+          <button
+            className="mcp-refresh"
+            type="button"
+            onClick={onRefreshSkills}
+            disabled={skillsLoading}
+          >
+            {skillsLoading ? "加载中…" : "刷新"}
+          </button>
         </div>
-      ) : null}
 
-      {loading && items.length === 0 ? (
-        <div className="mcp-empty">正在连接 MCP 服务器…</div>
-      ) : items.length === 0 ? (
-        <div className="mcp-empty">未发现 MCP 服务器。</div>
-      ) : (
-        <ul className="mcp-list">
-          {items.map((item) => {
-            const updated = Date.parse(item.updatedAt ?? "");
-            return (
-              <li key={item.name} className={`mcp-item ${item.status}`}>
+        {skillsError ? (
+          <div className="error-banner" role="alert">
+            {skillsError}
+          </div>
+        ) : null}
+
+        {skillsLoading && skills.length === 0 ? (
+          <div className="mcp-empty">正在加载 Skills…</div>
+        ) : skills.length === 0 ? (
+          <div className="mcp-empty">未发现 Skills。</div>
+        ) : (
+          <ul className="mcp-list">
+            {skills.map((skill) => (
+              <li
+                key={skill.id}
+                className={`mcp-item ${skill.enabled ? "connected" : "disconnected"}`}
+              >
                 <span className="mcp-dot" />
                 <div className="mcp-main">
                   <div className="mcp-name-row">
-                    <span className="mcp-name">{item.label}</span>
-                    <span className="mcp-raw">{item.name}</span>
+                    <span className="mcp-name">{skill.name}</span>
+                    <span className="mcp-raw">
+                      {skill.scope}
+                      {skill.pluginName ? ` · ${skill.pluginName}` : ""}
+                    </span>
                   </div>
-                  <div className="mcp-meta">
-                    {item.transport} · {item.toolCount} 个工具
-                    {item.protocolEra ? ` · ${item.protocolEra}` : ""}
-                    {Number.isFinite(updated) ? ` · ${formatRelativeTime(updated)}` : ""}
-                  </div>
-                  {item.error ? <div className="mcp-error">{item.error}</div> : null}
+                  {skill.description ? <div className="cap-desc">{skill.description}</div> : null}
                 </div>
-                <span className={`mcp-status ${item.status}`}>
-                  {mcpStatusLabel(item.status)}
+                <span
+                  className={`mcp-status ${skill.enabled ? "connected" : "disconnected"}`}
+                >
+                  {skill.enabled ? "启用" : "停用"}
                 </span>
               </li>
-            );
-          })}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="cap-section">
+        <div className="mcp-toolbar">
+          <span className="mcp-title">Commands</span>
+          <span className="mcp-summary">
+            {commandSummary.total} 个 · {commandSummary.enabled} 启用 · 输入 /name 填入
+          </span>
+          <button
+            className="mcp-refresh"
+            type="button"
+            onClick={onRefreshCommands}
+            disabled={commandsLoading}
+          >
+            {commandsLoading ? "加载中…" : "刷新"}
+          </button>
+        </div>
+
+        {commandsError ? (
+          <div className="error-banner" role="alert">
+            {commandsError}
+          </div>
+        ) : null}
+
+        {commandsLoading && commands.length === 0 ? (
+          <div className="mcp-empty">正在加载 Commands…</div>
+        ) : commands.length === 0 ? (
+          <div className="mcp-empty">未发现 Commands。</div>
+        ) : (
+          <ul className="mcp-list">
+            {commands.map((command) => (
+              <li
+                key={command.id}
+                className={`mcp-item ${command.enabled ? "connected" : "disconnected"}`}
+              >
+                <span className="mcp-dot" />
+                <div className="mcp-main">
+                  <div className="mcp-name-row">
+                    <span className="mcp-name">/{command.name}</span>
+                    <span className="mcp-raw">
+                      {command.source} · {command.scope}
+                      {command.pluginName ? ` · ${command.pluginName}` : ""}
+                    </span>
+                  </div>
+                  {command.description ? (
+                    <div className="cap-desc">{command.description}</div>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="restore-button"
+                  title="填入输入框"
+                  onClick={() => onUseCommand(command.name)}
+                >
+                  填入
+                </button>
+                <span
+                  className={`mcp-status ${command.enabled ? "connected" : "disconnected"}`}
+                >
+                  {command.enabled ? "启用" : "停用"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

@@ -6,6 +6,12 @@ import {
 import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type SessionView } from "./rows";
 import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
 import { normalizeArchivedTasks, type ArchivedSession } from "./sessions";
+import {
+  normalizeCommands,
+  normalizeSkills,
+  type CommandItem,
+  type SkillItem,
+} from "./capabilities";
 
 export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
 
@@ -207,6 +213,20 @@ export class ZCodeSessionClient {
       mode: "connect",
     });
     return normalizeMcpStatuses(result);
+  }
+
+  async loadSkills(): Promise<SkillItem[]> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const service = this.services?.skillsService;
+    if (!service?.list) throw new Error("Skills 服务不可用");
+    return normalizeSkills(await service.list({ workspacePath: this.projectRoot }));
+  }
+
+  async loadCommands(): Promise<CommandItem[]> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const service = this.services?.commandsService;
+    if (!service?.list) throw new Error("Commands 服务不可用");
+    return normalizeCommands(await service.list({ workspacePath: this.projectRoot }));
   }
 
   async renameSession(sessionId: string, title: string): Promise<void> {

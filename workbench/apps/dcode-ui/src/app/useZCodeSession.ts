@@ -3,6 +3,7 @@ import { ZCodeSessionClient, type ConnectionStatus } from "../zcode/connection";
 import { emptyView, type SessionView } from "../zcode/rows";
 import type { McpServerItem } from "../zcode/mcp";
 import type { ArchivedSession } from "../zcode/sessions";
+import type { CommandItem, SkillItem } from "../zcode/capabilities";
 
 export interface ZCodeSessionState {
   view: SessionView;
@@ -18,6 +19,14 @@ export interface ZCodeSessionState {
   mcpLoading: boolean;
   mcpError?: string;
   refreshMcp: () => Promise<void>;
+  skills: SkillItem[];
+  skillsLoading: boolean;
+  skillsError?: string;
+  refreshSkills: () => Promise<void>;
+  commands: CommandItem[];
+  commandsLoading: boolean;
+  commandsError?: string;
+  refreshCommands: () => Promise<void>;
   renameSession: (sessionId: string, title: string) => Promise<void>;
   archiveSession: (sessionId: string) => Promise<void>;
   unarchiveSession: (session: ArchivedSession) => Promise<void>;
@@ -31,6 +40,12 @@ export function useZCodeSession(): ZCodeSessionState {
   const [mcpServers, setMcpServers] = useState<McpServerItem[]>([]);
   const [mcpLoading, setMcpLoading] = useState(false);
   const [mcpError, setMcpError] = useState<string>();
+  const [skills, setSkills] = useState<SkillItem[]>([]);
+  const [skillsLoading, setSkillsLoading] = useState(false);
+  const [skillsError, setSkillsError] = useState<string>();
+  const [commands, setCommands] = useState<CommandItem[]>([]);
+  const [commandsLoading, setCommandsLoading] = useState(false);
+  const [commandsError, setCommandsError] = useState<string>();
   const clientRef = useRef<ZCodeSessionClient | null>(null);
 
   useEffect(() => {
@@ -84,6 +99,32 @@ export function useZCodeSession(): ZCodeSessionState {
       setMcpError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setMcpLoading(false);
+    }
+  }, []);
+
+  const refreshSkills = useCallback(async () => {
+    if (!clientRef.current) return;
+    setSkillsLoading(true);
+    setSkillsError(undefined);
+    try {
+      setSkills(await clientRef.current.loadSkills());
+    } catch (cause) {
+      setSkillsError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSkillsLoading(false);
+    }
+  }, []);
+
+  const refreshCommands = useCallback(async () => {
+    if (!clientRef.current) return;
+    setCommandsLoading(true);
+    setCommandsError(undefined);
+    try {
+      setCommands(await clientRef.current.loadCommands());
+    } catch (cause) {
+      setCommandsError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setCommandsLoading(false);
     }
   }, []);
 
@@ -145,6 +186,14 @@ export function useZCodeSession(): ZCodeSessionState {
     mcpLoading,
     mcpError,
     refreshMcp,
+    skills,
+    skillsLoading,
+    skillsError,
+    refreshSkills,
+    commands,
+    commandsLoading,
+    commandsError,
+    refreshCommands,
     renameSession,
     archiveSession,
     unarchiveSession,
