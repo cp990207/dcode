@@ -221,10 +221,6 @@ a {
   grid-template-columns: 1fr;
 }
 
-.app.perf-mode .main {
-  grid-template-rows: 1fr;
-}
-
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -537,11 +533,29 @@ a {
 }
 
 .main {
-  display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   background: var(--bg);
+}
+
+.topbar,
+.composer,
+.statusbar,
+.error-banner,
+.approval,
+.plan-panel,
+.rewind-panel,
+.context-panel {
+  flex: none;
+}
+
+.conversation,
+.trace,
+.settings-view,
+.capabilities-view {
+  flex: 1;
 }
 
 .topbar {
@@ -1735,12 +1749,13 @@ a {
 }
 
 .context-panel {
+  width: min(var(--content-max), calc(100% - 48px));
   max-height: 48vh;
-  margin: 8px max(24px, 8vw) 0;
+  margin: 8px auto 0;
   padding: 12px 14px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -2421,11 +2436,34 @@ a {
 }
 
 .plan-panel {
-  margin: 8px max(24px, 8vw) 0;
-  padding: 10px 12px;
+  width: min(var(--content-max), calc(100% - 48px));
+  margin: 8px auto 0;
+  padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--surface);
+}
+
+.panel-empty {
+  padding: 2px 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.plan-meter {
+  height: 3px;
+  margin: 6px 0 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.plan-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 .plan-head {
@@ -2699,6 +2737,11 @@ a {
   }
 
   .approval {
+    width: calc(100% - 32px);
+  }
+
+  .plan-panel,
+  .context-panel {
     width: calc(100% - 32px);
   }
 

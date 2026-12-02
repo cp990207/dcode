@@ -3,6 +3,9 @@ import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from 
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
 import { messageFoldMeta } from "../markdown/messageFold";
+import { PlanPanel } from "./PlanPanel";
+import { ContextPanel } from "./ContextPanel";
+import type { PanelsFixture } from "./panelsFixture";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
 import type { FileDiffDisplay } from "./diff";
@@ -48,7 +51,6 @@ import {
   normalizeCompactMarker,
   normalizeContextUsage,
   type CompactMarker,
-  type ContextInfo,
 } from "../zcode/context";
 import {
   accountStatusLabel,
@@ -121,6 +123,7 @@ export function App() {
   const [showContext, setShowContext] = useState(false);
   const [perfRows, setPerfRows] = useState<Row[]>();
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
+  const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dcode-theme") === "dark";
@@ -201,6 +204,11 @@ export function App() {
     if (diffMode === "1" || diffMode === "large") {
       void import("./diffFixture").then(({ DEMO_DIFF, DEMO_LARGE_DIFF }) => {
         if (!cancelled) setDiffDemo(diffMode === "large" ? DEMO_LARGE_DIFF : DEMO_DIFF);
+      });
+    }
+    if (params.get("panels") === "1") {
+      void import("./panelsFixture").then(({ DEMO_PANELS }) => {
+        if (!cancelled) setPanelsDemo(DEMO_PANELS);
       });
     }
     return () => {
@@ -338,6 +346,23 @@ export function App() {
       setRewindApplying(false);
     }
   };
+
+  if (panelsDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <PlanPanel plan={panelsDemo.plan} />
+          <ContextPanel info={panelsDemo.context} onClose={() => undefined} />
+          <div className="conversation">
+            <div className="empty-state">
+              <div className="empty-title">面板预览</div>
+              <p>计划与上下文面板合成数据。</p>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   if (diffDemo) {
     return (
@@ -587,7 +612,7 @@ export function App() {
           <ApprovalPanel interaction={permission} onResolve={resolveInteraction} />
         ) : null}
 
-        {view.plan?.items?.length ? <PlanPanel plan={view.plan} /> : null}
+        {view.plan ? <PlanPanel plan={view.plan} /> : null}
 
         {rewindTarget ? (
           <RewindPanel
@@ -1189,108 +1214,6 @@ function CompactMarkerCard({ marker }: { marker: CompactMarker }) {
   );
 }
 
-function ContextPanel({ info, onClose }: { info: ContextInfo; onClose: () => void }) {
-  return (
-    <section className="context-panel" aria-label="上下文用量">
-      <div className="context-head">
-        <span className="context-title">上下文用量</span>
-        <span className="context-ratio">
-          {formatTokens(info.used)} / {info.max > 0 ? formatTokens(info.max) : "—"}
-        </span>
-        <button
-          type="button"
-          className="context-close"
-          aria-label="关闭上下文面板"
-          onClick={onClose}
-        >
-          ×
-        </button>
-      </div>
-
-      <div className="context-bar">
-        <span className="context-fill" style={{ width: `${info.percent}%` }} />
-        {info.thresholdPercent !== undefined ? (
-          <span
-            className="context-threshold-line"
-            style={{ left: `${info.thresholdPercent}%` }}
-            title="自动压缩阈值"
-          />
-        ) : null}
-      </div>
-      <div className="context-scale">
-        <span>已用 {info.max > 0 ? formatPercent(info.used, info.max) : "—"}</span>
-        {info.threshold !== undefined ? (
-          <span>自动压缩阈值 {formatTokens(info.threshold)}</span>
-        ) : (
-          <span>核心未返回自动压缩阈值</span>
-        )}
-      </div>
-
-      {info.level !== "ok" ? (
-        <div className={`context-alert ${info.level}`}>
-          {info.level === "critical"
-            ? "已达到自动压缩阈值，下一轮可能先压缩上下文。"
-            : "接近自动压缩阈值（80% 预警线）。"}
-        </div>
-      ) : null}
-
-      {info.cache ? (
-        <div className="context-section">
-          <div className="context-section-title">缓存</div>
-          <div className="context-grid">
-            <span>命中率</span>
-            <span>
-              {info.cache.hitRate !== undefined
-                ? `${Math.round(info.cache.hitRate * 100)}%`
-                : "—"}
-            </span>
-            <span>输入 / 缓存读 / 缓存写</span>
-            <span>
-              {formatTokens(info.cache.inputTokens)} / {formatTokens(info.cache.cacheReadTokens)} /{" "}
-              {formatTokens(info.cache.cacheWriteTokens)}
-            </span>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="context-section">
-        <div className="context-section-title">上下文组成</div>
-        {info.breakdown.length === 0 ? (
-          <div className="context-empty">核心未返回上下文组成明细。</div>
-        ) : (
-          <ul className="context-breakdown">
-            {info.breakdown.map((item) => (
-              <li key={item.source} className="context-breakdown-item">
-                <span className="context-source">{item.label}</span>
-                <span className="context-bar-mini">
-                  <span style={{ width: `${Math.max(2, item.share * 100)}%` }} />
-                </span>
-                <span className="context-chars">
-                  {formatTokens(item.chars)} 字符 · {Math.round(item.share * 100)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="context-section">
-        <div className="context-section-title">累计用量</div>
-        <div className="context-grid">
-          <span>输入</span>
-          <span>{formatTokens(info.cumulative.inputTokens)}</span>
-          <span>输出</span>
-          <span>{formatTokens(info.cumulative.outputTokens)}</span>
-          <span>缓存读 / 写</span>
-          <span>
-            {formatTokens(info.cumulative.cacheReadTokens)} /{" "}
-            {formatTokens(info.cumulative.cacheWriteTokens)}
-          </span>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 function ToolCard({ row }: { row: Row }) {
   const status = row.status === "unknown" || row.status === undefined ? "pending" : row.status;
@@ -1539,28 +1462,6 @@ function ApprovalPanel({
   );
 }
 
-function PlanPanel({ plan }: { plan: any }) {
-  const items = plan?.items ?? [];
-  const completed = items.filter((item: any) => item.status === "completed").length;
-  return (
-    <section className="plan-panel" aria-label="计划">
-      <div className="plan-head">
-        <span className="plan-title">计划</span>
-        <span className="plan-progress">
-          {completed}/{items.length}
-        </span>
-      </div>
-      <ol className="plan-list">
-        {items.map((item: any) => (
-          <li key={item.id} className={`plan-item ${item.status}`}>
-            <span className="plan-dot" />
-            <span>{item.content}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
 
 function mcpStatusLabel(status: string): string {
   switch (status) {
