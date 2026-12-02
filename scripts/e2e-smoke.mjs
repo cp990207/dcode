@@ -26,6 +26,16 @@ const SERVER_PORT = 18030;
 const MOCK_BASE = `http://127.0.0.1:${MOCK_PORT}`;
 const SERVER_BASE = `http://127.0.0.1:${SERVER_PORT}`;
 const MOCK_TEXT = "E2E mock reply.";
+const MOCK_REPLY = [
+  "**E2E mock reply.**",
+  "",
+  "- markdown list",
+  "- second item",
+  "",
+  "```ts",
+  "const ok = true;",
+  "```",
+].join("\n");
 const TSX_CLI = join(WC, "node_modules", "tsx", "dist", "cli.mjs");
 const MOCK_BIN = join(
   ROOT,
@@ -211,7 +221,7 @@ async function run() {
         "success",
         "--repeat-last",
         "--success-text",
-        MOCK_TEXT,
+        MOCK_REPLY,
         "--chunk-size",
         "8",
         "--chunk-delay-ms",
@@ -257,6 +267,26 @@ async function run() {
     const statusbar = await page.locator(".statusbar").innerText();
     if (!/\d+\s*轮/.test(statusbar)) throw new Error(`轮次统计缺失：${statusbar}`);
     log(`收到回复，状态栏：${statusbar.replace(/\s+/g, " ")}`);
+
+    log("检查 Markdown 渲染与复制");
+    await page.waitForSelector(".markdown strong", { timeout: 10000 });
+    const strongText = await page.locator(".markdown strong").first().innerText();
+    if (!strongText.includes(MOCK_TEXT)) throw new Error(`加粗文本异常：${strongText}`);
+    if ((await page.locator(".markdown li").count()) < 2) {
+      throw new Error("Markdown 列表未渲染");
+    }
+    const codeText = await page.locator(".markdown pre.md-code code").first().innerText();
+    if (!codeText.includes("const ok = true;")) {
+      throw new Error(`代码块内容异常：${codeText}`);
+    }
+    await page.locator(".message.assistant").first().hover();
+    await page.locator(".message-actions button").first().click();
+    await page.waitForFunction(
+      () => document.querySelector(".message-actions button")?.textContent?.includes("已复制"),
+      null,
+      { timeout: 5000 },
+    );
+    log("Markdown 标题/列表/代码块与复制通过");
 
     log("采集明暗主题截图");
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-light.png") });
