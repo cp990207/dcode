@@ -5,6 +5,9 @@ import { MarkdownView } from "../markdown/MarkdownView";
 import { messageFoldMeta } from "../markdown/messageFold";
 import { PlanPanel } from "./PlanPanel";
 import { ContextPanel } from "./ContextPanel";
+import { CommandPalette } from "./CommandPalette";
+import { ShortcutHelp } from "./ShortcutHelp";
+import type { CommandItem as PaletteCommand } from "./commands";
 import type { PanelsFixture } from "./panelsFixture";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
@@ -124,6 +127,8 @@ export function App() {
   const [perfRows, setPerfRows] = useState<Row[]>();
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
   const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem("dcode-theme") === "dark";
@@ -181,14 +186,56 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(
+        target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable),
+      );
+
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+        setHelpOpen(false);
+        return;
+      }
+
+      if (paletteOpen || helpOpen) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setPaletteOpen(false);
+          setHelpOpen(false);
+        }
+        return;
+      }
+
       if (event.ctrlKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
         newSession();
+        return;
+      }
+
+      if (
+        !typing &&
+        (event.key === "?" || (event.key === "/" && event.shiftKey)) &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        setHelpOpen(true);
+        return;
+      }
+
+      if (event.key === "Escape" && showContext) {
+        setShowContext(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [newSession]);
+  }, [newSession, paletteOpen, helpOpen, showContext]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -344,6 +391,54 @@ export function App() {
       setRewindError(describeRewindError(cause));
     } finally {
       setRewindApplying(false);
+    }
+  };
+
+  const paletteCommands: PaletteCommand[] = [
+    { id: "new-session", label: "新建会话", group: "操作", keywords: "new session", hint: "Ctrl N" },
+    {
+      id: "toggle-theme",
+      label: dark ? "切换到亮色主题" : "切换到暗色主题",
+      group: "外观",
+      keywords: "theme dark light 主题",
+    },
+    { id: "tab-chat", label: "回到对话", group: "视图", keywords: "chat 对话" },
+    { id: "tab-trace", label: "查看轨迹", group: "视图", keywords: "trace 轨迹" },
+    { id: "tab-mcp", label: "打开能力页", group: "视图", keywords: "capabilities mcp skills" },
+    { id: "tab-settings", label: "打开设置", group: "视图", keywords: "settings provider 模型" },
+    { id: "focus-search", label: "聚焦会话搜索", group: "导航", keywords: "search session 搜索" },
+    { id: "help", label: "查看快捷键帮助", group: "帮助", keywords: "shortcut help", hint: "?" },
+    ...sessions.slice(0, 8).map((session) => ({
+      id: `session:${session.sessionId}`,
+      label: `会话：${session.title || "新会话"}`,
+      group: "会话",
+      keywords: session.title ?? "",
+    })),
+  ];
+
+  const runCommand = (id: string) => {
+    setPaletteOpen(false);
+    if (id === "new-session") {
+      newSession();
+    } else if (id === "toggle-theme") {
+      setDark((value) => !value);
+    } else if (id === "tab-chat") {
+      setTab("chat");
+    } else if (id === "tab-trace") {
+      setTab("trace");
+    } else if (id === "tab-mcp") {
+      setTab("mcp");
+    } else if (id === "tab-settings") {
+      setTab("settings");
+    } else if (id === "focus-search") {
+      setCollapsed(false);
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLInputElement>(".session-search")?.focus();
+      });
+    } else if (id === "help") {
+      setHelpOpen(true);
+    } else if (id.startsWith("session:")) {
+      void openSession(id.slice("session:".length));
     }
   };
 
@@ -710,6 +805,15 @@ export function App() {
           </span>
         </footer>
       </main>
+
+      {paletteOpen ? (
+        <CommandPalette
+          commands={paletteCommands}
+          onRun={runCommand}
+          onClose={() => setPaletteOpen(false)}
+        />
+      ) : null}
+      {helpOpen ? <ShortcutHelp onClose={() => setHelpOpen(false)} /> : null}
     </div>
   );
 }
@@ -1381,6 +1485,7 @@ function ApprovalPanel({
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (busy) return;
+      if (document.querySelector(".modal-backdrop")) return;
       const target = event.target as HTMLElement | null;
       const typing = Boolean(
         target &&
