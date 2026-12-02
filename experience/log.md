@@ -1,0 +1,80 @@
+# 经验日志
+
+## EXP-0001：raw.githubusercontent.com 连接超时
+
+- **日期**：2026-12-02
+- **场景**：读取 ZCode / DSH 仓库中的 Markdown 文档
+- **现象**：`curl https://raw.githubusercontent.com/...` 无输出/超时
+- **根因**：本机网络环境对 `raw.githubusercontent.com` 不可达（`api.github.com` 正常）
+- **解决方案**：改用 GitHub Contents API，并指定 raw 媒体类型：
+  `curl -H "Accept: application/vnd.github.raw" https://api.github.com/repos/<owner>/<repo>/contents/<path>`
+- **预防措施**：脚本与临时抓取优先使用 `api.github.com`；不要假设 raw 域名可用
+- **关联**：无
+
+## EXP-0002：上游工具链版本与本机不一致
+
+- **日期**：2026-12-02
+- **场景**：准备运行 ZCode 源码
+- **现象**：本机 Node 24.18.0、pnpm 11.7.0；ZCode 的 `mise.toml` 要求 Node 24.14.0、pnpm 10.33.2
+- **根因**：本机全局版本高于上游锁定版本，pnpm 大版本差异可能影响 lockfile 与构建
+- **解决方案**：在参考仓内用 corepack/mise 按上游版本锁定，例如
+  `corepack prepare pnpm@10.33.2 --activate`；不要全局降级影响其他项目
+- **预防措施**：运行任一上游仓库前，先读其 `mise.toml` / `.nvmrc` / `packageManager` 字段
+- **状态**：待 Phase 0 实际运行时验证
+- **关联**：`references/zcode/mise.toml`
+
+## EXP-0003：Windows 长路径与中文路径风险
+
+- **日期**：2026-12-02
+- **场景**：克隆并构建大型 Node monorepo
+- **现象**：尚未报错；预留记录
+- **根因**：Windows 默认路径长度限制；本仓库路径含中文（`D:\开发工具\dcode`）
+- **解决方案**：克隆时使用 `git -c core.longpaths=true`，并在各参考仓设置 `core.longpaths true`；主仓 `.gitattributes` 统一 LF
+- **预防措施**：若 pnpm / Electron / 原生模块构建异常，优先怀疑中文路径，可改用 ASCII 路径 junction 验证
+- **状态**：长路径已配置；中文路径待验证
+- **关联**：`scripts/update-references.sh`
+
+## EXP-0004：参考仓库体积大
+
+- **日期**：2026-12-02
+- **场景**：拉取 ZCode（约 158MB）与 DSH（约 450MB）
+- **现象**：完整克隆耗时长、占空间
+- **根因**：两个 monorepo 历史较长、文件多
+- **解决方案**：`git clone --depth 1 --single-branch --no-tags`；更新用 `git fetch --depth 1` + `git reset --hard FETCH_HEAD`
+- **预防措施**：参考仓一律浅克隆并 gitignore；确需历史时对单仓 `git fetch --unshallow`
+- **关联**：`scripts/update-references.sh`、`references/LOCK.md`
+
+## EXP-0005：git 克隆大仓库时 pack 传输卡死
+
+- **日期**：2026-12-02
+- **场景**：浅克隆 ZCode（158MB）
+- **现象**：`tmp_pack_*` 增长到约 1MB 后长时间停滞；重试时报 `Failed to connect to github.com:443 after 21125 ms`；同一时刻 `git ls-remote` 正常、codeload 下载约 1.4MB/s、2.7MB 的 cordis 可正常克隆
+- **根因**：本机网络对 github.com 的大 pack 传输不稳定（或被限速/中断），并非 Git 配置错误；codeload 走不同链路，表现稳定
+- **解决方案**：大仓库改用 codeload tarball 快照（`https://codeload.github.com/<owner>/<repo>/tar.gz/refs/heads/<branch>`），commit 仍通过 GitHub API 锁定；脚本支持 `git` / `tarball` 两种获取方式
+- **预防措施**：拉取大仓库前先做 10–15 秒 codeload 测速；脚本继续保留 git 方式，网络恢复后可切回；不要把“git clone 失败”误判为仓库或权限问题
+- **状态**：已落地
+- **关联**：`scripts/update-references.sh`、`references/LOCK.md`
+
+## EXP-0006：Windows 下解压后立即 mv 大目录报 Permission denied
+
+- **日期**：2026-12-02
+- **场景**：DSH tarball 解压到 `references/.tmp-dsh` 后移动到 `references/dsh`
+- **现象**：`mv: cannot move ...: Permission denied`；稍后手动执行同样的 `mv` 成功
+- **根因**：Windows 文件锁/杀毒扫描大目录导致重命名瞬时失败（推断，未进一步确认）
+- **解决方案**：脚本内置 3 次重试（间隔 2 秒），失败后回退为 `cp -a` + 删除源目录
+- **预防措施**：大目录落盘后不要假定一次 `mv` 必成功；对 `mv` 检查返回值并准备复制兜底
+- **状态**：已落地
+- **关联**：`scripts/update-references.sh`
+
+## EXP-0007：git ls-remote 在弱网下挂起且无超时
+
+- **日期**：2026-12-02
+- **场景**：用 `git ls-remote` 解析 zcode-plugins 分支 commit
+- **现象**：进程持续运行、无输出；日志停在 `[tarball] zcode-plugins` 约 1 分钟
+- **根因**：`git ls-remote` 未设置超时，连接 github.com 时进入长时间等待
+- **解决方案**：优先请求 GitHub 纯文本 SHA 接口
+  `curl -H "Accept: application/vnd.github.sha" https://api.github.com/repos/<owner>/<repo>/commits/<branch>`
+  （返回 40 位 SHA，无 JSON）；`git ls-remote` 仅作兜底并加 `timeout 20`
+- **预防措施**：任何网络命令都加超时；解析结果用正则校验，避免把错误响应当成 SHA
+- **状态**：已落地
+- **关联**：`scripts/update-references.sh`

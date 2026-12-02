@@ -1,0 +1,23 @@
+# 调研笔记
+
+Phase 0 的调研产出放在这里。每份笔记必须能回答一个明确问题，并给出来源（文件路径 + 锁定 commit）。
+
+## 约定
+
+- 结论先行：开头写“结论”，再写证据。
+- 证据可追溯：引用 `references/<repo>/<path>:<line>`，并注明 `references/LOCK.md` 中的 commit。
+- 区分事实与推测：推测标注“待验证”。
+- 不做产品实现；验证代码放 `artifacts/spikes/`（不入库）。
+
+## 交付物
+
+| 文件 | 回答的问题 | 状态 |
+| --- | --- | --- |
+| `ux-baseline.md` | 两套 UI 的差异与偏好 | 待开始 |
+| `zcode-architecture.md` | ZCode 的通信、runtime、扩展点 | 待开始 |
+| `dsh-architecture.md` | DSH 的插件图、数据流、UI 组件 | 待开始 |
+| `event-model-mapping.md` | 两端事件模型对照与缺口 | 待开始 |
+| `spike-results.md` | S1–S4 的通过/失败结论 | 待开始 |
+| `integration-options.md` | 候选方案加权对比 | 待开始 |
+
+对应的研究问题、Spike 计划与 Gate 标准见 [`plans/phase-0-research.md`](../../plans/phase-0-research.md)。

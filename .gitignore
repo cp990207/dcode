@@ -1,0 +1,47 @@
+# ---- OS / Editor ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# ---- Dependencies / Build ----
+node_modules/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+.cache/
+.turbo/
+.pnpm-store/
+
+# ---- Logs / Temp ----
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+
+# ---- Secrets / Local env ----
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# ---- Reference sources (shallow clones, pinned in references/LOCK.md) ----
+/references/*
+!/references/README.md
+!/references/LOCK.md
+
+# ---- Artifacts (keep the directory, ignore contents) ----
+/artifacts/*
+!/artifacts/.gitkeep
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
