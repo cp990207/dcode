@@ -28,8 +28,8 @@
 
 1. ✅ P1-1：`workbench/apps/dcode-ui` 骨架（React 19 + Vite），build/test 通过。
 2. ✅ P1-2：连接层 + 端到端会话（连接、建项目、建会话、发消息、流式回复、工具卡 Read 成功）。
-3. P1-3：时间线细化（流式增量、轮次状态、错误态）。
-4. P1-4：审批流（pendingInteractions + resolveInteraction）。
+3. ✅ P1-3：时间线（轮次状态、流式文本、工具卡、错误态）已接入真实行。
+4. ✅ P1-4：审批流（pendingInteractions 面板 + resolveInteraction 回传）已验证。
 5. P1-5：diff 展示；P1-6：持久化/恢复；P1-7：E2E。
 
 ## 阻塞项

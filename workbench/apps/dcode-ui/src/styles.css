@@ -652,6 +652,75 @@ button {
   background: var(--danger);
 }
 
+.approval {
+  margin: 8px max(24px, 8vw) 0;
+  padding: 12px 14px;
+  border: 1px solid #f0d7a8;
+  border-radius: 10px;
+  background: #fffaf0;
+}
+
+.approval-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.approval-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f6e3bd;
+  color: #7a5312;
+  font-size: 11px;
+}
+
+.approval-tool {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.approval-summary {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.approval-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.approval-option {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.approval-option.allowOnce,
+.approval-option.allowAlways {
+  border-color: #b7dfc9;
+  background: #eef9f3;
+  color: var(--success);
+}
+
+.approval-option.deny {
+  border-color: #f0c9c7;
+  background: #fdf1f0;
+  color: var(--danger);
+}
+
+.approval-option:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 0 1fr;

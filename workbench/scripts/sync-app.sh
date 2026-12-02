@@ -17,12 +17,13 @@ WS="$ROOT/workbench/.work/zcode/pnpm-workspace.yaml"
   exit 1
 }
 
-rm -rf "$DEST"
-mkdir -p "$(dirname "$DEST")"
-cp -r "$SRC" "$DEST"
+rm -rf "$DEST/src" "$DEST/dist"
+mkdir -p "$DEST"
+cp -r "$SRC"/. "$DEST"/
 
 if ! grep -qx "  - apps/dcode-ui" "$WS"; then
   sed -i '/^packages:/a\  - apps/dcode-ui' "$WS"
 fi
 
 echo "synced: $SRC -> $DEST"
+echo "提示：package.json 变更后需在工作副本执行 pnpm install"

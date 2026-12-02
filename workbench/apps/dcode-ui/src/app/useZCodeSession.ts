@@ -9,6 +9,7 @@ export interface ZCodeSessionState {
   send: (text: string) => Promise<void>;
   stop: () => void;
   newSession: () => void;
+  resolveInteraction: (interactionId: string, optionId: string) => Promise<void>;
 }
 
 export function useZCodeSession(): ZCodeSessionState {
@@ -45,5 +46,9 @@ export function useZCodeSession(): ZCodeSessionState {
     void clientRef.current?.createSession().catch(() => undefined);
   }, []);
 
-  return { view, status, error, send, stop, newSession };
+  const resolveInteraction = useCallback(async (interactionId: string, optionId: string) => {
+    await clientRef.current?.resolveInteraction(interactionId, optionId);
+  }, []);
+
+  return { view, status, error, send, stop, newSession, resolveInteraction };
 }

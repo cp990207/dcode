@@ -177,6 +177,21 @@ export class ZCodeSessionClient {
       .catch(() => undefined);
   }
 
+  async resolveInteraction(interactionId: string, optionId: string): Promise<void> {
+    if (!this.sessionId) throw new Error("会话未创建");
+    const ack = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("resolveInteraction", this.sessionId, {
+        interactionId,
+        answer: { optionId },
+      }),
+    });
+    if (ack?.status !== "accepted") {
+      throw new Error(`resolveInteraction 失败：${ack?.status ?? "unknown"}`);
+    }
+  }
+
   close(): void {
     this.closed = true;
     if (this.subscriptionId) {

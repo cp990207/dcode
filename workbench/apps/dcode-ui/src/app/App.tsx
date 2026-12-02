@@ -6,7 +6,7 @@ import type { Row } from "../zcode/rows";
 type View = "chat" | "trace";
 
 export function App() {
-  const { view, status, error, send, stop, newSession } = useZCodeSession();
+  const { view, status, error, send, stop, newSession, resolveInteraction } = useZCodeSession();
   const [tab, setTab] = useState<View>("chat");
   const [collapsed, setCollapsed] = useState(false);
   const [draft, setDraft] = useState("");
@@ -24,6 +24,9 @@ export function App() {
   const turns = rows.filter((row) => row.kind === "turnHeader").length;
   const running = view.control?.phase === "running";
   const connected = status === "connected";
+  const permission = view.pendingInteractions?.find(
+    (interaction: any) => interaction.kind === "permission",
+  );
 
   const submit = async () => {
     const text = draft.trim();
@@ -141,6 +144,10 @@ export function App() {
           <div className="error-banner" role="alert">
             {sendError ?? error}
           </div>
+        ) : null}
+
+        {permission ? (
+          <ApprovalPanel interaction={permission} onResolve={resolveInteraction} />
         ) : null}
 
         {tab === "chat" ? <ChatView rows={rows} /> : <TraceView rows={rows} />}
@@ -341,8 +348,51 @@ function rowDetail(row: Row): string {
   return "";
 }
 
-function Composer({
-  draft,
+function ApprovalPanel({
+  interaction,
+  onResolve,
+}: {
+  interaction: any;
+  onResolve: (interactionId: string, optionId: string) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<string>();
+  const payload = interaction.payload ?? {};
+  const options = payload.options ?? [];
+  const choose = async (optionId: string) => {
+    setBusy(optionId);
+    try {
+      await onResolve(interaction.interactionId, optionId);
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  return (
+    <section className="approval" aria-label="权限审批">
+      <div className="approval-head">
+        <span className="approval-badge">需要确认</span>
+        <span className="approval-tool">{payload.toolName ?? "tool"}</span>
+      </div>
+      <div className="approval-summary">
+        {payload.summary ?? "Agent 请求执行一个操作，请确认是否允许。"}
+      </div>
+      <div className="approval-options">
+        {options.map((option: any) => (
+          <button
+            key={option.optionId}
+            className={`approval-option ${option.kind ?? ""}`}
+            disabled={Boolean(busy)}
+            onClick={() => void choose(option.optionId)}
+          >
+            {busy === option.optionId ? "处理中…" : option.label}
+          </button>
+        ))}
+        {options.length === 0 ? <span className="approval-summary">没有可用的审批选项。</span> : null}
+      </div>
+    </section>
+  );
+}
+
+function Composer({  draft,
   setDraft,
   disabled,
   running,
