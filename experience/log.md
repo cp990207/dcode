@@ -109,7 +109,7 @@
   2. 复用已安装 ZCode 的 runtime host：`ZCODE_RUNTIME_HOST_PATH="D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe"`；
   3. 先构建 CLI：`pnpm --filter @zcode/cli... build`，让解析器找到 `apps/zcode-cli/packages/cli/dist/zcode.cjs`，从而用 `node.exe` 启动。
 - **预防措施**：Windows 源码运行 ZCode 时，优先构建 CLI dist；不要依赖 `tsx` shim；runtime host 可用安装包内的二进制。
-- **状态**：处理中（CLI 构建进行中）
+- **状态**：已落地（CLI 构建完成，启动脚本验证通过）
 - **关联**：`workbench/.work/zcode`、`docs/research/spike-results.md`
 
 ## EXP-0010：ZCode 独立 Server 建会话需要项目归属与路径规范化
@@ -128,3 +128,17 @@
 - **预防措施**：把“项目 rootPath”作为会话 workspace 的唯一规范值；UI 层维护 projectId ↔ rootPath 映射。
 - **状态**：已落地（S1 通过）
 - **关联**：`workbench/spikes/s1-connect.ts`、`docs/research/event-model-mapping.md`
+
+## EXP-0011：真实 Provider 只需模板 + API Key，模型元数据自动继承
+
+- **日期**：2026-12-02
+- **场景**：把 dcode 从 mock 模型切到真实 Provider
+- **现象**：`provider_config.json` 里只写 `providerId + templateId + access.apiKey`（不写 `api`、`personalModelIds`、`providerModelRules`），服务端仍能返回完整模型列表与能力字段。
+- **根因**：Resolver 会先合并内置 Provider 模板（API 协议、baseURL、builtinModelIds、logo），再由内置模型规则（`modelRules`/`templateModelRules`）解析能力；Personal 只覆盖显式字段。
+- **解决方案**：
+  1. 优先使用内置模板：`templateId` 指向 `zcode-builtin.json` 中的模板（如 `deepseek`）；
+  2. 仅自定义端点/自建模型时，才显式写 `api`、`personalModelIds` 与个人模型规则；
+  3. 修改 Provider 配置后重启 Server，Registry 才刷新。
+- **预防措施**：不要在文档里复制整份模型能力表；先查内置模板是否已覆盖，减少配置漂移。
+- **状态**：已落地（配置层验证；真实请求待 Key）
+- **关联**：`docs/research/provider-config-verification.md`、`plans/phase-2-capabilities.md`

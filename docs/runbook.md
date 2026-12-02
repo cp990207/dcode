@@ -88,7 +88,53 @@ dcode 沿用 ZCode 的 Provider 配置：
 }
 ```
 
-真实模型：把 `api` 换成实际协议与 baseURL，`access.apiKey` 换成密钥；或按 ZCode 文档配置内置 Provider。
+### 4.1 真实模型（推荐：内置模板 + API Key）
+
+ZCode 内置 Provider 模板已包含常见供应商的 API 协议、baseURL、模型清单与能力元数据。个人配置只需 `providerId + templateId + API Key`：
+
+```json
+{
+  "schemaVersion": 1,
+  "config": {
+    "providerOrder": ["deepseek"],
+    "providerConfigRules": {
+      "providerRules": [
+        {
+          "providerId": "deepseek",
+          "providerName": "DeepSeek",
+          "templateId": "deepseek",
+          "enabled": true,
+          "config": {
+            "group": "standard-personal",
+            "access": { "type": "api-key", "apiKey": "<YOUR_API_KEY>" },
+            "visibility": "visible"
+          }
+        }
+      ]
+    },
+    "modelConfigRules": {
+      "providerModelRules": [],
+      "manualProviderModelRules": []
+    },
+    "defaultModelSelection": { "providerId": "deepseek", "modelId": "deepseek-v4-pro" }
+  }
+}
+```
+
+可用模板包括 `deepseek`、`anthropic`、`openai`、`moonshot-kimi`、`zai-api`、`qwen-alibaba-model-studio-cn` 等；完整列表见 ZCode 内置配置 `config/provider/zcode-builtin.json`。
+
+步骤：
+
+1. 停止 dcode；
+2. 编辑 `workbench/.work/zcode-data/.zcode/v2/provider_config.json`；
+3. `bash scripts/start-dcode.sh` 重新启动（Registry 只在启动时刷新）；
+4. 在模型下拉中选择对应 Provider/模型，发送一条消息验证。
+
+注意：
+
+- API Key 只保存在 gitignored 的数据目录，不要提交或粘贴到文档。
+- 使用自定义端点/自建模型时，才需要显式写 `api`、`personalModelIds` 与 `providerModelRules`（参考上面的 mock 示例）。
+- 配置层验证记录：`docs/research/provider-config-verification.md`。
 
 ## 5. 数据与备份
 
@@ -129,7 +175,7 @@ bash scripts/build-dcode-ui.sh
 
 ## 8. 当前限制
 
-- 仅验证了 mock 模型；真实模型需自行配置。
+- 真实模型配置路径已验证到配置层；尚未用真实 Key 发请求（需用户提供 Key）。
 - Phase 2 未完成：MCP/Skills/检查点/子 Agent 的可视化。
 - 没有自动化 Playwright 套件；已有单元测试与手工浏览器验证。
 - 会话恢复只恢复“上次打开的会话”，没有多窗口/多工作区管理。
