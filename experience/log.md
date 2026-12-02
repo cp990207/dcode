@@ -237,3 +237,21 @@
 - **预防措施**：不要假设一个用户输入只对应一个 turn；后台任务完成可能追加轮次。子会话关联只信 `childSessionId`。
 - **状态**：已落地（真实 DeepSeek 会话产生 Explore 子 Agent，卡片与统计均正确）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/subagents.ts`、`App.tsx`、`artifacts/real-model/p2-8-subagent.txt`
+
+## EXP-0018：MCP 工具名只能从 toolCall 行观察，服务器清单不等于会话可用集合
+
+- **日期**：2026-12-02
+- **场景**：为 MCP 能力页补“工具名列表与调用追溯”（P2-5 补齐）
+- **现象/约束**：
+  1. `mcpSyncService` 仍只返回 `toolCount`，没有工具名；
+  2. V4 与旧协议都没有公开的 MCP listTools 方法，`mcpPort.listTools()` 只在 CLI 内部（OAuth 等待）使用；
+  3. documents 服务器清单显示 15 个工具，但模型在会话中只看到 5 个（get_view/open_document/read_document/search_document/show_in_viewer）；
+  4. 实际调用行里的工具名是 `mcp__<sanitized server>__<tool>`，例如 `mcp__plugin_documents_documents__get_view`；工具结果的 `display.serverName` 保留原始 `plugin:documents:documents`。
+- **根因**：服务器清单是 MCP 进程级事实；会话工具池还会按主 Agent 可见性/插件 UI 归属过滤，两者本就不等价。
+- **解决方案**：
+  1. 不伪造完整清单；从 `toolCall` 行解析 `mcp__` 前缀，按工具名聚合调用次数、成功/失败、最后状态；
+  2. 能力页展示“已观察到的 MCP 调用”，并注明“工具数来自服务器清单，实际可调用工具以会话为准”；
+  3. 真实调用 `get_view`（审批 Allow once）验证 success 与追溯条目。
+- **预防措施**：展示 MCP 能力时区分“服务器清单（toolCount）”与“会话可见工具（toolCall 名）”；不要用 toolCount 推断工具名。
+- **状态**：已落地（真实 documents MCP 调用 + 刷新后追溯保留）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/mcpTools.ts`、`App.tsx`、`artifacts/real-model/p2-5-mcp-tools.txt`
