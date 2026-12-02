@@ -432,3 +432,22 @@
 - **预防措施**：测试脚本链路固定为“sync → test → build → e2e”；断言渲染结果时优先用可访问文本/角色或剥标签文本，不绑定内部 span 结构。
 - **状态**：已落地（E2E EXIT 0）
 - **关联**：`workbench/scripts/sync-app.sh`、`scripts/e2e-smoke.mjs`、`workbench/apps/dcode-ui/src/markdown/*.test.*`
+
+## EXP-0028：用 mock 的 `tool_call_success → success` 序列产生真实工具行；运行轮默认展开要保留到轮次结束
+
+- **日期**：2026-12-02
+- **场景**：时间线轮次分组与工具组折叠（P3-4.1）
+- **现象/约束**：
+  1. 只发文本的 E2E 无法覆盖 toolCall 行、工具组折叠；DSH mock LLM 支持 `tool_call_success`，但需要后续一个 `success` 才能结束本轮；
+  2. `tool_call_success` 必须给出真实工具名与合法参数，否则 agent 会报工具不存在/参数错误；
+  3. 工具组默认折叠不能简单按“turnHeader.state !== running”实时计算：当前轮开始时是 running（展开），结束后会立刻变成 completed 并突然收起，体验不好；
+  4. 刷新后历史轮应默认折叠，需要区分“本轮正在运行”和“历史回放”。
+- **根因**：工具行需要真实模型协议序列；默认折叠是“首次挂载时”的决策，不是每次 render 的实时计算结果。
+- **解决方案**：
+  1. mock 参数：`--sequence tool_call_success,success --repeat-last --tool-name Read --tool-arguments '{"file_path":"README.md"}'`；workspace 预置 README.md；
+  2. E2E 先断言当前轮工具组展开，再 reload，断言历史轮工具组默认折叠；
+  3. `TurnBlock` 用 `useState(header.state === "running")` 固化首次展开状态，轮次结束后不重置；全局“展开全部/收起全部”通过 control nonce 显式控制；
+  4. 工具组只合并连续 toolCall，遇到 assistantText/subagent 断开，保持时间顺序。
+- **预防措施**：时间线默认状态在挂载时决定，避免运行状态变化导致内容跳动；E2E 至少保留一条真实工具调用链，不要只测纯文本。
+- **状态**：已落地（103 单测；E2E 真实 Read 工具行 + 刷新折叠 + 轮次折叠/展开全部通过）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/turns.ts`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-4-1-turn-grouping.txt`

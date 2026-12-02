@@ -100,7 +100,7 @@
 | P3-2.2 ✅ | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
 | P3-3.1 ✅ | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
 | P3-3.2 ✅ | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
-| P3-4.1 | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
+| P3-4.1 ✅ | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
 | P3-4.2 | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
 | P3-5.1 | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
 | P3-6.1 | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
@@ -124,6 +124,7 @@
 | P3-2.2 消息呈现 | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`；`artifacts/real-model/p3-2-2-message-rendering.txt` | 13 文件 / 71 单测；E2E 断言 Markdown 与复制；移除假按钮 |
 | P3-3.1 代码块 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-1-code-block.txt` | 15 文件 / 82 单测；E2E 断言语言/复制/折叠/展开；修复代码块宽度收缩 |
 | P3-3.2 语法高亮 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-2-syntax-highlighting.txt` | 16 文件 / 96 单测；零依赖 tokenizer；JS gzip +3KB；86KB/2000 行约 8–13ms |
+| P3-4.1 轮次分组 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-*.png`、`turn-collapsed.png`；`artifacts/real-model/p3-4-1-turn-grouping.txt` | 17 文件 / 103 单测；E2E 真实 Read 工具行；刷新后历史工具组默认折叠 |
 
 ## 3. 详细步骤
 
@@ -183,11 +184,14 @@
 - **证据**：`artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-2-syntax-highlighting.txt`。
 - **提交**：`feat(ui): add lightweight syntax highlighting`。
 
-### P3-4.1 轮次分组/折叠
+### P3-4.1 轮次分组/折叠 ✅
 
 - **动作**：以 `turnHeader` 为界把 row 分组；工具调用默认收纳为“本轮 N 个工具调用”；提供“展开全部/收起全部”；当前运行轮次自动展开。
-- **验证**：纯函数单测（分组边界/空轮/失败轮）+ 截图。
-- **提交**：`feat(ui): group timeline rows by turn`。
+- **实现**：`splitTurns` / `groupTurnBody` / `summarizeToolRun` 纯函数；`TurnBlock` + `ToolGroup` 组件；历史轮工具组刷新后默认折叠，运行轮结束后保持展开。
+- **验证**：turns 7 个单测；E2E 用 `tool_call_success → success` + 真实 `Read` 产生 toolCall 行；断言当前轮展开、刷新后折叠、展开/收起、轮次折叠、全局展开/收起。
+- **结果**：17 文件 / 103 单测；E2E EXIT 0；截图 3 张（工具组折叠/展开、轮次折叠）。
+- **证据**：`artifacts/e2e/tool-group-*.png`、`turn-collapsed.png`；`artifacts/real-model/p3-4-1-turn-grouping.txt`。
+- **提交**：`feat(ui): group timeline by turn and collapse tools`。
 
 ### P3-4.2 工具卡密度
 
