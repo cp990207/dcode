@@ -6,7 +6,7 @@
 
 - **G0（Phase 0 调研/决策）**：✅ 通过，tag `phase-0-done`。
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
-- **G2（Phase 2 能力对齐）**：🟡 进行中（真实模型 DeepSeek 已验证；MCP 状态、会话管理、Skills/Commands、检查点回滚已完成；MCP 工具名/调用追溯、子 Agent 未接入）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
+- **G2（Phase 2 能力对齐）**：🟡 进行中（真实模型 DeepSeek 已验证；MCP 状态、会话管理、Skills/Commands、检查点回滚、子 Agent 卡片已完成；MCP 工具名/调用追溯未接入）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：🟡 部分完成（diff/审批/轨迹搜索/主题/快捷键；更细的视觉与性能打磨未做）。
 - **G4（Phase 4 稳定）**：🟡 部分完成（单进程静态托管、启动脚本、运行手册；升级演练/备份工具/两周 dogfooding 未完成）。
 
@@ -35,8 +35,8 @@
 | MCP/工具可见性 | 🟡 | 服务器状态/工具数/失败原因可见；工具名与调用追溯未做 |
 | Skills/Commands 管理 | ✅ | 15 Skills / 8 Commands 可见；命令可填入输入框；4 个归一化单测 |
 | 检查点/回滚 UI | ✅ | 预览 safe/unsafe/ignored + 冲突禁用 + 显式确认；真实写入后回滚删除 |
-| 子 Agent 可视化 | ❌ | 未实现（协议已确认） |
-| 自动化 Playwright 套件 | ❌ | 30 个单元测试 + 手工浏览器验证 |
+| 子 Agent 可视化 | ✅ | `subagent` 只读卡片 + 状态栏统计；真实 Explore 子 Agent 验证 |
+| 自动化 Playwright 套件 | ❌ | 34 个单元测试 + 手工浏览器验证 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |
 | 真实模型验证 | ✅ | DeepSeek `deepseek-v4-pro`：读取、写入+审批、UI 展示；`artifacts/real-model/` |
 | 升级演练/备份工具 | ⚠️ | 仅文档，未执行完整演练 |
@@ -57,6 +57,7 @@
 11. **MCP 状态**：顶部“能力”标签/左侧“插件”入口；6 个 server、连接状态、工具数、失败原因；刷新重新连接。
 12. **能力页**：MCP / Skills / Commands 三个分区；Skills 15 个、Commands 8 个可见；命令“填入”到输入框。
 13. **检查点回滚**：轮分隔条显示文件改动统计与“回滚文件”；先预览 safe/unsafe/ignored，冲突时禁止确认；确认后恢复/删除文件，轮状态变为“已回滚”。
+14. **子 Agent**：`subagent` 行渲染为只读卡片（类型/状态/摘要/耗时/后台/子会话）；状态栏显示运行与结束数量。
 
 ## 4. 证据位置
 
@@ -68,6 +69,7 @@
 - 会话管理：`artifacts/real-model/p2-2-session-management.txt`
 - 能力页：`artifacts/real-model/p2-6-capabilities.txt`
 - 检查点回滚：`artifacts/real-model/p2-7-rewind.txt`
+- 子 Agent：`artifacts/real-model/p2-8-subagent.txt`
 - 研究：`docs/research/`
 - 计划：`plans/`
 - 经验：`experience/log.md`
@@ -75,8 +77,8 @@
 ## 5. 已知限制
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
-2. **Phase 2 未完成**：MCP 工具名/调用追溯、子 Agent 的可视化与操作。
-3. **测试**：没有 Playwright E2E；7 个文件 / 30 个 Vitest 单元测试；UI 流程为手工浏览器验证。
+2. **Phase 2 未完成**：MCP 工具名/调用追溯。
+3. **测试**：没有 Playwright E2E；8 个文件 / 34 个 Vitest 单元测试；UI 流程为手工浏览器验证。
 4. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 5. **数据**：会话恢复依赖 ZCode 数据目录；无导出/导入 UI。
 6. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
@@ -84,7 +86,7 @@
 
 ## 6. 建议的下一步（按优先级）
 
-1. **Phase 2 收尾**：MCP 工具名/调用追溯、子 Agent 视图。
+1. **Phase 2 收尾**：MCP 工具名/调用追溯。
 2. **自动化 E2E**：Playwright 覆盖连接/发送/工具/审批/diff/恢复。
 3. **Phase 3 打磨**：虚拟滚动、Markdown/代码高亮、快捷键、布局记忆。
 4. **Phase 4**：升级演练、备份/恢复工具、连续 dogfooding。
@@ -112,7 +114,7 @@ bash scripts/start-dcode.sh
 | `main` 工作区 | 干净，无未提交改动 |
 | 阶段 tag | `phase-0.1-init`、`adr-001-accepted`、`phase-0-done`、`phase-1-done`、`mvp-0.2`、`p2-start`（均为 annotated tag；本次验证后追加 `p2-real-model`） |
 | 参考源码完整性 | `bash scripts/verify-references.sh` 通过 |
-| 单元测试 | `pnpm --filter @dcode/ui test`：7 文件 / 30 测试通过 |
+| 单元测试 | `pnpm --filter @dcode/ui test`：8 文件 / 34 测试通过 |
 | 文档阶段一致性 | `AGENTS.md`、`plans/roadmap.md`、`progress/status.md` 已同步到 Phase 2 |
 | Phase 2 计划 | `plans/phase-2-capabilities.md`（逐项状态 + 验证 + Gate 清单） |
 | 真实 Provider 配置 | `docs/research/provider-config-verification.md`（配置层 + 实机证据） |
@@ -121,5 +123,6 @@ bash scripts/start-dcode.sh
 | 会话管理 | `artifacts/real-model/p2-2-session-management.txt` |
 | 能力页 | `artifacts/real-model/p2-6-capabilities.txt` |
 | 检查点回滚 | `artifacts/real-model/p2-7-rewind.txt` |
+| 子 Agent | `artifacts/real-model/p2-8-subagent.txt` |
 
 说明：`mvp-0.2` tag 打在能力增量合并点；其后的文档补充提交不改变功能基线。

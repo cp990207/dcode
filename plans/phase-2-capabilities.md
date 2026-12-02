@@ -36,7 +36,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 | P2-5 | MCP / 工具可见性 | 🟡 部分 | MCP 服务器状态、连接数、工具数、失败原因可见 | 工具名列表、调用追溯 | 能看到 MCP server 与工具并调用 |
 | P2-6 | Skills / Commands | ✅ 完成 | 列表、启用状态、来源、描述；命令可填入输入框 | 单个命令执行回归（site-* 需账号） | 至少一个 Skill/Command 可用 |
 | P2-7 | 检查点 / 回滚 | ✅ 完成 | 预览（safe/unsafe/ignored）+ 冲突禁用 + 显式确认；真实写入后回滚删除验证 | 批量历史回滚（可选） | 能查看并恢复检查点（若核心支持） |
-| P2-8 | 子 Agent / 并行任务 | ❌ | 协议已确认 | 任务树、状态、输出 | 子 Agent 行可读、可追踪 |
+| P2-8 | 子 Agent / 并行任务 | ✅ 完成 | `subagent` 行只读卡片（类型/状态/摘要/耗时/后台/子会话）+ 状态栏投影统计；真实 Explore 子 Agent 验证 | 子会话下钻（可选） | 子 Agent 行可读、可追踪 |
 
 状态图例：✅ 完成 / 🟡 部分 / ❌ 未开始。
 
@@ -47,7 +47,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 3. **P2-2 会话管理** ✅：重命名、归档、恢复、搜索已完成，并有 4 个单测 + 浏览器闭环验证。
 4. **P2-6 Skills / Commands** ✅：15 个 Skills、8 个 Commands 可见；命令“填入”到输入框。
 5. **P2-7 检查点** ✅：预览 → 冲突检查 → 显式确认；真实写入后回滚并校验文件删除。
-6. **P2-8 子 Agent**：先渲染 `subagent` 行，再做任务树。
+6. **P2-8 子 Agent** ✅：只读卡片 + 状态栏统计；真实 Explore 子 Agent 验证。
 7. **P2-3 上下文详情**：压缩提示与占用明细。
 8. **P2-1 Provider UI**：如果日常仍频繁改配置，再做表单与本地密钥保存。
 
@@ -129,7 +129,7 @@ bash scripts/start-dcode.sh
 - [x] P2-2 会话重命名/归档/搜索可用。
 - [x] P2-6 至少一个 Skill 或 Command 可用。
 - [x] P2-7 文件回滚完成预览 + 确认 + 真实回滚验证。
-- [ ] P2-8 子 Agent 行可读（协议已确认，UI 待实现）。
+- [x] P2-8 子 Agent 行可读（真实 Explore 子 Agent 验证）。
 - [ ] 关键路径回归用例可重复执行。
 - [ ] `scripts/verify-references.sh` 通过。
 - [ ] 更新状态报告并合并 `main`，tag `phase-2-done`。
@@ -159,4 +159,4 @@ bash scripts/start-dcode.sh
 - 客户端已暴露 `subagentsService`；
 - 结论：**数据链路存在**，当前 ChatView 未渲染 `subagent` 行。下一步先做只读卡片，再考虑下钻子会话。
 
-两项均已给出结论：P2-7 已实现并通过真实回滚验证；P2-8 数据链路存在，UI 待实现。P2-7 的预览与命令都必须携带快照 `revision`/`logEpoch`，因此 UI 投影已补记这两个水位（见 EXP-0016）。
+两项均已给出结论并落地：P2-7 通过真实回滚验证；P2-8 通过真实 Explore 子 Agent 验证。P2-7 的预览与命令都必须携带快照 `revision`/`logEpoch`，因此 UI 投影已补记这两个水位（见 EXP-0016）。

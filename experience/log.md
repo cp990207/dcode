@@ -219,3 +219,21 @@
 - **预防措施**：任何 CAS 命令先确认水位来源；破坏性操作必须“预览 + 显式确认”，不要用单按钮直接执行。
 - **状态**：已落地（真实模型写入 → 预览 → 删除 → 校验文件消失）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/rewind.ts`、`connection.ts`、`App.tsx`、`artifacts/real-model/p2-7-rewind.txt`
+
+## EXP-0017：子 Agent 完成后父会话可能开启新一轮，行内 childSessionId 可直接用于下钻
+
+- **日期**：2026-12-02
+- **场景**：在 dcode UI 中展示 Agent 工具启动的子 Agent（P2-8）
+- **现象/约束**：
+  1. `Agent` 工具按默认配置总在后台运行；父轮先产生 `subagent` 行（status=running），完成后再更新为 success；
+  2. 子 Agent 完成后，父会话会再开一个 turn 来转述结果（界面上出现第二个 turn header）；
+  3. `subagent` 行自带 `childSessionId`，不需要根据 toolCallId 猜关联；
+  4. snapshot 的 `subagents` 投影含 `running` 与 `endedTotal`，比当前 rows 窗口更完整。
+- **根因**：后台子 Agent 的生命周期独立于父轮；父 Agent 在收到后台完成通知后继续产出消息，因此轮次数会增加。
+- **解决方案**：
+  1. 按 `subagent` 行渲染只读卡片（类型/状态/摘要/耗时/后台标记/子会话 id）；
+  2. 状态栏优先用 `snapshot.subagents` 统计，旧快照缺投影时退化为 rows 统计；
+  3. 本轮不做下钻，先保证可读与可追踪。
+- **预防措施**：不要假设一个用户输入只对应一个 turn；后台任务完成可能追加轮次。子会话关联只信 `childSessionId`。
+- **状态**：已落地（真实 DeepSeek 会话产生 Explore 子 Agent，卡片与统计均正确）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/subagents.ts`、`App.tsx`、`artifacts/real-model/p2-8-subagent.txt`
