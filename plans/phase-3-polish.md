@@ -103,7 +103,7 @@
 | P3-4.1 ✅ | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
 | P3-4.2 ✅ | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
 | P3-5.1 ✅ | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
-| P3-6.1 | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
+| P3-6.1 ✅ | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
 | P3-6.2 | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
 | P3-7.1 | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
 | P3-8.1 | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
@@ -127,6 +127,7 @@
 | P3-4.1 轮次分组 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-*.png`、`turn-collapsed.png`；`artifacts/real-model/p3-4-1-turn-grouping.txt` | 17 文件 / 103 单测；E2E 真实 Read 工具行；刷新后历史工具组默认折叠 |
 | P3-4.2 工具卡密度 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-expanded.png`、`tool-card-expanded.png`；`artifacts/real-model/p3-4-2-tool-density.txt` | 18 文件 / 118 单测；一行摘要 + 中文状态 + 耗时；默认折叠，错误展开 |
 | P3-5.1 长内容性能 | ✅ 2026-12-02 | `artifacts/perf/long-session.json`、`long-session-fold.png`；`artifacts/real-model/p3-5-1-performance.txt` | 20 文件 / 127 单测；500 轮：280ms / 19,919 节点 / 58.7fps；50 条长消息折叠 |
+| P3-6.1 Diff 视图 | ✅ 2026-12-02 | `artifacts/e2e/diff-split.png`、`diff-unified.png`；`artifacts/real-model/p3-6-1-diff-view.txt` | 21 文件 / 136 单测；并排配对 6 测；真实 Write 审批；`?diff=1` 切换验证 |
 
 ## 3. 详细步骤
 
@@ -212,10 +213,14 @@
 - **证据**：`artifacts/perf/long-session.json`、`long-session.png`、`long-session-fold.png`；`artifacts/real-model/p3-5-1-performance.txt`。
 - **提交**：`feat(ui): fold long messages and optimize long sessions`。
 
-### P3-6.1 Diff 视图切换
+### P3-6.1 Diff 视图切换 ✅
 
 - **动作**：统一/并排切换；并排按 hunk 配对 add/del 行；文件头显示路径与统计；多文件时提供文件导航。
-- **验证**：单测（配对算法：纯增/纯删/替换/不等长）+ 截图。
+- **实现**：`buildSideBySide` 纯函数（replace/纯增/纯删/不等长）；`DiffView` 模式切换；`?diff=1` 夹具用于 UI 验证。
+- **验证**：并排配对 6 测 + DiffView 3 测；E2E 真实 `Write` 审批 + `?diff=1` 统一/并排切换截图。
+- **结果**：21 文件 / 136 单测；gzip 199.2KB；diffFixture chunk 0.33KB。
+- **限制**：当前 tool display 只携带单文件，多文件导航暂不适用；Write 工具输出无 file_diff，UI 用夹具验证。
+- **证据**：`artifacts/e2e/diff-split.png`、`diff-unified.png`；`artifacts/real-model/p3-6-1-diff-view.txt`。
 - **提交**：`feat(ui): add side-by-side diff view`。
 
 ### P3-6.2 大 diff 保护

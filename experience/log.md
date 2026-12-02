@@ -490,3 +490,22 @@
 - **预防措施**：性能项必须用可重复合成数据 + 真实页面测；先做低复杂度优化（折叠/containment），有数据证明不足再引入虚拟化；流式内容不折叠。
 - **状态**：已落地（127 单测；500 轮基准通过；perf 夹具仅在 ?perf= 时加载）
 - **关联**：`workbench/apps/dcode-ui/src/markdown/messageFold.ts`、`src/app/perfRows.ts`、`scripts/e2e-smoke.mjs`、`artifacts/perf/long-session.json`
+
+## EXP-0031：并排 diff 先做“行配对”；Write 工具输出不等于 file_diff 展示
+
+- **日期**：2026-12-02
+- **场景**：Diff 统一/并排（P3-6.1）
+- **现象/约束**：
+  1. 统一 diff 的删除/新增段长度不等，并排不能简单按索引一一对应；需要按“连续变更段”先聚合 del/add，再按索引配对；
+  2. `Write` 工具成功后只返回文本 “File created successfully…”，tool 行没有 `output.display.kind=file_diff`；turnHeader 只有文件统计，不能拿来渲染行级 diff；
+  3. 直接 `Edit` 失败（疑似同一会话需先 Read），mock 序列又是固定同一工具名，无法先 Read 再 Edit；
+  4. 因此不能为了 E2E 方便去伪造 tool 输出，否则验证的不是真实链路。
+- **根因**：工具结果展示形态随工具不同；DiffView 的输入是 file_diff display，不是任意文件变更统计。
+- **解决方案**：
+  1. `buildSideBySide`：hunk/context 直接成行；连续 add/del 段聚合后按索引配对，多出的 del/add 单侧显示；
+  2. E2E 用真实 `Write` + allowOnce 验证审批/工具卡/成功结果；
+  3. 新增 `?diff=1` 动态夹具渲染真实 DiffView，验证统一/并排切换与截图；不伪造 tool row；
+  4. 在证据中明确：tool→DiffView 接线沿用 Phase 1 真实 Edit 验证，本次未改。
+- **预防措施**：验证 UI 组件时优先用独立夹具，不要为了走通 E2E 篡改工具输出；工具级 diff 与 turn 级文件统计要区分。
+- **状态**：已落地（136 单测；E2E Write 审批 + diff 模式切换通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/diff.ts`、`DiffView.tsx`、`diffFixture.ts`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-6-1-diff-view.txt`
