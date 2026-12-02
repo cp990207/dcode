@@ -18,6 +18,13 @@ import {
   summarizeToolRun,
   type TurnGroup,
 } from "../zcode/turns";
+import {
+  toolArgsText,
+  toolDurationMs,
+  toolResultText,
+  toolStatusLabel,
+  toolSummary,
+} from "../zcode/toolDisplay";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
   describeRewindError,
@@ -1215,29 +1222,44 @@ function ContextPanel({ info, onClose }: { info: ContextInfo; onClose: () => voi
   );
 }
 
-function ToolCard({ row }: { row: Row }) {  const [open, setOpen] = useState(true);
-  const name = row.toolName ?? "tool";
+function ToolCard({ row }: { row: Row }) {
   const status = row.status ?? "unknown";
-  const args =
-    row.inputText ||
-    (row.input !== undefined ? JSON.stringify(row.input, null, 2) : "{}");
-  const result =
-    row.error?.message ??
-    row.outputPreview?.text ??
-    (row.output !== undefined ? JSON.stringify(row.output, null, 2) : "");
+  const [open, setOpen] = useState(status === "error");
+  const name = row.toolName ?? "tool";
+  const summary = toolSummary(row);
+  const args = toolArgsText(row);
+  const result = toolResultText(row);
+  const duration = toolDurationMs(row);
   const diff =
     row.output?.display?.kind === "file_diff" ? row.output.display : undefined;
+
   return (
     <article className="tool-card" aria-label={`工具调用 ${name}`}>
-      <button className="tool-head" type="button" onClick={() => setOpen((value) => !value)}>
+      <button
+        className="tool-head"
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
         <span className="tool-icon">⌘</span>
         <span className="tool-name">{name}</span>
-        <span className="tool-args">{args}</span>
-        <span className={`tool-state ${status}`}>{status}</span>
+        {summary ? (
+          <span className="tool-args" title={summary}>
+            {summary}
+          </span>
+        ) : (
+          <span className="tool-args" />
+        )}
+        <span className={`tool-state ${status}`}>{toolStatusLabel(status)}</span>
+        {duration !== undefined ? (
+          <span className="tool-duration">{formatDuration(duration)}</span>
+        ) : null}
         <span className="tool-chevron">{open ? "▾" : "▸"}</span>
       </button>
       {open ? (
         <div className="tool-body">
+          <div className="tool-label">参数</div>
+          <pre className="tool-args-body">{args}</pre>
           {diff ? (
             <DiffView display={diff} />
           ) : result ? (

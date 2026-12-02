@@ -1202,18 +1202,25 @@ a {
 }
 
 .tool-name {
+  max-width: 220px;
+  overflow: hidden;
+  flex-shrink: 0;
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tool-args {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--muted);
   font-family: var(--mono);
   font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tool-state {
@@ -1250,7 +1257,20 @@ a {
 }
 
 .tool-result {
+  max-height: 320px;
   margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.tool-args-body {
+  max-height: 180px;
+  margin: 0 0 10px;
   padding: 10px;
   overflow: auto;
   border-radius: 8px;
