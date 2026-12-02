@@ -451,3 +451,23 @@
 - **预防措施**：时间线默认状态在挂载时决定，避免运行状态变化导致内容跳动；E2E 至少保留一条真实工具调用链，不要只测纯文本。
 - **状态**：已落地（103 单测；E2E 真实 Read 工具行 + 刷新折叠 + 轮次折叠/展开全部通过）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/turns.ts`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-4-1-turn-grouping.txt`
+
+## EXP-0029：工具卡默认折叠 + `{text}` 解包，信息密度和可读性同时改善
+
+- **日期**：2026-12-02
+- **场景**：工具卡密度（P3-4.2）
+- **现象/约束**：
+  1. 工具组展开后，每张工具卡默认全展开会把参数/结果 JSON 全部铺开，长结果尤其占空间；
+  2. 结果 JSON 常是 `{"text":"...\n..."}`，直接 `JSON.stringify` 会把换行显示成 `\n`，可读性差；
+  3. 旧头部把完整 `inputText` 当摘要，长命令/长路径会撑满一行；
+  4. 工具行可能有 `durationMs` 或 `startedAt/endedAt`，旧 UI 没有利用。
+- **根因**：详情与摘要没有分层；结果文本需要“解包一层”再展示。
+- **解决方案**：
+  1. 默认折叠，仅 `status === "error"` 自动展开；头部一行显示工具名/摘要/中文状态/耗时；
+  2. 摘要按 `file_path/path/command/...` 启发式提取，90 字符截断、压平换行；
+  3. 结果先尝试 JSON parse：单字段 `text` 解包为原始文本，其余 pretty-print；参数同样 pretty；
+  4. 耗时优先 `durationMs`，其次 `startedAt/endedAt`；
+  5. 参数限高 180px、结果限高 320px，内部滚动。
+- **预防措施**：工具卡默认只给“是否需要关注”的信息（状态/耗时/目标），细节按需展开；结果展示前先判断是否为 `{text}` 包装。
+- **状态**：已落地（118 单测；E2E 真实 Read 一行摘要 + 展开结果含 README 内容）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/toolDisplay.ts`、`App.tsx`、`styles.css`、`artifacts/real-model/p3-4-2-tool-density.txt`

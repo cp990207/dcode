@@ -101,7 +101,7 @@
 | P3-3.1 ✅ | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
 | P3-3.2 ✅ | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
 | P3-4.1 ✅ | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
-| P3-4.2 | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
+| P3-4.2 ✅ | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
 | P3-5.1 | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
 | P3-6.1 | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
 | P3-6.2 | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
@@ -125,6 +125,7 @@
 | P3-3.1 代码块 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-1-code-block.txt` | 15 文件 / 82 单测；E2E 断言语言/复制/折叠/展开；修复代码块宽度收缩 |
 | P3-3.2 语法高亮 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-2-syntax-highlighting.txt` | 16 文件 / 96 单测；零依赖 tokenizer；JS gzip +3KB；86KB/2000 行约 8–13ms |
 | P3-4.1 轮次分组 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-*.png`、`turn-collapsed.png`；`artifacts/real-model/p3-4-1-turn-grouping.txt` | 17 文件 / 103 单测；E2E 真实 Read 工具行；刷新后历史工具组默认折叠 |
+| P3-4.2 工具卡密度 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-expanded.png`、`tool-card-expanded.png`；`artifacts/real-model/p3-4-2-tool-density.txt` | 18 文件 / 118 单测；一行摘要 + 中文状态 + 耗时；默认折叠，错误展开 |
 
 ## 3. 详细步骤
 
@@ -193,10 +194,13 @@
 - **证据**：`artifacts/e2e/tool-group-*.png`、`turn-collapsed.png`；`artifacts/real-model/p3-4-1-turn-grouping.txt`。
 - **提交**：`feat(ui): group timeline by turn and collapse tools`。
 
-### P3-4.2 工具卡密度
+### P3-4.2 工具卡密度 ✅
 
 - **动作**：默认一行展示图标、工具名、摘要、状态、耗时；点击展开参数/结果；错误默认展开；长结果折叠。
-- **验证**：截图 + 手工检查三种状态（running/success/error）。
+- **实现**：`toolDisplay.ts`（摘要启发式、参数 pretty、结果 `{text}` 解包、中文状态、耗时）；`ToolCard` 默认折叠、错误展开。
+- **验证**：toolDisplay 15 个单测；E2E 断言一行摘要含 Read/成功/README.md、默认无 body、展开结果含 README 内容；截图两张。
+- **结果**：18 文件 / 118 单测；gzip 197.65KB；真实 Read 工具卡一行 `Read README.md 成功 56ms`。
+- **证据**：`artifacts/e2e/tool-group-expanded.png`、`tool-card-expanded.png`；`artifacts/real-model/p3-4-2-tool-density.txt`。
 - **提交**：`feat(ui): tighten tool card density`。
 
 ### P3-5.1 长内容性能
