@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Phase 0 调研/决策 | ✅ 完成 | G0 通过；tag `phase-0-done` |
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
-| Phase 2 能力对齐 | 🟡 进行中 | 真实模型、MCP 状态视图、会话列表/切换、模型切换、用量、计划已完成；MCP 工具名/调用追溯、Skills/检查点/子 Agent 未做 |
+| Phase 2 能力对齐 | 🟡 进行中 | 真实模型、MCP 状态、会话管理（重命名/归档/搜索）、模型切换、用量、计划已完成；MCP 工具名/调用追溯、Skills/检查点/子 Agent 未做 |
 | Phase 3 UI/UX | 🟡 部分 | diff、审批、轨迹搜索、主题、快捷键完成；虚拟滚动/高亮/布局记忆未做 |
 | Phase 4 稳定 | 🟡 部分 | 单进程托管、启动脚本、运行手册完成；升级演练/备份工具/dogfooding 未做 |
 
@@ -28,7 +28,7 @@
 ## 2026-12-02 复核结果
 
 - Git：`main` 工作区干净；6 个 annotated tag（`phase-0.1-init`、`adr-001-accepted`、`phase-0-done`、`phase-1-done`、`mvp-0.2`、`p2-start`），P2-0 完成后追加 `p2-real-model`。
-- 测试：`pnpm --filter @dcode/ui test` → 4 个文件 / 13 个测试全部通过。
+- 测试：`pnpm --filter @dcode/ui test` → 5 个文件 / 17 个测试全部通过。
 - 核心边界：`bash scripts/verify-references.sh` → 参考源码未被修改。
 - 文档一致性：`AGENTS.md`、`plans/roadmap.md`、`progress/status.md` 已同步到 Phase 2；新增 ADR-003 与 P2 计划。
 - 密钥边界：Key 仅写入 gitignored 的 `provider_config.json`；`git grep` 确认未进入版本库。
@@ -44,14 +44,14 @@
 - 2026-12-02：真实 Provider 配置路径验证（模板 + 占位 Key 可加载模型）。
 - 2026-12-02：P2-0 完成：DeepSeek 真实模型读取、写入+审批、UI 展示全部通过。
 - 2026-12-02：P2-5 第一步完成：MCP 状态视图（6 个 server、5 已连接、63 个工具、失败原因可见）。
+- 2026-12-02：P2-2 完成：会话重命名、归档/恢复、标题搜索，含 4 个单测与浏览器闭环。
 
 ## 下一步
 
-1. **P2-5 补齐**：MCP 工具名列表与调用追溯（先探测协议是否暴露）。
-2. **P2-2 会话管理**：重命名、归档、搜索。
-3. **P2-6 Skills/Commands**：列表、触发、结果展示。
-4. **P2-7/P2-8**：检查点、子 Agent 先做核心协议探测，再决定 UI。
-5. Phase 3：虚拟滚动、Markdown/代码高亮、布局记忆；补 Playwright E2E。
+1. **P2-6 Skills/Commands**：先探测 `skillsService`/`commandsService`，再做列表与触发。
+2. **P2-5 补齐**：MCP 工具名列表与调用追溯（先探测协议是否暴露）。
+3. **P2-7/P2-8**：检查点、子 Agent 先做核心协议探测，再决定 UI。
+4. Phase 3：虚拟滚动、Markdown/代码高亮、布局记忆；补 Playwright E2E。
 
 ## 阻塞项
 
@@ -70,3 +70,4 @@
 - 2026-12-02：复核 P0/P1、修正文档阶段状态、新增 Phase 2 计划与 Provider 配置验证记录。
 - 2026-12-02：ADR-003 + DeepSeek 真实模型验证完成（P2-0）。
 - 2026-12-02：P2-5 第一步：MCP 状态视图与 4 个归一化单测。
+- 2026-12-02：P2-2 完成：会话重命名/归档/恢复/搜索。

@@ -176,3 +176,17 @@
 - **预防措施**：MCP 视图不要把“工具数”写成“工具列表”；未验证的字段不要伪造。
 - **状态**：部分落地（服务器级可见；工具名待协议确认）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/mcp.ts`、`plans/phase-2-capabilities.md`
+
+## EXP-0014：取消归档不会立即回到 sessions-index，需要本地补行
+
+- **日期**：2026-12-02
+- **场景**：dcode UI 的会话归档/恢复
+- **现象**：`zcodeTaskService.archiveTask` 后会话从 sessions-index 消失；`unarchiveTask` 成功后，sessions-index 不会立刻重新 upsert，侧栏要刷新后才出现。
+- **根因**：task 服务广播 `task_unarchived` 到任务列表，但 V4 sessions-index 的增量主要跟会话运行态/标题变化走；恢复归档只改任务列表 membership，不必然产生 `session.upserted`。
+- **解决方案**：
+  1. 归档：调 `archiveTask` 后本地乐观移除；
+  2. 恢复：调 `unarchiveTask` 后用归档项（taskId/title/updatedAt）本地补回活动列表；
+  3. 刷新页面后 sessions-index 会包含已恢复会话，标题也保留。
+- **预防措施**：跨服务写操作要检查对应订阅是否广播；没有广播时做可回滚的乐观更新，不假设事件一定到。
+- **状态**：已落地（浏览器闭环验证）
+- **关联**：`workbench/apps/dcode-ui/src/app/useZCodeSession.ts`、`workbench/apps/dcode-ui/src/zcode/sessions.ts`
