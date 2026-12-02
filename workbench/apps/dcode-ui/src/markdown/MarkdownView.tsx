@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { CodeBlock } from "./CodeBlock";
 import { parseMarkdown, type Align, type Block, type Inline } from "./parse";
 
 function renderInline(nodes: Inline[]): ReactNode[] {
@@ -52,11 +53,7 @@ function renderBlock(block: Block, index: number): ReactNode {
     case "paragraph":
       return <p key={`p-${index}`}>{renderInline(block.children)}</p>;
     case "code":
-      return (
-        <pre key={`code-${index}`} className="md-code" data-lang={block.lang || undefined}>
-          <code>{block.text}</code>
-        </pre>
-      );
+      return <CodeBlock key={`code-${index}`} block={block} />;
     case "list": {
       const items = block.items.map((item, itemIndex) => {
         const singleParagraph =

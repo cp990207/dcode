@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
-import { copyText } from "../lib/clipboard";
+import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
@@ -709,19 +709,9 @@ function ChatView({
 }
 
 function MessageActions({ text }: { text: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-
-  const copy = async () => {
-    const copied = await copyText(text);
-    setState(copied ? "copied" : "failed");
-    window.setTimeout(() => setState("idle"), 1500);
-  };
-
   return (
     <div className="message-actions">
-      <button type="button" aria-label="复制消息" disabled={!text} onClick={() => void copy()}>
-        {state === "copied" ? "已复制" : state === "failed" ? "复制失败" : "复制"}
-      </button>
+      <CopyButton text={text} title="复制消息" />
     </div>
   );
 }
