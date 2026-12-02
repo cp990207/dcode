@@ -201,3 +201,21 @@
 - **预防措施**：展示插件/用户混合数据前先归一化，不假设 name 的格式；用浏览器实际渲染验证。
 - **状态**：已落地（能力页验证）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/capabilities.ts`、`capabilities.test.ts`
+
+## EXP-0016：文件回滚需要 CAS 水位，且“可回滚”由三处条件共同决定
+
+- **日期**：2026-12-02
+- **场景**：在 dcode UI 中实现“回滚本轮文件”（P2-7）
+- **现象/约束**：
+  1. 预览方法 `conversationFileRewindPreviewV4` 与服务端网关都要求 `baseRevision` + `baseLogEpoch`；它们位于快照顶层，不在 `meta/control` 里，原 UI 投影没有保留。
+  2. 仅看 `actions.canRewindFiles` 不足以判定可回滚：网关还要求 `turnHeader.fileChanges` 在场、`availability.rewindFiles.allowed === true`。
+  3. 回滚是破坏性操作：文件被外部修改时预览返回 `unsafeFiles`，`canApply=false`，必须展示冲突并禁止确认。
+- **根因**：CAS 水位用于防止对已变化会话执行旧预览；回滚资格与 session 锁分散在行与 availability 两处；检查点只覆盖工具写入，Bash 改动被标记为 ignored。
+- **解决方案**：
+  1. `SessionView` 增加 `revision/logEpoch`，从 snapshot 与 `state.updated` patch 同步；
+  2. `applyFileRewind` 命令信封携带同一对水位；
+  3. UI 先预览 → 展示 safe/unsafe/ignored → `canApply` 才允许确认；stale 时提示重新预览；
+  4. 回滚成功后保留结果文案，行状态由服务端投影更新为 `reverted`。
+- **预防措施**：任何 CAS 命令先确认水位来源；破坏性操作必须“预览 + 显式确认”，不要用单按钮直接执行。
+- **状态**：已落地（真实模型写入 → 预览 → 删除 → 校验文件消失）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/rewind.ts`、`connection.ts`、`App.tsx`、`artifacts/real-model/p2-7-rewind.txt`
