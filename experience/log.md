@@ -471,3 +471,22 @@
 - **预防措施**：工具卡默认只给“是否需要关注”的信息（状态/耗时/目标），细节按需展开；结果展示前先判断是否为 `{text}` 包装。
 - **状态**：已落地（118 单测；E2E 真实 Read 一行摘要 + 展开结果含 README 内容）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/toolDisplay.ts`、`App.tsx`、`styles.css`、`artifacts/real-model/p3-4-2-tool-density.txt`
+
+## EXP-0030：先用折叠 + content-visibility，数据不够再上虚拟滚动
+
+- **日期**：2026-12-02
+- **场景**：长会话/长内容性能（P3-5.1）
+- **现象/约束**：
+  1. 500 轮全量渲染的 DOM 约 2 万个，滚动仍可 58.7fps；直接上虚拟滚动会引入高度测量、搜索索引、锚点/查找兼容等复杂度；
+  2. 单条助手输出可能 >200 行，Markdown 解析和 DOM 都按全文增长；
+  3. 流式期间如果折叠长消息，会把新生成内容藏起来；
+  4. 没有真实合成数据就无法重复衡量“首屏/滚动”，只靠感觉不可靠。
+- **根因**：长会话成本主要是离屏布局/绘制与超长消息，而不是 React 组件数量本身；流式与历史消息的展示策略应不同。
+- **解决方案**：
+  1. `content-visibility: auto` + `contain-intrinsic-size: auto 360px` 跳过离屏轮次布局/绘制；
+  2. `messageFoldMeta`：>12k 字符或 >200 行折叠，预览 40 行/4k 字符，优先换行截断；流式不折叠；
+  3. `?perf=500` 动态加载独立 perfRows chunk，复用真实 ChatView/CSS；E2E 采集 load/DOM/fold/fps 并写 JSON；
+  4. 500 轮结果 load 280ms、19,919 节点、58.7fps，决定暂不引入虚拟滚动。
+- **预防措施**：性能项必须用可重复合成数据 + 真实页面测；先做低复杂度优化（折叠/containment），有数据证明不足再引入虚拟化；流式内容不折叠。
+- **状态**：已落地（127 单测；500 轮基准通过；perf 夹具仅在 ?perf= 时加载）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/messageFold.ts`、`src/app/perfRows.ts`、`scripts/e2e-smoke.mjs`、`artifacts/perf/long-session.json`

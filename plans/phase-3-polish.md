@@ -102,7 +102,7 @@
 | P3-3.2 ✅ | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
 | P3-4.1 ✅ | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
 | P3-4.2 ✅ | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
-| P3-5.1 | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
+| P3-5.1 ✅ | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
 | P3-6.1 | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
 | P3-6.2 | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
 | P3-7.1 | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
@@ -126,6 +126,7 @@
 | P3-3.2 语法高亮 | ✅ 2026-12-02 | `artifacts/e2e/codeblock-collapsed.png`；`artifacts/real-model/p3-3-2-syntax-highlighting.txt` | 16 文件 / 96 单测；零依赖 tokenizer；JS gzip +3KB；86KB/2000 行约 8–13ms |
 | P3-4.1 轮次分组 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-*.png`、`turn-collapsed.png`；`artifacts/real-model/p3-4-1-turn-grouping.txt` | 17 文件 / 103 单测；E2E 真实 Read 工具行；刷新后历史工具组默认折叠 |
 | P3-4.2 工具卡密度 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-expanded.png`、`tool-card-expanded.png`；`artifacts/real-model/p3-4-2-tool-density.txt` | 18 文件 / 118 单测；一行摘要 + 中文状态 + 耗时；默认折叠，错误展开 |
+| P3-5.1 长内容性能 | ✅ 2026-12-02 | `artifacts/perf/long-session.json`、`long-session-fold.png`；`artifacts/real-model/p3-5-1-performance.txt` | 20 文件 / 127 单测；500 轮：280ms / 19,919 节点 / 58.7fps；50 条长消息折叠 |
 
 ## 3. 详细步骤
 
@@ -203,11 +204,13 @@
 - **证据**：`artifacts/e2e/tool-group-expanded.png`、`tool-card-expanded.png`；`artifacts/real-model/p3-4-2-tool-density.txt`。
 - **提交**：`feat(ui): tighten tool card density`。
 
-### P3-5.1 长内容性能
+### P3-5.1 长内容性能 ✅
 
-- **动作**：大输出默认折叠（按字符/行阈值）；消息容器启用 `content-visibility: auto` + `contain-intrinsic-size`；如仍不足再引入窗口化（纯函数 `computeWindow` + 测试），且保证搜索基于全量 rows。
-- **验证**：500 轮合成数据基准（首屏渲染时间、DOM 节点数、滚动帧率）记录到 `artifacts/perf/`；单测窗口边界。
-- **提交**：`perf(ui): keep long conversations responsive`。
+- **动作**：大输出默认折叠（按字符/行阈值）；消息容器启用 `content-visibility: auto` + `contain-intrinsic-size`；如仍不足再引入窗口化，且保证搜索基于全量 rows。
+- **实现**：`messageFoldMeta`（>12k 字符或 >200 行；预览 40 行/4k 字符）；轮次 `content-visibility: auto`；`?perf=500` 动态夹具；E2E 采集加载/DOM/折叠/FPS。
+- **结果**：20 文件 / 127 单测；500 轮 load 280ms、DOM 19,919、FPS 58.7、50 条长消息折叠；未引入虚拟滚动（收益不足，记录决策）。
+- **证据**：`artifacts/perf/long-session.json`、`long-session.png`、`long-session-fold.png`；`artifacts/real-model/p3-5-1-performance.txt`。
+- **提交**：`feat(ui): fold long messages and optimize long sessions`。
 
 ### P3-6.1 Diff 视图切换
 
