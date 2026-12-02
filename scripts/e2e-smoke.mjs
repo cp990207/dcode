@@ -228,9 +228,12 @@ async function run() {
         "tool_call_success,success",
         "--repeat-last",
         "--tool-name",
-        "Read",
+        "Write",
         "--tool-arguments",
-        JSON.stringify({ file_path: "README.md" }),
+        JSON.stringify({
+          file_path: "diff-demo.txt",
+          content: "line one\nline two\nline three\n",
+        }),
         "--success-text",
         MOCK_REPLY,
         "--chunk-size",
@@ -270,6 +273,22 @@ async function run() {
     log("发送消息并等待 mock 回复");
     await page.locator(".composer textarea").fill("你好，E2E");
     await page.locator("button.send-button").click();
+
+    const approval = page.locator(".approval");
+    const needsApproval = await approval
+      .waitFor({ state: "visible", timeout: 8000 })
+      .then(() => true)
+      .catch(() => false);
+    if (needsApproval) {
+      const allow = page.locator(".approval-option.allowOnce").first();
+      if ((await allow.count()) > 0) await allow.click();
+      else await page.getByRole("button", { name: /允许一次|Allow once/ }).click();
+      await page.waitForFunction(() => !document.querySelector(".approval"), null, {
+        timeout: 10000,
+      });
+      log("审批 allowOnce 已通过");
+    }
+
     await page.waitForFunction(
       (text) => document.body.innerText.includes(text),
       MOCK_TEXT,
@@ -283,7 +302,7 @@ async function run() {
     await page.waitForSelector(".turn", { timeout: 10000 });
     await page.waitForSelector(".tool-group", { timeout: 10000 });
     const activeGroupHead = await page.locator(".tool-group-head").first().innerText();
-    if (!activeGroupHead.includes("1 个工具调用") || !activeGroupHead.includes("Read")) {
+    if (!activeGroupHead.includes("1 个工具调用") || !activeGroupHead.includes("Write")) {
       throw new Error(`工具组摘要异常：${activeGroupHead}`);
     }
     if ((await page.locator(".tool-group-body").count()) !== 1) {
@@ -304,10 +323,10 @@ async function run() {
     await page.waitForSelector(".tool-group-body", { timeout: 5000 });
     const toolHead = page.locator(".tool-group-body .tool-head").first();
     const toolHeadText = await toolHead.innerText();
-    if (!toolHeadText.includes("Read") || !toolHeadText.includes("成功")) {
+    if (!toolHeadText.includes("Write") || !toolHeadText.includes("成功")) {
       throw new Error(`工具卡摘要异常：${toolHeadText}`);
     }
-    if (!toolHeadText.includes("README.md")) {
+    if (!toolHeadText.includes("diff-demo.txt")) {
       throw new Error("工具卡摘要缺少文件路径");
     }
     if ((await page.locator(".tool-group-body .tool-body").count()) !== 0) {
@@ -320,7 +339,7 @@ async function run() {
     await toolHead.click();
     await page.waitForSelector(".tool-group-body .tool-result", { timeout: 5000 });
     const toolResult = await page.locator(".tool-group-body .tool-result").first().innerText();
-    if (!toolResult.includes("E2E workspace")) {
+    if (!toolResult.includes("File created successfully")) {
       throw new Error(`工具结果异常：${toolResult.slice(0, 80)}`);
     }
     await page.locator(".tool-card").first().screenshot({
@@ -499,6 +518,22 @@ async function run() {
     }
 
     await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
+
+    log("检查 Diff 统一/并排切换");
+    await page.goto(`${SERVER_BASE}/?diff=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".diff", { timeout: 10000 });
+    if ((await page.locator(".diff-line.add").count()) < 1) throw new Error("统一 diff 未渲染");
+    await page.locator(".diff-mode button", { hasText: "并排" }).click();
+    await page.waitForSelector(".diff-split-row", { timeout: 5000 });
+    await page.locator(".diff").screenshot({
+      path: join(ARTIFACT_DIR, "diff-split.png"),
+    });
+    await page.locator(".diff-mode button", { hasText: "统一" }).click();
+    await page.waitForSelector(".diff-line.add", { timeout: 5000 });
+    await page.locator(".diff").screenshot({
+      path: join(ARTIFACT_DIR, "diff-unified.png"),
+    });
+    log("Diff 统一/并排通过");
 
     log("长会话性能基准（500 轮）");
     const perfStarted = Date.now();
