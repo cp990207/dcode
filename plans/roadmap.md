@@ -1,8 +1,9 @@
 # 路线图（Roadmap）
 
-> 状态：v0.2（2026-12-02）— 架构方向已定，待评审 Phase 0 细节
+> 状态：v0.3（2026-12-02）— Phase 0/1 已通过 Gate；Phase 2 进行中
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
+> Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -27,21 +28,21 @@ flowchart LR
   G3 --> P4[Phase 4 稳定]
 ```
 
-## Phase 0：集成缝验证与决策（当前）
+## Phase 0：集成缝验证与决策 ✅
 
 **目标**：在写产品代码前，确定“如何在不改 ZCode Agent 核心的前提下，把 UI 换成 DSH 风格”。
 
 - 0.1 工作区初始化 ✅
-- 0.2 双系统体验基线（[执行清单](phase-0.2-ux-baseline.md)）
-- 0.3 ZCode 协议/核心边界 + DSH UI 盘点
-- 0.4 UI 集成方式 Spike
-- 0.5 ADR-002 决策
+- 0.2 双系统体验基线 ✅（[执行清单](phase-0.2-ux-baseline.md)）
+- 0.3 ZCode 协议/核心边界 + DSH UI 盘点 ✅
+- 0.4 UI 集成方式 Spike ✅
+- 0.5 ADR-002 决策 ✅
 
 详细计划：[phase-0-research.md](phase-0-research.md)
 
-**Gate G0**：ADR-002 评审通过，锁定 UI 集成方式与 MVP 范围；ZCode Agent 核心边界清单确认。
+**Gate G0**：✅ 已通过（tag `phase-0-done`）。
 
-## Phase 1：垂直切片 MVP
+## Phase 1：垂直切片 MVP ✅
 
 **目标**：用新 UI 驱动 ZCode Agent 核心，打通一条最短的端到端链路。
 
@@ -54,25 +55,27 @@ flowchart LR
 
 明确不做：多会话管理、MCP、Skills、子 Agent、远程开发。
 
-**Gate G1**：在一个真实小仓库完成一次完整修复任务；刷新后可恢复；关键事件有结构化日志；全过程未修改 ZCode Agent 核心。
+**Gate G1**：✅ 已通过（tag `phase-1-done`）：完整闭环、刷新恢复、核心未修改；真实模型验证顺延到 Phase 2（P2-0）。
 
-## Phase 2：能力暴露与对齐
+## Phase 2：能力暴露与对齐（当前）
 
 **目标**：ZCode 已有的能力，在新 UI 里“都能用、看得见”，而不是重新实现引擎能力。
 
+详细计划与逐项状态：[phase-2-capabilities.md](phase-2-capabilities.md)
+
 按“日常使用频率 × UI 工作量”排序，候选池：
 
-| 能力 | 优先级建议 | 说明 |
-| --- | --- | --- |
-| 模型 / Provider 配置 | Must | 多模型切换、baseURL、密钥管理 |
-| 会话管理 | Must | 历史、重命名、归档、搜索 |
-| 上下文压缩 | Must | 长会话可用性 |
-| 计划模式 | Should | 先计划后执行 |
-| MCP | Should | 复用现有工具生态 |
-| Skills / Commands / Hooks | Should | 复用 ZCode 扩展资产 |
-| 检查点 / 回滚 | Should | 改坏了能退 |
-| 子 Agent / 并行任务 | Could | 复杂任务提效 |
-| 远程开发（SSH/WSL） | Could | 视实际需要 |
+| 能力 | 优先级建议 | 当前状态 | 说明 |
+| --- | --- | --- | --- |
+| 模型 / Provider 配置 | Must | 🟡 配置文件可用 | 多模型切换、baseURL、密钥管理 |
+| 会话管理 | Must | 🟡 列表/切换已有 | 历史、重命名、归档、搜索 |
+| 上下文压缩 | Must | 🟡 用量已有 | 长会话可用性 |
+| 计划模式 | Should | ✅ 展示 | 先计划后执行 |
+| MCP | Should | ❌ | 复用现有工具生态 |
+| Skills / Commands / Hooks | Should | ❌ | 复用 ZCode 扩展资产 |
+| 检查点 / 回滚 | Should | ❌ | 改坏了能退 |
+| 子 Agent / 并行任务 | Could | ❌ | 复杂任务提效 |
+| 远程开发（SSH/WSL） | Could | ❌ | 视实际需要 |
 
 **Gate G2**：日常任务 80% 场景可由新 UI 完成；关键能力有回归用例；核心未改。
 

@@ -1,0 +1,141 @@
+# Phase 2：能力暴露与对齐 — 执行计划
+
+> 状态：**进行中**（2026-12-02 起）
+> 分支：`phase/2-capabilities`（首个增量已合并 `main`，tag `mvp-0.2`）
+> 目标：ZCode 已有能力在新 UI 中“能用、看得见”；不重新实现引擎，不修改 ZCode Agent 核心。
+> Gate G2：日常任务 80% 场景可由新 UI 完成；关键能力有回归用例；核心零修改。
+
+## 0. 起点基线（已完成）
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 连接 / 会话 / 流式回复 | ✅ | `docs/status-report.md` |
+| 工具卡 / 审批 / diff | ✅ | 真实 Read → Edit 闭环 |
+| 会话列表 / 切换 / 刷新恢复 | ✅ | sessions-index |
+| 模型列表 / 切换 | ✅ | `modelSelectionService` + `switchModelConfig` |
+| token / 上下文用量 | ✅ | 状态栏 |
+| 计划面板 | ✅ | `snapshot.plan` |
+| 单进程托管 / 启动脚本 | ✅ | `scripts/start-dcode.sh` |
+
+验证命令：
+
+```bash
+cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 9 passed
+bash scripts/verify-references.sh                          # 参考源码未被修改
+```
+
+## 1. 工作项与状态
+
+| 编号 | 能力 | 状态 | 已完成 | 剩余 | 验收标准 |
+| --- | --- | --- | --- | --- | --- |
+| P2-0 | 真实模型验证 | 🟡 配置路径已验证 | 模板 Provider + API Key 可加载模型 | 真实 Key、真实请求、完整任务 | 真实模型完成一次工具调用任务并留证据 |
+| P2-1 | 模型 / Provider 配置 | 🟡 部分 | 模型列表/切换；配置文件方式 | UI 配置 baseURL/Key、错误提示、保存后生效 | 不改文件即可配置并切换；错误可读 |
+| P2-2 | 会话管理 | 🟡 部分 | 列表、切换、恢复 | 重命名、归档、搜索 | 三个操作可用且有回归用例 |
+| P2-3 | 上下文与用量 | 🟡 部分 | token/上下文条 | 上下文详情、压缩提示 | 长会话能看到压缩/占用详情 |
+| P2-4 | 计划模式 | ✅ 展示 | 计划项、状态、进度 | 可选：与执行步骤关联 | 计划变化实时可见 |
+| P2-5 | MCP / 工具可见性 | ❌ | — | 已连接 MCP、工具清单、调用可追溯 | 能看到 MCP server 与工具并调用 |
+| P2-6 | Skills / Commands | ❌ | — | 可用列表、触发、结果展示 | 至少一个 Skill/Command 可用 |
+| P2-7 | 检查点 / 回滚 | ❌ | — | 先调研核心是否暴露，再做 UI | 能查看并恢复检查点（若核心支持） |
+| P2-8 | 子 Agent / 并行任务 | ❌ | — | 任务树、状态、输出 | 子 Agent 行可读、可追踪 |
+
+状态图例：✅ 完成 / 🟡 部分 / ❌ 未开始。
+
+## 2. 执行顺序（按日常使用价值）
+
+1. **P2-0 真实模型验收**：用户提供 Provider 与 Key → 写本地配置 → 重启 → 发任务 → 记录请求/工具/用量证据。
+2. **P2-5 MCP 可见性**：先只读展示已连接 server/tool，再补调用结果追溯。
+3. **P2-2 会话管理**：重命名、归档、搜索，补齐列表操作。
+4. **P2-6 Skills / Commands**：列表 + 触发 + 结果展示。
+5. **P2-7 检查点**：先做核心能力调研（只读），确认协议暴露后再做 UI。
+6. **P2-8 子 Agent**：先渲染 `subagent` 行，再做任务树。
+7. **P2-3 上下文详情**：压缩提示与占用明细。
+8. **P2-1 Provider UI**：如果日常仍频繁改配置，再做表单与本地密钥保存。
+
+每项顺序可按验收反馈调整；未开始项不阻塞已可用能力。
+
+## 3. 真实模型配置（已验证到配置层）
+
+ZCode 内置 Provider 模板已包含常见供应商的 API 协议、baseURL 与模型清单。使用模板时，个人配置只需 **providerId + templateId + API Key**；模型列表与能力元数据自动继承。
+
+示例（`$ZCODE_DATA_BASE_DIR/.zcode/v2/provider_config.json`，默认 `workbench/.work/zcode-data`）：
+
+```json
+{
+  "schemaVersion": 1,
+  "config": {
+    "providerOrder": ["deepseek"],
+    "providerConfigRules": {
+      "providerRules": [
+        {
+          "providerId": "deepseek",
+          "providerName": "DeepSeek",
+          "templateId": "deepseek",
+          "enabled": true,
+          "config": {
+            "group": "standard-personal",
+            "access": { "type": "api-key", "apiKey": "<YOUR_API_KEY>" },
+            "visibility": "visible"
+          }
+        }
+      ]
+    },
+    "modelConfigRules": {
+      "providerModelRules": [],
+      "manualProviderModelRules": []
+    },
+    "defaultModelSelection": {
+      "providerId": "deepseek",
+      "modelId": "deepseek-v4-pro"
+    }
+  }
+}
+```
+
+步骤：
+
+```bash
+# 1) 停止 dcode（Ctrl+C 或停止 scripts/start-dcode.sh 的进程）
+# 2) 编辑 provider_config.json，替换 <YOUR_API_KEY>
+# 3) 重新启动
+bash scripts/start-dcode.sh
+# 4) 模型下拉选择 DeepSeek 模型，发送一条需要工具调用的消息
+```
+
+约束：
+
+- Key 只存在于 gitignored 的 `workbench/.work/zcode-data/`，禁止提交。
+- 修改 Provider 配置后必须重启 Server，Registry 才会刷新。
+- 已验证：用占位 Key 启动独立 Server，`modelSelectionService.getView` 返回 `deepseek-flash` / `deepseek-v4-pro` 及完整能力字段；**真实鉴权与请求尚未验证**。
+
+详细证据：`docs/research/provider-config-verification.md`。
+
+## 4. 每项完成定义（DoD）
+
+一项能力只有同时满足以下条件才标记 ✅：
+
+1. 代码在 `workbench/`，未修改 ZCode 核心；
+2. 有单元/组件测试或可重复的集成脚本；
+3. 有一条手工验收路径（或 Playwright 用例）；
+4. `progress/status.md` 与 `docs/status-report.md` 更新；
+5. 独立 commit，提交信息为 `feat(scope): ...`；
+6. 证据（日志/截图/命令输出）可定位。
+
+## 5. Gate G2 检查清单
+
+- [ ] P2-0 真实模型完成一次完整任务（含工具调用与审批）。
+- [ ] P2-5 MCP 工具可见、可调用、结果可追溯。
+- [ ] P2-2 会话重命名/归档/搜索可用。
+- [ ] P2-6 至少一个 Skill 或 Command 可用。
+- [ ] P2-7/P2-8 已给出结论（实现或明确“核心不支持”并记录）。
+- [ ] 关键路径回归用例可重复执行。
+- [ ] `scripts/verify-references.sh` 通过。
+- [ ] 更新状态报告并合并 `main`，tag `phase-2-done`。
+
+## 6. 风险
+
+| 风险 | 应对 |
+| --- | --- |
+| Provider 鉴权/协议差异 | 先用模板配置；失败时记录请求错误，再做适配 |
+| MCP/Skills 协议未暴露 | 先只读探测 RPC，确认能力后再写 UI；不猜字段 |
+| 检查点核心不支持 | 记录结论，降级为“不可用”，不伪造 UI |
+| 范围膨胀 | 按本表顺序，单项独立提交；Gate 前不插入新 Must |

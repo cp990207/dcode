@@ -16,7 +16,7 @@ ZCode 是一个能力完整的 AI 编程工作台（桌面端、Web、CLI/TUI）
 | UI 基座 | **DSH 风格**：时间线、工具卡、diff、审批、计划、用量 |
 | 集成缝 | ZCode 客户端/服务端协议边界，优先不动 Agent 核心 |
 | 核心约束 | 对 ZCode Agent 核心的任何修改都必须另立 ADR；默认不改 |
-| 实现方式 | fork ZCode 前端 / 新 UI 壳 / DSH Web 客户端适配，Phase 0 用 Spike 决定（ADR-002） |
+| 实现方式 | **新 UI 壳 + `@zcode/client` + V4 协议**（ADR-002 已接受）；不改 ZCode 前端/核心 |
 
 ## 3. 愿景
 

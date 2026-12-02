@@ -4,9 +4,9 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 1 MVP 完成；Phase 2/3 部分完成；可直接运行**
+> **当前状态：Phase 0/1 完成；Phase 2 能力对齐进行中；可直接运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
-> 详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+> Phase 2 计划：[plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
 ## 运行 dcode（MVP）
 
@@ -65,4 +65,6 @@ bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 refe
 - 架构决策：[ADR-001](docs/adr/ADR-001-integration-architecture.md)
 - 路线图：[plans/roadmap.md](plans/roadmap.md)
 - Phase 0 计划：[plans/phase-0-research.md](plans/phase-0-research.md)
+- Phase 1 计划：[plans/phase-1-mvp.md](plans/phase-1-mvp.md)
+- Phase 2 计划：[plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)
 - 当前进度：[progress/status.md](progress/status.md)

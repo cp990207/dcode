@@ -4,7 +4,11 @@
 
 ## 当前阶段
 
-**Phase 0（集成缝验证与决策）**。架构方向已由 [ADR-001](docs/adr/ADR-001-integration-architecture.md) 确定：**ZCode Agent 核心 + DSH 风格 UI**。在 ADR-002（UI 集成实现方式）通过前，禁止编写产品实现代码；只允许调研笔记、脚本、以及明确标注的 Spike（产物放 `artifacts/`）。
+**Phase 2（能力对齐）进行中**。Phase 0/1 已通过 Gate 并合并 `main`（tag `phase-0-done`、`phase-1-done`、`mvp-0.2`）。当前目标：在 Phase 1 MVP 基础上，把 ZCode 已有能力在新 UI 中补齐为“可用、可见”，并完成真实模型验证。详细步骤与验收标准见 [plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)。
+
+- 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
+- 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档。
+- Phase 3/4 的打磨与稳定性项在 Phase 2 Gate 通过后推进。
 
 ## 架构不变式
 
