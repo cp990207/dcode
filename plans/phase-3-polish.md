@@ -96,7 +96,7 @@
 | --- | --- | --- | --- | --- |
 | P3-1.1 ✅ | 设计 token + 全局原语 | token 分层（颜色/字号/间距/圆角/动效）；focus/selection/scrollbar/reduced-motion 生效；明暗一致 | 构建 + e2e 冒烟 + light/dark 截图 | 小 |
 | P3-1.2 ✅ | 应用外壳统一 | 侧栏/topbar/statusbar/composer 间距、边框、层级统一；无“拼装感” | 截图对比 + 响应式检查 | 小 |
-| P3-2.1 | Markdown 安全解析 | 支持标题/段落/列表/引用/表格/链接/行内代码；HTML 不执行；危险链接被拒 | 单测（含恶意输入）+ 构建 | 中 |
+| P3-2.1 ✅ | Markdown 安全解析 | 支持标题/段落/列表/引用/表格/链接/行内代码；HTML 不执行；危险链接被拒 | 单测（含恶意输入）+ 构建 | 中 |
 | P3-2.2 | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
 | P3-3.1 | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
 | P3-3.2 | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
@@ -120,6 +120,7 @@
 | --- | --- | --- | --- |
 | P3-1.1 设计 token | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`、`chat-dark.png`；`artifacts/real-model/p3-1-1-design-tokens.txt` | 51 单测、构建、冒烟 EXIT 0；AA 对比度全部通过；JS gzip 188KB |
 | P3-1.2 应用外壳 | ✅ 2026-12-02 | `artifacts/e2e/chat-narrow.png`；`artifacts/real-model/p3-1-2-shell.txt` | 960px 内容列；主题切换无闪白；820px 无横向滚动；E2E 独立数据目录 |
+| P3-2.1 Markdown 解析 | ✅ 2026-12-02 | `artifacts/real-model/p3-2-1-markdown-parser.txt` | 12 文件 / 67 单测（markdown 16）；HTML/危险链接拒绝；未接入 UI |
 
 ## 3. 详细步骤
 
@@ -144,10 +145,12 @@
 - **结果**：main 820px / composer 788px；51 单测、构建、冒烟 EXIT 0。
 - **提交**：`feat(ui): refine app chrome and theme switching`。
 
-### P3-2.1 Markdown 安全解析
+### P3-2.1 Markdown 安全解析 ✅
 
 - **动作**：新增 `src/markdown/`，实现“解析 → 安全 React 节点”的纯函数层；先支持标题、段落、强调、行内代码、围栏代码、有序/无序列表、引用、分割线、链接、表格；原始 HTML 一律按文本处理；链接仅允许 `http/https/mailto`。
 - **验证**：单测覆盖正常语法、嵌套列表、未闭合围栏（流式）、`<script>`/`javascript:`/`data:` 注入、超长行。
+- **结果**：12 文件 / 67 单测（markdown 16）；真实样例解析正确；未接入 UI，无运行时风险。
+- **证据**：`artifacts/real-model/p3-2-1-markdown-parser.txt`。
 - **提交**：`feat(ui): add safe markdown parser`。
 
 ### P3-2.2 消息排版与操作
