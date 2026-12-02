@@ -353,3 +353,24 @@
 - **预防措施**：主题切换必须用截图或计算样式验证首帧；响应式改动必须断言 `scrollWidth <= innerWidth` 和关键容器宽度；测试数据目录不要跨轮复用。
 - **状态**：已落地（820px：main 820 / composer 788 / 无横向滚动；暗色首帧正确）
 - **关联**：`workbench/apps/dcode-ui/src/styles.css`、`App.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-1-2-shell.txt`
+
+## EXP-0024：Markdown 渲染以 React 元素为出口；动作按钮要么可用要么删掉
+
+- **日期**：2026-12-02
+- **场景**：把安全 Markdown 解析接入助手消息（P3-2.2）
+- **现象/约束**：
+  1. 解析器输出 token 后，若用 `dangerouslySetInnerHTML` 渲染，原始 HTML/链接会重新变成注入面；用 React 元素渲染则天然转义；
+  2. 列表项解析结果是 `blocks: [paragraph]`，直接渲染得到 `<li><p>one</p></li>`，虽然合法但多一层段落边距；
+  3. 原消息下方有“复制/赞/踩/分叉”四个按钮，后三个没有任何行为；用户会误以为功能存在；
+  4. `navigator.clipboard.writeText` 在无权限/非安全上下文会 reject，需要 execCommand 回退；
+  5. E2E 的 mock 回复是纯文本，无法覆盖 Markdown 渲染；断言文本若包含 `**` 又会与渲染后的 innerText 不一致。
+- **根因**：渲染出口决定安全边界；占位按钮制造假可用性；剪贴板 API 有上下文限制。
+- **解决方案**：
+  1. 渲染只返回 React 元素（strong/em/code/a/ul/ol/table…），禁止 `dangerouslySetInnerHTML`；链接属性固定 `noreferrer noopener`；
+  2. 列表项只有单段落时直接渲染 inline，减少无意义 `<p>`；
+  3. 删除赞/踩/分叉，只保留真正可用的“复制”，并给出“已复制/复制失败”反馈；
+  4. `copyText` 先 Clipboard API，失败回退 textarea + execCommand；
+  5. E2E mock 回复改为“加粗 + 列表 + 代码块”，断言渲染后的 strong/li/pre，而不是原始标记。
+- **预防措施**：新增 Markdown 语法必须同时加解析与渲染测试；安全测试至少覆盖 `<script>`、`javascript:`、`data:`；动作按钮没有实现就不要出现在 UI。
+- **状态**：已落地（13 文件 / 71 单测；E2E Markdown/复制通过）
+- **关联**：`workbench/apps/dcode-ui/src/markdown/`、`src/lib/clipboard.ts`、`App.tsx`、`artifacts/real-model/p3-2-2-message-rendering.txt`

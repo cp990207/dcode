@@ -97,7 +97,7 @@
 | P3-1.1 ✅ | 设计 token + 全局原语 | token 分层（颜色/字号/间距/圆角/动效）；focus/selection/scrollbar/reduced-motion 生效；明暗一致 | 构建 + e2e 冒烟 + light/dark 截图 | 小 |
 | P3-1.2 ✅ | 应用外壳统一 | 侧栏/topbar/statusbar/composer 间距、边框、层级统一；无“拼装感” | 截图对比 + 响应式检查 | 小 |
 | P3-2.1 ✅ | Markdown 安全解析 | 支持标题/段落/列表/引用/表格/链接/行内代码；HTML 不执行；危险链接被拒 | 单测（含恶意输入）+ 构建 | 中 |
-| P3-2.2 | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
+| P3-2.2 ✅ | 消息排版与操作 | Markdown 生效、流式不闪断；复制可用；未实现操作不伪装成按钮 | 单测 + e2e + 手工复制 | 中 |
 | P3-3.1 | 代码块 | 语言标签、复制、超长折叠；等宽对齐 | 单测 + 截图 | 中 |
 | P3-3.2 | 语法高亮 | 常见语言高亮；未知语言降级纯文本；按需加载不拖首屏 | 单测 + 构建体积记录 + 截图 | 中 |
 | P3-4.1 | 轮次分组/折叠 | 一轮内消息成组；工具噪音可折叠；折叠状态可读 | 单测（分组函数）+ 截图 | 中 |
@@ -121,6 +121,7 @@
 | P3-1.1 设计 token | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`、`chat-dark.png`；`artifacts/real-model/p3-1-1-design-tokens.txt` | 51 单测、构建、冒烟 EXIT 0；AA 对比度全部通过；JS gzip 188KB |
 | P3-1.2 应用外壳 | ✅ 2026-12-02 | `artifacts/e2e/chat-narrow.png`；`artifacts/real-model/p3-1-2-shell.txt` | 960px 内容列；主题切换无闪白；820px 无横向滚动；E2E 独立数据目录 |
 | P3-2.1 Markdown 解析 | ✅ 2026-12-02 | `artifacts/real-model/p3-2-1-markdown-parser.txt` | 12 文件 / 67 单测（markdown 16）；HTML/危险链接拒绝；未接入 UI |
+| P3-2.2 消息呈现 | ✅ 2026-12-02 | `artifacts/e2e/chat-light.png`；`artifacts/real-model/p3-2-2-message-rendering.txt` | 13 文件 / 71 单测；E2E 断言 Markdown 与复制；移除假按钮 |
 
 ## 3. 详细步骤
 
@@ -153,11 +154,13 @@
 - **证据**：`artifacts/real-model/p3-2-1-markdown-parser.txt`。
 - **提交**：`feat(ui): add safe markdown parser`。
 
-### P3-2.2 消息排版与操作
+### P3-2.2 消息排版与操作 ✅
 
 - **动作**：助手消息接入 Markdown；流式期间未闭合结构降级为纯文本/安全节点；用户消息保留纯文本；复制按钮真正写入剪贴板并给出 1.5s 反馈；删除未实现的赞/踩/分叉按钮（宁缺毋滥）。
-- **验证**：单测（渲染计划/复制文本）+ e2e 发送含 Markdown 的消息并断言标题/代码块存在；手工复制校验。
-- **提交**：`feat(ui): render markdown messages with working copy action`。
+- **验证**：单测（渲染安全/结构）+ e2e 发送含 Markdown 的消息并断言标题/列表/代码块；点击复制断言“已复制”；明暗截图。
+- **结果**：13 文件 / 71 单测；E2E Markdown/复制通过；构建 gzip 192.6KB；动作行不再与正文同行。
+- **证据**：`artifacts/e2e/chat-light.png`、`chat-dark.png`；`artifacts/real-model/p3-2-2-message-rendering.txt`。
+- **提交**：`feat(ui): render markdown messages with copy action`。
 
 ### P3-3.1 代码块
 
