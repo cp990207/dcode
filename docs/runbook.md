@@ -134,7 +134,7 @@ ZCode 内置 Provider 模板已包含常见供应商的 API 协议、baseURL、�
 
 - API Key 只保存在 gitignored 的数据目录，不要提交或粘贴到文档。
 - 使用自定义端点/自建模型时，才需要显式写 `api`、`personalModelIds` 与 `providerModelRules`（参考上面的 mock 示例）。
-- 配置层验证记录：`docs/research/provider-config-verification.md`。
+- 实机验证记录：`docs/research/provider-config-verification.md`（DeepSeek 读取、写入+审批、UI 展示）。
 
 ## 5. 数据与备份
 
@@ -175,7 +175,7 @@ bash scripts/build-dcode-ui.sh
 
 ## 8. 当前限制
 
-- 真实模型配置路径已验证到配置层；尚未用真实 Key 发请求（需用户提供 Key）。
+- DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点与错误分支未验证。
 - Phase 2 未完成：MCP/Skills/检查点/子 Agent 的可视化。
 - 没有自动化 Playwright 套件；已有单元测试与手工浏览器验证。
 - 会话恢复只恢复“上次打开的会话”，没有多窗口/多工作区管理。

@@ -28,7 +28,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 
 | 编号 | 能力 | 状态 | 已完成 | 剩余 | 验收标准 |
 | --- | --- | --- | --- | --- | --- |
-| P2-0 | 真实模型验证 | 🟡 配置路径已验证 | 模板 Provider + API Key 可加载模型 | 真实 Key、真实请求、完整任务 | 真实模型完成一次工具调用任务并留证据 |
+| P2-0 | 真实模型验证 | ✅ 完成 | DeepSeek `deepseek-v4-pro`：读取任务、写入+审批任务、UI 展示 | — | 真实模型完成一次工具调用任务并留证据 |
 | P2-1 | 模型 / Provider 配置 | 🟡 部分 | 模型列表/切换；配置文件方式 | UI 配置 baseURL/Key、错误提示、保存后生效 | 不改文件即可配置并切换；错误可读 |
 | P2-2 | 会话管理 | 🟡 部分 | 列表、切换、恢复 | 重命名、归档、搜索 | 三个操作可用且有回归用例 |
 | P2-3 | 上下文与用量 | 🟡 部分 | token/上下文条 | 上下文详情、压缩提示 | 长会话能看到压缩/占用详情 |
@@ -42,7 +42,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 
 ## 2. 执行顺序（按日常使用价值）
 
-1. **P2-0 真实模型验收**：用户提供 Provider 与 Key → 写本地配置 → 重启 → 发任务 → 记录请求/工具/用量证据。
+1. **P2-0 真实模型验收** ✅：DeepSeek `deepseek-v4-pro` 已完成读取与写入+审批任务，证据在 `artifacts/real-model/`。
 2. **P2-5 MCP 可见性**：先只读展示已连接 server/tool，再补调用结果追溯。
 3. **P2-2 会话管理**：重命名、归档、搜索，补齐列表操作。
 4. **P2-6 Skills / Commands**：列表 + 触发 + 结果展示。
@@ -53,7 +53,7 @@ bash scripts/verify-references.sh                          # 参考源码未被�
 
 每项顺序可按验收反馈调整；未开始项不阻塞已可用能力。
 
-## 3. 真实模型配置（已验证到配置层）
+## 3. 真实模型配置（已实机验证）
 
 > 决策记录：[ADR-003](../docs/adr/ADR-003-first-real-provider.md) — 首个真实 Provider 使用 DeepSeek 官方 API，默认模型 `deepseek-v4-pro`。
 
@@ -107,7 +107,7 @@ bash scripts/start-dcode.sh
 
 - Key 只存在于 gitignored 的 `workbench/.work/zcode-data/`，禁止提交。
 - 修改 Provider 配置后必须重启 Server，Registry 才会刷新。
-- 已验证：用占位 Key 启动独立 Server，`modelSelectionService.getView` 返回 `deepseek-flash` / `deepseek-v4-pro` 及完整能力字段；**真实鉴权与请求尚未验证**。
+- 已验证（2026-12-02）：`deepseek-v4-pro` 完成两次真实任务（读取；写入 + 审批 + 读回），UI 正常展示工具卡与用量；证据见 `artifacts/real-model/`。
 
 详细证据：`docs/research/provider-config-verification.md`。
 
@@ -124,7 +124,7 @@ bash scripts/start-dcode.sh
 
 ## 5. Gate G2 检查清单
 
-- [ ] P2-0 真实模型完成一次完整任务（含工具调用与审批）。
+- [x] P2-0 真实模型完成一次完整任务（含工具调用与审批）。
 - [ ] P2-5 MCP 工具可见、可调用、结果可追溯。
 - [ ] P2-2 会话重命名/归档/搜索可用。
 - [ ] P2-6 至少一个 Skill 或 Command 可用。

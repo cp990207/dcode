@@ -140,5 +140,25 @@
   2. 仅自定义端点/自建模型时，才显式写 `api`、`personalModelIds` 与个人模型规则；
   3. 修改 Provider 配置后重启 Server，Registry 才刷新。
 - **预防措施**：不要在文档里复制整份模型能力表；先查内置模板是否已覆盖，减少配置漂移。
-- **状态**：已落地（配置层验证；真实请求待 Key）
+- **状态**：已落地（DeepSeek 实机验证）
 - **关联**：`docs/research/provider-config-verification.md`、`plans/phase-2-capabilities.md`
+
+## EXP-0012：`defaultModelSelection` 必须带 reasoningLevel，否则回退到第一个模型
+
+- **日期**：2026-12-02
+- **场景**：配置 DeepSeek 默认模型 `deepseek-v4-pro`
+- **现象**：`provider_config.json` 的 `defaultModelSelection` 只写 `providerId/modelId` 时，`modelSelectionService.getView` 的 `preferredSelection` 变成 `deepseek-flash`，而不是配置的 `deepseek-v4-pro`。
+- **根因**：`resolveInitialModelSelection` 用 `validateModelSelectionOptions` 校验默认选择；缺少 `options.reasoningLevel` 时返回 `reasoning-level-missing`，视为无效默认，随后按 Registry 顺序回退到第一个模型（`deepseek-flash`，reasoningLevel 取最高档）。
+- **解决方案**：默认选择写全：
+
+```json
+"defaultModelSelection": {
+  "providerId": "deepseek",
+  "modelId": "deepseek-v4-pro",
+  "options": { "reasoningLevel": "max" }
+}
+```
+
+- **预防措施**：配置默认模型后，用 `getView` 检查 `preferredSelection` 是否与预期一致；不要只看模型列表。
+- **状态**：已落地（实机验证 `deepseek-v4-pro`）
+- **关联**：`docs/adr/ADR-003-first-real-provider.md`、`docs/research/provider-config-verification.md`

@@ -1,6 +1,6 @@
 # ADR-003：首个真实模型 Provider — DeepSeek 官方 API
 
-- **状态**：接受
+- **状态**：接受（已实机验证）
 - **日期**：2026-12-02
 - **决策者**：caope
 - **相关**：[ADR-001](ADR-001-integration-architecture.md)、[ADR-002](ADR-002-ui-integration.md)、[Phase 2 计划](../plans/phase-2-capabilities.md)
@@ -41,10 +41,23 @@ Phase 0/1 的端到端验证全部使用本地 mock LLM，只能证明协议与 
 
 ## 验证
 
-1. 重启后 `modelSelectionService.getView` 返回 `deepseek` 与两个模型，模型能力字段完整。
-2. 用真实模型完成一次文件读取/工具调用任务，记录会话 ID、工具名、结果摘要与用量。
-3. 证据写入 `artifacts/real-model/`（gitignored）并在 `docs/status-report.md` 摘要。
-4. 若出现鉴权/协议/限流错误，记录到 `experience/log.md` 并评估是否需要自定义 Provider 配置。
+1. 重启后 `modelSelectionService.getView` 返回 `deepseek` 与两个模型，模型能力字段完整。✅
+2. 用真实模型完成一次文件读取/工具调用任务，记录会话 ID、工具名、结果摘要与用量。✅
+3. 验证写文件审批闭环：真实模型发起 `Write`，`allowOnce` 后文件落盘并可读回。✅
+4. 证据写入 `artifacts/real-model/`（gitignored）并在 `docs/status-report.md` 摘要。✅
+5. 若出现鉴权/协议/限流错误，记录到 `experience/log.md` 并评估是否需要自定义 Provider 配置。
+
+### 实测结果（2026-12-02）
+
+| 项 | 结果 |
+| --- | --- |
+| 模型选择 | `deepseek-v4-pro`，reasoningLevel `max` |
+| 读取任务 | `Read` README.md → success；助手正确回答第一行；约 9.5s / 221 output tokens |
+| 写入任务 | `Write` 创建 `dcode-real-check.txt` → 审批 `allowOnce` accepted → `Read` 确认内容 `DEEPSEEK_OK`；约 13.5s / 350 output tokens |
+| UI | 3030 页面显示模型、工具卡、结果、用量（1 轮 / 6 行 / 221 tok / 上下文 3%） |
+| 错误 | 无鉴权/协议/限流错误 |
+
+证据：`artifacts/real-model/p2-0-deepseek.log`、`p2-0-deepseek-approval.log`、`ui-observation.txt`。
 
 ## 安全备注
 

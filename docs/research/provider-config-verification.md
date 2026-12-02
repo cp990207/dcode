@@ -1,8 +1,8 @@
-# 真实 Provider 配置路径验证（配置层）
+# 真实 Provider 配置路径验证（配置层 + 实机）
 
 > 日期：2026-12-02
 > 目的：确认“只提供真实 API Key 是否足够”在配置层是否成立。
-> 结论：**使用 ZCode 内置 Provider 模板时，个人配置只需 providerId + templateId + API Key；真实鉴权与请求尚未验证。**
+> 结论：**使用 ZCode 内置 Provider 模板时，个人配置只需 providerId + templateId + API Key；DeepSeek 已通过真实读取、写入+审批与 UI 展示验证。**
 
 ## 1. 背景
 
@@ -67,13 +67,27 @@ Phase 1/2 的验证一直使用本地 mock Provider（`anthropic-messages`，指
 - 个人配置只需要选择模板并填 API Key；
 - 配置修改后需要重启 Server 才会刷新 Registry。
 
-## 4. 未验证项
+## 4. 实机验证（2026-12-02）
 
-- 使用真实 Key 的鉴权与计费；
-- 真实请求的流式回复、工具调用、错误码与限流；
-- 非模板供应商的自定义 baseURL/模型元数据。
+使用 DeepSeek 官方 Key，在 3030 主实例验证：
 
-## 5. 复现命令（示意）
+| 项 | 结果 |
+| --- | --- |
+| 默认选择 | `deepseek-v4-pro` + reasoningLevel `max` |
+| 读取任务 | `Read` README.md → success；助手正确回答第一行；约 9.5s / 221 output tokens |
+| 写入任务 | `Write` 创建 `dcode-real-check.txt` → 审批 `allowOnce` accepted → `Read` 读回 `DEEPSEEK_OK`；约 13.5s / 350 output tokens |
+| UI | 会话标题、模型、工具卡、结果、221 tok、上下文 3% 正常显示 |
+| 错误 | 无鉴权/协议/限流错误 |
+
+证据：`artifacts/real-model/p2-0-deepseek.log`、`p2-0-deepseek-approval.log`、`ui-observation.txt`。
+
+## 5. 仍未验证
+
+- 其他 Provider、自定义 baseURL、非模板模型；
+- 限流、超时、鉴权失败等错误分支；
+- 长期会话的缓存命中与成本。
+
+## 6. 复现命令（示意）
 
 ```bash
 # 临时数据目录 + 上面的 provider_config.json
@@ -88,6 +102,6 @@ node packages/server/dist/entry-http.js
 
 临时目录与探针脚本已清理，未进入版本库。
 
-## 6. 结论
+## 7. 结论
 
-“只缺一个真实 API Key”在配置层成立（前提是使用内置模板供应商）。但要完成 Phase 2 验收，还需要真实请求验证，以及 P2-2/P2-5/P2-6/P2-7/P2-8 等能力项。
+“只缺一个真实 API Key”在配置层成立（前提是使用内置模板供应商）；DeepSeek 已完成真实请求验证。Phase 2 仍需补齐 MCP、会话管理、Skills/Commands、检查点、子 Agent 等能力项。
