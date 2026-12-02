@@ -104,7 +104,7 @@
 | P3-4.2 ✅ | 工具卡密度 | 状态/耗时/摘要一行可读；展开看详情；错误态突出 | 截图 + 手工检查 | 小 |
 | P3-5.1 ✅ | 长内容性能 | 大输出默认折叠；长会话滚动流畅；窗口化不破坏搜索/锚点 | 纯函数单测 + 500 行基准 + 性能记录 | 中 |
 | P3-6.1 ✅ | Diff 视图切换 | 统一/并排切换；文件头可跳转；大文件不冻结 | 单测（并排配对）+ 截图 | 中 |
-| P3-6.2 | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
+| P3-6.2 ✅ | 大 diff 保护 | 超过阈值默认折叠/延迟渲染；显示截断原因 | 单测 + 手工大 diff | 小 |
 | P3-7.1 | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
 | P3-8.1 | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
 | P3-9.1 | 命令面板/快捷键 | `Ctrl+K` 命令面板；会话切换/搜索/主题/新建可达；`?` 帮助 | e2e 键盘路径 + 截图 | 中 |
@@ -128,6 +128,7 @@
 | P3-4.2 工具卡密度 | ✅ 2026-12-02 | `artifacts/e2e/tool-group-expanded.png`、`tool-card-expanded.png`；`artifacts/real-model/p3-4-2-tool-density.txt` | 18 文件 / 118 单测；一行摘要 + 中文状态 + 耗时；默认折叠，错误展开 |
 | P3-5.1 长内容性能 | ✅ 2026-12-02 | `artifacts/perf/long-session.json`、`long-session-fold.png`；`artifacts/real-model/p3-5-1-performance.txt` | 20 文件 / 127 单测；500 轮：280ms / 19,919 节点 / 58.7fps；50 条长消息折叠 |
 | P3-6.1 Diff 视图 | ✅ 2026-12-02 | `artifacts/e2e/diff-split.png`、`diff-unified.png`；`artifacts/real-model/p3-6-1-diff-view.txt` | 21 文件 / 136 单测；并排配对 6 测；真实 Write 审批；`?diff=1` 切换验证 |
+| P3-6.2 大 diff 保护 | ✅ 2026-12-02 | `artifacts/e2e/diff-large-expanded.png`；`artifacts/real-model/p3-6-2-large-diff.txt` | 21 文件 / 141 单测；>1500 行默认 600；E2E 展开/收起 |
 
 ## 3. 详细步骤
 
@@ -223,11 +224,15 @@
 - **证据**：`artifacts/e2e/diff-split.png`、`diff-unified.png`；`artifacts/real-model/p3-6-1-diff-view.txt`。
 - **提交**：`feat(ui): add side-by-side diff view`。
 
-### P3-6.2 大 diff 保护
+### P3-6.2 大 diff 保护 ✅
 
-- **动作**：超过阈值（如 1500 行或 200KB）默认只渲染前 N 行并显示“展开全部”；展开需显式操作；截断原因可见。
-- **验证**：单测阈值 + 手工大 diff 不冻结。
-- **提交**：`perf(ui): guard large diffs`。
+- **动作**：超过阈值（>1500 行或 >200KB）默认只渲染前 600 行并显示“展开全部”；展开需显式操作；截断原因可见。
+- **实现**：`diffGuard` 纯函数；统一/并排共用 `visibleLines`；底部 guard 条与展开/收起。
+- **验证**：diffGuard 4 测 + DiffView 大 diff 1 测；E2E `?diff=large` 断言默认 600、展开出现 value1599、收起回 600。
+- **结果**：21 文件 / 141 单测；E2E EXIT 0；截图 `diff-large-expanded.png`。
+- **过程中修复**：统一视图最初漏用 `visibleLines`，测试按 DOM 行数抓到并修正。
+- **证据**：`artifacts/e2e/diff-large-expanded.png`；`artifacts/real-model/p3-6-2-large-diff.txt`。
+- **提交**：`feat(ui): guard large diffs`。
 
 ### P3-7.1 审批体验
 

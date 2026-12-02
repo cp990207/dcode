@@ -509,3 +509,20 @@
 - **预防措施**：验证 UI 组件时优先用独立夹具，不要为了走通 E2E 篡改工具输出；工具级 diff 与 turn 级文件统计要区分。
 - **状态**：已落地（136 单测；E2E Write 审批 + diff 模式切换通过）
 - **关联**：`workbench/apps/dcode-ui/src/app/diff.ts`、`DiffView.tsx`、`diffFixture.ts`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-6-1-diff-view.txt`
+
+## EXP-0032：保护逻辑必须作用到最终渲染路径；统一视图漏用 visibleLines 被 DOM 行数测试抓到
+
+- **日期**：2026-12-02
+- **场景**：大 diff 保护（P3-6.2）
+- **现象/约束**：
+  1. `diffGuard` 已算出前 600 行，并排视图用了 `visibleLines`，但统一视图仍 `lines.map(...)`，默认渲染全部 1600 行；
+  2. 单元测试如果只断言 `diffGuard` 返回值，会全部通过；只有渲染测试按最终 DOM `.diff-line` 数量断言才暴露；
+  3. 大 diff 体已有 320px 最大高度，但 DOM 节点仍会全部创建，保护必须在“生成节点”之前生效。
+- **根因**：保护逻辑与渲染路径脱节；测试层级只覆盖纯函数。
+- **解决方案**：
+  1. 统一/并排都只消费 `visibleLines`；
+  2. DiffView 测试增加“默认 DOM 行数 = 600”和“不包含 value1599”的断言；
+  3. E2E `?diff=large` 走真实展开/收起，验证 600 ↔ 1600。
+- **预防措施**：任何“截断/保护”实现，都要在最终渲染组件上断言实际输出的节点数；不要只测阈值函数。
+- **状态**：已落地（141 单测；E2E 大 diff 展开/收起通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/diff.ts`、`DiffView.tsx`、`DiffView.test.tsx`、`scripts/e2e-smoke.mjs`、`artifacts/real-model/p3-6-2-large-diff.txt`
