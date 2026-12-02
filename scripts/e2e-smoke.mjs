@@ -485,6 +485,20 @@ async function run() {
     );
     if (overflow) throw new Error("窄屏出现横向滚动");
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-narrow.png") });
+    await page.getByRole("button", { name: "展开侧边栏" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".app")?.classList.contains("mobile-sidebar-open"),
+      null,
+      { timeout: 5000 },
+    );
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-narrow-drawer.png") });
+    await page.locator(".mobile-sidebar-backdrop").click({ position: { x: 790, y: 400 } });
+    await page.waitForFunction(
+      () => !document.querySelector(".app")?.classList.contains("mobile-sidebar-open"),
+      null,
+      { timeout: 5000 },
+    );
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.waitForTimeout(100);
 
@@ -634,6 +648,35 @@ async function run() {
       timeout: 5000,
     });
     log("命令面板/快捷键通过");
+
+    log("检查布局记忆");
+    await page.getByRole("button", { name: "收起侧边栏" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".app")?.classList.contains("sidebar-collapsed"),
+      null,
+      { timeout: 5000 },
+    );
+    await page.getByRole("button", { name: "轨迹", exact: true }).click();
+    await page.waitForSelector(".trace", { timeout: 5000 });
+    await page.locator(".context-button").click();
+    await page.waitForSelector(".context-panel", { timeout: 5000 });
+    await page.waitForTimeout(150);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.waitForSelector(".trace", { timeout: 10000 });
+    if (!(await page.locator(".app").evaluate((element) => element.classList.contains("sidebar-collapsed")))) {
+      throw new Error("刷新后侧栏折叠状态丢失");
+    }
+    if ((await page.locator(".context-panel").count()) !== 1) {
+      throw new Error("刷新后上下文面板状态丢失");
+    }
+    await page.getByRole("button", { name: "展开侧边栏" }).click();
+    await page.getByRole("button", { name: "对话", exact: true }).click();
+    await page.locator(".context-close").click();
+    await page.waitForFunction(() => !document.querySelector(".context-panel"), null, {
+      timeout: 5000,
+    });
+    log("布局记忆通过");
 
     log("长会话性能基准（500 轮）");
     const perfStarted = Date.now();
