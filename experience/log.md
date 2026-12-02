@@ -255,3 +255,21 @@
 - **预防措施**：展示 MCP 能力时区分“服务器清单（toolCount）”与“会话可见工具（toolCall 名）”；不要用 toolCount 推断工具名。
 - **状态**：已落地（真实 documents MCP 调用 + 刷新后追溯保留）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/mcpTools.ts`、`App.tsx`、`artifacts/real-model/p2-5-mcp-tools.txt`
+
+## EXP-0019：上下文明细够用，但自动压缩阈值常为 null；压缩标记是独立 timelineMarker
+
+- **日期**：2026-12-02
+- **场景**：补齐上下文详情与压缩提示（P2-3）
+- **现象/约束**：
+  1. `usage.contextWindow` 提供 `usedTokens/maxTokens/breakdown/cache`，但 `autoCompactThresholdTokens` 在真实快照中为 `null`；
+  2. `breakdown` 的 `chars` 能直接排序并算出占比（系统工具定义 71%、MCP 工具定义 17% 等）；
+  3. `/compact` 会生成 `timelineMarker`（`marker.type=compact`），经历 running → success，并携带 `tokensBefore/tokensAfter`；
+  4. 压缩成功后 `usage.contextWindow.usedTokens` 立即回落。
+- **根因**：阈值由运行时按模型/配置决定，不是所有 Provider 都给出；压缩是独立的模型维护轮，不挂在普通 turn 文本上。
+- **解决方案**：
+  1. 阈值缺失时显示“核心未返回自动压缩阈值”，内部按 max 的 85% 做预警线但不写成真实阈值；
+  2. 上下文面板展示 cache、breakdown 占比、累计用量；
+  3. 渲染 compact timelineMarker：状态、压缩前后 token、释放量；同时把 statusbar 上下文改为可点击入口。
+- **预防措施**：不要用 `used/max` 反推自动压缩阈值；不要假设每个 Provider 都会返回压缩阈值。
+- **状态**：已落地（真实 `/compact`：27.5k → 7.8k，marker 显示 8.0k → 7.8k / 释放 265）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/context.ts`、`App.tsx`、`artifacts/real-model/p2-3-context.txt`
