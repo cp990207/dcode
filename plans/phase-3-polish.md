@@ -108,7 +108,7 @@
 | P3-7.1 ✅ | 审批体验 | 风险说明；`A` 允许一次 / `D` 拒绝 / `Shift+A` 总是；焦点默认在安全项 | 单测（快捷键映射）+ e2e | 中 |
 | P3-8.1 ✅ | 计划/上下文面板 | 统一卡片语言；空态/加载态/错误态完整；实时更新不跳动 | 截图 + 手工 | 小 |
 | P3-9.1 ✅ | 命令面板/快捷键 | `Ctrl+K` 命令面板；会话切换/搜索/主题/新建可达；`?` 帮助 | e2e 键盘路径 + 截图 | 中 |
-| P3-9.2 | 布局记忆/响应式 | 侧栏折叠、当前视图、面板状态记忆；≤900px 可用 | e2e 刷新恢复 + 窄屏截图 | 中 |
+| P3-9.2 ✅ | 布局记忆/响应式 | 侧栏折叠、当前视图、面板状态记忆；≤900px 可用 | e2e 刷新恢复 + 窄屏截图 | 中 |
 | P3-10.1 | 视觉基线 | light/dark × 1280/768 截图基线 + 差异报告 | `scripts/e2e-visual.mjs` | 中 |
 | P3-10.2 | G3 验收 | 全量回归、性能记录、文档同步、tag | 单测 + e2e + verify-references | 小 |
 
@@ -132,6 +132,7 @@
 | P3-7.1 审批体验 | ✅ 2026-12-02 | `artifacts/e2e/approval.png`；`artifacts/real-model/p3-7-1-approval.txt` | 22 文件 / 149 单测；风险说明；A/Shift+A/D；默认焦点；E2E 键盘允许一次 |
 | P3-8.1 计划/上下文面板 | ✅ 2026-12-02 | `artifacts/e2e/panels-light.png`、`panels-dark.png`；`artifacts/real-model/p3-8-1-panels.txt` | 23 文件 / 153 单测；flex 主布局修复；空态一行；进度条/组成明暗截图 |
 | P3-9.1 命令面板/快捷键 | ✅ 2026-12-02 | `artifacts/e2e/palette.png`、`shortcuts.png`；`artifacts/real-model/p3-9-1-navigation.txt` | 25 文件 / 160 单测；Ctrl+K/过滤/执行/? 帮助/Esc；输入框不劫持 |
+| P3-9.2 布局记忆/响应式 | ✅ 2026-12-02 | `artifacts/e2e/chat-narrow-drawer.png`；`artifacts/real-model/p3-9-2-layout.txt` | 26 文件 / 165 单测；layout 5 测；刷新恢复侧栏/视图/面板；抽屉/状态栏精简 |
 
 ## 3. 详细步骤
 
@@ -266,11 +267,15 @@
 - **证据**：`artifacts/e2e/palette.png`、`shortcuts.png`；`artifacts/real-model/p3-9-1-navigation.txt`。
 - **提交**：`feat(ui): add command palette and shortcuts help`。
 
-### P3-9.2 布局记忆/响应式
+### P3-9.2 布局记忆/响应式 ✅
 
 - **动作**：持久化侧栏折叠、当前视图、上下文面板；窄屏（≤900px）侧栏改抽屉、composer 全宽、状态栏精简。
-- **验证**：刷新恢复 e2e；窄屏截图；无横向滚动。
-- **提交**：`feat(ui): persist layout and support narrow screens`。
+- **实现**：`loadLayout/saveLayout`（localStorage，非法值回退）；`mobileSidebarOpen` + fixed 抽屉 + backdrop；≤640 收窄顶栏。
+- **验证**：layout 5 测；E2E 820px 抽屉打开/backdrop 关闭/无横向滚动；桌面收起侧栏→轨迹→上下文→reload 全部恢复；再复位。
+- **结果**：26 文件 / 165 单测；gzip 201.6KB；抽屉截图已等动画稳定。
+- **限制**：仅 localStorage；轮次/工具组折叠状态不持久化；无触控手势。
+- **证据**：`artifacts/e2e/chat-narrow-drawer.png`；`artifacts/real-model/p3-9-2-layout.txt`。
+- **提交**：`feat(ui): persist layout and add mobile drawer`。
 
 ### P3-10.1 视觉基线
 

@@ -585,3 +585,22 @@
 - **预防措施**：键盘快捷键必须按 `key` + `shiftKey` 组合兼容不同布局；全局监听要有 modal/输入框互斥；跨模块类型先看是否已有同名导出。
 - **状态**：已落地（160 单测；E2E Ctrl+K/过滤/执行/? 帮助/Esc 全路径通过）
 - **关联**：`workbench/apps/dcode-ui/src/app/CommandPalette.tsx`、`ShortcutHelp.tsx`、`commands.ts`、`App.tsx`、`artifacts/real-model/p3-9-1-navigation.txt`
+
+## EXP-0036：抽屉截图要等过渡结束；布局持久化要跳过测试夹具
+
+- **日期**：2026-12-02
+- **场景**：布局记忆/响应式（P3-9.2）
+- **现象/约束**：
+  1. 点击 ☰ 后立即截图，drawer 只滑出约 32px（180ms transition 尚未结束），看起来像“侧栏被裁切”；
+  2. 布局保存 effect 在 `?panels=1`/`?diff=1`/`?perf=500` 夹具页也会运行，可能覆盖真实布局；
+  3. 窄屏原 `.sidebar { display:none }` 让顶栏 ☰ 无法打开任何东西；
+  4. 状态栏在 820px 已很挤，390px 更不可能放下全部统计。
+- **根因**：CSS 过渡是异步视觉状态；测试夹具和真实 App 共用布局状态；旧窄屏规则只隐藏不提供替代交互。
+- **解决方案**：
+  1. E2E 等到 class 后再 `waitForTimeout(250)` 截图；抽屉使用 transform transition；
+  2. 保存 effect 在 `perfRows/diffDemo/panelsDemo` 存在时直接 return；
+  3. 窄屏 sidebar 改 fixed drawer + backdrop + `mobile-sidebar-open`；打开/关闭按钮按 `matchMedia` 分流桌面/移动；
+  4. 状态栏给行数/右侧明细加 class，≤900 隐藏；≤640 隐藏 subtitle/收窄 tab。
+- **预防措施**：测试动画态时必须等待 transition 完成；测试夹具不要写入用户偏好；响应式不是“隐藏”，要给出替代交互。
+- **状态**：已落地（165 单测；820px 抽屉/无横向滚动/刷新恢复通过）
+- **关联**：`workbench/apps/dcode-ui/src/app/layout.ts`、`App.tsx`、`styles.css`、`artifacts/real-model/p3-9-2-layout.txt`
