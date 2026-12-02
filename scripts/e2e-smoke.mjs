@@ -8,14 +8,15 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const DIST = join(WC, "apps", "dcode-ui", "dist");
-const E2E_DIR = join(ROOT, "workbench", ".work", "e2e");
+const E2E_ROOT = join(ROOT, "workbench", ".work", "e2e");
+const E2E_DIR = join(E2E_ROOT, `run-${Date.now()}`);
 const DATA_DIR = join(E2E_DIR, "data");
 const WORKSPACE_DIR = join(E2E_DIR, "workspace");
 const ARTIFACT_DIR = join(ROOT, "artifacts", "e2e");
@@ -175,6 +176,12 @@ async function run() {
   required(TSX_CLI, "ZCode 工作副本缺少 tsx");
   required(MOCK_BIN, "references/dsh 未就绪");
 
+  // 每次使用独立数据目录；上一轮残留（Windows 可能仍被 agent 进程占用）不参与本轮。
+  for (const entry of await readdir(E2E_ROOT).catch(() => [])) {
+    if (entry.startsWith("run-")) {
+      await rm(join(E2E_ROOT, entry), { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
   await rm(E2E_DIR, { recursive: true, force: true });
   await rm(ARTIFACT_DIR, { recursive: true, force: true });
   await mkdir(join(DATA_DIR, ".zcode", "v2"), { recursive: true });
@@ -260,6 +267,7 @@ async function run() {
       null,
       { timeout: 5000 },
     );
+    await page.waitForTimeout(120);
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-dark.png") });
     await themeButton.click();
     await page.waitForFunction(
@@ -267,6 +275,17 @@ async function run() {
       null,
       { timeout: 5000 },
     );
+    await page.waitForTimeout(120);
+    log("检查窄屏布局");
+    await page.setViewportSize({ width: 820, height: 900 });
+    await page.waitForTimeout(150);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    if (overflow) throw new Error("窄屏出现横向滚动");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "chat-narrow.png") });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(100);
 
     log("新建会话");
     await page.getByRole("button", { name: /新建会话/ }).click();
