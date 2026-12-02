@@ -91,7 +91,9 @@ export class ZCodeSessionClient {
       })((frame: any) => this.onFrame(frame));
       this.disposers.push(() => dispose?.dispose?.());
 
-      await this.createSession();
+      if (!(await this.restoreSession())) {
+        await this.createSession();
+      }
       this.options.onStatus("connected");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -129,6 +131,7 @@ export class ZCodeSessionClient {
       this.subscriptionId = "";
     }
 
+    this.removeStoredSessionId();
     this.sessionId = `sess_${crypto.randomUUID()}`;
     this.view = emptyView();
     this.options.onView(this.view);
@@ -147,11 +150,61 @@ export class ZCodeSessionClient {
     const createdId = createAck?.result?.sessionId;
     if (createdId) this.sessionId = createdId;
 
+    await this.subscribeSession();
+    this.storeSessionId(this.sessionId);
+  }
+
+  private async subscribeSession(): Promise<void> {
     const subscribeAck = await this.agent.subscribeConversationV4({
       workspacePath: this.projectRoot,
       sessionId: this.sessionId,
     });
     this.subscriptionId = subscribeAck?.ack?.subscriptionId ?? "";
+  }
+
+  private async restoreSession(): Promise<boolean> {
+    const saved = this.readStoredSessionId();
+    if (!saved) return false;
+    this.sessionId = saved;
+    this.view = emptyView();
+    this.options.onView(this.view);
+    try {
+      await this.subscribeSession();
+      return true;
+    } catch {
+      this.sessionId = "";
+      this.subscriptionId = "";
+      this.removeStoredSessionId();
+      return false;
+    }
+  }
+
+  private sessionStorageKey(): string {
+    return `dcode-session-id:${normalizePath(this.projectRoot)}`;
+  }
+
+  private readStoredSessionId(): string | undefined {
+    try {
+      return localStorage.getItem(this.sessionStorageKey()) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private storeSessionId(sessionId: string): void {
+    try {
+      localStorage.setItem(this.sessionStorageKey(), sessionId);
+    } catch {
+      /* localStorage 不可用时仅失去恢复能力。 */
+    }
+  }
+
+  private removeStoredSessionId(): void {
+    try {
+      localStorage.removeItem(this.sessionStorageKey());
+    } catch {
+      /* ignore */
+    }
   }
 
   async send(text: string): Promise<void> {

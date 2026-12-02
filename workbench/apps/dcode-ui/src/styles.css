@@ -721,6 +721,77 @@ button {
   cursor: default;
 }
 
+.diff {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.diff-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.diff-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-stat.add {
+  color: var(--success);
+}
+
+.diff-stat.del {
+  color: var(--danger);
+}
+
+.diff-truncated {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.diff-body {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.diff-line {
+  display: flex;
+  gap: 8px;
+  padding: 0 10px;
+  white-space: pre-wrap;
+}
+
+.diff-line.add {
+  background: #eaf6ef;
+}
+
+.diff-line.del {
+  background: #fdeeed;
+}
+
+.diff-line.hunk {
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.diff-sign {
+  width: 10px;
+  flex: none;
+  color: var(--muted);
+}
+
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 0 1fr;

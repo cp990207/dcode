@@ -1,7 +1,22 @@
 # Phase 1：垂直切片 MVP 计划
 
-> 状态：草案（待 ADR-002 接受后冻结）
+> 状态：**已完成（MVP）**（2026-12-02）
 > 目标：新 UI 驱动 ZCode Agent 核心，完成一次真实闭环；不修改核心。
+> 验证证据：`artifacts/ux-baseline/dcode-ui-*.png`、`artifacts/spikes/s1-connect.log`。
+
+## 0. 完成情况
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| P1-1 工程骨架 | ✅ | build/test 通过；`dcode-ui-shell.png` |
+| P1-2 连接层 | ✅ | 连接、建项目/会话、发消息、流式回复；`dcode-ui-connected.png` |
+| P1-3 时间线 | ✅ | 轮次、流式文本、工具卡、错误态 |
+| P1-4 审批 | ✅ | `pendingInteractions` + Allow once 回传；`dcode-ui-tool-card.png` |
+| P1-5 diff | ✅ | 真实 Edit 后 `file_diff` 渲染；`dcode-ui-diff.png` |
+| P1-6 会话恢复 | ✅ | 刷新后恢复标题与历史行 |
+| P1-7 闭环 | ✅ | 同一会话 Read → Edit（审批）→ 文件真实修改（`rg` 验证） |
+
+**已知限制**：模型为本地 mock（机制验证）；没有会话列表/多会话；没有自动化 Playwright 用例（手工浏览器验证 + 单元测试 7 个）。
 
 ## 1. 范围
 

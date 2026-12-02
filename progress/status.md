@@ -30,7 +30,10 @@
 2. ✅ P1-2：连接层 + 端到端会话（连接、建项目、建会话、发消息、流式回复、工具卡 Read 成功）。
 3. ✅ P1-3：时间线（轮次状态、流式文本、工具卡、错误态）已接入真实行。
 4. ✅ P1-4：审批流（pendingInteractions 面板 + resolveInteraction 回传）已验证。
-5. P1-5：diff 展示；P1-6：持久化/恢复；P1-7：E2E。
+5. ✅ P1-5：diff 展示（`output.display.kind="file_diff"`）已用真实 Edit 验证。
+6. ✅ P1-6：单会话刷新恢复（localStorage sessionId + 重新订阅）。
+7. ✅ P1-7：闭环验证：同一会话 Read → Edit（审批 Allow once）→ 文件真实修改 → diff 渲染。
+8. 合并 `phase/1-mvp` → `main`，tag `phase-1-done`；进入 Phase 2。
 
 ## 阻塞项
 

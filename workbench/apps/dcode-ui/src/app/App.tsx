@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatTokens } from "../lib/format";
 import { useZCodeSession } from "./useZCodeSession";
+import { DiffView } from "./DiffView";
 import type { Row } from "../zcode/rows";
 
 type View = "chat" | "trace";
@@ -264,6 +265,8 @@ function ToolCard({ row }: { row: Row }) {
     row.error?.message ??
     row.outputPreview?.text ??
     (row.output !== undefined ? JSON.stringify(row.output, null, 2) : "");
+  const diff =
+    row.output?.display?.kind === "file_diff" ? row.output.display : undefined;
   return (
     <article className="tool-card" aria-label={`工具调用 ${name}`}>
       <button className="tool-head" type="button" onClick={() => setOpen((value) => !value)}>
@@ -275,7 +278,9 @@ function ToolCard({ row }: { row: Row }) {
       </button>
       {open ? (
         <div className="tool-body">
-          {result ? (
+          {diff ? (
+            <DiffView display={diff} />
+          ) : result ? (
             <>
               <div className="tool-label">结果</div>
               <pre className="tool-result">{result}</pre>
