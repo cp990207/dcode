@@ -1,7 +1,7 @@
 # 当前进度
 
 > 更新时间：2026-12-03（Phase 6 细节打磨工程完成；Phase 4 dogfooding 继续）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5 UI/UX 工程完成；Phase 6 细节打磨工程完成（`phase/6-polish`，待收口）**
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5 UI/UX 工程完成；Phase 6 细节打磨工程完成（已合并回 `phase/4-stability`，tag `p6-done`）**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
@@ -20,7 +20,7 @@
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
 | Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
 | Phase 5 UI/UX 质感 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
-| Phase 6 细节打磨 | 🟡 工程完成，待收口 | 目录选择器/中性表面/焦点几何/细节巡检；223 单测；UX E2E 覆盖目录选择；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK；待合并/tag |
+| Phase 6 细节打磨 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -41,7 +41,7 @@
 
 ## 最近完成
 
-- 2026-12-03：**Phase 6 工程完成**：P6-1 目录选择器（`projectService.readDirectory`，面包屑/路径编辑/快捷位置/键盘/错误态）、P6-2 中性表面（气泡/输入/模型/主按钮）、P6-3 焦点几何（24px icon-only，加号中心 0 误差）、P6-4 细节巡检；223 单测；**最终回归 10/10 PASS**；视觉 24 零差异；ADR-004；待合并/tag。
+- 2026-12-03：**Phase 6 工程完成并收口**：P6-1 目录选择器（`projectService.readDirectory`，面包屑/路径编辑/快捷位置/键盘/错误态）、P6-2 中性表面（气泡/输入/模型/主按钮）、P6-3 焦点几何（24px icon-only，加号中心 0 误差）、P6-4 细节巡检；223 单测；**最终回归 10/10 PASS**；视觉 24 零差异；ADR-004；合并回 `phase/4-stability`，tag `p6-done`。
 - 2026-12-03：Phase 5 收口（tag `p5-done`）：工作区树/当前会话归档/设置导航/视觉与交互；205 单测。
 - 2026-12-02：Phase 0 完成（ADR-001/002、DSH/ZCode 基线、S1–S5、G0）。
 - 2026-12-02：Phase 1 MVP 完成：连接、时间线、工具卡、审批、diff、刷新恢复、真实 Read→Edit 闭环。

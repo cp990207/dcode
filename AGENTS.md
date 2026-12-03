@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 6（UI/UX 细节打磨）工程完成**，分支 `phase/6-polish`（基于 `phase/4-stability`），待收口合并并打 `p6-done`。Phase 5 已收口（tag `p5-done`）；Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17；Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 6 已完成：添加工作区目录选择器（复用现有 RPC，ADR-004）、中性气泡/输入/模型选择、24px icon-only 与焦点几何、侧栏/设置/浮层细节巡检；223 单测 + UX E2E 覆盖目录选择。详细拆分见 [plans/phase-6-polish.md](plans/phase-6-polish.md)，审计见 [docs/research/uiux-polish-2026-12.md](docs/research/uiux-polish-2026-12.md)。
+**Phase 6（UI/UX 细节打磨）工程完成并已合并回 `phase/4-stability`**（tag `p6-done`）。Phase 5 已收口（tag `p5-done`）；Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17；Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 6 已完成：添加工作区目录选择器（复用现有 RPC，ADR-004）、中性气泡/输入/模型选择、24px icon-only 与焦点几何、侧栏/设置/浮层细节巡检；223 单测 + UX E2E 覆盖目录选择。详细拆分见 [plans/phase-6-polish.md](plans/phase-6-polish.md)，审计见 [docs/research/uiux-polish-2026-12.md](docs/research/uiux-polish-2026-12.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。

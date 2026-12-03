@@ -232,4 +232,5 @@ bash scripts/start-dcode.sh
 - **回归**：223 单测；构建；`e2e-smoke.sh` PASS；`e2e-ux.sh` PASS（含目录选择、气泡中性、焦点几何）；`e2e-resilience.sh` PASS；视觉 24 张更新后连续两次零差异；启动 5 组、数据 5 组、核心边界、`doctor --deep` 全通过（10/10）。
 - **证据**：`artifacts/p6/`（审计/目录探测/选择器/表面/焦点/最终回归）、`docs/visual-baseline.json`、`docs/phase-6-gate.md`、`docs/uiux-optimization-log.md`。
 - **限制**：无盘符枚举、新建文件夹、服务端截断/取消；大目录/网络盘仍可能慢；符号链接按逻辑路径保存；CSS 覆盖链仍有历史重复规则（UX-027）。
-- **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）；Phase 6 尚未合并回 `phase/4-stability` / 打 `p6-done`（收口步骤见 G6）。
+- **收口**：Phase 6 已合并回 `phase/4-stability`，tag `p6-done`（2026-12-03）。
+- **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）。

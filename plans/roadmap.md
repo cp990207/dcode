@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.9（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5 已收口；Phase 6 细节打磨工程完成、待收口
+> 状态：v0.9（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5 已收口；Phase 6 细节打磨已收口
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -131,7 +131,7 @@ flowchart LR
 
 **Gate G5**：✅ 已通过；合并回 `phase/4-stability`，tag `p5-done`。
 
-## Phase 6：UI/UX 细节打磨 🟡（工程完成，待收口）
+## Phase 6：UI/UX 细节打磨 ✅
 
 > 详细拆分、验收与逐项状态：[phase-6-polish.md](phase-6-polish.md)；审计：[uiux-polish-2026-12.md](../docs/research/uiux-polish-2026-12.md)；分支 `phase/6-polish`。
 
@@ -144,7 +144,7 @@ flowchart LR
 
 工程验证：223 单测；smoke/UX E2E/resilience PASS；视觉 24 张连续两次零差异；启动/数据/核心边界/doctor 全绿。
 
-**Gate G6**：目录可选且回退手动输入；气泡/输入/主按钮中性；加号中心误差 ≤0.5px；全量回归绿；核心零修改。工程项已完成；最终回归 10/10 PASS；待合并 `phase/4-stability` 并打 `p6-done`。
+**Gate G6**：目录可选且回退手动输入；气泡/输入/主按钮中性；加号中心误差 ≤0.5px；全量回归绿；核心零修改。最终回归 10/10 PASS；合并回 `phase/4-stability`，tag `p6-done`。
 
 ## 横向工作流
 

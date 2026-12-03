@@ -1,6 +1,6 @@
 # Phase 6 Gate G6：UI/UX 细节打磨（2026-12-03）
 
-> 结论：**工程项完成；最终回归 10/10 PASS；待 fast-forward 合并与 tag**。
+> 结论：**工程项完成；最终回归 10/10 PASS；已 fast-forward 合并回 `phase/4-stability`，tag `p6-done`**。
 > 分支：`phase/6-polish`（基于 `phase/4-stability`）。
 > 计划：[plans/phase-6-polish.md](../plans/phase-6-polish.md)；审计：[docs/research/uiux-polish-2026-12.md](research/uiux-polish-2026-12.md)；ADR：[ADR-004](adr/ADR-004-workspace-directory-picker.md)。
 > 证据：`artifacts/p6/`（gitignored）。
@@ -24,7 +24,7 @@
 | P6-4.1–4.5 | 细节巡检 | ✅ | 侧栏/设置/顶栏/浮层/移动端；内容列 880px；移除死附件按钮 |
 | P6-5.1 | 单测/E2E | ✅ | 223 单测；UX E2E PASS；smoke PASS |
 | P6-5.2 | 视觉/全量回归 | ✅ | **10/10 PASS**；223 单测；视觉 24 张连续两次零差异；`artifacts/p6/final-regression-2026-12-03.txt` |
-| P6-5.3 | 文档/合并/tag | 🟡 待收口 | 本文件；待合并 `phase/4-stability`，tag `p6-done` |
+| P6-5.3 | 文档/合并/tag | ✅ | 本文件；合并 `phase/4-stability`；tag `p6-done` |
 
 ## 2. 回归结果（2026-12-03）
 
