@@ -5,6 +5,7 @@ import { MarkdownView } from "../markdown/MarkdownView";
 import { messageFoldMeta } from "../markdown/messageFold";
 import { PlanPanel } from "./PlanPanel";
 import { ContextMeterButton, ContextPopover } from "./ContextPopover";
+import { ModelMenu } from "./ModelMenu";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { Sidebar } from "./Sidebar";
@@ -144,6 +145,7 @@ export function App() {
   const [rewindResult, setRewindResult] = useState<string>();
   const [showContext, setShowContext] = useState(false);
   const [contextDemo, setContextDemo] = useState<ContextInfo>();
+  const [modelDemo, setModelDemo] = useState(false);
   const contextAnchorRef = useRef<HTMLButtonElement | null>(null);
   const [perfRows, setPerfRows] = useState<Row[]>();
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
@@ -308,6 +310,9 @@ export function App() {
           setShowContext(true);
         }
       });
+    }
+    if (params.get("popover") === "model") {
+      setModelDemo(true);
     }
     if (params.get("visual") === "1") {
       void import("./visualFixture").then(({ makeVisualRows }) => {
@@ -859,6 +864,7 @@ export function App() {
             config={view.config}
             model={model}
             onSwitchModel={switchModel}
+            autoOpenModel={modelDemo}
             onKeyDown={onComposerKeyDown}
             onSend={() => void submit()}
             onStop={stop}
@@ -1942,6 +1948,7 @@ function Composer({
   config,
   model,
   onSwitchModel,
+  autoOpenModel,
   onKeyDown,
   onSend,
   onStop,
@@ -1953,7 +1960,8 @@ function Composer({
   providers: any[];
   config: any;
   model: string;
-  onSwitchModel: (providerId: string, modelId: string) => Promise<void>;
+  onSwitchModel: (providerId: string, modelId: string, thought?: string) => Promise<void>;
+  autoOpenModel?: boolean;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
   onStop: () => void;
@@ -1970,43 +1978,14 @@ function Composer({
       <div className="composer-actions">
         <span className="access-mode">工作区内修改</span>
         <span className="composer-spacer" />
-        {providers.length > 0 ? (
-          <select
-            className="model-select"
-            aria-label="选择模型"
-            value={`${config?.modelSelection?.providerId ?? config?.provider ?? ""}/${
-              config?.modelSelection?.modelId ?? config?.model ?? ""
-            }`}
-            onChange={(event) => {
-              const value = event.target.value;
-              const separator = value.indexOf("/");
-              const providerId = separator > 0 ? value.slice(0, separator) : "";
-              const modelId = separator > 0 ? value.slice(separator + 1) : "";
-              if (providerId && modelId) {
-                void onSwitchModel(providerId, modelId).catch(() => undefined);
-              }
-            }}
-          >
-            <option value="">选择模型</option>
-            {providers.map((provider: any) => (
-              <optgroup
-                key={provider.providerId}
-                label={provider.providerName ?? provider.providerId}
-              >
-                {(provider.models ?? []).map((item: any) => (
-                  <option
-                    key={`${provider.providerId}/${item.modelId}`}
-                    value={`${provider.providerId}/${item.modelId}`}
-                  >
-                    {item.modelId}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        ) : (
-          <span className="model-pill">{model}</span>
-        )}
+        <ModelMenu
+          providers={providers}
+          config={config}
+          fallbackLabel={model}
+          disabled={disabled}
+          autoOpen={autoOpenModel}
+          onSwitch={onSwitchModel}
+        />
         {running ? (
           <button className="send-button stop" type="button" aria-label="停止" onClick={onStop}>
             <Icon name="stop" size={14} />

@@ -64,8 +64,8 @@ function mockProviderConfig() {
               group: "standard-personal",
               access: { type: "api-key", apiKey: "mock-key" },
               api: { type: "anthropic-messages", baseUrl: MOCK_BASE },
-              personalModelIds: ["mock-model"],
-              modelOrder: ["mock-model"],
+              personalModelIds: ["mock-model", "mock-model-2"],
+              modelOrder: ["mock-model", "mock-model-2"],
               visibility: "visible",
             },
           },
@@ -93,6 +93,35 @@ function mockProviderConfig() {
                 supportsJsonSchemaOutput: false,
                 supportsNativeWebSearch: false,
                 supportsMidConversationSystem: false,
+              },
+              optionSpecs: {
+                reasoningLevel: { values: ["low", "max"], map: "{}" },
+              },
+            },
+          },
+          {
+            modelId: "mock-model-2",
+            providerId: "mock",
+            config: {
+              enabled: true,
+              properties: {
+                requiresMfjsToolSchema: false,
+                contextWindow: 200000,
+                inputFormat: {
+                  supportsText: true,
+                  supportsImage: false,
+                  supportsVideo: false,
+                  supportsAudio: false,
+                  supportsPdf: false,
+                },
+                outputFormat: { supportsText: true },
+                supportsToolCall: true,
+                supportsJsonSchemaOutput: false,
+                supportsNativeWebSearch: false,
+                supportsMidConversationSystem: false,
+              },
+              optionSpecs: {
+                reasoningLevel: { values: ["low", "max"], map: "{}" },
               },
             },
           },
@@ -248,7 +277,7 @@ async function run() {
     const surface = await page.evaluate(() => {
       const bubble = document.querySelector(".bubble");
       const composer = document.querySelector(".composer");
-      const model = document.querySelector(".model-select");
+      const model = document.querySelector(".model-trigger");
       const add = document.querySelector('button[aria-label="添加工作区"]');
       const svg = add?.querySelector("svg");
       if (!bubble || !composer || !model || !add || !svg) throw new Error("缺少关键控件");
@@ -273,8 +302,8 @@ async function run() {
     if (surface.bubbleSpread > 10) throw new Error(`用户气泡不是中性色：${surface.bubbleBg}`);
     if (!surface.bubbleShadow.includes("inset")) throw new Error("用户气泡缺少内描边");
     if (surface.bubbleRadius !== "16px") throw new Error(`用户气泡圆角异常：${surface.bubbleRadius}`);
-    if (surface.modelHeight !== "30px" || surface.modelRadius !== "10px") {
-      throw new Error(`模型选择尺寸异常：${surface.modelHeight}/${surface.modelRadius}`);
+    if (surface.modelHeight !== "28px" || surface.modelRadius !== "8px") {
+      throw new Error(`模型触发器尺寸异常：${surface.modelHeight}/${surface.modelRadius}`);
     }
     if (surface.plusWidth < 24 || surface.plusHeight < 24) throw new Error("添加工作区点击区小于 24px");
     if (surface.plusDx > 0.5 || surface.plusDy > 0.5) {
@@ -299,6 +328,54 @@ async function run() {
       );
     }
     await page.locator(".conversation").click({ position: { x: 20, y: 20 } });
+
+    log("模型两级菜单");
+    await page.locator(".model-trigger").click();
+    await page.waitForSelector(".model-popover", { timeout: 10000 });
+    const modelRootText = await page.locator(".model-popover").innerText();
+    for (const label of ["模型", "推理等级"]) {
+      if (!modelRootText.includes(label)) throw new Error(`模型根面板缺少：${label}`);
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "model-menu.png") });
+
+    await page.locator(".mp-cell", { hasText: "模型" }).first().click();
+    await page.waitForSelector(".mp-pane", { timeout: 5000 });
+    const modelOptions = await page.locator(".mp-option").allInnerTexts();
+    if (!modelOptions.some((text) => text.includes("Mock Model 2"))) {
+      throw new Error(`模型列表缺少第二模型：${modelOptions.join(", ")}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".mp-cell", { timeout: 5000 });
+    if ((await page.locator(".mp-pane").count()) !== 0) {
+      throw new Error("Escape 未返回模型根面板");
+    }
+
+    await page.locator(".mp-cell", { hasText: "模型" }).first().click();
+    await page.waitForSelector(".mp-pane", { timeout: 5000 });
+    await page.locator(".mp-option", { hasText: "Mock Model 2" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".model-trigger")?.textContent?.includes("Mock Model 2"),
+      null,
+      { timeout: 20000 },
+    );
+    if ((await page.locator(".model-popover").count()) !== 0) {
+      throw new Error("模型切换后菜单未关闭");
+    }
+
+    await page.locator(".model-trigger").click();
+    await page.waitForSelector(".model-popover", { timeout: 5000 });
+    await page.locator(".mp-cell", { hasText: "推理等级" }).click();
+    await page.waitForSelector(".mp-pane", { timeout: 5000 });
+    await page.locator(".mp-option", { hasText: "Max" }).click();
+    await page.waitForFunction(
+      () => {
+        const text = document.querySelector(".model-trigger")?.textContent ?? "";
+        return text.includes("Mock Model 2") && text.includes("Max");
+      },
+      null,
+      { timeout: 20000 },
+    );
+    log("模型切换与推理等级通过");
 
     log("当前会话必须有归档入口");
     const activeActions = await page

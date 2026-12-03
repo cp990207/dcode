@@ -39,7 +39,7 @@ export interface ZCodeSessionState {
   stop: () => Promise<void>;
   newSession: () => void;
   openSession: (sessionId: string) => void;
-  switchModel: (providerId: string, modelId: string) => Promise<void>;
+  switchModel: (providerId: string, modelId: string, thought?: string) => Promise<void>;
   resolveInteraction: (interactionId: string, optionId: string) => Promise<void>;
   mcpServers: McpServerItem[];
   mcpLoading: boolean;
@@ -229,8 +229,8 @@ export function useZCodeSession(): ZCodeSessionState {
     setRegistry((current) => renameWorkspaceEntry(current, path, label));
   }, []);
 
-  const switchModel = useCallback(async (providerId: string, modelId: string) => {
-    await clientRef.current?.switchModel(providerId, modelId);
+  const switchModel = useCallback(async (providerId: string, modelId: string, thought = "") => {
+    await clientRef.current?.switchModel(providerId, modelId, thought);
   }, []);
 
   const resolveInteraction = useCallback(async (interactionId: string, optionId: string) => {

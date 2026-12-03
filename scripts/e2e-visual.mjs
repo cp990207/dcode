@@ -41,6 +41,8 @@ const TARGETS = [
   { name: "diff-split", path: "/?diff=1", selector: ".diff", mode: "split" },
   { name: "diff-large", path: "/?diff=large", selector: ".diff" },
   { name: "palette", path: "/", selector: ".command-palette", palette: true },
+  { name: "context-popover", path: "/?popover=context", selector: ".context-popover" },
+  { name: "model-menu", path: "/?popover=model", selector: ".model-popover", connected: true },
 ];
 
 const logs = [];
@@ -130,8 +132,8 @@ function mockProviderConfig() {
               group: "standard-personal",
               access: { type: "api-key", apiKey: "mock-key" },
               api: { type: "anthropic-messages", baseUrl: "http://127.0.0.1:18000" },
-              personalModelIds: ["mock-model"],
-              modelOrder: ["mock-model"],
+              personalModelIds: ["mock-model", "mock-model-2"],
+              modelOrder: ["mock-model", "mock-model-2"],
               visibility: "visible",
             },
           },
@@ -159,6 +161,35 @@ function mockProviderConfig() {
                 supportsJsonSchemaOutput: false,
                 supportsNativeWebSearch: false,
                 supportsMidConversationSystem: false,
+              },
+              optionSpecs: {
+                reasoningLevel: { values: ["low", "max"], map: "{}" },
+              },
+            },
+          },
+          {
+            providerId: "mock",
+            modelId: "mock-model-2",
+            config: {
+              enabled: true,
+              properties: {
+                requiresMfjsToolSchema: false,
+                contextWindow: 200000,
+                inputFormat: {
+                  supportsText: true,
+                  supportsImage: false,
+                  supportsVideo: false,
+                  supportsAudio: false,
+                  supportsPdf: false,
+                },
+                outputFormat: { supportsText: true },
+                supportsToolCall: true,
+                supportsJsonSchemaOutput: false,
+                supportsNativeWebSearch: false,
+                supportsMidConversationSystem: false,
+              },
+              optionSpecs: {
+                reasoningLevel: { values: ["low", "max"], map: "{}" },
               },
             },
           },
@@ -241,8 +272,10 @@ async function run() {
     for (const target of TARGETS) {
       log(`采集 ${target.name}: ${target.path}`);
       await page.goto(`${SERVER_BASE}${target.path}`, { waitUntil: "domcontentloaded" });
-      if (target.palette) {
+      if (target.palette || target.connected) {
         await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+      }
+      if (target.palette) {
         await page.keyboard.press("Control+K");
         await page.waitForSelector(".command-palette", { timeout: 10000 });
       } else {

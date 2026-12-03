@@ -530,19 +530,28 @@ export class ZCodeSessionClient {
     };
   }
 
-  async switchModel(providerId: string, modelId: string): Promise<void> {
+  async switchModel(providerId: string, modelId: string, thought = ""): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
     const ack = await this.agent.sendConversationCommandV4({
       workspacePath: this.projectRoot,
       projectId: this.projectId,
-      envelope: this.envelope("switchModelConfig", this.sessionId, {
-        provider: providerId,
-        model: modelId,
-        thought: this.view.config?.thought ?? "enabled",
-      }),
+      envelope: this.envelope(
+        "switchModelConfig",
+        this.sessionId,
+        {
+          provider: providerId,
+          model: modelId,
+          // Empty means "let the core choose the target model's default level";
+          // an explicit value is a reasoning-level switch on the same model.
+          thought,
+        },
+        true,
+      ),
     });
     if (ack?.status !== "accepted") {
-      throw new Error(`switchModelConfig 失败：${ack?.status ?? "unknown"}`);
+      const detail =
+        [ack?.reasonCode, ack?.message].filter(Boolean).join("：") || ack?.status || "unknown";
+      throw new Error(`switchModelConfig 失败：${detail}`);
     }
   }
 
