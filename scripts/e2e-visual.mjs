@@ -176,7 +176,10 @@ async function capture(page, target, theme, viewport, directory) {
     document.documentElement.dataset.theme = nextTheme;
   }, theme);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(300);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   const buffer = await page.locator(target.selector).screenshot({
     animations: "disabled",
     caret: "hide",
