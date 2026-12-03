@@ -1,6 +1,6 @@
 # Phase 7 Gate G7：输入区与浮层细节（2026-12-03）
 
-> 结论：**工程完成；最终回归 10/10 PASS；已合并回 `phase/4-stability`，tag `p7-done`**。
+> 结论：**工程完成；最终回归 10/10 PASS；已合并回 `phase/4-stability`，tag `p7-done`；随后随 Phase 4–7 整合进 `main`（`phase-4-rc`）**。
 > 分支：`phase/7-polish`（基于 `phase/4-stability`，tag `p7-start`）。
 > 计划：[plans/phase-7-composer.md](../plans/phase-7-composer.md)；审计：[docs/research/uiux-composer-2026-12.md](research/uiux-composer-2026-12.md)。
 > 证据：`artifacts/p7/`（gitignored）。
@@ -112,4 +112,4 @@ bash scripts/doctor.sh --deep
 
 ## 7. 变更记录
 
-- 2026-12-03：Phase 7 工程完成；236 单测；UX E2E 覆盖输入焦点/上下文/模型/关于；视觉 32 张；最终回归 **10/10 PASS**；合并回 `phase/4-stability`，tag `p7-done`。
+- 2026-12-03：Phase 7 工程完成；236 单测；UX E2E 覆盖输入焦点/上下文/模型/关于；视觉 32 张；最终回归 **10/10 PASS**；tag `p7-done`，随后随 Phase 4–7 整合进 `main`（`phase-4-rc`）。

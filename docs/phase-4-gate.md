@@ -1,7 +1,7 @@
 # Phase 4 Gate G4 预验收（2026-12-03）
 
 > 结论：**工程项完成并通过最终回归（11/11），G4 时间条件未满足**。连续两周 dogfooding 周期为 **2026-12-03 → 2026-12-17**，最早 2026-12-17 才能判定 Gate。
-> 分支：`phase/4-stability`；计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)；dogfooding：[progress/dogfooding.md](../progress/dogfooding.md)。
+> 分支：`main`（Phase 4–7 已整合，tag `phase-4-rc`）；计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)；dogfooding：[progress/dogfooding.md](../progress/dogfooding.md)。
 > 最终源码：工程代码 `62eae55`，最终文档 `248ecd7`（docs-only）；最终回归证据：`artifacts/phase4/final-regression-2026-12-03.txt`；最终升级演练：`artifacts/upgrade/20261203T015427Z/manifest.json`。
 
 ## 1. 交付矩阵
@@ -23,7 +23,7 @@
 
 ## 2. 工程验证（最终回归）
 
-> 最终回归在 `phase/4-stability` 收口提交上执行；结果见 `artifacts/phase4/final-regression-2026-12-03.txt` 与 `artifacts/upgrade/<ts>/manifest.json`。
+> 最终回归在 `phase/4-stability` 收口提交（现已在 `main`）上执行；结果见 `artifacts/phase4/final-regression-2026-12-03.txt` 与 `artifacts/upgrade/<ts>/manifest.json`。
 
 | 项 | 命令 | 结果 |
 | --- | --- | --- |
@@ -60,7 +60,8 @@
 - [x] P4-5.x：运行手册可照做；README 同步；Windows 入口可用。
 - [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
 - [x] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（11/11；时间窗结束再复核一次）。
-- [ ] 文档、状态、经验最终同步；合并 `main`；tag `phase-4-done`。
+- [x] 文档、状态、经验同步；Phase 4–7 已整合 `main`（tag `phase-4-rc`）。
+- [ ] G4 通过后打 annotated tag `phase-4-done` 与 `v0.7.0`。
 
 ## 5. 已知限制与剩余风险
 
@@ -92,7 +93,7 @@ bash scripts/doctor.sh --deep
 bash scripts/rehearse-upgrade.sh
 
 # 3) 更新 docs/status-report.md、progress/status.md、本文件
-# 4) 合并 main，tag phase-4-done
+# 4) main 已是 RC；G4 通过后打 annotated tag phase-4-done 与 v0.7.0
 ```
 
 ## 7. 变更记录
@@ -101,3 +102,4 @@ bash scripts/rehearse-upgrade.sh
 - 2026-12-03：最终回归 11/11；最终升级演练 191 单测 + e2e 全成功（`20261203T015427Z`）。
 - 2026-12-03：Phase 5 UI/UX 工程完成（`phase/5-uiux`）：205 单测 + UX E2E + 视觉 24 零差异；G4 最终回归将在 2026-12-17 覆盖合并后的分支。
 - 2026-12-03：Phase 6 细节打磨工程完成（`phase/6-polish`）：目录选择器 + 中性表面 + 焦点几何；223 单测 + UX E2E + 视觉 24 零差异；G4 最终回归命令已包含 `e2e-ux.sh`。
+- 2026-12-03：Phase 4–7 整合进 `main`：`main` 从 `phase-3-done` 快进至 `5632273`；新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支。G4 时间门控不变，通过后仅打 `phase-4-done` + `v0.7.0`。

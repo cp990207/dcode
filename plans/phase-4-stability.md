@@ -1,7 +1,7 @@
 # Phase 4：日常使用与稳定 — 执行计划
 
 > 状态：**🟡 工程完成（P4-0–P4-5），dogfooding 进行中（2026-12-03 → 2026-12-17）**
-> 分支：`phase/4-stability`；每个增量独立提交，关键节点打 tag（`p4-start`、`p4-foundation`、`p4-observability`、`p4-data-tools`、`p4-resilience`、`p4-upgrade-rehearsal`、`p4-feature-complete`、`phase-4-done`）。
+> 分支：`phase/4-stability`（已整合进 `main`，tag `phase-4-rc`）；每个增量独立提交，关键节点打 tag（`p4-start`、`p4-foundation`、`p4-observability`、`p4-data-tools`、`p4-resilience`、`p4-upgrade-rehearsal`、`p4-feature-complete`、`phase-4-done`）。
 > 目标：把 dcode 从“功能完整”推进到“每天敢用、坏了能恢复、上游能升级、数据能备份”。
 > Gate G4：连续两周日常使用无阻断；升级演练通过；备份/恢复演练通过；运行手册可照做；ZCode Agent 核心零修改。
 
@@ -82,7 +82,7 @@
 | P4-5.2 | Windows 一键启动（可选） | `.cmd` 入口调用 Git Bash 脚本；桌面快捷方式说明 | 实跑 `.cmd` | P4-1.5 | 小 |
 | P4-6.1 | 两周 dogfooding 启动 | 2026-12-03 起每日记录；问题有 ID/严重度/复现/处理 | `progress/dogfooding.md` | P4-0.4 | 时间门控 |
 | P4-6.2 | dogfooding 问题修复 | 每个 P0/P1 问题有修复提交、测试/证据、日志闭环 | issue 记录 + commit + 回归 | P4-6.1 | 持续 |
-| P4-6.3 | G4 复盘与收口 | 两周无阻断；全量回归；文档/tag/合并 main | Gate 清单 | P4-6.2（≥2026-12-17） | 小 |
+| P4-6.3 | G4 复盘与收口 | 两周无阻断；全量回归；文档/tag/验收 tag | Gate 清单 | P4-6.2（≥2026-12-17） | 小 |
 
 ### 2.1 进度记录
 
@@ -342,7 +342,7 @@
 
 ### P4-6.3 G4 复盘与收口
 
-- **动作**：统计使用天数、阻断次数、修复数、剩余风险；全量回归；更新状态报告；合并 `main`；tag `phase-4-done`。
+- **动作**：统计使用天数、阻断次数、修复数、剩余风险；全量回归；更新状态报告；`main` 已是 RC；G4 通过后打 `phase-4-done` + `v0.7.0`。
 - **验证**：见第 5 节 Gate 清单。
 - **提交**：`docs(p4): close phase 4 gate` + tag。
 
@@ -376,7 +376,7 @@
 - [x] P4-5.x：运行手册可照做；README 同步；Windows 入口可用。
 - [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
 - [ ] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（工程回归已跑，时间窗结束复核）。
-- [ ] `progress/status.md`、`docs/status-report.md`、`experience/log.md` 最终同步；合并 `main`；tag `phase-4-done`。
+- [ ] `progress/status.md`、`docs/status-report.md`、`experience/log.md` 最终同步；`main` 已为 RC（`phase-4-rc`）；G4 通过后打 `phase-4-done` + `v0.7.0`。
 
 > 预验收与详细证据：[docs/phase-4-gate.md](../docs/phase-4-gate.md)。
 

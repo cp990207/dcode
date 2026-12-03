@@ -1,6 +1,6 @@
 # Phase 6 Gate G6：UI/UX 细节打磨（2026-12-03）
 
-> 结论：**工程项完成；最终回归 10/10 PASS；已 fast-forward 合并回 `phase/4-stability`，tag `p6-done`**。
+> 结论：**工程项完成；最终回归 10/10 PASS；已 fast-forward 合并回 `phase/4-stability`，tag `p6-done`；随后随 Phase 4–7 整合进 `main`（`phase-4-rc`）**。
 > 分支：`phase/6-polish`（基于 `phase/4-stability`）。
 > 计划：[plans/phase-6-polish.md](../plans/phase-6-polish.md)；审计：[docs/research/uiux-polish-2026-12.md](research/uiux-polish-2026-12.md)；ADR：[ADR-004](adr/ADR-004-workspace-directory-picker.md)。
 > 证据：`artifacts/p6/`（gitignored）。
@@ -85,4 +85,4 @@ bash scripts/doctor.sh --deep
 
 ## 6. 变更记录
 
-- 2026-12-03：Phase 6 工程完成；223 单测；UX E2E 覆盖目录选择/几何；视觉 24 张连续零差异；最终回归 **10/10 PASS**（doctor 20 OK / 0 WARN）；待合并与 tag。
+- 2026-12-03：Phase 6 工程完成；223 单测；UX E2E 覆盖目录选择/几何；视觉 24 张连续零差异；最终回归 **10/10 PASS**（doctor 20 OK / 0 WARN）；已 tag `p6-done`，随后随 Phase 4–7 整合进 `main`（`phase-4-rc`）。

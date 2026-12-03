@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.9（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5 已收口；Phase 6 细节打磨已收口
+> 状态：v0.10（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7 已收口；Phase 4–7 已整合进 `main`（tag `phase-4-rc`），G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -21,6 +21,7 @@
 | Phase 4 | 日常使用与稳定 | dogfooding、打包、升级机制 | G4 |
 | Phase 5 | UI/UX 质感升级 | 工作区树、设置信息架构、视觉系统、交互细节 | G5 |
 | Phase 6 | UI/UX 细节打磨 | 目录选择器、中性表面、焦点几何、细节巡检 | G6 |
+| Phase 7 | 输入区与浮层细节 | 输入去高亮、上下文浮层、模型两级菜单、关于 0.7.0 | G7 |
 
 ```mermaid
 flowchart LR
@@ -102,7 +103,7 @@ flowchart LR
 
 ## Phase 4：日常使用与稳定 🟡（工程完成，dogfooding 进行中）
 
-> 详细拆分、验收与逐项状态：[phase-4-stability.md](phase-4-stability.md)；分支 `phase/4-stability`；G4 预验收：[phase-4-gate.md](../docs/phase-4-gate.md)。
+> 详细拆分、验收与逐项状态：[phase-4-stability.md](phase-4-stability.md)；已整合进 `main`（tag `phase-4-rc`）；G4 预验收：[phase-4-gate.md](../docs/phase-4-gate.md)。
 
 目标：把 dcode 从“功能完整”推进到“每天敢用、坏了能恢复、上游能升级、数据能备份”。
 
@@ -129,7 +130,7 @@ flowchart LR
 
 工程验证：205 单测；`e2e-smoke.sh`、`e2e-ux.sh`、`e2e-resilience.sh` PASS；视觉基线 24 张零差异；`test-startup.sh` / `test-data-tools.sh` / 核心边界通过；doctor 19 OK / 1 WARN。证据 `artifacts/p5/`。
 
-**Gate G5**：✅ 已通过；合并回 `phase/4-stability`，tag `p5-done`。
+**Gate G5**：✅ 已通过；tag `p5-done`，已随 Phase 4–7 整合进 `main`（`phase-4-rc`）。
 
 ## Phase 6：UI/UX 细节打磨 ✅
 
@@ -144,7 +145,7 @@ flowchart LR
 
 工程验证：223 单测；smoke/UX E2E/resilience PASS；视觉 24 张连续两次零差异；启动/数据/核心边界/doctor 全绿。
 
-**Gate G6**：目录可选且回退手动输入；气泡/输入/主按钮中性；加号中心误差 ≤0.5px；全量回归绿；核心零修改。最终回归 10/10 PASS；合并回 `phase/4-stability`，tag `p6-done`。
+**Gate G6**：目录可选且回退手动输入；气泡/输入/主按钮中性；加号中心误差 ≤0.5px；全量回归绿；核心零修改。最终回归 10/10 PASS；tag `p6-done`，已随 Phase 4–7 整合进 `main`（`phase-4-rc`）。
 
 ## Phase 7：输入区与浮层细节 ✅
 
@@ -160,7 +161,7 @@ flowchart LR
 
 工程验证：236 单测；smoke/UX E2E/resilience PASS；视觉 32 张通过；启动/数据/核心边界/doctor 全绿；最终回归 **10/10 PASS**。
 
-**Gate G7**：✅ 已通过；合并回 `phase/4-stability`，tag `p7-done`。
+**Gate G7**：✅ 已通过；tag `p7-done`，已随 Phase 4–7 整合进 `main`（`phase-4-rc`）。
 
 ## 横向工作流
 
@@ -187,8 +188,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：始终可运行、文档与计划同步。
-- `phase/N-*`：阶段开发分支；Gate 通过后合并并打 tag `phase-N-done`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–7 已整合，当前 tag `phase-4-rc`。
+- `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
+- dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；G4 通过后打 `phase-4-done` + `v0.7.0`。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
-- 大阶段开始前从 `main` 切分支；调研类工作可直接在 main 提交文档。
+- 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

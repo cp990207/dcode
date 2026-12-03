@@ -225,8 +225,8 @@ bash scripts/start-dcode.sh
 - **回归**：205 单测；构建；`e2e-smoke.sh` PASS；新增 `e2e-ux.sh` PASS；`e2e-resilience.sh` PASS；视觉 24 张零差异；`test-startup.sh` 5 组、`test-data-tools.sh` 5 组、核心边界、`doctor --deep` 全通过（10/10）。
 - **证据**：`artifacts/p5/`（审计/侧栏/设置/对话/右键/`ux-e2e/`）、`artifacts/p5/final-regression-2026-12-03.txt`、`docs/visual-baseline.json`。
 - **限制**：同一时刻只保持一个活动工作区的会话订阅；空白新会话未落 task index 时不会出现在已归档列表；右键菜单无子菜单/多选；视觉基线仍与机器/字体相关。
-- **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）；Phase 5 尚未合并回 `phase/4-stability` / 打 `p5-done`。
-- **后续**：Phase 5 已合并回 `phase/4-stability`，tag `p5-done`（2026-12-03）。
+- **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）。
+- **后续**：Phase 5 已打 `p5-done`，并随 Phase 4–7 整合进 `main`（`phase-4-rc`，2026-12-03）。
 
 ## 11. Phase 6 交付（2026-12-03）
 
@@ -235,7 +235,7 @@ bash scripts/start-dcode.sh
 - **回归**：223 单测；构建；`e2e-smoke.sh` PASS；`e2e-ux.sh` PASS（含目录选择、气泡中性、焦点几何）；`e2e-resilience.sh` PASS；视觉 24 张更新后连续两次零差异；启动 5 组、数据 5 组、核心边界、`doctor --deep` 全通过（10/10）。
 - **证据**：`artifacts/p6/`（审计/目录探测/选择器/表面/焦点/最终回归）、`docs/visual-baseline.json`、`docs/phase-6-gate.md`、`docs/uiux-optimization-log.md`。
 - **限制**：无盘符枚举、新建文件夹、服务端截断/取消；大目录/网络盘仍可能慢；符号链接按逻辑路径保存；CSS 覆盖链仍有历史重复规则（UX-027）。
-- **收口**：Phase 6 已合并回 `phase/4-stability`，tag `p6-done`（2026-12-03）。
+- **收口**：Phase 6 已打 `p6-done`，并随 Phase 4–7 整合进 `main`（`phase-4-rc`，2026-12-03）。
 - **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）。
 
 ## 12. Phase 7 交付（2026-12-03）
@@ -246,5 +246,12 @@ bash scripts/start-dcode.sh
 - **回归**：236 单测；构建；`e2e-smoke.sh` PASS；`e2e-ux.sh` PASS（输入焦点/上下文/模型与档位/关于）；`e2e-resilience.sh` PASS；视觉 32 张通过；启动 5 组、数据 5 组、核心边界、`doctor --deep` 全通过（10/10）。
 - **证据**：`artifacts/p7/final-regression-2026-12-03.txt`、`docs/phase-7-gate.md`、`docs/uiux-optimization-log.md`、`docs/visual-baseline.json`。
 - **限制**：模型列表无搜索；上下文分组 token 为近似；旧 CSS 规则未清理；视觉容差与机器/字体相关。
-- **收口**：Phase 7 已合并回 `phase/4-stability`，tag `p7-done`（2026-12-03）。
+- **收口**：Phase 7 已打 `p7-done`，并随 Phase 4–7 整合进 `main`（`phase-4-rc`，2026-12-03）。
 - **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）。
+
+## 13. Phase 4–7 整合（2026-12-03）
+
+- `main` 从 `phase-3-done`（`5fd5b5f`）快进至 `5632273`，包含 Phase 4–7 共 44 个提交。
+- 新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支，仅保留 `main`。
+- G4 时间门控不变：2026-12-17 全量回归通过后，在 `main` 上打 `phase-4-done` 与 `v0.7.0`。
+- 远程：尚未配置；建议尽快添加私有 remote 并推送 `main` + tags。

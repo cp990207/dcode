@@ -205,7 +205,7 @@
 | P4-6 | 两周 dogfooding 报告 | 问题清单、修复记录、剩余风险 |
 
 - **验证**：升级演练成功；备份恢复成功；手册可照做。
-- **Gate**：合并 `phase/4-stability` → `main`，tag `phase-4-done`。
+- **Gate**：`main` 已整合 Phase 4–7 并打 RC tag `phase-4-rc`；G4 通过后打 `phase-4-done` + `v0.7.0`。
 
 ---
 

@@ -176,5 +176,5 @@
 - 做成了什么：新增隔离 UX E2E（当前会话归档→自动切换→恢复、工作区添加/切换/移除、右键菜单、设置导航/返回、Ctrl+B、窄屏抽屉）；修复设置改版后的 smoke/resilience 选择器；修复启动自测在主实例占用 3030 时的端口隔离问题；视觉基线重生成并连续两次零差异。
 - 证据：`artifacts/p5/final-regression-2026-12-03.txt`（10/10 PASS，205 单测）；`artifacts/p5/ux-e2e/`（`archived.png`、`workspace-two.png`、`context-menu.png`、`final.png`、`e2e-ux.log`）；`docs/visual-baseline.json`。
 - 与计划的偏差：UX E2E 以独立 `scripts/e2e-ux.sh` 落地；最终全量回归 10 项（比原计划多 UX 一项，少重复的升级演练）。
-- 还欠什么/风险：G4 时间门控未满足；Phase 5 分支尚未合并回 `phase/4-stability`；空会话归档索引观察项仍开放。
-- 下一步：已完成 fast-forward 合并与 `p5-done`；2026-12-17 后做 G4 最终回归。
+- 还欠什么/风险：G4 时间门控未满足；Phase 5 已收口并随 Phase 4–7 整合进 `main`（`phase-4-rc`）；空会话归档索引观察项仍开放。
+- 下一步：已完成 `p5-done` 与 `main` 整合；2026-12-17 后做 G4 最终回归。

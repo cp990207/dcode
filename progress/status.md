@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 7 输入区与浮层细节收口；Phase 4 dogfooding 继续）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7 已收口（tag `p5-done`/`p6-done`/`p7-done`）**
+> 更新时间：2026-12-03（Phase 4–7 已整合进 `main`，G4 候选；dogfooding 继续）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7 已收口并整合进 `main`（tag `phase-4-rc`）**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
@@ -19,10 +19,10 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
-| Phase 5 UI/UX 质感 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
-| Phase 6 细节打磨 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
-| Phase 7 输入/浮层 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
+| Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；已整合进 `main`（`phase-4-rc`）；G4 待 2026-12-17 |
+| Phase 5 UI/UX 质感 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
+| Phase 6 细节打磨 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
+| Phase 7 输入/浮层 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -43,6 +43,7 @@
 
 ## 最近完成
 
+- 2026-12-03：**Phase 4–7 整合进 `main`**：`main` 从 `phase-3-done` 快进至 `5632273`（44 个提交）；新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支，仅保留 `main`。G4 仍待 2026-12-17，届时在 `main` 上打 `phase-4-done` 与 `v0.7.0`。
 - 2026-12-03：**Phase 7 工程完成并收口**：输入框聚焦不再改变表面；上下文改为环形触发器 + 264px 锚定浮层（三行图例/分段条）；模型改为“模型/推理等级”两级菜单并修复 `switchModelConfig` 缺少 `baseRevision`；关于页 0.7.0 + 产品阶段；236 单测；**最终回归 10/10 PASS**；视觉 32 张；合并回 `phase/4-stability`，tag `p7-done`。
 - 2026-12-03：**Phase 7 启动（P7-0）**：第三轮反馈审计（UX-034…041）与计划落库；参考 DSH `ContextMeter`/`ModelSelect` 源码；分支 `phase/7-polish`，tag `p7-start`。
 - 2026-12-03：**Phase 6 工程完成并收口**：P6-1 目录选择器（`projectService.readDirectory`，面包屑/路径编辑/快捷位置/键盘/错误态）、P6-2 中性表面（气泡/输入/模型/主按钮）、P6-3 焦点几何（24px icon-only，加号中心 0 误差）、P6-4 细节巡检；223 单测；**最终回归 10/10 PASS**；视觉 24 零差异；ADR-004；合并回 `phase/4-stability`，tag `p6-done`。
@@ -100,7 +101,7 @@
 
 1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
 2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`；当前最终回归 10/10 PASS。
-3. 满足时间条件后合并 `main`、打 tag `phase-4-done`；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
+3. G4 通过后在 `main` 上打 annotated tag `phase-4-done` 与 `v0.7.0`（`main` 已是 RC，无需再次合并）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
 4. Phase 8 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关（需核心协议能力）。
 
 ## 阻塞项
@@ -110,7 +111,7 @@
 ## 待决策
 
 - 视觉方向（暖白纸面 + 墨色 + 黛青）是否符合预期；P3-1.2 截图后确认。
-- 是否配置远程 Git 仓库。
+- 是否配置远程 Git 仓库；当前无 remote，历史只在本机，建议尽快添加私有远程并推送 `main` + tags。
 - 远程/移动端适配是否在 Phase 3 范围内（当前只做 ≤900px 窄屏）。
 
 ## 变更记录
@@ -148,6 +149,7 @@
 - 2026-12-02：P3-10.1 完成：24 张视觉基线，连续两次零差异。
 - 2026-12-02：P3-10.2 完成：G3 收口；合并 main；tag `phase-3-done`。
 - 2026-12-03：Phase 4 启动；创建 `plans/phase-4-stability.md`（25 项拆分）；P4-0.1 基线复核通过；切分支 `phase/4-stability`，tag `p4-start`。
+- 2026-12-03：Phase 4–7 整合进 `main`（`phase-4-rc`）；`p7-start`/`p7-done` 改为 annotated；删除已合并阶段分支。
 
 ## Phase 5 收口（2026-12-03）
 
@@ -155,6 +157,6 @@
 - 交付：工作区树（添加/切换/重命名/移除/持久化）、当前会话归档与自动切换、归档过滤/恢复、状态点；设置独立页面 + 二级导航（模型/关于/诊断）、Provider 搜索/展开/添加面板、诊断事件预览；SVG 图标、52px 顶栏、880px 输入区、统一边框/圆角/阴影；右键菜单、确认、toast、Ctrl+B/Ctrl+,、命令面板工作区命令。
 - 验证：205 单测；`e2e-smoke.sh` PASS；新增 `e2e-ux.sh` PASS（当前会话归档/恢复、工作区增删切、右键菜单、设置导航、窄屏抽屉）；`e2e-resilience.sh` PASS；视觉基线 24 张零差异；`test-startup.sh` 5 组、`test-data-tools.sh` 5 组、核心边界通过；doctor 19 OK / 1 WARN / 0 FAIL（WARN=开发中未提交改动）。
 - 证据：`artifacts/p5/`（审计截图、侧栏/设置/对话/右键菜单、`ux-e2e/` 截图与日志）、`docs/visual-baseline.json`。
-- 标签：`p5-start`、`p5-sidebar`、`p5-settings`、`p5-visual`；待打 `p5-done`。
+- 标签：`p5-start`、`p5-sidebar`、`p5-settings`、`p5-visual`、`p5-done`。
 - 已知限制：同一时刻只保持一个活动工作区的会话订阅；空白新会话尚未落 task index 时不会出现在已归档列表；右键菜单无子菜单/多选。
-- 下一步：合并 `phase/5-uiux` 回 `phase/4-stability`，打 `p5-done`；G4 时间门控到 2026-12-17 再最终收口。
+- 收口：已打 `p5-done`，并随 Phase 4–7 整合进 `main`（`phase-4-rc`）；G4 时间门控到 2026-12-17 再最终收口。

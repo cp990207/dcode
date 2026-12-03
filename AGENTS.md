@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 7（输入区与浮层细节）工程完成并已合并回 `phase/4-stability`**（tag `p7-done`）。Phase 6（细节打磨，tag `p6-done`）、Phase 5（UI/UX 质感，tag `p5-done`）已收口；Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17；Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 7 已完成：输入区去聚焦高亮、上下文环形触发器 + 锚定浮层（三行图例/分段条）、模型/推理等级两级菜单（修复 `switchModelConfig` CAS）、关于页 0.7.0 + 产品阶段；236 单测 + UX E2E 覆盖输入焦点/上下文/模型/关于。详细拆分见 [plans/phase-7-composer.md](plans/phase-7-composer.md)，审计见 [docs/research/uiux-composer-2026-12.md](docs/research/uiux-composer-2026-12.md)，Gate 见 [docs/phase-7-gate.md](docs/phase-7-gate.md)。
+**Phase 7（输入区与浮层细节）工程完成，Phase 4–7 已整合进 `main`（tag `phase-4-rc`），G4 待 2026-12-17 时间门控**（tag `p7-done`）。Phase 6（细节打磨，tag `p6-done`）、Phase 5（UI/UX 质感，tag `p5-done`）已收口；Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17；Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 7 已完成：输入区去聚焦高亮、上下文环形触发器 + 锚定浮层（三行图例/分段条）、模型/推理等级两级菜单（修复 `switchModelConfig` CAS）、关于页 0.7.0 + 产品阶段；236 单测 + UX E2E 覆盖输入焦点/上下文/模型/关于。详细拆分见 [plans/phase-7-composer.md](plans/phase-7-composer.md)，审计见 [docs/research/uiux-composer-2026-12.md](docs/research/uiux-composer-2026-12.md)，Gate 见 [docs/phase-7-gate.md](docs/phase-7-gate.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。

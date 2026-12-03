@@ -1,6 +1,6 @@
 # Phase 5 Gate G5：UI/UX 质感升级（2026-12-03）
 
-> 结论：**工程项完成并已合并回 `phase/4-stability`，tag `p5-done`**。
+> 结论：**工程项完成并已合并回 `phase/4-stability`，tag `p5-done`；随后随 Phase 4–7 整合进 `main`（`phase-4-rc`）**。
 > 分支：`phase/5-uiux` → fast-forward 合并 `phase/4-stability`（合并点 `5948900`）。
 > 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；审计：[docs/research/uiux-audit-2026-12.md](../docs/research/uiux-audit-2026-12.md)。
 > 证据：`artifacts/p5/`（gitignored）；最终回归 `artifacts/p5/final-regression-2026-12-03.txt`。
@@ -64,7 +64,7 @@
 
 ## 5. 后续
 
-- 2026-12-17：按 `docs/phase-4-gate.md` §6 做 G4 最终回归（含 Phase 5 的 205 单测 + UX E2E），合并 `main`，tag `phase-4-done` / 收口。
+- 2026-12-17：按 `docs/phase-4-gate.md` §6 做 G4 最终回归（含 Phase 5 的 205 单测 + UX E2E）；`main` 已是 RC（`phase-4-rc`），通过后打 `phase-4-done` + `v0.7.0`。
 - Phase 5 之后的 UI 改进进入 backlog：侧栏宽度可拖拽、工作区多订阅、通知中心、移动端手势。
 
 ## 6. 变更记录
