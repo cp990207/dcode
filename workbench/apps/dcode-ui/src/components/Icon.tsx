@@ -1,0 +1,155 @@
+import type { JSX, SVGProps } from "react";
+
+export type IconName =
+  | "plus"
+  | "search"
+  | "chevron-right"
+  | "chevron-down"
+  | "folder"
+  | "folder-open"
+  | "edit"
+  | "archive"
+  | "unarchive"
+  | "more"
+  | "settings"
+  | "plug"
+  | "close"
+  | "check"
+  | "copy"
+  | "download"
+  | "trash"
+  | "sun"
+  | "moon"
+  | "panel-left"
+  | "send"
+  | "stop"
+  | "refresh"
+  | "alert"
+  | "info"
+  | "workspace";
+
+const PATHS: Record<IconName, JSX.Element> = {
+  plus: <path d="M8 3v10M3 8h10" />,
+  search: (
+    <>
+      <circle cx="7" cy="7" r="4" />
+      <path d="m10 10 3 3" />
+    </>
+  ),
+  "chevron-right": <path d="m6 4 4 4-4 4" />,
+  "chevron-down": <path d="m4 6 4 4 4-4" />,
+  folder: <path d="M2.5 4.5h3.4l1.4 1.5h6.2v6.5h-11z" />,
+  "folder-open": (
+    <>
+      <path d="M2.5 4.5h3.4l1.4 1.5h6.2v1.5" />
+      <path d="M2.5 12.5 4 7.5h10l-1.5 5z" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="m10.5 2.5 3 3-7 7-3.5.5.5-3.5z" />
+      <path d="m9 4 3 3" />
+    </>
+  ),
+  archive: (
+    <>
+      <rect x="2.5" y="3" width="11" height="3" rx="1" />
+      <path d="M3.5 6v6.5h9V6M6.5 8.5h3" />
+    </>
+  ),
+  unarchive: (
+    <>
+      <rect x="2.5" y="3" width="11" height="3" rx="1" />
+      <path d="M3.5 6v6.5h9V6M8 12V8.5M6.5 10 8 8.5l1.5 1.5" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="3.5" cy="8" r=".9" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none" />
+      <circle cx="12.5" cy="8" r=".9" fill="currentColor" stroke="none" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="8" cy="8" r="2.2" />
+      <path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1" />
+    </>
+  ),
+  plug: (
+    <>
+      <path d="M6 2.5v3M10 2.5v3M4.5 5.5h7v2a3.5 3.5 0 0 1-7 0z" />
+      <path d="M8 11v2.5" />
+    </>
+  ),
+  close: <path d="m4 4 8 8M12 4l-8 8" />,
+  check: <path d="m3.5 8.5 3 3 6-7" />,
+  copy: (
+    <>
+      <rect x="5.5" y="5.5" width="7" height="8" rx="1.2" />
+      <path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v6A1.5 1.5 0 0 0 4 11.5h1.5" />
+    </>
+  ),
+  download: <path d="M8 2.5v7M5.5 7 8 9.5 10.5 7M3 11.5v2h10v-2" />,
+  trash: <path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 9h5.6l.7-9M6.5 7v4M9.5 7v4" />,
+  sun: (
+    <>
+      <circle cx="8" cy="8" r="2.6" />
+      <path d="M8 1.8v1.2M8 13v1.2M1.8 8h1.2M13 8h1.2M3.6 3.6l.9.9M11.5 11.5l.9.9M12.4 3.6l-.9.9M4.5 11.5l-.9.9" />
+    </>
+  ),
+  moon: <path d="M13 9.2A5.2 5.2 0 0 1 6.8 3 5.2 5.2 0 1 0 13 9.2z" />,
+  "panel-left": (
+    <>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="M6 3v10" />
+    </>
+  ),
+  send: <path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" />,
+  stop: <rect x="5" y="5" width="6" height="6" rx="1" fill="currentColor" stroke="none" />,
+  refresh: <path d="M13 8a5 5 0 1 1-1.6-3.7M13 3.5V7h-3.5" />,
+  alert: (
+    <>
+      <path d="M8 2.5 14 13H2z" />
+      <path d="M8 6.5v3M8 11.3v.2" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 7.2v4M8 5v.2" />
+    </>
+  ),
+  workspace: (
+    <>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="M2.5 6.5h11M6 6.5V13" />
+    </>
+  ),
+};
+
+export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
+  name: IconName;
+  size?: number;
+}
+
+export function Icon({ name, size = 16, className, ...rest }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      {...rest}
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}

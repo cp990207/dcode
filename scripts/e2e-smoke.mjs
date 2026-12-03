@@ -522,7 +522,7 @@ async function run() {
     await page.waitForTimeout(100);
 
     log("新建会话");
-    await page.getByRole("button", { name: /新建会话/ }).click();
+    await page.locator(".new-session").click();
     await page.waitForFunction(
       () => document.querySelector(".title-block h1")?.textContent?.includes("新会话"),
       null,

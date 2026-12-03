@@ -33,7 +33,7 @@ export interface ZCodeSessionState {
   renameWorkspace: (path: string, label: string) => void;
   switchWorkspace: (path: string) => void;
   send: (text: string) => Promise<void>;
-  stop: () => void;
+  stop: () => Promise<void>;
   newSession: () => void;
   openSession: (sessionId: string) => void;
   switchModel: (providerId: string, modelId: string) => Promise<void>;
@@ -120,10 +120,14 @@ export function useZCodeSession(): ZCodeSessionState {
 
   useEffect(() => {
     if (!workspaceReady) return;
+    let active = true;
     const client = new ZCodeSessionClient({
       workspacePath: activeWorkspace,
-      onView: setView,
+      onView: (next) => {
+        if (active) setView(next);
+      },
       onStatus: (next, message, nextReconnect) => {
+        if (!active) return;
         setStatus(next);
         setError(message);
         setReconnect(nextReconnect);
@@ -149,6 +153,7 @@ export function useZCodeSession(): ZCodeSessionState {
     setReconnect(undefined);
     void client.connect().catch(() => undefined);
     return () => {
+      active = false;
       client.close();
       if (clientRef.current === client) clientRef.current = null;
     };
@@ -163,8 +168,8 @@ export function useZCodeSession(): ZCodeSessionState {
     await clientRef.current?.send(text);
   }, []);
 
-  const stop = useCallback(() => {
-    void clientRef.current?.stop();
+  const stop = useCallback(async () => {
+    await clientRef.current?.stop();
   }, []);
 
   const newSession = useCallback(() => {

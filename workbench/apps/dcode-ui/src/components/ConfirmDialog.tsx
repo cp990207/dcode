@@ -1,0 +1,63 @@
+import { useEffect, useRef } from "react";
+import { Icon } from "./Icon";
+
+export interface ConfirmDialogProps {
+  title: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel = "确认",
+  cancelLabel = "取消",
+  danger = false,
+  busy = false,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    confirmRef.current?.focus();
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, onCancel]);
+
+  return (
+    <div className="modal-backdrop">
+      <div className="dialog dialog-confirm" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="dialog-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-button" aria-label="关闭" onClick={onCancel} disabled={busy}>
+            <Icon name="close" />
+          </button>
+        </div>
+        {description ? <p className="dialog-note">{description}</p> : null}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onCancel} disabled={busy}>
+            {cancelLabel}
+          </button>
+          <button
+            ref={confirmRef}
+            type="button"
+            className={danger ? "button danger" : "button primary"}
+            onClick={onConfirm}
+            disabled={busy}
+          >
+            {busy ? "处理中…" : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

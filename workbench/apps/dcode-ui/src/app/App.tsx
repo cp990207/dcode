@@ -9,6 +9,9 @@ import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { AboutPanel } from "./AboutPanel";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
+import { Sidebar } from "./Sidebar";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Icon } from "../components/Icon";
 import type { CommandItem as PaletteCommand } from "./commands";
 import { loadLayout, saveLayout, type LayoutView } from "./layout";
 import type { PanelsFixture } from "./panelsFixture";
@@ -70,6 +73,7 @@ import {
 } from "../zcode/providers";
 import type { ProviderSettingsView } from "@zcode/services";
 import { reconnectLabel } from "../zcode/reconnect";
+import { workspaceKey } from "../zcode/workspaces";
 
 type View = LayoutView;
 
@@ -115,6 +119,13 @@ export function App() {
     refreshProviderSettings,
     createProvider,
     saveProvider,
+    workspaces,
+    workspacePath,
+    workspaceBusy,
+    addWorkspace,
+    removeWorkspace,
+    renameWorkspace,
+    switchWorkspace,
   } = useZCodeSession();
   const [tab, setTab] = useState<View>(() => loadLayout(localStorage).tab);
   const [collapsed, setCollapsed] = useState(() => loadLayout(localStorage).collapsed);
@@ -126,6 +137,9 @@ export function App() {
   const [renamingId, setRenamingId] = useState<string>();
   const [renameDraft, setRenameDraft] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [pendingNewSessionPath, setPendingNewSessionPath] = useState<string>();
+  const [archiveTarget, setArchiveTarget] = useState<any>();
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const [archived, setArchived] = useState<ArchivedSession[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
   const [sessionActionError, setSessionActionError] = useState<string>();
@@ -158,6 +172,15 @@ export function App() {
   const archivedFiltered = filterSessions(archived, sessionQuery);
   const currentSession = allSessions.find((session) => session.sessionId === view.sessionId);
   const title = view.meta?.title || currentSession?.title || "新会话";
+  const sidebarSessions =
+    view.sessionId &&
+    !sessions.some((session) => session.sessionId === view.sessionId) &&
+    (!sessionQuery || title.toLowerCase().includes(sessionQuery.trim().toLowerCase()))
+      ? [{ sessionId: view.sessionId, title, lastActivityAt: Date.now() }, ...sessions]
+      : sessions;
+  const workspaceLabel =
+    workspaces.find((entry) => workspaceKey(entry.path) === workspaceKey(workspacePath ?? ""))
+      ?.label ?? "workspace";
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
   const contextWindow = view.usage?.contextWindow;
@@ -297,6 +320,21 @@ export function App() {
   useEffect(() => {
     if (tab === "settings" && connected) void refreshProviderSettings();
   }, [tab, connected, refreshProviderSettings]);
+  useEffect(() => {
+    if (!pendingNewSessionPath) return;
+    if (status === "error") {
+      setPendingNewSessionPath(undefined);
+      return;
+    }
+    if (
+      status === "connected" &&
+      workspacePath &&
+      workspaceKey(workspacePath) === workspaceKey(pendingNewSessionPath)
+    ) {
+      setPendingNewSessionPath(undefined);
+      newSession();
+    }
+  }, [pendingNewSessionPath, status, workspacePath, newSession]);
 
   const submit = async () => {
     const text = draft.trim();
@@ -355,14 +393,42 @@ export function App() {
     }
   };
 
-  const runArchive = async (sessionId: string) => {
+  const runArchive = async (session: any) => {
+    const isActive = session.sessionId === view.sessionId;
     setSessionActionError(undefined);
+    setArchiveBusy(true);
     try {
-      await archiveSession(sessionId);
+      if (isActive && running) await stop();
+      await archiveSession(session.sessionId);
+      if (isActive) {
+        const next = allSessions.find((item) => item.sessionId !== session.sessionId);
+        if (next) await openSession(next.sessionId);
+        else newSession();
+      }
       if (showArchived) void refreshArchived();
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setArchiveBusy(false);
+      setArchiveTarget(undefined);
     }
+  };
+
+  const requestArchive = (session: any) => {
+    if (session.sessionId === view.sessionId && running) {
+      setArchiveTarget(session);
+      return;
+    }
+    void runArchive(session);
+  };
+
+  const newSessionInWorkspace = (path: string) => {
+    if (workspacePath && workspaceKey(path) === workspaceKey(workspacePath)) {
+      newSession();
+      return;
+    }
+    setPendingNewSessionPath(path);
+    switchWorkspace(path);
   };
 
   const runRestore = async (sessionId: string) => {
@@ -517,190 +583,50 @@ export function App() {
 
   return (
     <div className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}>
-      <aside className="sidebar" aria-label="会话导航">
-        <div className="brand">
-          <span className="brand-mark">dc</span>
-          <span className="brand-name">dcode</span>
-          <button
-            className="icon-button"
-            aria-label="收起侧边栏"
-            onClick={() => {
-              if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(false);
-              else setCollapsed(true);
-            }}
-          >
-            ⟨
-          </button>
-        </div>
-
-        <button
-          className="new-session"
-          type="button"
-          onClick={() => {
-            newSession();
-            setMobileSidebarOpen(false);
-          }}
-        >
-          <span>＋</span> 新建会话
-          <kbd>Ctrl N</kbd>
-        </button>
-
-        <div className="sidebar-section">
-          <div className="section-title">工作区</div>
-          <div className="workspace-row">
-            <span className="workspace-dot" />
-            <span>workspace</span>
-            <span className="workspace-branch">ZCode</span>
-          </div>
-        </div>
-
-        <div className="sidebar-section">
-          <div className="section-title">
-            <span>会话</span>
-            <button
-              type="button"
-              className={showArchived ? "section-action active" : "section-action"}
-              onClick={toggleArchived}
-            >
-              归档{showArchived ? ` (${archived.length})` : ""}
-            </button>
-          </div>
-          <input
-            className="session-search"
-            value={sessionQuery}
-            onChange={(event) => setSessionQuery(event.target.value)}
-            placeholder="搜索会话"
-            aria-label="搜索会话"
-          />
-          <ul className="session-list">
-            {sessions.length === 0 ? (
-              <li className="session-empty">
-                {sessionQuery ? "没有匹配的会话" : connected ? "暂无会话" : "连接中…"}
-              </li>
-            ) : (
-              sessions.map((session) => (
-                <li
-                  key={session.sessionId}
-                  className={
-                    session.sessionId === view.sessionId ? "session active" : "session"
-                  }
-                  onClick={() => {
-                    openSession(session.sessionId);
-                    setMobileSidebarOpen(false);
-                  }}
-                >
-                  <div className="session-row">
-                    {renamingId === session.sessionId ? (
-                      <input
-                        className="session-rename"
-                        autoFocus
-                        value={renameDraft}
-                        aria-label="会话标题"
-                        onChange={(event) => setRenameDraft(event.target.value)}
-                        onClick={(event) => event.stopPropagation()}
-                        onBlur={() => void commitRename(session.sessionId)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            void commitRename(session.sessionId);
-                          } else if (event.key === "Escape") {
-                            setRenamingId(undefined);
-                          }
-                        }}
-                      />
-                    ) : (
-                      <>
-                        <span className="session-title">{session.title || "新会话"}</span>
-                        <span className="session-actions">
-                          <button
-                            type="button"
-                            aria-label="重命名会话"
-                            title="重命名"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              startRename(session);
-                            }}
-                          >
-                            ✎
-                          </button>
-                          {session.sessionId !== view.sessionId ? (
-                            <button
-                              type="button"
-                              aria-label="归档会话"
-                              title="归档"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                void runArchive(session.sessionId);
-                              }}
-                            >
-                              ⌫
-                            </button>
-                          ) : null}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  <span className="session-time">
-                    {formatRelativeTime(session.lastActivityAt)}
-                  </span>
-                </li>
-              ))
-            )}
-          </ul>
-
-          {showArchived ? (
-            <div className="archived-block">
-              <div className="section-title">
-                <span>已归档</span>
-                <span>{archivedLoading ? "加载中…" : archived.length}</span>
-              </div>
-              <ul className="session-list archived">
-                {archivedFiltered.map((item) => (
-                  <li key={item.sessionId} className="session">
-                    <div className="session-row">
-                      <span className="session-title">{item.title}</span>
-                      <button
-                        type="button"
-                        className="restore-button"
-                        onClick={() => void runRestore(item.sessionId)}
-                      >
-                        恢复
-                      </button>
-                    </div>
-                    <span className="session-time">{formatRelativeTime(item.updatedAt)}</span>
-                  </li>
-                ))}
-                {!archivedLoading && archivedFiltered.length === 0 ? (
-                  <li className="session-empty">没有归档会话</li>
-                ) : null}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="sidebar-footer">
-          <button
-            className="footer-button"
-            type="button"
-            onClick={() => {
-              setTab("mcp");
-              setMobileSidebarOpen(false);
-            }}
-          >
-            插件
-          </button>
-          <button
-            className={tab === "settings" ? "footer-button active" : "footer-button"}
-            type="button"
-            onClick={() => {
-              setTab("settings");
-              setMobileSidebarOpen(false);
-            }}
-          >
-            设置
-          </button>
-        </div>
-      </aside>
+      <Sidebar
+        workspaces={workspaces}
+        activeWorkspacePath={workspacePath}
+        connectionStatus={status}
+        workspaceBusy={workspaceBusy}
+        sessions={sidebarSessions}
+        archived={archivedFiltered}
+        archivedLoading={archivedLoading}
+        showArchived={showArchived}
+        sessionQuery={sessionQuery}
+        activeSessionId={view.sessionId}
+        activeRunning={running}
+        renamingId={renamingId}
+        renameDraft={renameDraft}
+        activeView={tab === "settings" ? "settings" : tab === "mcp" ? "plugins" : undefined}
+        onQueryChange={setSessionQuery}
+        onToggleArchived={toggleArchived}
+        onOpenSession={openSession}
+        onNewSession={newSession}
+        onNewSessionInWorkspace={newSessionInWorkspace}
+        onArchive={requestArchive}
+        onRestore={(sessionId) => void runRestore(sessionId)}
+        onStartRename={startRename}
+        onRenameDraftChange={setRenameDraft}
+        onCommitRename={(sessionId) => void commitRename(sessionId)}
+        onCancelRename={() => setRenamingId(undefined)}
+        onSwitchWorkspace={switchWorkspace}
+        onAddWorkspace={addWorkspace}
+        onRemoveWorkspace={removeWorkspace}
+        onRenameWorkspace={renameWorkspace}
+        onOpenPlugins={() => {
+          setTab("mcp");
+          setMobileSidebarOpen(false);
+        }}
+        onOpenSettings={() => {
+          setTab("settings");
+          setMobileSidebarOpen(false);
+        }}
+        onCollapse={() => {
+          if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(false);
+          else setCollapsed(true);
+        }}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
 
       {mobileSidebarOpen ? (
         <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
@@ -721,7 +647,7 @@ export function App() {
           <div className="title-block">
             <h1>{title}</h1>
             <span className="subtitle">
-              workspace · {model} ·{" "}
+              {workspaceLabel} · {model} ·{" "}
               <span className={`conn-state ${status}`}>
                 {status === "connected"
                   ? "已连接"
@@ -886,6 +812,17 @@ export function App() {
         </footer>
       </main>
 
+      {archiveTarget ? (
+        <ConfirmDialog
+          title="停止并归档这个会话？"
+          description={`“${archiveTarget.title || "新会话"}”正在运行。归档会先请求停止当前轮次；之后可在“已归档”中恢复。`}
+          confirmLabel="停止并归档"
+          danger
+          busy={archiveBusy}
+          onCancel={() => setArchiveTarget(undefined)}
+          onConfirm={() => void runArchive(archiveTarget)}
+        />
+      ) : null}
       {paletteOpen ? (
         <CommandPalette
           commands={paletteCommands}
