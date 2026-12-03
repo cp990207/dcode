@@ -1,10 +1,11 @@
 # 当前进度
 
-> 更新时间：2026-12-02（Phase 3 Gate 通过）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 3 已合并 `main`（tag `phase-3-done`）；下一阶段 Phase 4 稳定**
+> 更新时间：2026-12-03（Phase 4 启动）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 稳定进行中（分支 `phase/4-stability`）**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
-> Phase 3 计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)
+> Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
+> dogfooding：[progress/dogfooding.md](dogfooding.md)
 
 ## 阶段状态
 
@@ -14,7 +15,7 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 部分 | 单进程托管、启动脚本、运行手册完成；升级演练/备份工具/dogfooding 未做 |
+| Phase 4 稳定 | 🟡 进行中 | P4-0.1 基线复核完成（165 单测 / 构建 / 冒烟 PASS / 视觉 24 张零差异 / 参考校验通过）；计划见 `plans/phase-4-stability.md`；下一步版本清单、核心边界、doctor/healthcheck |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -69,12 +70,16 @@
 - 2026-12-02：P3-9.2 完成：布局持久化（侧栏/视图/上下文）、窄屏抽屉、状态栏精简；165 单测；刷新恢复 E2E 通过。
 - 2026-12-02：P3-10.1 完成：视觉基线脚本与 24 张基线（6 目标 × 明暗 × 1280/768），连续两次零差异；manifest 入库。
 - 2026-12-02：**Phase 3 Gate 通过**：165 单测、构建、e2e EXIT 0、视觉 24 张零差异、参考源码通过；合并 `main`，tag `phase-3-done`。
+- 2026-12-03：**P4-0.1 完成**：Phase 4 基线复核（165 单测 / 构建 / e2e PASS，perf 171ms·19,919 节点·60fps / 视觉 24 张零差异 / 参考校验通过）；Phase 4 计划落库；建立 `phase/4-stability` 分支与 `p4-start` tag。
 
 ## 下一步
 
-1. Phase 4：升级演练、备份/恢复工具、崩溃恢复/日志、持续 dogfooding。
-2. 每次改动后跑：单测 + `bash scripts/e2e-smoke.sh` + `bash scripts/e2e-visual.sh`。
-3. Phase 4 Gate 前用真实仓库做连续使用验证。
+1. P4-0.2 运行版本清单（UI 构建/核心 commit/协议版本可见）。
+2. P4-0.3 核心边界校验（工作副本 vs 参考快照逐文件哈希）。
+3. P4-0.4 dogfooding 记录机制（2026-12-03 起）。
+4. P4-1.1/P4-1.2 doctor 与 healthcheck。
+5. 每次改动后跑：单测 + `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`；涉核心/升级追加 `bash scripts/verify-core-boundary.sh`。
+6. Phase 4 Gate 前用真实仓库做连续两周使用验证（2026-12-03 → 2026-12-17）。
 
 ## 阻塞项
 
@@ -120,3 +125,4 @@
 - 2026-12-02：P3-9.2 完成：布局记忆/窄屏抽屉；165 单测。
 - 2026-12-02：P3-10.1 完成：24 张视觉基线，连续两次零差异。
 - 2026-12-02：P3-10.2 完成：G3 收口；合并 main；tag `phase-3-done`。
+- 2026-12-03：Phase 4 启动；创建 `plans/phase-4-stability.md`（25 项拆分）；P4-0.1 基线复核通过；切分支 `phase/4-stability`，tag `p4-start`。

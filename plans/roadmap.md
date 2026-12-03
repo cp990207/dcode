@@ -1,10 +1,11 @@
 # 路线图（Roadmap）
 
-> 状态：v0.6（2026-12-02）— Phase 0/1/2/3 已通过 Gate；下一阶段 Phase 4
+> 状态：v0.7（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 进行中
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
 > Phase 3 详细计划：[phase-3-polish.md](phase-3-polish.md)
+> Phase 4 详细计划：[phase-4-stability.md](phase-4-stability.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -93,15 +94,21 @@ flowchart LR
 
 **Gate G3**：✅ 通过（tag `phase-3-done`）：165 单测、e2e EXIT 0、视觉基线 24 张零差异、核心零修改。
 
-## Phase 4：日常使用与稳定
+## Phase 4：日常使用与稳定 🟡
 
-- 连续 dogfooding，记录问题清单；
-- 崩溃恢复、性能（首屏、流式渲染、大仓库）；
-- 打包与启动方式（Web 本地服务；桌面壳按需）；
-- 上游升级流程演练（锁版本 → 同步 → 回归）；
-- 备份/迁移（会话、配置）。
+> 详细拆分、验收与逐项状态：[phase-4-stability.md](phase-4-stability.md)；分支 `phase/4-stability`。
 
-**Gate G4**：连续两周日常使用无阻断；升级演练通过。
+目标：把 dcode 从“功能完整”推进到“每天敢用、坏了能恢复、上游能升级、数据能备份”。
+
+- P4-0 基线、运行版本清单、核心边界校验、dogfooding 记录机制；
+- P4-1 环境体检、运行健康检查、启动/状态/停止、日志落盘与轮转；
+- P4-2 数据备份/恢复/自测/文档；
+- P4-3 全局错误边界、重连策略、断线自动重连与会话恢复、诊断导出；
+- P4-4 升级手册、无网络流水线演练、实网升级演练、差异报告；
+- P4-5 日常运行手册/FAQ、Windows 一键启动（可选）；
+- P4-6 两周 dogfooding（2026-12-03 → 2026-12-17）与 G4 收口。
+
+**Gate G4**：连续两周日常使用无阻断；升级演练通过；备份/恢复演练通过；运行手册可照做；核心零修改。
 
 ## 横向工作流
 

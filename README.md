@@ -4,9 +4,9 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；下一阶段 Phase 4 稳定；可直接运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 稳定进行中（分支 `phase/4-stability`）；可直接运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
-> Phase 3 计划：[plans/phase-3-polish.md](plans/phase-3-polish.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+> Phase 3 计划：[plans/phase-3-polish.md](plans/phase-3-polish.md)；Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
 ## 运行 dcode（MVP）
 
@@ -71,4 +71,6 @@ bash scripts/e2e-visual.sh          # 视觉基线：24 张确定性截图哈希
 - Phase 1 计划：[plans/phase-1-mvp.md](plans/phase-1-mvp.md)
 - Phase 2 计划：[plans/phase-2-capabilities.md](plans/phase-2-capabilities.md)
 - Phase 3 计划：[plans/phase-3-polish.md](plans/phase-3-polish.md)
+- Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)
 - 当前进度：[progress/status.md](progress/status.md)
+- dogfooding 记录：[progress/dogfooding.md](progress/dogfooding.md)
