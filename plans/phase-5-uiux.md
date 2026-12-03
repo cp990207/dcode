@@ -121,7 +121,7 @@
 | P5-4.2 键盘/可达性 | ✅ 2026-12-03 | 065fc46 | 行 Enter/Space/F2、Shift+F10 菜单、focus-within 操作、Ctrl+B/Ctrl+,、工作区命令；smoke PASS |
 | P5-5.1 UX E2E | ✅ 2026-12-03 | bded4ec | `scripts/e2e-ux.sh` PASS；`artifacts/p5/ux-e2e/` |
 | P5-5.2 全量回归 | ✅ 2026-12-03 | 本次 docs 提交 | 10/10 PASS；205 单测；视觉 24 零差异；`artifacts/p5/final-regression-2026-12-03.txt` |
-| P5-5.3 收口 | 🟡 文档已更新，待合并/tag | | 合并回 `phase/4-stability`；tag `p5-done` |
+| P5-5.3 收口 | ✅ 2026-12-03 | 本次 docs 提交 | 合并回 `phase/4-stability`；tag `p5-done`；G5：[docs/phase-5-gate.md](../docs/phase-5-gate.md) |
 
 ## 7. 自评价模板（每个增量完成后追加）
 
@@ -177,4 +177,4 @@
 - 证据：`artifacts/p5/final-regression-2026-12-03.txt`（10/10 PASS，205 单测）；`artifacts/p5/ux-e2e/`（`archived.png`、`workspace-two.png`、`context-menu.png`、`final.png`、`e2e-ux.log`）；`docs/visual-baseline.json`。
 - 与计划的偏差：UX E2E 以独立 `scripts/e2e-ux.sh` 落地；最终全量回归 10 项（比原计划多 UX 一项，少重复的升级演练）。
 - 还欠什么/风险：G4 时间门控未满足；Phase 5 分支尚未合并回 `phase/4-stability`；空会话归档索引观察项仍开放。
-- 下一步：合并 `phase/5-uiux` 回 `phase/4-stability`（fast-forward），tag `p5-done`；2026-12-17 后做 G4 最终回归。
+- 下一步：已完成 fast-forward 合并与 `p5-done`；2026-12-17 后做 G4 最终回归。

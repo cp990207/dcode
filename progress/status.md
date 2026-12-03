@@ -6,7 +6,7 @@
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
-> Phase 5 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；审计：[docs/research/uiux-audit-2026-12.md](../docs/research/uiux-audit-2026-12.md)
+> Phase 5 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；审计：[docs/research/uiux-audit-2026-12.md](../docs/research/uiux-audit-2026-12.md)；G5：[docs/phase-5-gate.md](../docs/phase-5-gate.md)
 > dogfooding：[progress/dogfooding.md](dogfooding.md)
 
 ## 阶段状态
@@ -18,7 +18,7 @@
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
 | Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
-| Phase 5 UI/UX 质感 | 🟡 工程完成，待收口 | 分支 `phase/5-uiux`；审计 UX-001…016；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
+| Phase 5 UI/UX 质感 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
 
 ## P2-0 真实模型结果（2026-12-02）
 

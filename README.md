@@ -85,5 +85,6 @@ bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 - Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)
 - Phase 4 G4 预验收：[docs/phase-4-gate.md](docs/phase-4-gate.md)
 - Phase 5 UI/UX 计划：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)
+- Phase 5 G5：[docs/phase-5-gate.md](docs/phase-5-gate.md)
 - 当前进度：[progress/status.md](progress/status.md)
 - dogfooding 记录：[progress/dogfooding.md](progress/dogfooding.md)
