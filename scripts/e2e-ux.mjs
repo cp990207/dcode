@@ -614,7 +614,10 @@ async function run() {
     await page.waitForSelector(".mode-menu", { timeout: 10000 });
     await page.locator(".mode-menu-item", { hasText: "完全访问" }).click();
     await page.waitForSelector(".dialog-confirm", { timeout: 10000 });
-    await page.getByRole("button", { name: "确认启用", exact: true }).click();
+    const confirmButton = page.getByRole("button", { name: "确认启用", exact: true });
+    if (!(await confirmButton.isDisabled())) throw new Error("未勾选风险确认时按钮应禁用");
+    await page.locator(".dialog-ack input").check();
+    await confirmButton.click();
     await page.waitForFunction(
       () => document.querySelector(".mode-trigger-label")?.textContent === "完全访问",
       null,

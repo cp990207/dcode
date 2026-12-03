@@ -164,3 +164,21 @@
     display: none;
   }
 }
+
+/* Destructive confirmations (full access) require an explicit risk tick. */
+.dialog-ack {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.dialog-ack input {
+  flex: none;
+  margin-top: 2px;
+  accent-color: var(--danger);
+}

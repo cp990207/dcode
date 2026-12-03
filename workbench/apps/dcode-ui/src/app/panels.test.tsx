@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ContextPopover } from "./ContextPopover";
 import { PlanPanel } from "./PlanPanel";
 import { ComposerStatsDock } from "./ComposerStatsDock";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { ContextInfo } from "../zcode/context";
 import type { Row } from "../zcode/rows";
 
@@ -63,6 +64,23 @@ describe("PlanPanel", () => {
     const html = renderToStaticMarkup(<PlanPanel plan={{ items: [] }} />);
     expect(html).toContain("暂无进行中步骤");
     expect(html).not.toContain("暂无计划");
+  });
+});
+
+describe("ConfirmDialog", () => {
+  it("requires the acknowledgement before enabling confirm", () => {
+    const html = renderToStaticMarkup(
+      <ConfirmDialog
+        title="要启用完全访问吗？"
+        acknowledgement="我已了解风险"
+        confirmLabel="确认启用"
+        danger
+        onConfirm={() => undefined}
+        onCancel={() => undefined}
+      />,
+    );
+    expect(html).toContain("我已了解风险");
+    expect(html).toContain("disabled");
   });
 });
 

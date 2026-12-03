@@ -196,6 +196,7 @@ export function ModeMenu({ mode, disabled, autoOpen, onSelect }: ModeMenuProps) 
         <ConfirmDialog
           title="要启用完全访问吗？"
           description={`${FULL_ACCESS_DESCRIPTION} 你可以随时切回其他权限模式。`}
+          acknowledgement="我已了解风险，并对自己的数据安全负责。"
           confirmLabel="确认启用"
           cancelLabel="取消"
           danger

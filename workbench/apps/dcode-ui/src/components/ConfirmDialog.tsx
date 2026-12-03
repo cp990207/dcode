@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 
 export interface ConfirmDialogProps {
@@ -6,6 +6,8 @@ export interface ConfirmDialogProps {
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** When set, the user must tick this acknowledgement before confirming. */
+  acknowledgement?: string;
   danger?: boolean;
   busy?: boolean;
   onConfirm: () => void;
@@ -17,21 +19,24 @@ export function ConfirmDialog({
   description,
   confirmLabel = "确认",
   cancelLabel = "取消",
+  acknowledgement,
   danger = false,
   busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const acknowledgementRef = useRef<HTMLInputElement>(null);
+  const [acknowledged, setAcknowledged] = useState(false);
 
   useEffect(() => {
-    confirmRef.current?.focus();
+    (acknowledgement ? acknowledgementRef.current : confirmRef.current)?.focus();
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape" && !busy) onCancel();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, onCancel]);
+  }, [acknowledgement, busy, onCancel]);
 
   return (
     <div className="modal-backdrop">
@@ -43,6 +48,18 @@ export function ConfirmDialog({
           </button>
         </div>
         {description ? <p className="dialog-note">{description}</p> : null}
+        {acknowledgement ? (
+          <label className="dialog-ack">
+            <input
+              ref={acknowledgementRef}
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(event) => setAcknowledged(event.target.checked)}
+              disabled={busy}
+            />
+            <span>{acknowledgement}</span>
+          </label>
+        ) : null}
         <div className="dialog-actions">
           <button type="button" className="button" onClick={onCancel} disabled={busy}>
             {cancelLabel}
@@ -52,7 +69,7 @@ export function ConfirmDialog({
             type="button"
             className={danger ? "button danger" : "button primary"}
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || Boolean(acknowledgement && !acknowledged)}
           >
             {busy ? "处理中…" : confirmLabel}
           </button>
