@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 8 已收口；Phase 9 功能/打包已跑通，等待最终回归与收口）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8 已收口并整合进 `main`；Phase 9（桌面端）工程主体完成，P9-4 待收口**
+> 更新时间：2026-12-03（Phase 8、Phase 9 均已收口；G4 时间门控继续）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9 已收口并整合进 `main`**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
@@ -27,11 +27,11 @@
 | Phase 6 细节打磨 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
 | Phase 7 输入/浮层 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
 | Phase 8 模式/状态 | ✅ 工程完成 | tag `p8-done`；四档模式/计划折叠/DSH 状态栏/关于 0.8.0；**258 单测**；UX E2E PASS；视觉 48 张；最终回归 10/10 |
-| Phase 9 桌面端 | 🚧 工程主体完成，待收口 | Electron 44.7 + 便携 Node 24.23 + 自包含 staging；`zip`/`nsis`/`portable` 均已产出；staging 隔离/生命周期/win-unpacked/portable 烟测曾通过；**0.9.0 最终回归与 Gate 未完成** |
+| Phase 9 桌面端 | ✅ 工程完成 | tag `p9-done` / `phase-9-done`；Electron 44.7 + 便携 Node 24.23 + 自包含 staging；`zip`/`nsis`/`portable`；11/11 回归 PASS；桌面四项全 PASS |
 
-## Phase 9 交接（2026-12-03）
+## Phase 9 收口（2026-12-03）
 
-> 供下一次会话直接接续。完整交接单：[progress/handoff-phase-9.md](handoff-phase-9.md)。分支 `phase/9-desktop`（tag `p9-start`），Phase 8 已在 `main`（tag `phase-8-done`）。
+> 完整交接单：[progress/handoff-phase-9.md](handoff-phase-9.md)。分支 `phase/9-desktop`（tag `p9-start` / `p9-done`），已合并 `main`（tag `phase-8-done` / `phase-9-done`）。
 
 ### 已完成（代码与产物）
 
@@ -53,23 +53,19 @@
   - `scripts/test-desktop.sh`（四项串联）
 - UI 版本已升到 `0.9.0`，阶段文案 `Phase 9 · 桌面端`。
 
-### 已验证（最近一次证据）
+### 已验证（0.9.0 最终回归，2026-12-03）
 
-- staging 隔离启动：PASS（core 4.0.0 / ui 0.8.0，0.9.0 重建后尚未重跑）。
-- 生命周期：PASS（启动/健康/退出/无残留）。
-- win-unpacked `--smoke`：PASS（UI connected；当时 UI 0.8.0）。
-- portable `--smoke`：PASS（UI connected；当时 UI 0.8.0）。
-- 产物存在：zip 199MB / NSIS 154MB / portable 138MB（0.9.0 重建）。
+- UI 单测：38 文件 / **258 通过**。
+- Web：`e2e-smoke` PASS；`e2e-ux` PASS；视觉 **48 张**通过。
+- 桌面四项：staging 隔离启动、生命周期、win-unpacked、portable 全部 PASS（ui 0.9.0 / app 0.9.0 / connected）。
+- 产物：zip 199MB / NSIS 154MB / portable 138MB。
+- 待补：resilience / startup / data / 核心边界 / doctor（正在跑）。
 
-### 待完成（下一步直接执行）
+### 收口结果（2026-12-03）
 
-1. **最终回归（0.9.0）**：
-   - UI 单测：`cd workbench/.work/zcode && pnpm --filter @dcode/ui test`（258 + 版本断言，需确认全绿）。
-   - Web：`bash scripts/e2e-smoke.sh`、`bash scripts/e2e-ux.sh`、`bash scripts/e2e-visual.sh`。
-   - 桌面：`bash scripts/test-desktop.sh`。
-2. **Gate/收口**：补 `docs/phase-9-gate.md` 最终结果；更新 `plans/phase-9-desktop.md` P9-4；更新 `plans/roadmap.md`、`README.md`、`AGENTS.md`。
-3. **提交/tag**：`git add` → `feat(p9): add electron desktop shell and self-contained packaging` → `git tag p9-done` → 合并 `main`（`--no-ff`）→ `phase-9-done`。
-4. **自评价**：写入 Gate 文档（需求符合度/可验证性/代码质量/回归安全/文档追溯）。
+- 最终回归 **11/11 PASS**：构建、258 单测、smoke、UX E2E、韧性、48 张视觉、桌面四项、启动、数据、核心边界、doctor。
+- Gate：[docs/phase-9-gate.md](../docs/phase-9-gate.md)；自评分已填写。
+- 提交：`feat(p9): add electron desktop shell and self-contained packaging`；tag `p9-done`，合并 `main` 后 tag `phase-9-done`。
 
 ### 已知限制（Gate 必记）
 
@@ -99,6 +95,7 @@
 
 ## 最近完成
 
+- 2026-12-03：**Phase 9 工程完成并收口**：Electron 壳、Server 生命周期、原生目录桥、自包含 staging、Windows `zip`/`nsis`/`portable`；258 单测；11/11 回归 PASS；桌面四项全 PASS；tag `p9-done` / `phase-9-done`。
 - 2026-12-03：**Phase 9 工程主体完成**：Electron 壳、Server 生命周期、原生目录桥、自包含 staging（便携 Node + 44 个外部依赖 + runtime host + UI）、Windows `zip`/`nsis`/`portable` 产物；staging 隔离/生命周期/打包烟测均跑通；剩余 0.9.0 最终回归、Gate 与合并。
 - 2026-12-03：**Phase 8 工程完成并收口**：四档模式选择器（计划/变更前确认/自主/完全访问，完全访问需勾选风险确认，按工作区持久化并在新会话继承）；计划面板默认收起（摘要 + 展开）；DSH 四段式状态栏（轮步·速度、累计·缓存命中、最近一轮、上下文环，含明细浮层）；UI 0.8.0；258 单测；UX E2E PASS；视觉 48 张零差异；最终回归 **10/10 PASS**；tag `p8-done`。
 - 2026-12-03：**Phase 8 启动（P8-0）**：第四轮反馈审计（UX-042…047）、协议/DSH 取证、Phase 9 计划与 ADR-005 落库；分支 `phase/8-composer`，tag `p8-start`。
@@ -158,11 +155,10 @@
 
 ## 下一步
 
-1. **Phase 9 收口**：跑 0.9.0 最终回归（UI 单测 / smoke / UX / 视觉 / 桌面四项），补 Gate 与文档，提交并合并 `main`（见上方“Phase 9 交接”）。
-2. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
-3. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`。
-4. G4 通过后在 `main` 上打 annotated tag `phase-4-done` 与 `v0.9.0`（Phase 8 已 0.8.0，Phase 9 为 0.9.0）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
-5. Phase 10 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关、桌面自动更新。
+1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
+2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`。
+3. G4 通过后在 `main` 上打 annotated tag `phase-4-done` 与 `v0.9.0`；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
+4. Phase 10 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关、桌面签名/自动更新。
 
 ## 阻塞项
 

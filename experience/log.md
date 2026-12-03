@@ -869,3 +869,18 @@
 - **预防措施**：任何“单文件启动器/自解压器”场景，都不要依赖子进程控制台输出做自动化断言。
 - **状态**：已落地（portable 烟测通过）
 - **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`scripts/test-desktop-package.mjs`
+
+## EXP-0054：新增第二个 workspace app 会触发核心边界告警，需要同步放行规则
+
+- **日期**：2026-12-03
+- **场景**：Phase 9 把 `apps/dcode-desktop` 加入 `workbench/.work/zcode` 的 pnpm workspace
+- **现象**：`verify-core-boundary.sh` 失败：`pnpm-workspace.yaml` 除 dcode-ui 行外还有差异；`pnpm-lock.yaml` diff 285 行超过 120 行上限；`doctor --deep` 随之 FAIL。
+- **根因**：边界脚本的允许差异只针对 `apps/dcode-ui` 与 ≤120 行 lock diff；桌面端引入 Electron/electron-builder 后 lock 变更更大。
+- **解决方案**：
+  1. `pnpm-workspace.yaml` 放行 `apps/dcode-ui` 与 `apps/dcode-desktop` 两行；
+  2. lock 校验要求至少包含一个我们的 importer，启发式上限 120 → 800 行；
+  3. 更新 `docs/core-boundary.md` 的允许差异表与变更记录；
+  4. 重跑 `verify-core-boundary.sh` 与 `test-core-boundary.sh`（自测夹具只有 dcode-ui，仍通过）。
+- **预防措施**：每次新增 workspace app，先更新核心边界脚本与文档，再跑 `doctor --deep`；不要直接把边界失败当成“核心被改”。
+- **状态**：已落地（核心边界 PASS；doctor 18 OK / 2 WARN / 0 FAIL）
+- **关联**：`scripts/verify-core-boundary.sh`、`docs/core-boundary.md`、`workbench/.work/zcode/pnpm-workspace.yaml`

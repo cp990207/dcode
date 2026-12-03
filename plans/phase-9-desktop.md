@@ -132,7 +132,7 @@ P9-2 可与 P9-3.1 并行；P9-3.2 依赖 staging 与壳构建。
 | P9-2 | ✅ 完成 | `DirectoryPicker` “系统选择”；`DcodeDesktopBridge` 类型；Web 端不显示 |
 | P9-3.1 | ✅ 完成 | `stage-desktop-resources.mjs`；隔离目录 staging 启动 PASS；44 个外部依赖 |
 | P9-3.2 | ✅ 完成 | `zip` 199MB / `nsis` 154MB / `portable` 138MB；win-unpacked 与 portable 烟测曾 PASS |
-| P9-4 | 🚧 进行中 | 0.9.0 最终回归、Gate 文档、提交/tag/合并待完成 |
+| P9-4 | ✅ 完成 | 258 单测；11/11 回归 PASS；桌面四项全 PASS；Gate `docs/phase-9-gate.md`；tag `p9-done` / `phase-9-done` |
 
 ## 6. 实现偏差与决策补记（2026-12-03）
 

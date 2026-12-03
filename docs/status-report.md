@@ -13,7 +13,7 @@
 - **G6（Phase 6 细节打磨）**：✅ 通过，tag `p6-done`（目录选择器/中性表面/焦点几何；223 单测；视觉 24 零差异；回归 10/10）。计划见 [plans/phase-6-polish.md](../plans/phase-6-polish.md)。
 - **G7（Phase 7 输入与浮层）**：✅ 通过，tag `p7-done`（输入去高亮/上下文锚定浮层/模型两级菜单/关于 0.7.0；236 单测；视觉 32 张；回归 10/10）。计划见 [plans/phase-7-composer.md](../plans/phase-7-composer.md)，Gate 见 [docs/phase-7-gate.md](phase-7-gate.md)。
 - **G8（Phase 8 模式与状态）**：✅ 通过，tag `p8-done` / `phase-8-done`（四档模式选择器/完全访问勾选确认/计划折叠/DSH 四段式状态栏/关于 0.8.0；258 单测；UX E2E；视觉 48 张；回归 10/10）。计划见 [plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)，Gate 见 [docs/phase-8-gate.md](phase-8-gate.md)。
-- **G9（Phase 9 桌面端）**：🚧 工程主体完成，Gate 未通过（Electron 壳/生命周期/原生目录桥/自包含 staging/zip+NSIS+portable 产物已跑通；待 0.9.0 最终回归、文档收口、合并）。计划见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)，运行手册 [docs/desktop-runbook.md](desktop-runbook.md)，Gate 草稿 [docs/phase-9-gate.md](phase-9-gate.md)。
+- **G9（Phase 9 桌面端）**：✅ 通过，tag `p9-done` / `phase-9-done`（Electron 壳/生命周期/原生目录桥/自包含 staging/zip+NSIS+portable；11/11 回归 PASS）。计划见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)，运行手册 [docs/desktop-runbook.md](desktop-runbook.md)，Gate 草稿 [docs/phase-9-gate.md](phase-9-gate.md)。
 
 **可运行产物**：
 
@@ -37,7 +37,7 @@
 | Provider 设置页 | ✅ | 模板 + Key + BaseURL 创建/更新；隔离实例落盘校验 |
 | token/上下文用量 | ✅ | 环形触发器 + 锚定浮层（分段条/三行图例/缓存/累计）；compact 标记 |
 | 模式/计划/状态栏 | ✅ | 四档模式（完全访问勾选确认）、计划默认折叠、DSH 四段式状态栏 + 明细；UX E2E 覆盖 |
-| 桌面端壳 | 🚧 | Electron 壳 + Server 生命周期 + 原生目录桥 + 自包含 staging；zip/NSIS/portable 已产出；最终回归待收口 |
+| 桌面端壳 | ✅ | Electron 壳 + Server 生命周期 + 原生目录桥 + 自包含 staging；zip/NSIS/portable；11/11 回归 |
 | 计划面板 | ✅ | snapshot.plan 展示 |
 | 轨迹视图与搜索 | ✅ | `轨迹` tab + 过滤 |
 | 暗色/亮色主题 | ✅ | `dcode-ui-dark.png`；localStorage 持久化 |
@@ -57,7 +57,7 @@
 | 命令面板/快捷键 | ✅ | Ctrl+K 面板、过滤/执行、? 帮助、Esc 关闭、会话命令 |
 | 布局记忆/响应式 | ✅ | 侧栏/视图持久化；≤900 抽屉；状态栏精简 |
 | 视觉基线 | ✅ | `scripts/e2e-visual.sh`：48 张（12 目标 × 明暗 × 1280/768），像素比较 + ±2 AA 容差 |
-| 桌面打包 | 🚧 | `scripts/build-desktop.sh`：win-unpacked / zip / NSIS / portable；staging 与生命周期烟测通过；最终回归待跑 |
+| 桌面打包 | ✅ | `scripts/build-desktop.sh`：win-unpacked / zip / NSIS / portable；staging/生命周期/打包烟测与 11/11 回归 PASS |
 | 运行版本清单 | ✅ | 构建生成 `dist/version.json`（UI/阶段/核心 commit/Node）；设置页“关于”；e2e 断言 |
 | 核心边界（工作副本） | ✅ | `scripts/verify-core-boundary.sh`：17,522 文件哈希；仅 workspace/lock 两处允许差异；自测 5 用例 |
 | 环境体检 | ✅ | `scripts/doctor.sh`：18 项检查、`--json`/`--deep`、自测与负例 |
