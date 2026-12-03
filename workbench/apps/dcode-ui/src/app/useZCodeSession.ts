@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ZCodeSessionClient, type ConnectionStatus } from "../zcode/connection";
+import type { ReconnectState } from "../zcode/reconnect";
 import { emptyView, type Row, type SessionView } from "../zcode/rows";
+import { recordEvent } from "./diagnostics";
 import type { McpServerItem } from "../zcode/mcp";
 import type { ArchivedSession } from "../zcode/sessions";
 import type { CommandItem, SkillItem } from "../zcode/capabilities";
@@ -11,6 +13,7 @@ export interface ZCodeSessionState {
   view: SessionView;
   status: ConnectionStatus;
   error?: string;
+  reconnect?: ReconnectState;
   send: (text: string) => Promise<void>;
   stop: () => void;
   newSession: () => void;
@@ -59,6 +62,7 @@ export function useZCodeSession(): ZCodeSessionState {
   const [view, setView] = useState<SessionView>(emptyView);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [error, setError] = useState<string>();
+  const [reconnect, setReconnect] = useState<ReconnectState>();
   const [mcpServers, setMcpServers] = useState<McpServerItem[]>([]);
   const [mcpLoading, setMcpLoading] = useState(false);
   const [mcpError, setMcpError] = useState<string>();
@@ -76,9 +80,23 @@ export function useZCodeSession(): ZCodeSessionState {
   useEffect(() => {
     const client = new ZCodeSessionClient({
       onView: setView,
-      onStatus: (next, message) => {
+      onStatus: (next, message, nextReconnect) => {
         setStatus(next);
         setError(message);
+        setReconnect(nextReconnect);
+        if (next === "connected") {
+          recordEvent({ kind: "connection", message: "连接成功" });
+        } else if (next === "reconnecting") {
+          recordEvent({
+            kind: "connection",
+            message: message ?? "连接断开",
+            detail: nextReconnect
+              ? `attempt ${nextReconnect.attempt}/${nextReconnect.maxAttempts}`
+              : undefined,
+          });
+        } else if (next === "error" && message) {
+          recordEvent({ kind: "error", message });
+        }
       },
     });
     clientRef.current = client;
@@ -259,6 +277,7 @@ export function useZCodeSession(): ZCodeSessionState {
     view,
     status,
     error,
+    reconnect,
     send,
     stop,
     newSession,

@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
+import { ErrorBoundary } from "./app/ErrorBoundary";
 import "./styles.css";
 
 const container = document.getElementById("root");
@@ -12,4 +13,8 @@ try {
   document.documentElement.dataset.theme = "light";
 }
 
-createRoot(container).render(<App />);
+createRoot(container).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
+);

@@ -8,6 +8,7 @@ import { ContextPanel } from "./ContextPanel";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { AboutPanel } from "./AboutPanel";
+import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import type { CommandItem as PaletteCommand } from "./commands";
 import { loadLayout, saveLayout, type LayoutView } from "./layout";
 import type { PanelsFixture } from "./panelsFixture";
@@ -68,14 +69,22 @@ import {
   providerTemplateLabel,
 } from "../zcode/providers";
 import type { ProviderSettingsView } from "@zcode/services";
+import { reconnectLabel } from "../zcode/reconnect";
 
 type View = LayoutView;
 
 export function App() {
+  if (
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("crash") === "1"
+  ) {
+    throw new Error("dcode 前端崩溃兜底测试（?crash=1）");
+  }
   const {
     view,
     status,
     error,
+    reconnect,
     send,
     stop,
     newSession,
@@ -714,7 +723,15 @@ export function App() {
             <span className="subtitle">
               workspace · {model} ·{" "}
               <span className={`conn-state ${status}`}>
-                {status === "connected" ? "已连接" : status === "connecting" ? "连接中" : "错误"}
+                {status === "connected"
+                  ? "已连接"
+                  : status === "reconnecting"
+                    ? reconnectLabel(reconnect)
+                    : status === "connecting"
+                      ? "连接中"
+                      : status === "closed"
+                        ? "已关闭"
+                        : "错误"}
               </span>
             </span>
           </div>
@@ -752,9 +769,17 @@ export function App() {
           </div>
         </header>
 
-        {error || sendError || sessionActionError ? (
+        {sessionActionError || sendError || (status === "error" && error) ? (
           <div className="error-banner" role="alert">
             {sessionActionError ?? sendError ?? error}
+          </div>
+        ) : null}
+
+        {status === "reconnecting" ? (
+          <div className="reconnect-banner" role="status">
+            连接中断，正在重连
+            {reconnect ? `（${reconnect.attempt}/${reconnect.maxAttempts}）` : ""}…
+            {error ? <span className="reconnect-reason">{error}</span> : null}
           </div>
         ) : null}
 
@@ -2009,6 +2034,7 @@ function SettingsView({
 
       <ProviderCreateForm templates={templates} onCreate={onCreate} />
       <AboutPanel />
+      <DiagnosticsPanel />
     </section>
   );
 }

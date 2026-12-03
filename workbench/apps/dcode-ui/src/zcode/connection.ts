@@ -16,15 +16,22 @@ import {
   normalizeFileRewindPreview,
   type FileRewindPreview,
 } from "./rewind";
+import {
+  DEFAULT_RECONNECT_POLICY,
+  nextReconnectDelay,
+  type ReconnectPolicy,
+  type ReconnectState,
+} from "./reconnect";
 import type { ProviderSettingsView } from "@zcode/services";
 
-export type ConnectionStatus = "connecting" | "connected" | "error" | "closed";
+export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
 
 export interface ZCodeSessionOptions {
   onView: (view: SessionView) => void;
-  onStatus: (status: ConnectionStatus, error?: string) => void;
+  onStatus: (status: ConnectionStatus, error?: string, reconnect?: ReconnectState) => void;
   workspacePath?: string;
   wsUrl?: string;
+  reconnectPolicy?: Partial<ReconnectPolicy>;
 }
 
 const CLIENT_ID_KEY = "dcode-v4-client-id:v1";
@@ -63,64 +70,145 @@ export class ZCodeSessionClient {
   private disposers: Array<() => void> = [];
   private view: SessionView = emptyView();
   private closed = false;
+  private connecting = false;
+  private connectedOnce = false;
+  private reconnectAttempt = 0;
+  private reconnectTimer?: ReturnType<typeof setTimeout>;
+  private readonly reconnectPolicy: ReconnectPolicy;
 
   constructor(options: ZCodeSessionOptions) {
     this.options = options;
+    this.reconnectPolicy = { ...DEFAULT_RECONNECT_POLICY, ...(options.reconnectPolicy ?? {}) };
   }
 
   async connect(): Promise<void> {
-    this.options.onStatus("connecting");
+    this.closed = false;
+    this.reconnectAttempt = 0;
+    this.connectedOnce = false;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
+    await this.attemptConnect(false);
+  }
+
+  private async attemptConnect(isReconnect: boolean): Promise<void> {
+    if (this.closed) return;
+    this.connecting = true;
+    this.options.onStatus(
+      isReconnect ? "reconnecting" : "connecting",
+      undefined,
+      isReconnect
+        ? { attempt: this.reconnectAttempt, maxAttempts: this.reconnectPolicy.maxAttempts }
+        : undefined,
+    );
     try {
-      const serverInfo = await fetch("/api/server-info", { cache: "no-store" }).then((response) =>
-        response.ok ? response.json() : Promise.reject(new Error(`server-info ${response.status}`)),
-      );
-      const workspacePath =
-        this.options.workspacePath ?? serverInfo?.workspaces?.[0]?.path;
-      if (!workspacePath) throw new Error("server-info 未返回 workspace");
-
-      const wsUrl =
-        this.options.wsUrl ??
-        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
-      this.services = await connectViaWebSocket(wsUrl);
-      this.agent = this.services.zcodeAgentService;
-
-      const hello = await this.agent.helloConversationV4();
-      const clientHello: ClientHello = {
-        kind: "clientHello",
-        protocolVersion: V4_WIRE_PROTOCOL_VERSION,
-        clientId: this.clientId,
-        clientKind: "web",
-        appVersion: `dcode-ui/${__APP_VERSION__}`,
-        capabilities: {},
-      };
-      await this.agent.initializeConversationV4(clientHello);
-      void hello;
-
-      const project = await this.ensureProject(workspacePath);
-      this.projectRoot = project.roots?.[0]?.rootPath ?? workspacePath;
-      this.projectId = project.id;
-      await this.loadModels();
-
-      const dispose = this.agent.onDynamicConversationFrame({
-        workspacePath: this.projectRoot,
-      })((frame: any) => this.onFrame(frame));
-      this.disposers.push(() => dispose?.dispose?.());
-
-      const disposeIndex = this.agent.onDynamicSessionsIndexFrame({
-        workspacePath: this.projectRoot,
-      })((frame: any) => this.onSessionsFrame(frame));
-      this.disposers.push(() => disposeIndex?.dispose?.());
-      await this.subscribeSessionsIndex();
-
-      if (!(await this.restoreSession())) {
-        await this.createSession();
-      }
+      await this.open();
+      this.connecting = false;
+      this.connectedOnce = true;
+      this.reconnectAttempt = 0;
       this.options.onStatus("connected");
     } catch (error) {
+      this.connecting = false;
+      if (this.closed) return;
       const message = error instanceof Error ? error.message : String(error);
-      this.options.onStatus("error", message);
-      throw error;
+      if (!isReconnect) this.options.onStatus("error", message);
+      this.scheduleReconnect(message);
+      if (!isReconnect) throw error;
     }
+  }
+
+  private async open(): Promise<void> {
+    this.teardownTransport();
+    const serverInfo = await fetch("/api/server-info", { cache: "no-store" }).then((response) =>
+      response.ok ? response.json() : Promise.reject(new Error(`server-info ${response.status}`)),
+    );
+    const workspacePath =
+      this.options.workspacePath ?? serverInfo?.workspaces?.[0]?.path;
+    if (!workspacePath) throw new Error("server-info 未返回 workspace");
+
+    const wsUrl =
+      this.options.wsUrl ??
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
+    this.services = await connectViaWebSocket(wsUrl, {
+      onClose: (event) => this.onTransportClose(event),
+    });
+    this.agent = this.services.zcodeAgentService;
+
+    const hello = await this.agent.helloConversationV4();
+    const clientHello: ClientHello = {
+      kind: "clientHello",
+      protocolVersion: V4_WIRE_PROTOCOL_VERSION,
+      clientId: this.clientId,
+      clientKind: "web",
+      appVersion: `dcode-ui/${__APP_VERSION__}`,
+      capabilities: {},
+    };
+    await this.agent.initializeConversationV4(clientHello);
+    void hello;
+
+    const project = await this.ensureProject(workspacePath);
+    this.projectRoot = project.roots?.[0]?.rootPath ?? workspacePath;
+    this.projectId = project.id;
+    await this.loadModels();
+
+    const dispose = this.agent.onDynamicConversationFrame({
+      workspacePath: this.projectRoot,
+    })((frame: any) => this.onFrame(frame));
+    this.disposers.push(() => dispose?.dispose?.());
+
+    const disposeIndex = this.agent.onDynamicSessionsIndexFrame({
+      workspacePath: this.projectRoot,
+    })((frame: any) => this.onSessionsFrame(frame));
+    this.disposers.push(() => disposeIndex?.dispose?.());
+    await this.subscribeSessionsIndex();
+
+    if (!(await this.restoreSession())) {
+      await this.createSession();
+    }
+  }
+
+  private teardownTransport(): void {
+    for (const dispose of this.disposers.splice(0)) {
+      try {
+        dispose();
+      } catch {
+        /* 旧连接可能已关闭。 */
+      }
+    }
+    this.subscriptionId = "";
+    this.sessionsSubscriptionId = "";
+    this.agent = undefined;
+    this.services = undefined;
+  }
+
+  private onTransportClose(event: { code: number; reason?: string }): void {
+    if (this.closed || this.connecting || !this.connectedOnce) return;
+    this.connectedOnce = false;
+    const reason = event.reason ? `: ${event.reason}` : "";
+    this.scheduleReconnect(`连接已断开（code ${event.code}${reason}）`);
+  }
+
+  private scheduleReconnect(message: string): void {
+    if (this.closed || this.reconnectTimer) return;
+    this.reconnectAttempt += 1;
+    if (this.reconnectAttempt > this.reconnectPolicy.maxAttempts) {
+      this.options.onStatus(
+        "error",
+        `${message}；已重试 ${this.reconnectPolicy.maxAttempts} 次`,
+      );
+      return;
+    }
+    const delayMs = nextReconnectDelay(this.reconnectAttempt, this.reconnectPolicy);
+    this.options.onStatus("reconnecting", message, {
+      attempt: this.reconnectAttempt,
+      maxAttempts: this.reconnectPolicy.maxAttempts,
+      delayMs,
+    });
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = undefined;
+      void this.attemptConnect(true);
+    }, delayMs);
   }
 
   private async ensureProject(workspacePath: string): Promise<any> {
@@ -445,6 +533,7 @@ export class ZCodeSessionClient {
 
   async send(text: string): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
+    if (!this.agent) throw new Error("连接未就绪，请等待重连完成");
     const ack = await this.agent.sendConversationCommandV4({
       workspacePath: this.projectRoot,
       projectId: this.projectId,
@@ -456,7 +545,7 @@ export class ZCodeSessionClient {
   }
 
   async stop(): Promise<void> {
-    if (!this.sessionId) return;
+    if (!this.sessionId || !this.agent) return;
     await this.agent
       .sendConversationCommandV4({
         workspacePath: this.projectRoot,
@@ -468,6 +557,7 @@ export class ZCodeSessionClient {
 
   async resolveInteraction(interactionId: string, optionId: string): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
+    if (!this.agent) throw new Error("连接未就绪，请等待重连完成");
     const ack = await this.agent.sendConversationCommandV4({
       workspacePath: this.projectRoot,
       projectId: this.projectId,
@@ -483,6 +573,12 @@ export class ZCodeSessionClient {
 
   close(): void {
     this.closed = true;
+    this.connecting = false;
+    this.connectedOnce = false;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
     if (this.subscriptionId) {
       void this.agent
         ?.unsubscribeConversationV4({
