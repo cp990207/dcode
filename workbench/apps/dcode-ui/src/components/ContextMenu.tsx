@@ -36,7 +36,11 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   }, [onClose]);
 
   useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
     menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
   }, []);
 
   const width = 208;

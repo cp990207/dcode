@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Phase 5 UX E2E: workspace tree, active archive/restore, context menu,
+ * Phase 5/6 UX E2E: workspace tree, active archive/restore, context menu,
  * settings navigation and narrow drawer against an isolated server.
  *
  * Run: bash scripts/e2e-ux.sh
@@ -431,7 +431,7 @@ async function run() {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
-    log("PASS：Phase 5 UX E2E 全部通过");
+    log("PASS：Phase 6 UX E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];

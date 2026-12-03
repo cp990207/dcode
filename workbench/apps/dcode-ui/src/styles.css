@@ -5345,3 +5345,57 @@ a {
 .footer-button {
   border-radius: var(--radius-sm);
 }
+
+/* Phase 6 detail pass: readable metadata, quiet press states, contained focus. */
+.section-title {
+  font-size: 10.5px;
+}
+
+.workspace-sessions .session-time {
+  font-size: 10.5px;
+}
+
+.workspace-tag {
+  font-size: 10px;
+}
+
+.statusbar {
+  font-size: 11px;
+}
+
+.message-fold {
+  border-color: var(--border-control);
+  border-radius: var(--radius-sm);
+}
+
+.workspace-menu button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.provider-summary {
+  border-radius: 0;
+}
+
+.provider-summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.settings-nav-item {
+  min-height: 34px;
+}
+
+.settings-nav-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* Press feedback without layout shift. */
+.button:not(:disabled):active,
+.view-tab:not(:disabled):active,
+.icon-button:not(:disabled):active,
+.workspace-actions button:not(:disabled):active,
+.session-actions button:not(:disabled):active {
+  transform: translateY(0.5px);
+}
