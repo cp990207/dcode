@@ -9,20 +9,36 @@ import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const WC = join(ROOT, "workbench", ".work", "zcode");
+// 环境变量仅用于升级演练等隔离场景；未设置时保持原有路径与端口。
+const envPath = (name) => (process.env[name] ? resolve(process.env[name]) : "");
+const envPort = (name, fallback) => {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    throw new Error(`${name} 不是有效端口：${raw}`);
+  }
+  return value;
+};
+
+const WC = envPath("DCODE_WC") || join(ROOT, "workbench", ".work", "zcode");
 const DIST = join(WC, "apps", "dcode-ui", "dist");
-const E2E_ROOT = join(ROOT, "workbench", ".work", "e2e");
-const E2E_DIR = join(E2E_ROOT, `run-${Date.now()}`);
+const E2E_ROOT = process.env.DCODE_E2E_DIR
+  ? dirname(resolve(process.env.DCODE_E2E_DIR))
+  : join(ROOT, "workbench", ".work", "e2e");
+const E2E_DIR = process.env.DCODE_E2E_DIR
+  ? resolve(process.env.DCODE_E2E_DIR)
+  : join(E2E_ROOT, `run-${Date.now()}`);
 const DATA_DIR = join(E2E_DIR, "data");
 const WORKSPACE_DIR = join(E2E_DIR, "workspace");
-const ARTIFACT_DIR = join(ROOT, "artifacts", "e2e");
+const ARTIFACT_DIR = envPath("DCODE_ARTIFACT_DIR") || join(ROOT, "artifacts", "e2e");
 const LOG_PATH = join(ARTIFACT_DIR, "phase2-smoke.log");
-const MOCK_PORT = 18000;
-const SERVER_PORT = 18030;
+const MOCK_PORT = envPort("DCODE_MOCK_PORT", 18000);
+const SERVER_PORT = envPort("DCODE_SERVER_PORT", 18030);
 const MOCK_BASE = `http://127.0.0.1:${MOCK_PORT}`;
 const SERVER_BASE = `http://127.0.0.1:${SERVER_PORT}`;
 const MOCK_TEXT = "E2E mock reply.";
@@ -194,9 +210,12 @@ async function run() {
   required(MOCK_BIN, "references/dsh 未就绪");
 
   // 每次使用独立数据目录；上一轮残留（Windows 可能仍被 agent 进程占用）不参与本轮。
-  for (const entry of await readdir(E2E_ROOT).catch(() => [])) {
-    if (entry.startsWith("run-")) {
-      await rm(join(E2E_ROOT, entry), { recursive: true, force: true }).catch(() => undefined);
+  // 自定义 DCODE_E2E_DIR 时不清理兄弟目录，避免误删调用方的其他运行。
+  if (!process.env.DCODE_E2E_DIR) {
+    for (const entry of await readdir(E2E_ROOT).catch(() => [])) {
+      if (entry.startsWith("run-")) {
+        await rm(join(E2E_ROOT, entry), { recursive: true, force: true }).catch(() => undefined);
+      }
     }
   }
   await rm(E2E_DIR, { recursive: true, force: true });
