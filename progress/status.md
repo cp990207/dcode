@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 4 启动）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 稳定进行中（分支 `phase/4-stability`）**
+> 更新时间：2026-12-03（Phase 4 第一批完成）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 稳定进行中（分支 `phase/4-stability`）；P4-0.1–0.4、P4-1.1–1.2 完成**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
@@ -15,7 +15,7 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 进行中 | P4-0.1 基线复核完成（165 单测 / 构建 / 冒烟 PASS / 视觉 24 张零差异 / 参考校验通过）；计划见 `plans/phase-4-stability.md`；下一步版本清单、核心边界、doctor/healthcheck |
+| Phase 4 稳定 | 🟡 进行中 | 第一批完成：基线复核、版本清单、核心边界、dogfooding 台账、doctor、healthcheck；178 单测；doctor `20 OK / 0 WARN / 0 FAIL`；e2e PASS；视觉 24 张零差异；tag `p4-foundation`、`p4-observability` |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -76,14 +76,15 @@
 - 2026-12-03：**P4-0.3 完成**：`scripts/verify-core-boundary.sh` 校验工作副本 17,522 个核心文件；仅 workspace/lock 两处允许差异；自测 5 用例通过；文档 `docs/core-boundary.md`。
 - 2026-12-03：**P4-1.1 完成**：`scripts/doctor.sh` 18 项环境体检（Node/pnpm/工作副本/构建/runtime host/数据/端口/版本一致性），支持 `--json` 与 `--deep`；自测与负例通过。
 - 2026-12-03：**P4-1.2 完成**：`scripts/healthcheck.sh` 校验 server-info/UI 首页/version.json/核心版本/workspace；隔离启停自测通过；记录 EXP-0038（Windows 后台进程停止）。
+- 2026-12-03：**Phase 4 第一批收口**：6 个增量完成；`git` 干净；最终构建 `version.json` 对应 HEAD；178 单测 / doctor 20 OK / e2e PASS / 视觉 24 张零差异；证据 `artifacts/phase4/batch1-final-2026-12-03.txt`。
 
 ## 下一步
 
-1. P4-0.2 运行版本清单（UI 构建/核心 commit/协议版本可见）。
-2. P4-0.3 核心边界校验（工作副本 vs 参考快照逐文件哈希）。
-3. P4-0.4 dogfooding 记录机制（2026-12-03 起）。
-4. P4-1.1/P4-1.2 doctor 与 healthcheck。
-5. 每次改动后跑：单测 + `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`；涉核心/升级追加 `bash scripts/verify-core-boundary.sh`。
+1. P4-1.3 启动加固：端口预检、`run/dcode.json` 运行清单、退出清理。
+2. P4-1.4 日志落盘与轮转（`workbench/.work/logs/`，10MB × 3，`--no-log`）。
+3. P4-1.5 `status` / `stop` 命令（按端口找 PID，`taskkill //T //F`，参考 EXP-0038）。
+4. P4-2.1–P4-2.4 数据备份/恢复/自测/文档。
+5. 每次改动后跑：单测 + `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`；涉核心/升级追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
 6. Phase 4 Gate 前用真实仓库做连续两周使用验证（2026-12-03 → 2026-12-17）。
 
 ## 阻塞项

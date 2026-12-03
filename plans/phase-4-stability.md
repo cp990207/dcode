@@ -398,3 +398,4 @@
 - 2026-12-03：P4-0.3 完成：核心边界校验脚本、自测与文档；实跑通过。
 - 2026-12-03：P4-1.1 完成：doctor 环境体检（18 项，JSON/deep），自测与负例通过。
 - 2026-12-03：P4-1.2 完成：healthcheck（server-info/UI/version.json/核心版本），隔离启停自测通过。
+- 2026-12-03：第一批收口：P4-0.1–0.4、P4-1.1–1.2 完成；tag `p4-foundation`、`p4-observability`；178 单测、doctor 20 OK、e2e PASS、视觉 24 张零差异；证据 `artifacts/phase4/batch1-final-2026-12-03.txt`。
