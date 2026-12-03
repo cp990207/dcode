@@ -531,6 +531,28 @@ async function run() {
       throw new Error("设置页缺少 Provider 创建表单");
     }
 
+    log("检查关于/运行版本清单");
+    await page.waitForSelector(".about-panel .about-row", { timeout: 10000 });
+    const versionInfo = await fetch(`${SERVER_BASE}/version.json`, { cache: "no-store" }).then(
+      (response) => {
+        if (!response.ok) throw new Error(`version.json ${response.status}`);
+        return response.json();
+      },
+    );
+    if (!versionInfo.version || !versionInfo.gitCommit) {
+      throw new Error("version.json 缺少 version/gitCommit");
+    }
+    const aboutText = await page.locator(".about-panel").innerText();
+    if (!aboutText.includes(versionInfo.version)) {
+      throw new Error(`关于面板缺少 UI 版本 ${versionInfo.version}`);
+    }
+    if (!aboutText.includes(versionInfo.gitCommit.slice(0, 12))) {
+      throw new Error("关于面板缺少构建 commit");
+    }
+    await page.locator(".about-panel").screenshot({
+      path: join(ARTIFACT_DIR, "settings-about.png"),
+    });
+
     log("打开上下文面板");
     await page.getByRole("button", { name: "对话", exact: true }).click();
     await page.locator(".context-button").click();

@@ -47,6 +47,7 @@
 | 命令面板/快捷键 | ✅ | Ctrl+K 面板、过滤/执行、? 帮助、Esc 关闭、会话命令 |
 | 布局记忆/响应式 | ✅ | 侧栏/视图/上下文持久化；≤900 抽屉；状态栏精简 |
 | 视觉基线 | ✅ | `scripts/e2e-visual.sh`：24 张（6 目标 × 明暗 × 1280/768），连续两次零差异 |
+| 运行版本清单 | ✅ | 构建生成 `dist/version.json`（UI/核心 commit/Node）；设置页“关于”；e2e 断言 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |
 | 真实模型验证 | ✅ | DeepSeek `deepseek-v4-pro`：读取、写入+审批、UI 展示；`artifacts/real-model/` |
 | 升级演练/备份工具 | ⚠️ | 仅文档，未执行完整演练 |

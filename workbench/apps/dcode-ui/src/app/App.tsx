@@ -7,6 +7,7 @@ import { PlanPanel } from "./PlanPanel";
 import { ContextPanel } from "./ContextPanel";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
+import { AboutPanel } from "./AboutPanel";
 import type { CommandItem as PaletteCommand } from "./commands";
 import { loadLayout, saveLayout, type LayoutView } from "./layout";
 import type { PanelsFixture } from "./panelsFixture";
@@ -2007,6 +2008,7 @@ function SettingsView({
       </div>
 
       <ProviderCreateForm templates={templates} onCreate={onCreate} />
+      <AboutPanel />
     </section>
   );
 }

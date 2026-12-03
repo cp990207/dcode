@@ -89,7 +89,7 @@
 | 增量 | 状态 | 证据 | 备注 |
 | --- | --- | --- | --- |
 | P4-0.1 基线复核 + 计划 | ✅ 2026-12-03 | `artifacts/phase4/baseline-2026-12-03.txt`；tag `p4-start` | 165 单测 / 构建 / 冒烟 PASS（171ms·19,919 节点·60fps）/ 视觉 24 张零差异 / 参考校验通过 |
-| P4-0.2 运行版本清单 | ⬜ | — | — |
+| P4-0.2 运行版本清单 | ✅ 2026-12-03 | `artifacts/phase4/p4-0-2-version.txt`；`artifacts/e2e/settings-about.png` | 178 单测；e2e 断言 UI 版本/构建 commit；`version.json` 含核心 commit 与 Node 版本 |
 | P4-0.3 核心边界校验 | ⬜ | — | — |
 | P4-0.4 dogfooding 记录 | ✅ 2026-12-03 | `progress/dogfooding.md` | 起止 2026-12-03 → 2026-12-17；种入 DF-001…DF-010 |
 | P4-1.1 doctor | ⬜ | — | — |
@@ -130,7 +130,7 @@
 - **回滚**：文档提交可 revert；分支可删除；tag 可删除。
 - **提交**：`docs(p4): plan phase 4 stability`。
 
-### P4-0.2 运行版本清单
+### P4-0.2 运行版本清单 ✅
 
 - **动作**：
   1. `workbench/apps/dcode-ui/package.json` 增加 `version`（与 `appVersion` 保持一致，Phase 4 从 `0.4.0` 起）；
@@ -394,3 +394,4 @@
 
 - 2026-12-03：创建 Phase 4 计划；完成 P4-0.1 基线复核；建立 `phase/4-stability` 分支与 `p4-start` tag。
 - 2026-12-03：P4-0.4 完成：dogfooding 记录机制与问题台账建立。
+- 2026-12-03：P4-0.2 完成：运行版本清单与设置页“关于”。

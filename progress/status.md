@@ -72,6 +72,7 @@
 - 2026-12-02：**Phase 3 Gate 通过**：165 单测、构建、e2e EXIT 0、视觉 24 张零差异、参考源码通过；合并 `main`，tag `phase-3-done`。
 - 2026-12-03：**P4-0.1 完成**：Phase 4 基线复核（165 单测 / 构建 / e2e PASS，perf 171ms·19,919 节点·60fps / 视觉 24 张零差异 / 参考校验通过）；Phase 4 计划落库；建立 `phase/4-stability` 分支与 `p4-start` tag。
 - 2026-12-03：**P4-0.4 完成**：建立 `progress/dogfooding.md`（2026-12-03 → 2026-12-17），严重度分级与问题台账；种入 DF-001…DF-010。
+- 2026-12-03：**P4-0.2 完成**：构建生成 `dist/version.json`（UI 版本/构建 commit/核心 commit/Node）；设置页“关于”展示；178 单测；e2e 断言通过。
 
 ## 下一步
 

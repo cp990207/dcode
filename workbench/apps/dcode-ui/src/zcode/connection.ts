@@ -90,7 +90,7 @@ export class ZCodeSessionClient {
         protocolVersion: V4_WIRE_PROTOCOL_VERSION,
         clientId: this.clientId,
         clientKind: "web",
-        appVersion: "dcode-ui/0.1.0",
+        appVersion: `dcode-ui/${__APP_VERSION__}`,
         capabilities: {},
       };
       await this.agent.initializeConversationV4(clientHello);
