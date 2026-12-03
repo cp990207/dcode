@@ -103,7 +103,7 @@ P7-2 与 P7-3 可并行（不同文件、不同浮层）；P7-4 独立。P7-5 �
 | P7-1 | ✅ 完成 | `.composer:focus-within` 不再改边框/阴影；UX E2E 聚焦前后 computed style 一致 |
 | P7-2 | ✅ 完成 | 环形触发器 + 264px 锚定浮层；三组图例/分段条；`contextGroups` 6 单测；UX E2E 结构/锚定/关闭；smoke PASS |
 | P7-3 | ✅ 完成 | `ModelMenu` 两级浮层 + 触发器；`formatModelLabel` 单测；CAS 修复；UX E2E 模型/档位切换通过；smoke PASS |
-| P7-4 | ⏳ 待开始 | — |
+| P7-4 | ✅ 完成 | `@dcode/ui` 0.7.0；`version.json.phase`；关于页显示 `v0.7.0` + `Phase 7 · 输入与菜单细节`；单测/UX E2E |
 | P7-5 | ⏳ 待开始 | — |
 
 ## 5. 自评价（完成后填写）

@@ -1,6 +1,7 @@
 export interface BuildInfo {
   app: string;
   version: string;
+  phase?: string;
   gitCommit: string;
   gitBranch: string;
   gitDirty: boolean;
@@ -38,9 +39,11 @@ export function parseBuildInfo(value: unknown): BuildInfo | undefined {
   const version = text(record.version);
   const gitCommit = text(record.gitCommit);
   if (!app || !version || !gitCommit) return undefined;
+  const phase = text(record.phase);
   return {
     app,
     version,
+    ...(phase ? { phase } : {}),
     gitCommit,
     gitBranch: text(record.gitBranch) ?? "unknown",
     gitDirty: record.gitDirty === true,
@@ -96,6 +99,7 @@ export function buildInfoRows(info: RuntimeInfo | undefined): InfoRow[] {
       label: "dcode UI",
       value: `v${build.version}${build.gitDirty ? " · 工作区有未提交改动" : ""}`,
     },
+    ...(build.phase ? [{ label: "产品阶段", value: build.phase }] : []),
     {
       label: "构建来源",
       value: `${build.gitBranch} @ ${shortCommit(build.gitCommit)}`,

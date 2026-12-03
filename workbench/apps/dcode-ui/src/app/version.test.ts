@@ -10,7 +10,8 @@ import {
 
 const build = {
   app: "dcode-ui",
-  version: "0.4.0",
+  version: "0.7.0",
+  phase: "Phase 7 · 输入与菜单细节",
   gitCommit: "8dca1af1234567890",
   gitBranch: "phase/4-stability",
   gitDirty: false,
@@ -29,13 +30,14 @@ describe("parseBuildInfo", () => {
   it("fills optional fields and keeps dirty flag", () => {
     const parsed = parseBuildInfo({
       app: "dcode-ui",
-      version: "0.4.0",
+      version: "0.7.0",
       gitCommit: "abc",
       gitDirty: true,
     });
     expect(parsed?.gitDirty).toBe(true);
     expect(parsed?.gitBranch).toBe("unknown");
     expect(parsed?.coreCommit).toBe("unknown");
+    expect(parsed?.phase).toBeUndefined();
   });
 
   it("rejects malformed values", () => {
@@ -77,15 +79,21 @@ describe("formatBuiltAt", () => {
 });
 
 describe("buildInfoRows", () => {
-  it("shows build, core and protocol rows", () => {
+  it("shows build, phase, core and protocol rows", () => {
     const rows = buildInfoRows({ build, server: { version: "4.0.0", protocolVersion: "4" } });
     const values = Object.fromEntries(rows.map((row) => [row.label, row.value]));
-    expect(values["dcode UI"]).toBe("v0.4.0");
+    expect(values["dcode UI"]).toBe("v0.7.0");
+    expect(values["产品阶段"]).toBe("Phase 7 · 输入与菜单细节");
     expect(values["构建来源"]).toBe("phase/4-stability @ 8dca1af12345");
     expect(values["ZCode 核心"]).toBe("v4.0.0 @ a4b4445141eb");
     expect(values["协议版本"]).toBe("4");
     expect(values["运行环境"]).toBe("Node v24.23.0");
     expect(rows.some((row) => row.label === "服务端版本")).toBe(false);
+  });
+
+  it("omits the phase row for legacy manifests", () => {
+    const rows = buildInfoRows({ build: { ...build, phase: undefined } });
+    expect(rows.some((row) => row.label === "产品阶段")).toBe(false);
   });
 
   it("marks dirty builds", () => {
@@ -113,7 +121,8 @@ describe("loadRuntimeInfo", () => {
       return new Response("not found", { status: 404 });
     }) as unknown as typeof fetch;
     const info = await loadRuntimeInfo(fetcher);
-    expect(info.build?.version).toBe("0.4.0");
+    expect(info.build?.version).toBe("0.7.0");
+    expect(info.build?.phase).toBe("Phase 7 · 输入与菜单细节");
     expect(info.server).toBeUndefined();
   });
 

@@ -48,6 +48,7 @@ try {
 const info = {
   app: "dcode-ui",
   version: ui.version ?? "0.0.0",
+  phase: ui.dcode?.phase ?? "",
   gitCommit: tryExec(["rev-parse", "HEAD"]) || "unknown",
   gitBranch: tryExec(["rev-parse", "--abbrev-ref", "HEAD"]) || "unknown",
   gitDirty: Boolean(tryExec(["status", "--porcelain"])),

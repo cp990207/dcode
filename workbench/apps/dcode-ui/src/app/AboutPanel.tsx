@@ -23,7 +23,7 @@ export function AboutPanel() {
       <div className="settings-section-head">
         <div>
           <h2>关于</h2>
-          <p>运行版本与核心来源</p>
+          <p>运行版本、产品阶段与核心来源</p>
         </div>
       </div>
       {loading ? (
