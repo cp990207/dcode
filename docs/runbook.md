@@ -7,6 +7,7 @@
 | 我的会话/配置在哪？ | `workbench/.work/zcode-data/.zcode/`（gitignored，含 Provider Key） |
 | 怎么备份/恢复？ | `bash scripts/backup-data.sh` / `bash scripts/restore-data.sh <归档>`；详见第 5 节 |
 | 怎么升级上游？ | 先 `bash scripts/rehearse-upgrade.sh`，再按 [升级手册](upgrade-runbook.md) 执行 |
+| 桌面端怎么构建/运行？ | `bash scripts/build-desktop.sh`；详见 [桌面运行手册](desktop-runbook.md) |
 
 ## 1. 前置条件
 

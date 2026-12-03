@@ -4,11 +4,11 @@
 
 ## 当前阶段
 
-**Phase 7（输入区与浮层细节）工程完成，Phase 4–7 已整合进 `main`（tag `phase-4-rc`），G4 待 2026-12-17 时间门控**（tag `p7-done`）。Phase 6（细节打磨，tag `p6-done`）、Phase 5（UI/UX 质感，tag `p5-done`）已收口；Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17；Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 7 已完成：输入区去聚焦高亮、上下文环形触发器 + 锚定浮层（三行图例/分段条）、模型/推理等级两级菜单（修复 `switchModelConfig` CAS）、关于页 0.7.0 + 产品阶段；236 单测 + UX E2E 覆盖输入焦点/上下文/模型/关于。详细拆分见 [plans/phase-7-composer.md](plans/phase-7-composer.md)，审计见 [docs/research/uiux-composer-2026-12.md](docs/research/uiux-composer-2026-12.md)，Gate 见 [docs/phase-7-gate.md](docs/phase-7-gate.md)。
+**Phase 8、Phase 9 均已收口并合并 `main`（tag `p8-done`/`phase-8-done`、`p9-done`/`phase-9-done`）；当前无进行中阶段，等待 G4 时间门控（2026-12-17）**。Phase 7（tag `p7-done`）、Phase 6（`p6-done`）、Phase 5（`p5-done`）、Phase 4（工程完成，dogfooding 至 2026-12-17）已收口；Phase 0/1/2/3 已通过 Gate（`phase-3-done`）。Phase 9 已交付：Electron 壳、Server 生命周期、原生目录选择桥、自包含 staging（便携 Node + 44 个外部依赖 + runtime host + UI）、Windows `zip`/`nsis`/`portable` 产物；11/11 回归 PASS。详见 [plans/phase-9-desktop.md](plans/phase-9-desktop.md)、[docs/desktop-runbook.md](docs/desktop-runbook.md)、[docs/phase-9-gate.md](docs/phase-9-gate.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
-- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；侧栏/设置/工作区改动追加 `bash scripts/e2e-ux.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）；韧性改动追加 `bash scripts/e2e-resilience.sh`；数据/启动工具改动追加 `bash scripts/test-data-tools.sh` / `bash scripts/test-startup.sh`；涉核心/升级时追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
+- 改动后至少跑：`pnpm --filter @dcode/ui test`（在工作副本 `workbench/.work/zcode`）与 `bash scripts/e2e-smoke.sh`；侧栏/设置/工作区改动追加 `bash scripts/e2e-ux.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）；韧性改动追加 `bash scripts/e2e-resilience.sh`；数据/启动工具改动追加 `bash scripts/test-data-tools.sh` / `bash scripts/test-startup.sh`；桌面端改动追加 `bash scripts/build-desktop.sh` 与 `bash scripts/test-desktop.sh`；涉核心/升级时追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
 
 ## 架构不变式
 

@@ -1,0 +1,63 @@
+const path = require("node:path");
+
+const electronRoot = path.resolve(__dirname, "../../node_modules/electron");
+const electronVersion = require(path.join(electronRoot, "package.json")).version;
+
+/** @type {import('electron-builder').Configuration} */
+module.exports = {
+  appId: "dev.dcode.desktop",
+  electronVersion,
+  electronDist: path.join(electronRoot, "dist"),
+  npmRebuild: false,
+  productName: "dcode",
+  copyright: "dcode",
+  // extraResources applies electron-builder's default node_modules exclusion;
+  // copy the server's external dependency tree after packing so installers and
+  // portable targets contain it too.
+  afterPack: async (context) => {
+    const fs = require("node:fs");
+    const source = path.join(__dirname, "stage", "server", "node_modules");
+    const destination = path.join(context.appOutDir, "resources", "server", "node_modules");
+    if (fs.existsSync(source)) {
+      fs.rmSync(destination, { recursive: true, force: true });
+      fs.cpSync(source, destination, { recursive: true, dereference: true });
+    }
+  },
+  directories: {
+    output: "release",
+  },
+  files: ["dist/**/*", "package.json"],
+  asar: true,
+  electronFuses: {
+    runAsNode: true,
+  },
+  extraResources: [
+    { from: "stage/ui", to: "ui" },
+    { from: "stage/server", to: "server" },
+    { from: "stage/tools", to: "tools" },
+    { from: "stage/node", to: "node" },
+    { from: "stage/icon.png", to: "icon.png" },
+    { from: "stage/manifest.json", to: "manifest.json" },
+  ],
+  win: {
+    target: [
+      { target: "dir", arch: ["x64"] },
+      { target: "nsis", arch: ["x64"] },
+      { target: "portable", arch: ["x64"] },
+    ],
+    icon: "stage/icon.png",
+    signAndEditExecutable: false,
+  },
+  nsis: {
+    oneClick: false,
+    perMachine: false,
+    allowElevation: false,
+    allowToChangeInstallationDirectory: true,
+    createDesktopShortcut: true,
+    shortcutName: "dcode",
+  },
+  portable: {
+    artifactName: "${productName}-${version}-portable.${ext}",
+  },
+  artifactName: "${productName}-${version}-win-${arch}.${ext}",
+};

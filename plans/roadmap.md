@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.12（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8 已收口；Phase 4–8 已整合进 `main`，G4 待 2026-12-17；Phase 9（桌面端）进行中
+> 状态：v0.14（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9 已收口；Phase 4–9 已整合进 `main`，G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -187,7 +187,7 @@ flowchart LR
 
 **Gate G8**：✅ 已通过（tag `p8-done`）：四档模式可切换且完全访问需勾选确认；计划默认收起且可展开；状态栏四段读数正确；全量回归绿；核心零修改。
 
-## Phase 9：桌面端 🚧
+## Phase 9：桌面端 ✅
 
 > 详细拆分、验收与逐项状态：[phase-9-desktop.md](phase-9-desktop.md)；决策：[ADR-005](../docs/adr/ADR-005-electron-desktop-shell.md)；分支 `phase/9-desktop`。
 
@@ -196,10 +196,18 @@ flowchart LR
 - Electron 壳：单实例、窗口状态、菜单/托盘、外链处理；
 - Server 生命周期：空闲端口、健康检查、进程树清理、崩溃提示；
 - 自包含资源：便携 Node、Server dist + 原生依赖、runtime host、UI dist；
-- 原生目录选择；Windows `win-unpacked` + zip，尽量产出 NSIS；
+- 原生目录选择；Windows `win-unpacked` + zip + NSIS + portable；
 - 桌面烟测 `--smoke`、staging 独立启动、全量回归。
 
-**Gate G9**：双击即用且无外部 Node/ZCode 依赖；退出无残留进程；烟测通过；全量回归绿；核心零修改。
+工程进展（2026-12-03）：
+
+- Electron 壳、Server 生命周期、原生目录桥、窗口状态/菜单/托盘/外链拦截完成；
+- 自包含 staging：便携 Node 24.23 + Server dist + 44 个外部依赖 + runtime host + UI + manifest；
+- 产物：`win-unpacked/dcode.exe`、`dcode-0.9.0-win-x64.zip`（199MB）、`dcode-0.9.0-win-x64.exe`（NSIS 154MB）、`dcode-0.9.0-portable.exe`（138MB）；
+- 已验证：staging 隔离启动、生命周期（启动/退出/无残留）、win-unpacked/portable `--smoke` 曾 PASS；
+- 最终回归 **11/11 PASS**；桌面四项全 PASS；Gate [docs/phase-9-gate.md](../docs/phase-9-gate.md)；运行手册 [docs/desktop-runbook.md](../docs/desktop-runbook.md)。
+
+**Gate G9**：✅ 已通过（tag `p9-done` / `phase-9-done`）：双击即用且无外部 Node/ZCode 依赖；退出无残留进程；烟测通过；全量回归绿；核心零修改。
 
 ## 横向工作流
 

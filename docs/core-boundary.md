@@ -18,10 +18,10 @@
 
 | 文件 | 允许的差异 | 原因 |
 | --- | --- | --- |
-| `pnpm-workspace.yaml` | 仅新增一行 `  - apps/dcode-ui` | 让 UI 作为 workspace 包参与构建 |
-| `pnpm-lock.yaml` | 仅 `apps/dcode-ui` 的依赖解析差异（脚本限制 diff ≤ 120 行，且必须包含 `apps/dcode-ui:` importer） | pnpm 为新增 workspace 包生成 lockfile 条目，可能触发共享依赖去重 |
+| `pnpm-workspace.yaml` | 仅新增 `  - apps/dcode-ui` / `  - apps/dcode-desktop` | 让 UI 与桌面壳作为 workspace 包参与构建 |
+| `pnpm-lock.yaml` | 仅 `apps/dcode-ui` / `apps/dcode-desktop` 的依赖解析差异（脚本限制 diff ≤ 800 行，且必须包含对应 importer） | pnpm 为新增 workspace 包生成 lockfile 条目；桌面端引入 Electron/electron-builder |
 
-此外，`apps/dcode-ui/` 是新增目录（不在参考清单中），不属于核心源码。
+此外，`apps/dcode-ui/`、`apps/dcode-desktop/` 是新增目录（不在参考清单中），不属于核心源码。
 
 > 这两处差异是 ADR-002 “新 UI 壳 + `@zcode/client`” 的实现代价；它们不改变 ZCode 核心逻辑。
 
@@ -40,7 +40,7 @@ bash scripts/test-core-boundary.sh
 ```text
 [source] 工作副本 commit a4b4445141eb 与 LOCK.md 一致
 [allowed] pnpm-workspace.yaml：仅新增 apps/dcode-ui workspace
-[allowed] pnpm-lock.yaml：apps/dcode-ui 依赖解析（diff 58 行）
+[allowed] pnpm-lock.yaml：dcode-ui / dcode-desktop 依赖解析（diff 285 行）
 核心边界校验通过：工作副本核心源码与参考快照一致。
 ```
 
@@ -52,7 +52,7 @@ bash scripts/test-core-boundary.sh
 | `[missing] <path>` | 核心源文件缺失 | 重建工作副本（见 `docs/runbook.md`） |
 | `[mismatch] ... commit` | 工作副本与 LOCK 不一致 | 重新复制参考快照，或更新 LOCK（升级流程） |
 | `pnpm-workspace.yaml` 额外差异 | 除 dcode-ui 行外被改动 | 恢复为参考版本 + 仅一行 dcode-ui |
-| `pnpm-lock.yaml` diff 过大/无 importer | 依赖图出现非预期变化 | 停止提交，检查 `pnpm install` 输出与新依赖 |
+| `pnpm-lock.yaml` diff 过大/无 importer | 依赖图出现非预期变化 | 停止提交，检查 `pnpm install` 输出与新依赖；当前上限 800 行是启发式保护 |
 
 ## 5. 限制
 
@@ -70,3 +70,4 @@ bash scripts/test-core-boundary.sh
 ## 7. 变更记录
 
 - 2026-12-03：新增脚本与文档（P4-0.3）；实跑通过，lockfile 允许差异 58 行。
+- 2026-12-03：Phase 9 增加 `apps/dcode-desktop` workspace；允许两个 app importer，lock 启发式上限 120 → 800 行。

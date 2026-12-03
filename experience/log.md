@@ -825,3 +825,62 @@
 - **预防措施**：新增视觉目标前先回答“数据从哪来、是否确定、是否依赖网络/时间”；演示页优先复用真实组件，只替换 fixture。
 - **状态**：已落地（48 张基线一次更新、一次零差异）
 - **关联**：`workbench/apps/dcode-ui/src/app/visualFixture.ts`、`src/app/StatusbarPreview.tsx`、`scripts/e2e-visual.mjs`
+
+## EXP-0051：桌面端 agent 不能用 Electron-as-Node（会被环境清洗掉标志）
+
+- **日期**：2026-12-03
+- **场景**：P9-1 让 Electron 主进程以 `ELECTRON_RUN_AS_NODE=1` 跑 Server，并把 agent 命令指向 `electron.exe`
+- **现象**：Server 正常、Agent 进程“启动”后约 1 秒退出（code 0），日志只有 `Protocol input closed`，UI 永远连不上。
+- **根因**：ZCode 的 `sanitizeZCodeRuntimeEnv` 明确剔除 `ELECTRON_RUN_AS_NODE`（`packages/shared/src/runtimeEnv.ts`）；`ZCODE_AGENT_SERVER_COMMAND` 走的是“显式 env 命令”分支，不会补 `command.env`。于是 `electron.exe zcode.cjs app-server --stdio` 被当成 GUI 应用启动，不是 Node。
+- **解决方案**：打包便携 `node.exe`（`.tools/node-v24.23.0-win-x64`），Server 与 agent 都用它启动；`ZCODE_AGENT_SERVER_COMMAND=<resources>/node/node.exe`。
+- **代价**：包体 +87MB；换取与 Web 模式完全一致的 Node 运行时行为。
+- **预防措施**：桌面端不要假设 Electron-as-Node 一定可用；凡是被核心 env sanitizer 处理的变量，都不要作为启动契约。
+- **状态**：已落地（生命周期/打包烟测通过）
+- **关联**：`workbench/apps/dcode-desktop/src/serverProcess.ts`、`scripts/stage-desktop-resources.mjs`、`packages/shared/src/runtimeEnv.ts`
+
+## EXP-0052：`extraResources` 默认排除 `node_modules`，staging 测试必须隔离
+
+- **日期**：2026-12-03
+- **场景**：P9-3 打包 `win-unpacked` / zip / nsis / portable
+- **现象**：
+  1. `win-unpacked` 烟测通过，但 zip/portable 启动报 `Cannot find package 'yauzl'`；
+  2. 直接在 `stage/server` 下跑 staging 测试永远通过，打包后却缺 `hono/ws`；
+  3. 依赖目录被拷成 `{"type":"commonjs"}` 空壳。
+- **根因**：
+  1. electron-builder 对 `extraResources` 也应用 `!**/node_modules/**` 默认排除；
+  2. staging 测试在 `.work/zcode` 子目录里跑，Node 向上找到了工作副本的 `node_modules`，掩盖缺依赖；
+  3. `require.resolve("hono")` 指向 `dist/cjs/index.js`，向上第一个 `package.json` 是 `dist/cjs/package.json`，不是包根。
+- **解决方案**：
+  1. `afterPack` 钩子把 `stage/server/node_modules` 补拷到 `resources/server/node_modules`；
+  2. staging 测试先把 stage 复制到工作副本之外再启动；
+  3. 包根定位改为“向上读 `package.json` 且 `name` 等于包名”；
+  4. staging 扫描 `entry-http.js` 及 chunks 的 bare import，补齐 tsup 外置依赖。
+- **预防措施**：打包验证必须包含“脱离工作副本”的启动；不要用父目录碰巧存在的依赖证明自包含。
+- **状态**：已落地（隔离 staging + win-unpacked + portable 烟测通过）
+- **关联**：`workbench/apps/dcode-desktop/electron-builder.config.cjs`、`scripts/stage-desktop-resources.mjs`、`scripts/test-desktop-resources.mjs`
+
+## EXP-0053：portable 启动器不转发子进程 stdout，烟测要落文件
+
+- **日期**：2026-12-03
+- **场景**：P9-3 用 `dcode-0.9.0-portable.exe --smoke` 做打包验证
+- **现象**：应用实际已连接成功（server.log 有 `subscribeConversationV4 OK`），但测试拿不到 `DCODE_SMOKE_OK`，误判失败。
+- **根因**：NSIS portable stub 用 `ExecWait` 启动内部 exe，不转发 stdout/stderr；`--smoke` 的 JSON 只写到了子进程 stdout。
+- **解决方案**：`--smoke` 同时把结果写入 `userData/logs/smoke.json`；测试优先读 stdout，缺失时读文件。
+- **预防措施**：任何“单文件启动器/自解压器”场景，都不要依赖子进程控制台输出做自动化断言。
+- **状态**：已落地（portable 烟测通过）
+- **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`scripts/test-desktop-package.mjs`
+
+## EXP-0054：新增第二个 workspace app 会触发核心边界告警，需要同步放行规则
+
+- **日期**：2026-12-03
+- **场景**：Phase 9 把 `apps/dcode-desktop` 加入 `workbench/.work/zcode` 的 pnpm workspace
+- **现象**：`verify-core-boundary.sh` 失败：`pnpm-workspace.yaml` 除 dcode-ui 行外还有差异；`pnpm-lock.yaml` diff 285 行超过 120 行上限；`doctor --deep` 随之 FAIL。
+- **根因**：边界脚本的允许差异只针对 `apps/dcode-ui` 与 ≤120 行 lock diff；桌面端引入 Electron/electron-builder 后 lock 变更更大。
+- **解决方案**：
+  1. `pnpm-workspace.yaml` 放行 `apps/dcode-ui` 与 `apps/dcode-desktop` 两行；
+  2. lock 校验要求至少包含一个我们的 importer，启发式上限 120 → 800 行；
+  3. 更新 `docs/core-boundary.md` 的允许差异表与变更记录；
+  4. 重跑 `verify-core-boundary.sh` 与 `test-core-boundary.sh`（自测夹具只有 dcode-ui，仍通过）。
+- **预防措施**：每次新增 workspace app，先更新核心边界脚本与文档，再跑 `doctor --deep`；不要直接把边界失败当成“核心被改”。
+- **状态**：已落地（核心边界 PASS；doctor 18 OK / 2 WARN / 0 FAIL）
+- **关联**：`scripts/verify-core-boundary.sh`、`docs/core-boundary.md`、`workbench/.work/zcode/pnpm-workspace.yaml`

@@ -3,9 +3,9 @@
 #
 # 基准：references/zcode/.dcode-manifest.sha256（参考快照逐文件哈希）。
 # 允许的集成缝：
-#   - apps/dcode-ui/：我们的 UI（不在参考清单中，属于新增目录）；
-#   - pnpm-workspace.yaml：仅允许增加一行 "  - apps/dcode-ui"；
-#   - pnpm-lock.yaml：仅允许由 apps/dcode-ui 依赖解析带来的变更（限制 diff 行数）。
+#   - apps/dcode-ui/、apps/dcode-desktop/：我们的 UI 与桌面壳（新增目录）；
+#   - pnpm-workspace.yaml：仅允许增加 "  - apps/dcode-ui" / "  - apps/dcode-desktop"；
+#   - pnpm-lock.yaml：仅允许由这两个 app 的依赖解析带来的变更（启发式 diff 上限）。
 #
 # 用法：
 #   bash scripts/verify-core-boundary.sh
@@ -80,26 +80,29 @@ while IFS= read -r line; do
 done < "$tmp"
 
 if [ "$allow_workspace" -eq 1 ]; then
-  if diff -q <(grep -v -x '  - apps/dcode-ui' "$WORK_ABS/pnpm-workspace.yaml") \
+  if diff -q <(grep -v -x -e '  - apps/dcode-ui' -e '  - apps/dcode-desktop' "$WORK_ABS/pnpm-workspace.yaml") \
     "$REF_ABS/pnpm-workspace.yaml" >/dev/null 2>&1; then
-    echo "[allowed] pnpm-workspace.yaml：仅新增 apps/dcode-ui workspace"
+    echo "[allowed] pnpm-workspace.yaml：仅新增 dcode-ui / dcode-desktop workspace"
   else
-    echo "[modified] pnpm-workspace.yaml：除 dcode-ui workspace 行外还有差异" >&2
+    echo "[modified] pnpm-workspace.yaml：除 dcode-ui / dcode-desktop workspace 行外还有差异" >&2
     fail=1
   fi
 fi
 
 if [ "$allow_lock" -eq 1 ]; then
-  if ! grep -q '^  apps/dcode-ui:' "$WORK_ABS/pnpm-lock.yaml"; then
-    echo "[modified] pnpm-lock.yaml：差异未包含 apps/dcode-ui importer" >&2
+  importers=""
+  grep -q '^  apps/dcode-ui:' "$WORK_ABS/pnpm-lock.yaml" && importers="dcode-ui"
+  grep -q '^  apps/dcode-desktop:' "$WORK_ABS/pnpm-lock.yaml" && importers="${importers:+$importers / }dcode-desktop"
+  if [ -z "$importers" ]; then
+    echo "[modified] pnpm-lock.yaml：差异未包含 dcode-ui / dcode-desktop importer" >&2
     fail=1
   else
     diff_lines="$(diff -u "$REF_ABS/pnpm-lock.yaml" "$WORK_ABS/pnpm-lock.yaml" | wc -l | tr -d ' ')"
-    if [ "${diff_lines:-0}" -gt 120 ]; then
+    if [ "${diff_lines:-0}" -gt 800 ]; then
       echo "[modified] pnpm-lock.yaml：diff 过大（$diff_lines 行），请人工复核" >&2
       fail=1
     else
-      echo "[allowed] pnpm-lock.yaml：apps/dcode-ui 依赖解析（diff $diff_lines 行）"
+      echo "[allowed] pnpm-lock.yaml：$importers 依赖解析（diff $diff_lines 行）"
     fi
   fi
 fi

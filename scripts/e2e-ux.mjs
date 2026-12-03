@@ -491,8 +491,8 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.8.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 8")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("v0.9.0")) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes("Phase 9")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
     await page.locator(".settings-nav-item", { hasText: "诊断" }).click();
     await page.waitForSelector(".diagnostics-actions", { timeout: 10000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "settings-diagnostics.png") });
