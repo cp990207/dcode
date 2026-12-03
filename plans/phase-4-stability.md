@@ -93,7 +93,7 @@
 | P4-0.3 核心边界校验 | ✅ 2026-12-03 | `artifacts/phase4/p4-0-3-core-boundary.txt`；`docs/core-boundary.md` | 17,522 个参考文件逐个校验；仅 `pnpm-workspace.yaml` + `pnpm-lock.yaml` 两处允许差异；自测 5 个用例通过 |
 | P4-0.4 dogfooding 记录 | ✅ 2026-12-03 | `progress/dogfooding.md` | 起止 2026-12-03 → 2026-12-17；种入 DF-001…DF-010 |
 | P4-1.1 doctor | ✅ 2026-12-03 | `artifacts/phase4/p4-1-1-doctor.txt` | 18 项检查；`--json`/`--deep`；自测 2 用例；负例 exit 1 |
-| P4-1.2 healthcheck | ⬜ | — | — |
+| P4-1.2 healthcheck | ✅ 2026-12-03 | `artifacts/phase4/p4-1-2-healthcheck.txt`、`p4-1-2-healthcheck.json` | 未启动 FAIL / 启动 PASS / workspace 匹配 / 停止 FAIL；4 项检查 |
 | P4-1.3 启动加固 | ⬜ | — | — |
 | P4-1.4 日志轮转 | ⬜ | — | — |
 | P4-1.5 status/stop | ⬜ | — | — |
@@ -175,7 +175,7 @@
 - **证据**：`artifacts/phase4/p4-1-1-doctor.txt`。
 - **提交**：`feat(scripts): add environment doctor`。
 
-### P4-1.2 运行健康检查 `healthcheck`
+### P4-1.2 运行健康检查 `healthcheck` ✅
 
 - **动作**：新增 `scripts/healthcheck.mjs` + `.sh`：
   - 默认 `http://127.0.0.1:3030`，支持 `--base`、`--timeout`、`--json`；
@@ -397,3 +397,4 @@
 - 2026-12-03：P4-0.2 完成：运行版本清单与设置页“关于”。
 - 2026-12-03：P4-0.3 完成：核心边界校验脚本、自测与文档；实跑通过。
 - 2026-12-03：P4-1.1 完成：doctor 环境体检（18 项，JSON/deep），自测与负例通过。
+- 2026-12-03：P4-1.2 完成：healthcheck（server-info/UI/version.json/核心版本），隔离启停自测通过。

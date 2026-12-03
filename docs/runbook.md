@@ -47,6 +47,14 @@ bash scripts/start-dcode.sh
 # 打开 http://127.0.0.1:3030
 ```
 
+启动后检查：
+
+```bash
+bash scripts/healthcheck.sh                    # server-info/UI/version.json/核心版本
+bash scripts/healthcheck.sh --json             # 机器可读
+bash scripts/healthcheck.sh --workspace D:/path/to/project
+```
+
 doctor 的 `[FAIL]` 必须先处理；`[WARN]`（如工作区未提交、UI 未对应当前 HEAD）按需处理。
 
 可通过参数指定 workspace：

@@ -75,6 +75,7 @@
 - 2026-12-03：**P4-0.2 完成**：构建生成 `dist/version.json`（UI 版本/构建 commit/核心 commit/Node）；设置页“关于”展示；178 单测；e2e 断言通过。
 - 2026-12-03：**P4-0.3 完成**：`scripts/verify-core-boundary.sh` 校验工作副本 17,522 个核心文件；仅 workspace/lock 两处允许差异；自测 5 用例通过；文档 `docs/core-boundary.md`。
 - 2026-12-03：**P4-1.1 完成**：`scripts/doctor.sh` 18 项环境体检（Node/pnpm/工作副本/构建/runtime host/数据/端口/版本一致性），支持 `--json` 与 `--deep`；自测与负例通过。
+- 2026-12-03：**P4-1.2 完成**：`scripts/healthcheck.sh` 校验 server-info/UI 首页/version.json/核心版本/workspace；隔离启停自测通过；记录 EXP-0038（Windows 后台进程停止）。
 
 ## 下一步
 

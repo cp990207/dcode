@@ -605,6 +605,21 @@
 - **状态**：已落地（165 单测；820px 抽屉/无横向滚动/刷新恢复通过）
 - **关联**：`workbench/apps/dcode-ui/src/app/layout.ts`、`App.tsx`、`styles.css`、`artifacts/real-model/p3-9-2-layout.txt`
 
+## EXP-0038：Git Bash 下对后台 `exec node` 服务用 `wait` 会卡住
+
+- **日期**：2026-12-03
+- **场景**：`scripts/test-healthcheck.sh` 启动隔离 dcode Server（`scripts/start-dcode.sh` 后台运行）后停止并等待退出
+- **现象**：健康检查已通过，但脚本超过 300s 不结束；端口 18032 仍处于 LISTENING，Node 进程未退出
+- **根因**：Git Bash/MSYS 的后台作业与 Windows 进程树映射不完全一致；`$!` 不一定是实际监听端口的 Node 进程，`taskkill` 未命中，随后 `wait` 一直等包装进程
+- **解决方案**：
+  1. 用 `netstat -ano | grep ":$PORT " | grep LISTENING` 找到实际监听 PID；
+  2. `taskkill //PID <pid> //T //F` 杀死进程树；
+  3. 用有界循环轮询端口释放（最多 10s），不要 `wait` 后台作业；
+  4. 失败时保留 server 日志并输出 tail。
+- **预防措施**：Windows 下的服务生命周期脚本以“端口 → PID → 进程树”为准，不依赖 `$!`/`wait`；停止后必须验证端口不再 LISTENING。
+- **状态**：已落地（healthcheck 自测通过，端口释放）
+- **关联**：`scripts/test-healthcheck.sh`、`scripts/start-dcode.sh`、EXP-0021、P4-1.5
+
 ## EXP-0037：视觉基线用“确定性夹具 + 哈希”，先别引入像素 diff 依赖
 
 - **日期**：2026-12-02
