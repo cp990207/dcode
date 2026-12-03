@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 4（稳定/日用）工程项已完成，dogfooding 进行中（2026-12-03 → 2026-12-17）**。Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）；Phase 4 在分支 `phase/4-stability`，G4 待连续两周使用验证。已完成：运行版本清单、核心边界、doctor/healthcheck、启动/日志/status/stop、备份/恢复、错误边界/重连/诊断、升级演练。详细拆分与证据见 [plans/phase-4-stability.md](plans/phase-4-stability.md)、[docs/phase-4-gate.md](docs/phase-4-gate.md)。
+**Phase 5（UI/UX 质感升级）进行中**，分支 `phase/5-uiux`（基于 `phase/4-stability`）。Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17。Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 5 重点：侧边栏工作区树/当前会话归档、设置独立导航、SVG 图标与统一视觉、右键菜单/确认/toast/键盘可达性。详细拆分见 [plans/phase-5-uiux.md](plans/phase-5-uiux.md)，问题审计见 [docs/research/uiux-audit-2026-12.md](docs/research/uiux-audit-2026-12.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。

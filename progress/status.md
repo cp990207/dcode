@@ -1,11 +1,12 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 4 工程完成，dogfooding 进行中）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（分支 `phase/4-stability`）；G4 时间门控至 2026-12-17**
+> 更新时间：2026-12-03（Phase 5 UI/UX 启动；Phase 4 dogfooding 继续）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5 UI/UX 在 `phase/5-uiux` 进行中**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
+> Phase 5 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；审计：[docs/research/uiux-audit-2026-12.md](../docs/research/uiux-audit-2026-12.md)
 > dogfooding：[progress/dogfooding.md](dogfooding.md)
 
 ## 阶段状态
@@ -17,6 +18,7 @@
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
 | Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
+| Phase 5 UI/UX 质感 | 🟡 进行中 | 分支 `phase/5-uiux`；审计 UX-001…016；P5-0 完成，P5-1 起按计划推进 |
 
 ## P2-0 真实模型结果（2026-12-02）
 

@@ -1,11 +1,12 @@
 # 路线图（Roadmap）
 
-> 状态：v0.7（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 进行中
+> 状态：v0.8（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5 UI/UX 进行中
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
 > Phase 3 详细计划：[phase-3-polish.md](phase-3-polish.md)
 > Phase 4 详细计划：[phase-4-stability.md](phase-4-stability.md)
+> Phase 5 详细计划：[phase-5-uiux.md](phase-5-uiux.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -17,6 +18,7 @@
 | Phase 2 | 能力暴露与对齐 | 把 ZCode 现有能力在新 UI 中完整暴露 | G2 |
 | Phase 3 | UI/UX 打磨 | DSH 风格的信息展示与交互细节 | G3 |
 | Phase 4 | 日常使用与稳定 | dogfooding、打包、升级机制 | G4 |
+| Phase 5 | UI/UX 质感升级 | 工作区树、设置信息架构、视觉系统、交互细节 | G5 |
 
 ```mermaid
 flowchart LR
@@ -28,6 +30,7 @@ flowchart LR
   G2 --> P3[Phase 3 UI/UX]
   P3 --> G3{G3 评审}
   G3 --> P4[Phase 4 稳定]
+  P4 --> P5[Phase 5 UI/UX 质感]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -109,6 +112,19 @@ flowchart LR
 - P4-6 两周 dogfooding（2026-12-03 → 2026-12-17）与 G4 收口 🟡。
 
 **Gate G4**：连续两周日常使用无阻断；升级演练通过；备份/恢复演练通过；运行手册可照做；核心零修改。工程项已完成，时间条件最早 **2026-12-17** 满足。
+
+## Phase 5：UI/UX 质感升级 🟡（进行中）
+
+> 详细拆分、验收与逐项状态：[phase-5-uiux.md](phase-5-uiux.md)；审计：[uiux-audit-2026-12.md](../docs/research/uiux-audit-2026-12.md)；分支 `phase/5-uiux`。
+
+目标：把用户反馈的侧边栏/设置“简陋”拆成可验证的交互与视觉增量，保留现有配色。
+
+- 侧边栏工作区树、工作区创建/切换、当前会话可归档、会话状态点；
+- 设置独立页面 + 二级导航；Provider/关于/诊断分区；
+- SVG 图标与统一控件/边框/层级；右键菜单、确认、toast、键盘可达性；
+- 新增 UX E2E 与视觉基线更新。
+
+**Gate G5**：当前会话归档闭环、工作区可创建/切换、设置分区可达、视觉/交互回归全绿；核心零修改。
 
 ## 横向工作流
 
