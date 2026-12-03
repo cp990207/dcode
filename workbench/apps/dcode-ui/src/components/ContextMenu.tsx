@@ -40,7 +40,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   }, []);
 
   const width = 208;
-  const height = items.length * 32 + 12;
+  const height = items.length * 32 + 10;
   const left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
 

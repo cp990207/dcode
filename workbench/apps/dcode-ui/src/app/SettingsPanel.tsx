@@ -130,7 +130,6 @@ export function SettingsPanel({
                     type="button"
                     className="icon-button"
                     aria-label="刷新 Provider"
-                    title="刷新"
                     onClick={onRefresh}
                     disabled={loading}
                   >

@@ -25,7 +25,6 @@ export function CopyButton({
       type="button"
       className={className}
       disabled={disabled || !text}
-      title={title}
       aria-label={title}
       onClick={() => void copy()}
     >
