@@ -4,11 +4,11 @@
 
 ## 当前阶段
 
-**Phase 5（UI/UX 质感升级）进行中**，分支 `phase/5-uiux`（基于 `phase/4-stability`）。Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17。Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 5 重点：侧边栏工作区树/当前会话归档、设置独立导航、SVG 图标与统一视觉、右键菜单/确认/toast/键盘可达性。详细拆分见 [plans/phase-5-uiux.md](plans/phase-5-uiux.md)，问题审计见 [docs/research/uiux-audit-2026-12.md](docs/research/uiux-audit-2026-12.md)。
+**Phase 5（UI/UX 质感升级）工程完成**，分支 `phase/5-uiux`（基于 `phase/4-stability`），待合并回 `phase/4-stability` 并打 `p5-done`。Phase 4（稳定/日用）工程项已完成，dogfooding 继续至 2026-12-17。Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。Phase 5 已完成：工作区树/当前会话归档、设置独立导航、SVG 图标与统一视觉、右键菜单/确认/toast/键盘可达性；205 单测 + 新增 UX E2E。详细拆分见 [plans/phase-5-uiux.md](plans/phase-5-uiux.md)，审计见 [docs/research/uiux-audit-2026-12.md](docs/research/uiux-audit-2026-12.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
-- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）；韧性改动追加 `bash scripts/e2e-resilience.sh`；数据/启动工具改动追加 `bash scripts/test-data-tools.sh` / `bash scripts/test-startup.sh`；涉核心/升级时追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
+- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；侧栏/设置/工作区改动追加 `bash scripts/e2e-ux.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）；韧性改动追加 `bash scripts/e2e-resilience.sh`；数据/启动工具改动追加 `bash scripts/test-data-tools.sh` / `bash scripts/test-startup.sh`；涉核心/升级时追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
 
 ## 架构不变式
 

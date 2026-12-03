@@ -685,3 +685,44 @@
 - **预防措施**：不要把“参考 lockfile 可直接用于候选”当成前提；升级演练要区分“同版本流水线验证”和“实网新版本升级”。
 - **状态**：已落地（最终演练 install 119s / 单测 191 / e2e PASS，`20261203T015427Z`）
 - **关联**：`scripts/rehearse-upgrade.sh`、`docs/upgrade-runbook.md`、EXP-0008
+
+## EXP-0042：工作区切换后旧客户端回调会污染新工作区的会话列表
+
+- **日期**：2026-12-03
+- **场景**：P5-1.3 多工作区侧栏，切换 workspace 时重建 `ZCodeSessionClient`
+- **现象**：切到第二个工作区后，侧栏会话列表仍混入第一个工作区的历史会话；标题已是新工作区的空会话。
+- **根因**：hook 在 effect cleanup 中关闭旧 client，但旧 client 已排队的 `onView` 回调仍会调用 `setView`；新 client 的 index snapshot 到达前，旧数据覆盖了空视图。
+- **解决方案**：
+  1. 每个连接 effect 持有 `let active = true`，cleanup 置 false；`onView/onStatus` 先检查 `active`；
+  2. 切换时先 `setView(emptyView())`，再由新 client 的 snapshot/delta 填充；
+  3. 客户端 `close()/teardownTransport()` 显式关闭旧 WebSocket，避免泄漏连接。
+- **预防措施**：任何“销毁后重建”的连接/订阅，回调必须绑定 generation/active 标记；不要假设 `close()` 能取消已入队回调。
+- **状态**：已落地（UX E2E 切换工作区后会话列表正确）
+- **关联**：`workbench/apps/dcode-ui/src/app/useZCodeSession.ts`、`src/zcode/connection.ts`、EXP-0043
+
+## EXP-0043：sessions-index 不含刚创建的空会话，侧栏需要乐观占位行
+
+- **日期**：2026-12-03
+- **场景**：P5-1.3 新建会话后观察侧栏
+- **现象**：新建会话后主视图标题变为“新会话”，但 sessions-index 尚未返回该会话，侧栏没有 active 行，用户不知道当前在哪。
+- **根因**：核心对未产生消息的空会话/草稿可能不写入任务索引；客户端列表只信 index snapshot。
+- **解决方案**：
+  1. 侧栏渲染时若 `view.sessionId` 不在列表中，插入一条乐观会话 `{sessionId, title, lastActivityAt: now}`；
+  2. 有真实 index 数据后自然替换；归档/重命名仍走真实 API；
+  3. 搜索查询时同样按标题过滤占位行。
+- **预防措施**：列表 UI 要区分“索引事实”和“当前活动态”；当前活动会话必须可见，即使索引还没有它。
+- **状态**：已落地（UX E2E 新建/归档闭环）
+- **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`Sidebar.tsx`、EXP-0042
+
+## EXP-0044：隔离测试里 `stop-dcode.sh` 不带 `--port` 会误判主实例
+
+- **日期**：2026-12-03
+- **场景**：P5-5 全量回归运行 `scripts/test-startup.sh`，主 dcode 正在 3030 上运行
+- **现象**：重复 stop 用例失败；单独看 `stop2.log` 会看到脚本去检查 3030 而不是测试端口 18036。
+- **根因**：第一次 stop 清掉了测试运行清单；第二次 stop 没有清单也没有 `--port`，回落到默认 3030，发现主实例在监听且无匹配清单，按安全策略拒绝停止（exit 1）。
+- **解决方案**：
+  1. 测试脚本所有 `stop-dcode.sh` 调用显式带 `--port "$PORT"`；
+  2. 产品安全语义保持不变：端口被未知进程占用时拒绝停止，除非 `--force`。
+- **预防措施**：隔离测试不能依赖“默认端口空闲”；任何会读取运行清单的脚本，在清单可能被清理后必须显式传端口。
+- **状态**：已落地（`test-startup.sh` 5 组通过）
+- **关联**：`scripts/test-startup.sh`、`scripts/stop-dcode.sh`、EXP-0039

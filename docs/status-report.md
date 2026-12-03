@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-02）
+# dcode 状态报告（2026-12-03）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -8,7 +8,8 @@
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
-- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（分支 `phase/4-stability`；P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
+- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
+- **G5（Phase 5 UI/UX 质感）**：🟡 工程完成（分支 `phase/5-uiux`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测 + UX E2E；视觉 24 零差异）。计划见 [plans/phase-5-uiux.md](../plans/phase-5-uiux.md)。
 
 **可运行产物**：`http://127.0.0.1:3030`，ZCode Server 直接托管 dcode UI。
 
@@ -113,7 +114,7 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：29 个文件 / 191 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 24 张视觉基线。
+3. **测试**：31 个文件 / 205 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 24 张视觉基线。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 6. **数据**：会话恢复依赖 ZCode 数据目录；已有脚本级备份/恢复（含 Key，归档 gitignored），无 UI 导出/导入；空会话在 Server 重启后可能不可恢复（有历史消息的会话已验证）。
@@ -126,9 +127,10 @@
 
 ## 6. 建议的下一步（按优先级）
 
-1. **Phase 4 稳定**：升级演练、备份/恢复工具、连续 dogfooding、崩溃恢复与日志轮转。
-2. **持续回归**：每次改动后跑 `bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh` 与 UI 单测。
-3. **可选打磨**：像素级视觉 diff、移动端手势、真实其他 Provider 验证。
+1. **Phase 4 稳定**：连续 dogfooding 至 2026-12-17，随后 G4 收口。
+2. **Phase 5 收口**：合并 `phase/5-uiux` 回 `phase/4-stability`，打 `p5-done`。
+3. **持续回归**：每次改动后跑 `bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh` 与 UI 单测。
+4. **可选打磨**：像素级视觉 diff、移动端手势、真实其他 Provider 验证。
 
 ## 7. 验收方式
 
@@ -214,3 +216,11 @@ bash scripts/start-dcode.sh
 - 性能：`artifacts/perf/long-session.json`、`long-session.png`、`long-session-fold.png`
 - 视觉基线图：`artifacts/visual/baseline/`（24 张，gitignored）
 - Git：`git log --oneline phase/3-polish`；tag `phase-3-done`。
+
+## 10. Phase 5 交付（2026-12-03）
+
+- **范围**：侧边栏工作区树（添加/切换/重命名/移除/持久化）、当前会话归档与自动切换、归档过滤/恢复、会话状态点；设置独立页面 + 二级导航（模型/关于/诊断）、Provider 搜索/展开/添加面板、诊断事件预览；SVG 图标、52px 顶栏、880px 输入区、统一边框/圆角/阴影；右键菜单、确认、toast、Ctrl+B/Ctrl+,、命令面板工作区命令。
+- **回归**：205 单测；构建；`e2e-smoke.sh` PASS；新增 `e2e-ux.sh` PASS；`e2e-resilience.sh` PASS；视觉 24 张零差异；`test-startup.sh` 5 组、`test-data-tools.sh` 5 组、核心边界、`doctor --deep` 全通过（10/10）。
+- **证据**：`artifacts/p5/`（审计/侧栏/设置/对话/右键/`ux-e2e/`）、`artifacts/p5/final-regression-2026-12-03.txt`、`docs/visual-baseline.json`。
+- **限制**：同一时刻只保持一个活动工作区的会话订阅；空白新会话未落 task index 时不会出现在已归档列表；右键菜单无子菜单/多选；视觉基线仍与机器/字体相关。
+- **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）；Phase 5 尚未合并回 `phase/4-stability` / 打 `p5-done`。

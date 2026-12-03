@@ -113,7 +113,7 @@ flowchart LR
 
 **Gate G4**：连续两周日常使用无阻断；升级演练通过；备份/恢复演练通过；运行手册可照做；核心零修改。工程项已完成，时间条件最早 **2026-12-17** 满足。
 
-## Phase 5：UI/UX 质感升级 🟡（进行中）
+## Phase 5：UI/UX 质感升级 🟡（工程完成，待收口）
 
 > 详细拆分、验收与逐项状态：[phase-5-uiux.md](phase-5-uiux.md)；审计：[uiux-audit-2026-12.md](../docs/research/uiux-audit-2026-12.md)；分支 `phase/5-uiux`。
 
@@ -124,7 +124,9 @@ flowchart LR
 - SVG 图标与统一控件/边框/层级；右键菜单、确认、toast、键盘可达性；
 - 新增 UX E2E 与视觉基线更新。
 
-**Gate G5**：当前会话归档闭环、工作区可创建/切换、设置分区可达、视觉/交互回归全绿；核心零修改。
+工程验证：205 单测；`e2e-smoke.sh`、`e2e-ux.sh`、`e2e-resilience.sh` PASS；视觉基线 24 张零差异；`test-startup.sh` / `test-data-tools.sh` / 核心边界通过；doctor 19 OK / 1 WARN。证据 `artifacts/p5/`。
+
+**Gate G5**：当前会话归档闭环、工作区可创建/切换、设置分区可达、视觉/交互回归全绿；核心零修改。工程项已全部满足；待合并 `phase/5-uiux` 回 `phase/4-stability` 并打 `p5-done`。
 
 ## 横向工作流
 

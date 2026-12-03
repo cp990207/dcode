@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 5 UI/UX 启动；Phase 4 dogfooding 继续）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5 UI/UX 在 `phase/5-uiux` 进行中**
+> 更新时间：2026-12-03（Phase 5 UI/UX 工程完成；Phase 4 dogfooding 继续）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5 UI/UX 工程完成（`phase/5-uiux`）**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
@@ -18,7 +18,7 @@
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
 | Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
-| Phase 5 UI/UX 质感 | 🟡 进行中 | 分支 `phase/5-uiux`；审计 UX-001…016；P5-0 完成，P5-1 起按计划推进 |
+| Phase 5 UI/UX 质感 | 🟡 工程完成，待收口 | 分支 `phase/5-uiux`；审计 UX-001…016；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -140,3 +140,13 @@
 - 2026-12-02：P3-10.1 完成：24 张视觉基线，连续两次零差异。
 - 2026-12-02：P3-10.2 完成：G3 收口；合并 main；tag `phase-3-done`。
 - 2026-12-03：Phase 4 启动；创建 `plans/phase-4-stability.md`（25 项拆分）；P4-0.1 基线复核通过；切分支 `phase/4-stability`，tag `p4-start`。
+
+## Phase 5 收口（2026-12-03）
+
+- 分支 `phase/5-uiux`（基于 `phase/4-stability`）；审计 `docs/research/uiux-audit-2026-12.md`；计划 `plans/phase-5-uiux.md`。
+- 交付：工作区树（添加/切换/重命名/移除/持久化）、当前会话归档与自动切换、归档过滤/恢复、状态点；设置独立页面 + 二级导航（模型/关于/诊断）、Provider 搜索/展开/添加面板、诊断事件预览；SVG 图标、52px 顶栏、880px 输入区、统一边框/圆角/阴影；右键菜单、确认、toast、Ctrl+B/Ctrl+,、命令面板工作区命令。
+- 验证：205 单测；`e2e-smoke.sh` PASS；新增 `e2e-ux.sh` PASS（当前会话归档/恢复、工作区增删切、右键菜单、设置导航、窄屏抽屉）；`e2e-resilience.sh` PASS；视觉基线 24 张零差异；`test-startup.sh` 5 组、`test-data-tools.sh` 5 组、核心边界通过；doctor 19 OK / 1 WARN / 0 FAIL（WARN=开发中未提交改动）。
+- 证据：`artifacts/p5/`（审计截图、侧栏/设置/对话/右键菜单、`ux-e2e/` 截图与日志）、`docs/visual-baseline.json`。
+- 标签：`p5-start`、`p5-sidebar`、`p5-settings`、`p5-visual`；待打 `p5-done`。
+- 已知限制：同一时刻只保持一个活动工作区的会话订阅；空白新会话尚未落 task index 时不会出现在已归档列表；右键菜单无子菜单/多选。
+- 下一步：合并 `phase/5-uiux` 回 `phase/4-stability`，打 `p5-done`；G4 时间门控到 2026-12-17 再最终收口。

@@ -257,7 +257,8 @@ bash scripts/update-references.sh             # 只更新需要的仓库可加�
 
 ```bash
 cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 单元测试
-bash scripts/e2e-smoke.sh                                  # 跨进程功能/性能冒烟
+bash scripts/e2e-smoke.sh
+bash scripts/e2e-ux.sh                                  # 跨进程功能/性能冒烟
 bash scripts/e2e-visual.sh                                 # 视觉基线对比（差异则非 0）
 bash scripts/e2e-resilience.sh                             # 崩溃兜底 + 断线重连 + 会话恢复
 bash scripts/test-data-tools.sh                            # 备份/恢复自测

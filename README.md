@@ -4,9 +4,9 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（分支 `phase/4-stability`；dogfooding 至 2026-12-17）；可直接运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5 UI/UX 工程完成（`phase/5-uiux`）；可直接运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
-> Phase 3 计划：[plans/phase-3-polish.md](plans/phase-3-polish.md)；Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5 计划：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；UX 审计：[docs/research/uiux-audit-2026-12.md](docs/research/uiux-audit-2026-12.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
 ## 运行 dcode（MVP）
 
@@ -84,5 +84,6 @@ bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 - Phase 3 计划：[plans/phase-3-polish.md](plans/phase-3-polish.md)
 - Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)
 - Phase 4 G4 预验收：[docs/phase-4-gate.md](docs/phase-4-gate.md)
+- Phase 5 UI/UX 计划：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)
 - 当前进度：[progress/status.md](progress/status.md)
 - dogfooding 记录：[progress/dogfooding.md](progress/dogfooding.md)

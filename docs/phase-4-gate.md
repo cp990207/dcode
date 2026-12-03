@@ -82,6 +82,7 @@ cat progress/dogfooding.md
 pnpm --filter @dcode/ui test
 bash scripts/build-dcode-ui.sh
 bash scripts/e2e-smoke.sh
+bash scripts/e2e-ux.sh
 bash scripts/e2e-resilience.sh
 bash scripts/e2e-visual.sh
 bash scripts/test-startup.sh
@@ -98,3 +99,4 @@ bash scripts/rehearse-upgrade.sh
 
 - 2026-12-03：创建 G4 预验收；工程项完成，dogfooding 时间门控至 2026-12-17。
 - 2026-12-03：最终回归 11/11；最终升级演练 191 单测 + e2e 全成功（`20261203T015427Z`）。
+- 2026-12-03：Phase 5 UI/UX 工程完成（`phase/5-uiux`）：205 单测 + UX E2E + 视觉 24 零差异；G4 最终回归将在 2026-12-17 覆盖合并后的分支。
