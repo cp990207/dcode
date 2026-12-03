@@ -73,7 +73,7 @@
 | ID | 任务 | 验收 | 验证/证据 | 回滚 |
 | --- | --- | --- | --- | --- |
 | P6-5.1 | 单测/组件/E2E | 新增路径/选择器测试；UX E2E 覆盖浏览选择、当前会话归档、工作区切换、设置；smoke 不回归 | `pnpm --filter @dcode/ui test`；`e2e-ux.sh`；`e2e-smoke.sh` | 修复或回退增量 |
-| P6-5.2 | 视觉与全量回归 | 视觉基线 `--update` 后连续两次零差异；10/10 回归全绿 | `artifacts/p6/final-regression.txt` | 逐项修复 |
+| P6-5.2 | 视觉与全量回归 | 视觉基线 `--update` 后连续两次零差异；10/10 回归全绿 | `artifacts/p6/final-regression-2026-12-03.txt` | 逐项修复 |
 | P6-5.3 | 文档与收口 | status/roadmap/AGENTS/experience/优化记录同步；自评价；合并回 `phase/4-stability`；tag `p6-done` | git log/tag；文档 | 保留分支 |
 
 ## 3. 验收标准（G6）

@@ -1,6 +1,6 @@
 # Phase 6 Gate G6：UI/UX 细节打磨（2026-12-03）
 
-> 结论：**工程项完成；最终回归/合并/tag 待收口**。
+> 结论：**工程项完成；最终回归 10/10 PASS；待 fast-forward 合并与 tag**。
 > 分支：`phase/6-polish`（基于 `phase/4-stability`）。
 > 计划：[plans/phase-6-polish.md](../plans/phase-6-polish.md)；审计：[docs/research/uiux-polish-2026-12.md](research/uiux-polish-2026-12.md)；ADR：[ADR-004](adr/ADR-004-workspace-directory-picker.md)。
 > 证据：`artifacts/p6/`（gitignored）。
@@ -23,7 +23,7 @@
 | P6-3.3 | 控件几何 | ✅ | 30px 模型/发送；composer actions 对齐；无布局跳动 |
 | P6-4.1–4.5 | 细节巡检 | ✅ | 侧栏/设置/顶栏/浮层/移动端；内容列 880px；移除死附件按钮 |
 | P6-5.1 | 单测/E2E | ✅ | 223 单测；UX E2E PASS；smoke PASS |
-| P6-5.2 | 视觉/全量回归 | 🟡 待最终执行 | 视觉 24 张已更新并连续两次零差异；最终 10/10 待跑 |
+| P6-5.2 | 视觉/全量回归 | ✅ | **10/10 PASS**；223 单测；视觉 24 张连续两次零差异；`artifacts/p6/final-regression-2026-12-03.txt` |
 | P6-5.3 | 文档/合并/tag | 🟡 待收口 | 本文件；待合并 `phase/4-stability`，tag `p6-done` |
 
 ## 2. 回归结果（2026-12-03）
@@ -39,7 +39,9 @@
 | 启动 | `bash scripts/test-startup.sh` | 5 组 PASS |
 | 数据工具 | `bash scripts/test-data-tools.sh` | 5 组 PASS |
 | 核心边界 | `bash scripts/verify-core-boundary.sh` | 通过（仅 workspace/lock 允许差异） |
-| 环境体检 | `bash scripts/doctor.sh --deep` | 待干净构建后最终确认 |
+| 环境体检 | `bash scripts/doctor.sh --deep` | PASS（20 OK / 0 WARN / 0 FAIL，干净工作区） |
+
+汇总：**10/10 PASS**；证据 `artifacts/p6/final-regression-2026-12-03.txt`（HEAD `3d4cda3`）。
 
 ## 3. 用户反馈闭环
 
@@ -83,4 +85,4 @@ bash scripts/doctor.sh --deep
 
 ## 6. 变更记录
 
-- 2026-12-03：Phase 6 工程完成；223 单测；UX E2E 覆盖目录选择/几何；视觉 24 张连续零差异；待最终回归与合并。
+- 2026-12-03：Phase 6 工程完成；223 单测；UX E2E 覆盖目录选择/几何；视觉 24 张连续零差异；最终回归 **10/10 PASS**（doctor 20 OK / 0 WARN）；待合并与 tag。
