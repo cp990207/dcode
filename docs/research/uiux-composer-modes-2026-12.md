@@ -71,8 +71,10 @@
 
 - 不实现计划独立 toggle（ZCode 桌面端最新形态），维持“计划模式”作为四档之一。
 - 运行中切换模式由核心裁决；UI 只保证不阻塞输入与不提前改选中态。
-- `modelDurationMs` 在运行中可能缺省：不伪造速度，最近一轮段降级为仅显示 token。
-- 缓存字段在不同 Provider 可能全为 0：隐藏缓存命中，不显示 `0%` 噪声。
+- **速度口径限制**：核心的 `turnHeader.modelDurationMs` 只在 highspeed Provider 下写入；普通轮次没有可靠的 decode 时长。状态栏只在有 `modelDurationMs`（或运行中有 `activeMs`）时显示 tok/s，其余显示 token 数，绝不把整轮 wall time 当 decode 速度。
+- 缓存字段在不同 Provider 可能全为 0：隐藏缓存命中，不显示 `0%` 噪声；部分命中不会四舍五入成 100%（99.95% 保持 99.95%）。
+- `usage.cumulative.inputTokens` 已包含 cache read/write（AI SDK v6 口径），总量按 `input + output` 计算，不重复加缓存桶。
+- 行计数来自 tail window；超长会话的“轮/步”可能少于全量历史，累计 token 仍来自全量 `usage.cumulative`。
 - 计划折叠不持久化到服务端；同一浏览器会话内保持。
 
 ## 5. 验证计划
