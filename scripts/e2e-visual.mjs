@@ -45,6 +45,10 @@ const TARGETS = [
   { name: "palette", path: "/", selector: ".command-palette", palette: true },
   { name: "context-popover", path: "/?popover=context", selector: ".context-popover" },
   { name: "model-menu", path: "/?popover=model", selector: ".model-popover", connected: true },
+  { name: "mode-menu", path: "/?popover=mode", selector: ".mode-menu", connected: true },
+  { name: "plan-collapsed", path: "/?panels=1", selector: ".plan-panel" },
+  { name: "plan-expanded", path: "/?panels=1&expanded=1", selector: ".plan-panel" },
+  { name: "statusbar-stats", path: "/?visual=1", selector: ".statusbar" },
 ];
 
 const logs = [];

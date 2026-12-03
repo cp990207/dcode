@@ -27,6 +27,12 @@ export type IconName =
   | "refresh"
   | "alert"
   | "info"
+  | "plan"
+  | "shield"
+  | "shield-check"
+  | "unlock"
+  | "gauge"
+  | "database"
   | "workspace";
 
 const PATHS: Record<IconName, JSX.Element> = {
@@ -120,6 +126,40 @@ const PATHS: Record<IconName, JSX.Element> = {
     <>
       <circle cx="8" cy="8" r="5.5" />
       <path d="M8 7.2v4M8 5v.2" />
+    </>
+  ),
+  plan: (
+    <>
+      <path d="M3 4.5h10M3 8h10M3 11.5h6" />
+      <circle cx="1.8" cy="4.5" r=".6" fill="currentColor" stroke="none" />
+      <circle cx="1.8" cy="8" r=".6" fill="currentColor" stroke="none" />
+      <circle cx="1.8" cy="11.5" r=".6" fill="currentColor" stroke="none" />
+    </>
+  ),
+  shield: <path d="M8 2.5 13 4.4v3.3c0 2.9-2 5.1-5 5.8-3-.7-5-2.9-5-5.8V4.4z" />,
+  "shield-check": (
+    <>
+      <path d="M8 2.5 13 4.4v3.3c0 2.9-2 5.1-5 5.8-3-.7-5-2.9-5-5.8V4.4z" />
+      <path d="m5.6 8 1.6 1.6 3-3.2" />
+    </>
+  ),
+  unlock: (
+    <>
+      <rect x="3.5" y="7" width="9" height="6" rx="1.2" />
+      <path d="M5.5 7V5.2a2.6 2.6 0 0 1 5-.9" />
+    </>
+  ),
+  gauge: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 8 10.8 5.4" />
+      <circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="8" cy="4" rx="5" ry="1.8" />
+      <path d="M3 4v7.5c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V4M3 7.8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8" />
     </>
   ),
   workspace: (

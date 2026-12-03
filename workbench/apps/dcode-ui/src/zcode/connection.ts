@@ -23,6 +23,7 @@ import {
   type ReconnectPolicy,
   type ReconnectState,
 } from "./reconnect";
+import { isStaleAck, staleWatermark, type CasWatermark } from "./cas";
 import type { ProviderSettingsView } from "@zcode/services";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
@@ -555,6 +556,47 @@ export class ZCodeSessionClient {
     }
   }
 
+  /**
+   * Switch the session collaboration mode. V4 treats this as a CAS command:
+   * a concurrent turn can make our watermark stale, so converge once on the
+   * revision reported by the ACK before surfacing an error.
+   */
+  async switchCollaborationMode(
+    mode: "plan" | "build" | "guarded" | "yolo",
+  ): Promise<void> {
+    if (!this.sessionId) throw new Error("会话未创建");
+    let watermark: CasWatermark = this.casWatermark();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const ack = await this.agent.sendConversationCommandV4({
+        workspacePath: this.projectRoot,
+        projectId: this.projectId,
+        envelope: this.envelope(
+          "switchCollaborationMode",
+          this.sessionId,
+          { mode },
+          watermark,
+        ),
+      });
+      if (isStaleAck(ack)) {
+        const next = staleWatermark(ack, watermark);
+        if (next && attempt === 0) {
+          watermark = next;
+          continue;
+        }
+        throw new Error("switchCollaborationMode 失败：会话状态已变化，请重试");
+      }
+      if (!["accepted", "noop", "duplicate"].includes(String(ack?.status))) {
+        const detail =
+          [ack?.reasonCode, ack?.message].filter(Boolean).join("：") ||
+          ack?.status ||
+          "unknown";
+        throw new Error(`switchCollaborationMode 失败：${detail}`);
+      }
+      return;
+    }
+  }
+
+
   async openSession(sessionId: string): Promise<void> {
     if (!sessionId || sessionId === this.sessionId) return;
     if (this.subscriptionId) {
@@ -701,7 +743,7 @@ export class ZCodeSessionClient {
     type: string,
     sessionId: string | null,
     payload: unknown,
-    withCas = false,
+    withCas: boolean | CasWatermark = false,
   ) {
     return {
       commandId: crypto.randomUUID(),
@@ -710,7 +752,7 @@ export class ZCodeSessionClient {
       type,
       payload,
       issuedAt: Date.now(),
-      ...(withCas ? this.casWatermark() : {}),
+      ...(withCas ? (typeof withCas === "object" ? withCas : this.casWatermark()) : {}),
     };
   }
 

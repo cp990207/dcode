@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ContextPopover } from "./ContextPopover";
 import { PlanPanel } from "./PlanPanel";
+import { ComposerStatsDock } from "./ComposerStatsDock";
 import type { ContextInfo } from "../zcode/context";
+import type { Row } from "../zcode/rows";
 
 const contextInfo: ContextInfo = {
   used: 12_500,
@@ -27,27 +29,93 @@ const contextInfo: ContextInfo = {
 };
 
 describe("PlanPanel", () => {
-  it("renders items, progress and status classes", () => {
-    const html = renderToStaticMarkup(
-      <PlanPanel
-        plan={{
-          items: [
-            { id: "1", content: "读取配置", status: "completed" },
-            { id: "2", content: "执行修改", status: "in_progress" },
-          ],
-        }}
-      />,
-    );
+  const plan = {
+    items: [
+      { id: "1", content: "读取配置", status: "completed" },
+      { id: "2", content: "执行修改", status: "in_progress" },
+    ],
+  };
+
+  it("starts collapsed with progress and the current step in the header", () => {
+    const html = renderToStaticMarkup(<PlanPanel plan={plan} />);
     expect(html).toContain("计划");
+    expect(html).toContain("1/2");
+    expect(html).toContain("plan-panel collapsed");
+    expect(html).toContain("执行修改");
+    expect(html).not.toContain("plan-meter");
+    expect(html).not.toContain("plan-item");
+  });
+
+  it("renders items, progress and status classes when expanded", () => {
+    const html = renderToStaticMarkup(<PlanPanel plan={plan} initialExpanded />);
     expect(html).toContain("1/2");
     expect(html).toContain("plan-meter");
     expect(html).toContain("plan-item completed");
     expect(html).toContain("plan-item inProgress");
   });
 
-  it("shows an empty state", () => {
-    const html = renderToStaticMarkup(<PlanPanel plan={{ items: [] }} />);
+  it("shows an empty state when expanded", () => {
+    const html = renderToStaticMarkup(<PlanPanel plan={{ items: [] }} initialExpanded />);
     expect(html).toContain("暂无计划");
+  });
+
+  it("keeps the collapsed strip small for an empty plan", () => {
+    const html = renderToStaticMarkup(<PlanPanel plan={{ items: [] }} />);
+    expect(html).toContain("暂无进行中步骤");
+    expect(html).not.toContain("暂无计划");
+  });
+});
+
+describe("ComposerStatsDock", () => {
+  function row(kind: string, extra: Record<string, any> = {}): Row {
+    return { rowId: extra.rowId ?? 1, kind, ...extra } as Row;
+  }
+
+  const usage = {
+    contextWindow: { usedTokens: 4_000, maxTokens: 200_000 },
+    cumulative: {
+      inputTokens: 1_600_000,
+      outputTokens: 80_000,
+      cacheReadTokens: 1_488_000,
+      cacheWriteTokens: 12_000,
+    },
+  };
+
+  it("renders the three DSH readings", () => {
+    const rows = [
+      row("turnHeader", {
+        rowId: 1,
+        state: "completedSuccess",
+        outputTokens: 520,
+        modelDurationMs: 5_120,
+        toolDurationMs: 842,
+      }),
+      row("assistantText", { rowId: 2, assistantResponseId: "r1" }),
+      row("turnHeader", {
+        rowId: 3,
+        state: "completedSuccess",
+        outputTokens: 310,
+        modelDurationMs: 2_980,
+      }),
+      row("assistantText", { rowId: 4, assistantResponseId: "r2" }),
+    ];
+    const html = renderToStaticMarkup(
+      <ComposerStatsDock view={{ rows, usage }} />,
+    );
+    expect(html).toContain("2 轮 2 步");
+    expect(html).toContain("102 tok/s");
+    expect(html).toContain("1.7M tok");
+    expect(html).toContain("缓存命中 93%");
+    expect(html).toContain("310 tok");
+    expect(html).toContain("最近一轮");
+  });
+
+  it("renders nothing but the dock shell for an empty session", () => {
+    const html = renderToStaticMarkup(
+      <ComposerStatsDock view={{ rows: [], usage: {} }} />,
+    );
+    expect(html).toContain("composer-stats");
+    expect(html).not.toContain("stat-pill");
   });
 });
 

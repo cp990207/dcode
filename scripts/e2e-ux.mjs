@@ -491,8 +491,8 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.7.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 7")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("v0.8.0")) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes("Phase 8")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
     await page.locator(".settings-nav-item", { hasText: "诊断" }).click();
     await page.waitForSelector(".diagnostics-actions", { timeout: 10000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "settings-diagnostics.png") });
@@ -565,8 +565,151 @@ async function run() {
     );
     await page.setViewportSize({ width: 1280, height: 800 });
 
+    log("四档模式菜单与完全访问确认");
+    await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.locator(".mode-trigger").click();
+    await page.waitForSelector(".mode-menu", { timeout: 10000 });
+    const modeMenuText = await page.locator(".mode-menu").innerText();
+    for (const label of ["计划模式", "变更前确认", "自主模式", "完全访问"]) {
+      if (!modeMenuText.includes(label)) throw new Error(`模式菜单缺少：${label}`);
+    }
+    if (!modeMenuText.includes("在有风险时询问")) throw new Error("模式菜单缺少说明文案");
+    await page.locator(".mode-menu-item", { hasText: "自主模式" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".mode-trigger-label")?.textContent === "自主模式",
+      null,
+      { timeout: 10000 },
+    );
+    if (await page.locator(".mode-menu").count()) throw new Error("选择模式后菜单未关闭");
+
+    log("模式持久化：刷新后仍是自主模式");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.waitForFunction(
+      () => document.querySelector(".mode-trigger-label")?.textContent === "自主模式",
+      null,
+      { timeout: 15000 },
+    );
+
+    log("完全访问必须二次确认，取消不改变模式");
+    await page.locator(".mode-trigger").click();
+    await page.waitForSelector(".mode-menu", { timeout: 10000 });
+    await page.locator(".mode-menu-item", { hasText: "完全访问" }).click();
+    await page.waitForSelector(".dialog-confirm", { timeout: 10000 });
+    const fullAccessTitle = await page.locator(".dialog-confirm .dialog-head h2").innerText();
+    if (!fullAccessTitle.includes("完全访问")) {
+      throw new Error(`完全访问确认标题异常：${fullAccessTitle}`);
+    }
+    await page.getByRole("button", { name: "取消", exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector(".dialog-confirm"), null, {
+      timeout: 5000,
+    });
+    if ((await page.locator(".mode-trigger-label").innerText()) !== "自主模式") {
+      throw new Error("取消完全访问后模式被改动");
+    }
+
+    log("确认后进入完全访问");
+    await page.locator(".mode-trigger").click();
+    await page.waitForSelector(".mode-menu", { timeout: 10000 });
+    await page.locator(".mode-menu-item", { hasText: "完全访问" }).click();
+    await page.waitForSelector(".dialog-confirm", { timeout: 10000 });
+    await page.getByRole("button", { name: "确认启用", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".mode-trigger-label")?.textContent === "完全访问",
+      null,
+      { timeout: 10000 },
+    );
+
+    log("新会话继承工作区最近模式");
+    await page.locator(".mode-trigger").click();
+    await page.waitForSelector(".mode-menu", { timeout: 10000 });
+    await page.locator(".mode-menu-item", { hasText: "自主模式" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".mode-trigger-label")?.textContent === "自主模式",
+      null,
+      { timeout: 10000 },
+    );
+    await page.keyboard.press("Control+n");
+    await page.waitForFunction(
+      () => document.querySelector(".mode-trigger-label")?.textContent === "自主模式",
+      null,
+      { timeout: 15000 },
+    );
+    await page.locator(".mode-trigger").click();
+    await page.waitForSelector(".mode-menu", { timeout: 10000 });
+    await page.locator(".mode-menu-item", { hasText: "变更前确认" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".mode-trigger-label")?.textContent === "变更前确认",
+      null,
+      { timeout: 10000 },
+    );
+    await page.screenshot({ path: join(ARTIFACT_DIR, "mode-menu.png") });
+
+    log("计划面板默认收起并可展开");
+    await page.goto(`${SERVER_BASE}/?panels=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".plan-panel", { timeout: 30000 });
+    const collapsed = await page.evaluate(() => {
+      const panel = document.querySelector(".plan-panel");
+      if (!panel) throw new Error("缺少计划面板");
+      return {
+        height: Math.round(panel.getBoundingClientRect().height),
+        text: panel.innerText,
+        hasList: Boolean(panel.querySelector(".plan-list")),
+        expanded: panel.querySelector(".plan-head")?.getAttribute("aria-expanded"),
+      };
+    });
+    if (collapsed.height > 60) throw new Error(`计划收起高度过大：${collapsed.height}`);
+    if (collapsed.hasList) throw new Error("计划默认收起时仍渲染完整列表");
+    if (collapsed.expanded !== "false") throw new Error("计划 aria-expanded 未反映收起状态");
+    if (!collapsed.text.includes("2/4") || !collapsed.text.includes("验证长会话性能")) {
+      throw new Error(`计划收起摘要异常：${collapsed.text}`);
+    }
+    await page.locator(".plan-head").click();
+    await page.waitForSelector(".plan-panel .plan-meter", { timeout: 5000 });
+    const expanded = await page.evaluate(() => {
+      const panel = document.querySelector(".plan-panel");
+      return {
+        height: Math.round(panel.getBoundingClientRect().height),
+        items: panel.querySelectorAll(".plan-item").length,
+      };
+    });
+    if (expanded.height <= collapsed.height) throw new Error("展开后计划面板没有变高");
+    if (expanded.items !== 4) throw new Error(`展开后计划条目数异常：${expanded.items}`);
+    await page.screenshot({ path: join(ARTIFACT_DIR, "plan-expanded.png") });
+
+    log("DSH 四段式状态栏读数与明细");
+    await page.goto(`${SERVER_BASE}/?visual=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".statusbar .stat-pill", { timeout: 30000 });
+    const statusbar = await page.locator(".statusbar").innerText();
+    for (const reading of ["2 轮 2 步", "102 tok/s", "1.7M tok", "缓存命中 93%", "310 tok", "2%"]) {
+      if (!statusbar.includes(reading)) {
+        throw new Error(`状态栏缺少读数：${reading}（实际：${statusbar.replace(/\n/g, " | ")}）`);
+      }
+    }
+    await page.locator(".stat-pill.activity").click();
+    await page.waitForSelector(".stat-popover", { timeout: 5000 });
+    const statDetails = await page.locator(".stat-popover").innerText();
+    if (!statDetails.includes("模型用时") || !statDetails.includes("工具调用用时")) {
+      throw new Error(`会话明细缺少工时：${statDetails}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".stat-popover"), null, {
+      timeout: 5000,
+    });
+    await page.locator(".stat-pill.usage").click();
+    await page.waitForSelector(".stat-popover", { timeout: 5000 });
+    const usageDetails = await page.locator(".stat-popover").innerText();
+    for (const label of ["缓存命中", "未缓存输入", "缓存读", "缓存写", "输出", "总计"]) {
+      if (!usageDetails.includes(label)) throw new Error(`用量明细缺少：${label}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "statusbar-stats.png") });
+
+    await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
-    log("PASS：Phase 7 UX E2E 全部通过");
+    log("PASS：Phase 8 UX E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];

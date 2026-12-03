@@ -1,5 +1,20 @@
 import type { Row } from "../zcode/rows";
 
+/** Deterministic usage for the status-bar visual target. */
+export const DEMO_VISUAL_USAGE = {
+  contextWindow: {
+    usedTokens: 4_000,
+    maxTokens: 200_000,
+    autoCompactThresholdTokens: 170_000,
+  },
+  cumulative: {
+    inputTokens: 1_600_000,
+    outputTokens: 80_000,
+    cacheReadTokens: 1_488_000,
+    cacheWriteTokens: 12_000,
+  },
+};
+
 /**
  * Deterministic rows for the visual baseline. No timestamps, random data or
  * live session state are allowed here; changing this fixture requires a
@@ -12,6 +27,9 @@ export function makeVisualRows(): Row[] {
       kind: "turnHeader",
       state: "completed",
       activeMs: 842,
+      outputTokens: 520,
+      modelDurationMs: 5_120,
+      toolDurationMs: 842,
     } as Row,
     {
       rowId: 2,
@@ -21,6 +39,7 @@ export function makeVisualRows(): Row[] {
     {
       rowId: 3,
       kind: "toolCall",
+      assistantResponseId: "visual-response-1",
       toolName: "Read",
       status: "success",
       input: { file_path: "README.md" },
@@ -30,6 +49,7 @@ export function makeVisualRows(): Row[] {
     {
       rowId: 4,
       kind: "assistantText",
+      assistantResponseId: "visual-response-1",
       state: "completed",
       text: [
         "## 结论",
@@ -54,7 +74,10 @@ export function makeVisualRows(): Row[] {
       rowId: 5,
       kind: "turnHeader",
       state: "completed",
-      activeMs: 1280,
+      activeMs: 1_280,
+      outputTokens: 310,
+      modelDurationMs: 2_980,
+      toolDurationMs: 410,
     } as Row,
     {
       rowId: 6,
@@ -64,6 +87,7 @@ export function makeVisualRows(): Row[] {
     {
       rowId: 7,
       kind: "assistantText",
+      assistantResponseId: "visual-response-2",
       state: "completed",
       text: "当前错误处理集中在连接层，建议在 UI 上保留可重试入口。",
     } as Row,

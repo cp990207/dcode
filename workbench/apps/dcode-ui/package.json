@@ -1,10 +1,10 @@
 {
   "name": "@dcode/ui",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "dcode": {
-    "phase": "Phase 7 · 输入与菜单细节"
+    "phase": "Phase 8 · 模式与状态栏"
   },
   "scripts": {
     "dev": "vite --port 5174",

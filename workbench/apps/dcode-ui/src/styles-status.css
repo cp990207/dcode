@@ -1,0 +1,166 @@
+/*
+ * Phase 8: collapsible plan strip and DSH-style composer statistics.
+ * Kept separate from styles.css so earlier refinement layers stay readable.
+ */
+
+/* ── Plan panel ───────────────────────────────────────────────────── */
+
+.plan-panel.collapsed {
+  padding: 0 6px;
+}
+
+.plan-panel .plan-head {
+  width: 100%;
+  margin: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: calc(var(--radius) - 4px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-panel .plan-head:hover {
+  background: var(--hover);
+}
+
+.plan-panel .plan-head:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.plan-panel .plan-current {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-panel .plan-progress {
+  margin-left: auto;
+}
+
+.plan-chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--muted);
+  transition: transform 140ms ease;
+}
+
+.plan-chevron.expanded {
+  transform: rotate(180deg);
+}
+
+/* ── Composer statistics dock ─────────────────────────────────────── */
+
+.composer-stats {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stat-pill:hover,
+.stat-pill[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.stat-pill:disabled {
+  cursor: default;
+}
+
+.stat-pill svg {
+  flex: none;
+}
+
+.stat-sep {
+  flex: none;
+  margin: 0 1px;
+  color: var(--border-strong);
+}
+
+.stat-sep-gap {
+  margin: 0 3px;
+}
+
+.stat-popover {
+  position: fixed;
+  z-index: 43;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  border: 1px solid var(--menu-border);
+  border-radius: 14px;
+  background: var(--menu-bg);
+  box-shadow: var(--menu-shadow);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 19px;
+  outline: none;
+}
+
+.stat-popover-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--menu-divider);
+}
+
+.stat-popover-title {
+  font-weight: 600;
+}
+
+.stat-popover dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  margin: 9px 0 0;
+}
+
+.stat-row {
+  display: contents;
+}
+
+.stat-popover dt {
+  color: var(--muted);
+}
+
+.stat-popover dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .composer-stats .stat-pill.turn,
+  .composer-stats .stat-sep-turn {
+    display: none;
+  }
+}
