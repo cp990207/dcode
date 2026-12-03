@@ -726,3 +726,40 @@
 - **预防措施**：隔离测试不能依赖“默认端口空闲”；任何会读取运行清单的脚本，在清单可能被清理后必须显式传端口。
 - **状态**：已落地（`test-startup.sh` 5 组通过）
 - **关联**：`scripts/test-startup.sh`、`scripts/stop-dcode.sh`、EXP-0039
+
+## EXP-0045：工作区目录选择优先复用 `projectService.readDirectory`，而不是 `fileService.readdir`
+
+- **日期**：2026-12-03
+- **场景**：P6-1 添加工作区目录选择器
+- **现象/约束**：
+  1. 浏览器无法用 `showDirectoryPicker` 得到 Server 主机的绝对路径；
+  2. 核心只读、不能新增 HTTP 路由；
+  3. `fileService.readdir` 可列出任意路径，但不校验绝对路径，路径规则与 `saveProject` 不一致；
+  4. `projectService.readDirectory` 已通过 WebSocket 暴露，会拒绝相对路径、按 Server 平台 normalize，并返回规范化后的 `path`。
+- **根因**：目录选择需要“浏览到的路径”和“最终保存的 workspace root”使用同一套路径语义，否则会出现选得到但加不进去。
+- **解决方案**：
+  1. 适配层优先调用 `projectService.readDirectory({ path, includeHidden })`，过滤 `type === "directory"`；
+  2. 没有该方法的旧服务端才回退 `fileService.readdir`；
+  3. 500 项只是客户端显示上限，`totalDirectories`/`truncated` 由客户端计算，不假装服务端截断；
+  4. 选择器放在“添加工作区”对话框内作为第二模式，Escape 先退出浏览；手动输入保留。
+- **预防措施**：任何“选择路径再保存”的功能，都要让浏览 API 与保存 API 共享同一路径校验/规范化规则；不要复制核心 `DirectoryBrowser` 的 Windows 父级正则（`replace(/\/[^/]+\/?$/, "")` 对反斜杠失效）。
+- **状态**：已落地（路径 12 单测 + 目录 6 单测；UX E2E 通过；ADR-004）
+- **关联**：`workbench/apps/dcode-ui/src/app/DirectoryPicker.tsx`、`src/zcode/paths.ts`、`src/zcode/connection.ts`、`docs/adr/ADR-004-workspace-directory-picker.md`
+
+## EXP-0046：改视觉 token 要一次更新全部基线；追加 CSS 会悄悄杀死旧媒体查询
+
+- **日期**：2026-12-03
+- **场景**：P6-2/P6-3 中性表面、焦点与圆角调整
+- **现象**：
+  1. 改 `--focus-ring`、`--bubble-bg`、圆角等 token 后，24 张视觉基线中 16 张变化（diff 12 张也因边框/文字色变化）；
+  2. 后置的基础规则覆盖了更早的 `@media (max-width:900px/640px)`，composer 在 768px 出现左右边距不一致；
+  3. 22px 图标按钮未重置 UA `padding: 1px 6px`，16px 图标在 grid 内容盒中右偏 3px；`title` 还会弹光标锚定的原生黑色 tooltip。
+- **根因**：CSS 源顺序 + 同特异性决定胜负；固定尺寸 icon-only 按钮依赖 UA padding；视觉 token 是全局变量，改动天然影响所有目标。
+- **解决方案**：
+  1. 有意改 token 后运行 `e2e-visual.sh --update`，人工审阅 `artifacts/visual/current`，再连续两次零差异；
+  2. 所有移动端覆盖放到最终 refinement 层之后，并用 768px 实测 composer/statusbar 边距（16px 对齐）；
+  3. icon-only 按钮统一 `padding:0; width/height:24; min-width:24; display:grid; place-items:center`；移除重复 `title`；
+  4. 用 E2E 断言气泡中性、composer 2px 环、model 30/10、加号中心误差 ≤0.5px，防止回退。
+- **预防措施**：视觉变量变更按“全局影响”处理，不要只截一个页面；新增覆盖层时先列出旧媒体查询，再在其后补移动端规则。
+- **状态**：已落地（24 张连续两次零差异；UX E2E PASS；223 单测）
+- **关联**：`workbench/apps/dcode-ui/src/styles.css`、`scripts/e2e-visual.mjs`、`scripts/e2e-ux.mjs`、EXP-0037

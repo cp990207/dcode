@@ -1,12 +1,13 @@
 # 路线图（Roadmap）
 
-> 状态：v0.8（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5 UI/UX 进行中
+> 状态：v0.9（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5 已收口；Phase 6 细节打磨工程完成、待收口
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
 > Phase 3 详细计划：[phase-3-polish.md](phase-3-polish.md)
 > Phase 4 详细计划：[phase-4-stability.md](phase-4-stability.md)
 > Phase 5 详细计划：[phase-5-uiux.md](phase-5-uiux.md)
+> Phase 6 详细计划：[phase-6-polish.md](phase-6-polish.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -19,6 +20,7 @@
 | Phase 3 | UI/UX 打磨 | DSH 风格的信息展示与交互细节 | G3 |
 | Phase 4 | 日常使用与稳定 | dogfooding、打包、升级机制 | G4 |
 | Phase 5 | UI/UX 质感升级 | 工作区树、设置信息架构、视觉系统、交互细节 | G5 |
+| Phase 6 | UI/UX 细节打磨 | 目录选择器、中性表面、焦点几何、细节巡检 | G6 |
 
 ```mermaid
 flowchart LR
@@ -31,6 +33,7 @@ flowchart LR
   P3 --> G3{G3 评审}
   G3 --> P4[Phase 4 稳定]
   P4 --> P5[Phase 5 UI/UX 质感]
+  P5 --> P6[Phase 6 细节打磨]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -113,7 +116,7 @@ flowchart LR
 
 **Gate G4**：连续两周日常使用无阻断；升级演练通过；备份/恢复演练通过；运行手册可照做；核心零修改。工程项已完成，时间条件最早 **2026-12-17** 满足。
 
-## Phase 5：UI/UX 质感升级 🟡（工程完成，待收口）
+## Phase 5：UI/UX 质感升级 ✅
 
 > 详细拆分、验收与逐项状态：[phase-5-uiux.md](phase-5-uiux.md)；审计：[uiux-audit-2026-12.md](../docs/research/uiux-audit-2026-12.md)；分支 `phase/5-uiux`。
 
@@ -126,7 +129,22 @@ flowchart LR
 
 工程验证：205 单测；`e2e-smoke.sh`、`e2e-ux.sh`、`e2e-resilience.sh` PASS；视觉基线 24 张零差异；`test-startup.sh` / `test-data-tools.sh` / 核心边界通过；doctor 19 OK / 1 WARN。证据 `artifacts/p5/`。
 
-**Gate G5**：当前会话归档闭环、工作区可创建/切换、设置分区可达、视觉/交互回归全绿；核心零修改。工程项已全部满足；待合并 `phase/5-uiux` 回 `phase/4-stability` 并打 `p5-done`。
+**Gate G5**：✅ 已通过；合并回 `phase/4-stability`，tag `p5-done`。
+
+## Phase 6：UI/UX 细节打磨 🟡（工程完成，待收口）
+
+> 详细拆分、验收与逐项状态：[phase-6-polish.md](phase-6-polish.md)；审计：[uiux-polish-2026-12.md](../docs/research/uiux-polish-2026-12.md)；分支 `phase/6-polish`。
+
+目标：把第二轮试用反馈的“手写路径/绿色气泡/焦点偏移/模型选择廉价感”拆成可验证增量，继续保留暖纸/墨色/青绿品牌基调。
+
+- 添加工作区目录选择器（面包屑/快捷位置/路径编辑/隐藏开关/键盘/错误态），复用现有 RPC；
+- 用户气泡/输入聚焦/模型选择/主按钮中性化与圆角统一；
+- 工作区“+”与 icon-only 焦点几何修复；侧栏/设置/顶栏/浮层细节巡检；
+- UX E2E 覆盖目录选择与几何断言；视觉基线更新。
+
+工程验证：223 单测；smoke/UX E2E/resilience PASS；视觉 24 张连续两次零差异；启动/数据/核心边界/doctor 全绿。
+
+**Gate G6**：目录可选且回退手动输入；气泡/输入/主按钮中性；加号中心误差 ≤0.5px；全量回归绿；核心零修改。工程项已完成，待最终回归/合并 `phase/4-stability` 并打 `p6-done`。
 
 ## 横向工作流
 

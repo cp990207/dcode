@@ -29,6 +29,12 @@
 | UX-025 | P3 | 侧栏小图标按钮的 hover/focus 几何不统一（22/26/28px，部分有 UA padding） | `.section-action.icon-only` 22px；`.composer-button` 26px；`.icon-button` 28px | 触控目标偏小，图标位置不稳定 |
 | UX-026 | P3 | 菜单/对话框/toast 的圆角/阴影/边界各自为政 | `.context-menu`、`.dialog`、`.toast` 规则分散 | 覆盖层缺少统一“浮层”语言 |
 | UX-027 | P2 | `styles.css` 4944 行且 `.composer`/`.bubble`/`.model-select` 等各有两套定义，后段覆盖前段 | `grep -c` 各 2 处；Phase 5 采用追加覆盖 | 后续细节修改容易被旧规则反噬；本阶段改为“改最终生效块”，并记录收敛债 |
+| UX-028 | P2 | “添加工作区”等图标按钮同时有 `aria-label` 和 `title`，hover 出现光标锚定的原生黑色 tooltip，看起来像偏移的框 | `Sidebar.tsx:233-234`；原生 title 行为 | hover 观感廉价，且与焦点框混淆 |
+| UX-029 | P2 | 工作区行残留 1px 边框；active 只有文字变色；`new-session` hover 出现双层边 | `.workspace-row` 332-341 / 3353-3361 未重置 border；`.new-session` inset shadow + hover border | 侧栏层级不清晰，选中目标不明显 |
+| UX-030 | P2 | 停止按钮 hover 被通用 `.send-button:not(:disabled):hover` 覆盖成绿色底；暗色 hover 使用更暗的 `--panel` | CSS 特异性 0,3,0 vs 0,2,0；`.composer-button:hover`/`.icon-button:hover` | 运行中停止按钮出现“绿底红图标”；暗色 hover 像凹陷 |
+| UX-031 | P2 | 会话列 960px、输入区/状态栏 880px 不对齐；后置基础规则覆盖了旧的移动端媒体查询 | `--content-max` 与 `.composer` 4659；`.topbar` 4561 vs 2946；`.statusbar` 4741 vs 2922 | 桌面错位、768px 左右边距不一致 |
+| UX-032 | P2 | 键盘焦点在右键菜单为纯色填充（对比 1.15–1.27:1）；命令面板 active 仅颜色；Provider 列表 `overflow:hidden` 裁剪焦点环 | `.context-menu button:focus-visible` 4849-4853；`.palette-item.active` 1979；`.provider-list` 4119 | 键盘用户难以定位 |
+| UX-033 | P3 | composer 的“添加附件”按钮没有 onClick，是可见死控件 | `App.tsx` 旧 1963-1965 | 产生错误预期，增加噪音 |
 
 ## 3. DSH 参考结论（本地源码）
 
@@ -52,6 +58,17 @@
 6. **焦点环 2px，组件自己决定 offset**
    - `--dsw-focus-ring-width: 2px`；紧凑控件用 `-2px`，普通控件用 2px。
    - 参考：`references/dsh/packages/client/ui-theme/src/styles/focus.css:1-20`。
+
+## 3.1 补充 DOM 审计（2026-12-03）
+
+- **实际生效的 composer**：背景 `#fff`/`#25262b` 本身不是绿色；绿色来自相邻 `.bubble`（light `#e7eeec`、dark `rgb(32,48,45)`）、`:focus-within` 的 accent 边框 + 3px accent-soft 光环、发送按钮和全局 focus ring。
+- **加号偏移**：按钮 22px、UA padding `1px 6px`、16px 图标使 grid 轨道从内容盒左侧起排；实测 button cx=246、svg cx=249（右偏 3px）。同时 `title` 会造成光标锚定的黑色原生 tooltip——两者叠加就是“黑框不在中心”的观感。
+- **焦点对比度**：light focus ring `#a1b5b3` on white ≈ 2.15:1；dark ≈ 3.09:1；composer focus border 2.59/2.70:1。中性、不透明、≥3:1 的 ring 更合适。
+- **内容列**：会话 960px、composer/statusbar 880px；1280px 下相差约 76px。后置基础规则还覆盖了 ≤640/≤900 的旧媒体查询（topbar/statusbar/composer/title/view-tab）。
+- **选中态机制**：session 用 surface+inset 边框、workspace 只变文字色、footer/settings 用 surface+inset ring、new-session 用 border+inset shadow；需要统一为“弱填充 + 可选 2px 指示条”。
+- **可点击尺寸**：session actions 20/22px、workspace actions 22px、section action 22px、toast close 20px；低于 24px 目标，且 UA padding 让部分按钮不是正方形。
+- **浮层**：`ContextMenu` 高度按 `n*32+12` 计算，实际约 `31n+9`；键盘焦点仅靠 `--panel` 填充，暗色几乎不可见。
+- **死控件**：composer“添加附件”按钮无 `onClick`；本阶段移除，等真实附件能力再恢复。
 
 ## 4. Cursor 方向性结论
 

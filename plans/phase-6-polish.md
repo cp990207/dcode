@@ -110,26 +110,60 @@
 
 | 增量 | 状态 | 提交 | 证据 |
 | --- | --- | --- | --- |
-| P6-0.1 审计 | 🟡 进行中 | — | `docs/research/uiux-polish-2026-12.md`；截图；目录探测 |
-| P6-0.2 计划 | 🟡 进行中 | — | 本文件 |
-| P6-1.1 路径工具 | ⬜ 待开始 | — | — |
-| P6-1.2 连接目录 API | ⬜ 待开始 | — | — |
-| P6-1.3 目录选择器 | ⬜ 待开始 | — | — |
-| P6-1.4 添加工作区集成 | ⬜ 待开始 | — | — |
-| P6-2.1 Token | ⬜ 待开始 | — | — |
-| P6-2.2 用户气泡 | ⬜ 待开始 | — | — |
-| P6-2.3 输入/模型/发送 | ⬜ 待开始 | — | — |
-| P6-2.4 设置/主按钮 | ⬜ 待开始 | — | — |
-| P6-3.1 加号居中 | ⬜ 待开始 | — | — |
-| P6-3.2 icon-only 统一 | ⬜ 待开始 | — | — |
-| P6-3.3 控件几何 | ⬜ 待开始 | — | — |
-| P6-4.1–4.5 细节巡检 | ⬜ 待开始 | — | — |
-| P6-5.1–5.3 回归/收口 | ⬜ 待开始 | — | — |
+| P6-0.1 审计 | ✅ 2026-12-03 | 8269db3 | `docs/research/uiux-polish-2026-12.md`；`artifacts/p6/audit/`；`p6-0-dir-probe.txt` |
+| P6-0.2 计划 | ✅ 2026-12-03 | 8269db3 | 本文件；tag `p6-start` |
+| P6-1.1 路径工具 | ✅ 2026-12-03 | 0bdc04b | `paths.test.ts` 12 通过 |
+| P6-1.2 连接目录 API | ✅ 2026-12-03 | 0bdc04b | `projectService.readDirectory`；`directories.test.ts` 6 通过；E2E 日志出现 `project.readDirectory` |
+| P6-1.3 目录选择器 | ✅ 2026-12-03 | 0bdc04b | `DirectoryPicker.tsx`；`styles-picker.css`；`artifacts/p6/p6-1-picker/picker-home.png` |
+| P6-1.4 添加工作区集成 | ✅ 2026-12-03 | 0bdc04b | UX E2E：浏览→当前工作区→路径编辑→选择→添加/切换 PASS |
+| P6-2.1 Token | ✅ 2026-12-03 | f9ffd17 | 中性 focus/bubble/control/hover token；圆角 6/8/10/12/16/20 |
+| P6-2.2 用户气泡 | ✅ 2026-12-03 | f9ffd17 | light `rgb(236,235,230)` / dark `rgb(42,43,48)`，16px，inset 内描边 |
+| P6-2.3 输入/模型/发送 | ✅ 2026-12-03 | f9ffd17 | composer 2px 中性环；model 30px/10px；send ink/bone；E2E 断言 PASS |
+| P6-2.4 设置/主按钮 | ✅ 2026-12-03 | f9ffd17 | light ink / dark bone 主按钮；搜索/Provider 控件中性 |
+| P6-3.1 加号居中 | ✅ 2026-12-03 | f9ffd17 | 24×24，DOM cx 245=245；E2E 误差 ≤0.5px PASS |
+| P6-3.2 icon-only 统一 | ✅ 2026-12-03 | f9ffd17 | 24px 点击区、padding 0、focus offset 0；toast/close 24px |
+| P6-3.3 控件几何 | ✅ 2026-12-03 | f9ffd17 | composer/actions 对齐；模型/发送 30px；E2E 断言 |
+| P6-4.1–4.5 细节巡检 | ✅ 2026-12-03 | 1e5b225 | 侧栏弱填充、顶栏 hover、菜单焦点、toast、内容列 880、移动端覆盖 |
+| P6-5.1–5.3 回归/收口 | ✅ 2026-12-03 | 本次 docs 提交 | 223 单测；10/10 回归；视觉 24 张连续零差异；本计划 + Gate |
 
-## 7. 自评价模板（每个增量完成后追加）
+## 7. 自评价
 
-- 做成了什么：
-- 证据：
-- 与计划的偏差：
-- 还欠什么/风险：
-- 下一步：
+### P6-0 审计与计划
+
+- 做成了什么：把“手写路径/绿色气泡/焦点偏移/模型选择”拆成 UX-017…033，补充 DOM 几何、对比度、DSH/Cursor 证据；确认现有 RPC 可浏览目录。
+- 证据：审计文档；明暗/设置截图；目录探测；`p6-start`。
+- 与计划的偏差：无。
+- 还欠什么/风险：当时尚未实现；标题 tooltip 与 CSS 覆盖链在后续审计中补入。
+- 下一步：P6-1。
+
+### P6-1 目录选择器
+
+- 做成了什么：路径工具、`projectService.readDirectory` 适配、单列目录选择器（面包屑/路径编辑/快捷位置/隐藏开关/键盘/错误态/500 显示上限）、添加工作区双模式集成；保留手动输入。
+- 证据：223 单测（路径 12 + 目录 6）；UX E2E 通过目录选择器添加第二工作区；Server 日志 `project.readDirectory OK`；`artifacts/p6/p6-1-picker/`；ADR-004。
+- 与计划的偏差：优先 `projectService.readDirectory` 而非 `fileService.readdir`（路径规则与 `saveProject` 一致）；500 为客户端显示上限，非服务端截断。
+- 还欠什么/风险：无盘符枚举/新建文件夹；超大目录与网络盘仍可能慢；符号链接按逻辑路径保存。
+- 下一步：P6-2。
+
+### P6-2 / P6-3 中性表面与焦点几何
+
+- 做成了什么：用户气泡/输入区/模型选择/发送与主按钮去大面积青绿；中性 2px focus ring；圆角 16/10/8；工作区“+”24×24 且图标中心与按钮中心一致；icon-only 点击区 ≥24px；移除重复原生 tooltip。
+- 证据：计算样式 light/dark；E2E 断言（气泡中性、半径 16、模型 30/10、加号误差 ≤0.5px、composer 2px 环）；截图 `artifacts/p6/p6-2-surface/`、`p6-3-focus/`。
+- 与计划的偏差：P6-2 与 P6-3 共用 `styles.css`，合并为一个提交 `f9ffd17`；焦点环采用不透明中性色而非半透明。
+- 还欠什么/风险：品牌青绿仍用于链接/选中文件夹/状态点；大范围视觉基线需重生成（P6-5 完成）。
+- 下一步：P6-4。
+
+### P6-4 细节巡检
+
+- 做成了什么：工作区行去掉泄漏边框并改弱填充；active session 统一弱填充；停止按钮 hover 不再变绿；上下文菜单 32px 行高与内收焦点；命令面板 active 加左侧指示条；设置 Provider 焦点内收；内容列统一 880px；补回 ≤900px 移动端覆盖；移除 composer 死附件按钮；元数据字号 +0.5px。
+- 证据：明暗截图；`ContextMenu.tsx` 焦点恢复；视觉基线 24 张零差异；e2e smoke/resilience PASS。
+- 与计划的偏差：没有做 CSS 大重构；只改最终生效块并在审计文档记录 UX-027 收敛债。
+- 还欠什么/风险：`styles.css` 仍有历史重复规则；后续若继续加样式，建议单独 CSS 拆分/合并任务。
+- 下一步：P6-5 回归与收口。
+
+### P6-5 回归与收口
+
+- 做成了什么：223 单测；构建；smoke/UX E2E/resilience/visual/startup/data/core boundary/doctor 全绿；视觉基线更新并连续两次零差异；文档同步；合并回 `phase/4-stability`，tag `p6-done`。
+- 证据：`artifacts/p6/final-regression-2026-12-03.txt`；`docs/visual-baseline.json`；`docs/phase-6-gate.md`。
+- 与计划的偏差：以最终 10 项回归为准；视觉基线 24 张全部重新生成（颜色 token 变化影响全部截图）。
+- 还欠什么/风险：G4 时间门控仍到 2026-12-17；目录选择器无盘符枚举/新建文件夹；CSS 覆盖债保留。
+- 下一步：继续 dogfooding；2026-12-17 后做 G4 最终回归并合并 `main`。

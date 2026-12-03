@@ -135,7 +135,18 @@
 
 > 详细任务拆分见 [plans/phase-6-polish.md](../plans/phase-6-polish.md)。
 
-## 7. 相关文档
+## 7. Phase 6 第二轮打磨（2026-12-03）
+
+在 Phase 5 基础上继续处理用户第二轮反馈：
+
+- **目录选择器**：添加工作区支持“浏览…”；面包屑、可编辑路径、主目录/当前工作区/最近工作区、目录列表、上一级、隐藏开关、键盘导航、加载/错误/空态；复用现有 `projectService.readDirectory`，不新增 Server API、不改核心（ADR-004）。
+- **中性表面**：用户消息气泡从 `--accent-soft` 改为暖灰 `--bubble-bg` + hairline 内描边；输入区聚焦改为不透明中性 2px 环，不再青绿；模型选择 30px 高/10px 圆角/中性 control 底；发送与主按钮改 ink/bone。
+- **焦点与几何**：工作区“+”24×24、padding 0，图标中心与按钮中心误差 0；去除重复 `title` 原生 tooltip；icon-only 点击区 ≥24px；上下文菜单/命令面板/Provider 列表焦点内收可见。
+- **细节**：工作区行去泄漏边框、active 改弱填充；停止按钮 hover 不再变绿；内容列统一 880px；补回 768px 移动端覆盖；移除 composer 死附件按钮；元数据字号提升 0.5px。
+- **验证**：223 单测；UX E2E 覆盖目录选择器/中性气泡/焦点几何；smoke/resilience PASS；视觉 24 张更新后连续两次零差异；核心边界/启动/数据/doctor 全绿。
+- **详细**：[Phase 6 计划](../plans/phase-6-polish.md)、[Phase 6 Gate](phase-6-gate.md)、[细节审计](research/uiux-polish-2026-12.md)。
+
+## 8. 相关文档
 
 - [Phase 5 计划](../plans/phase-5-uiux.md)
 - [Phase 5 Gate](phase-5-gate.md)

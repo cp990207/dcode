@@ -4,9 +4,9 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5 UI/UX 工程完成（`phase/5-uiux`）；可直接运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5 已收口；Phase 6 细节打磨工程完成（`phase/6-polish`，待收口）；可直接运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
-> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5 计划：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；UX 审计：[docs/research/uiux-audit-2026-12.md](docs/research/uiux-audit-2026-12.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5 计划：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6 计划：[plans/phase-6-polish.md](plans/phase-6-polish.md)；细节审计：[docs/research/uiux-polish-2026-12.md](docs/research/uiux-polish-2026-12.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
 ## 运行 dcode（MVP）
 
@@ -45,6 +45,7 @@ bash scripts/check-env.sh           # 检查本机工具链与参考仓状态
 bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 references/LOCK.md
 bash scripts/rehearse-upgrade.sh    # 无网络升级流水线演练
 bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server + 本机浏览器
+bash scripts/e2e-ux.sh              # UX E2E：目录选择/归档/工作区/设置/几何断言
 bash scripts/e2e-visual.sh          # 视觉基线：24 张确定性截图哈希对比
 bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 ```
