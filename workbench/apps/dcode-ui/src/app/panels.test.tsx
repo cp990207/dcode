@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ContextPanel } from "./ContextPanel";
+import { ContextPopover } from "./ContextPopover";
 import { PlanPanel } from "./PlanPanel";
 import type { ContextInfo } from "../zcode/context";
 
@@ -51,10 +51,10 @@ describe("PlanPanel", () => {
   });
 });
 
-describe("ContextPanel", () => {
+describe("ContextPopover", () => {
   it("shows a compact empty state", () => {
     const html = renderToStaticMarkup(
-      <ContextPanel
+      <ContextPopover
         info={{
           used: 0,
           max: 0,
@@ -68,22 +68,34 @@ describe("ContextPanel", () => {
             cacheWriteTokens: 0,
           },
         }}
-        onClose={() => undefined}
+        inline
       />,
     );
     expect(html).toContain("暂无上下文数据");
-    expect(html).not.toContain("上下文组成");
-    expect(html).not.toContain("context-bar");
+    expect(html).not.toContain("cp-bar");
+    expect(html).not.toContain("系统提示词");
   });
 
-  it("renders usage, breakdown and cumulative data", () => {
-    const html = renderToStaticMarkup(
-      <ContextPanel info={contextInfo} onClose={() => undefined} />,
-    );
-    expect(html).toContain("上下文用量");
-    expect(html).toContain("已用");
-    expect(html).toContain("消息历史");
-    expect(html).toContain("累计用量");
+  it("renders the reading, segmented bar and three legend rows", () => {
+    const html = renderToStaticMarkup(<ContextPopover info={contextInfo} inline />);
+    expect(html).toContain("上下文已用");
+    expect(html).toContain("6%");
+    expect(html).toContain("~12.5K / 200K");
+    expect(html).toContain("cp-bar");
+    expect(html).toContain("系统提示词");
+    expect(html).toContain("工具定义");
+    expect(html).toContain("对话消息");
+    expect(html).toContain("~12.5K");
+    expect(html).toContain("缓存命中 60%");
     expect(html).not.toContain("暂无上下文数据");
+  });
+
+  it("shows a threshold warning only when the level is not ok", () => {
+    const warn = renderToStaticMarkup(
+      <ContextPopover info={{ ...contextInfo, level: "warn" }} inline />,
+    );
+    expect(warn).toContain("接近自动压缩阈值");
+    const ok = renderToStaticMarkup(<ContextPopover info={contextInfo} inline />);
+    expect(ok).not.toContain("接近自动压缩阈值");
   });
 });

@@ -3,6 +3,7 @@ import { App } from "./app/App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import "./styles.css";
 import "./styles-picker.css";
+import "./styles-menus.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("root element missing");

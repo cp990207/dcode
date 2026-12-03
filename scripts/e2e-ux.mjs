@@ -419,6 +419,47 @@ async function run() {
     await page.getByRole("button", { name: "返回对话", exact: true }).click();
     await page.waitForSelector(".view-tabs", { timeout: 10000 });
 
+    log("上下文浮层结构与锚定");
+    await page.goto(`${SERVER_BASE}/?popover=context`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".context-popover", { timeout: 30000 });
+    const contextPopover = await page.evaluate(() => {
+      const panel = document.querySelector(".context-popover");
+      const meter = document.querySelector(".context-meter");
+      if (!panel || !meter) throw new Error("缺少上下文浮层或触发器");
+      const panelRect = panel.getBoundingClientRect();
+      const meterRect = meter.getBoundingClientRect();
+      return {
+        rows: [...panel.querySelectorAll(".cp-row dt")].map((node) => node.textContent?.trim()),
+        segments: panel.querySelectorAll(".cp-bar .cp-segment").length,
+        width: Math.round(panelRect.width),
+        radius: getComputedStyle(panel).borderRadius,
+        gap: Math.round(meterRect.top - panelRect.bottom),
+        header: panel.querySelector(".cp-head")?.textContent ?? "",
+      };
+    });
+    for (const label of ["系统提示词", "工具定义", "对话消息"]) {
+      if (!contextPopover.rows.includes(label)) {
+        throw new Error(`上下文浮层缺少图例：${label}（${contextPopover.rows.join(", ")}）`);
+      }
+    }
+    if (contextPopover.segments !== 3) {
+      throw new Error(`上下文分段条数量异常：${contextPopover.segments}`);
+    }
+    if (contextPopover.width !== 264 || contextPopover.radius !== "16px") {
+      throw new Error(`上下文浮层尺寸异常：${contextPopover.width}/${contextPopover.radius}`);
+    }
+    if (contextPopover.gap < 4 || contextPopover.gap > 16) {
+      throw new Error(`上下文浮层未锚定在触发器上方：gap=${contextPopover.gap}`);
+    }
+    if (!contextPopover.header.includes("上下文已用") || !contextPopover.header.includes("68.4K")) {
+      throw new Error(`上下文头部读数异常：${contextPopover.header}`);
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "context-popover.png") });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".context-popover"), null, {
+      timeout: 5000,
+    });
+
     log("快捷键 Ctrl+B 折叠侧边栏");
     await page.keyboard.press("Control+b");
     await page.waitForFunction(

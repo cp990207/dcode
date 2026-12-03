@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "./format";
+import {
+  formatCompactTokens,
+  formatDuration,
+  formatPercent,
+  formatRelativeTime,
+  formatTokens,
+} from "./format";
 
 describe("format", () => {
   it("formats token counts", () => {
@@ -7,6 +13,16 @@ describe("format", () => {
     expect(formatTokens(999)).toBe("999");
     expect(formatTokens(1200)).toBe("1.2k");
     expect(formatTokens(2_400_000)).toBe("2.4M");
+  });
+
+  it("formats compact context tokens with uppercase units", () => {
+    expect(formatCompactTokens(0)).toBe("0");
+    expect(formatCompactTokens(999)).toBe("999");
+    expect(formatCompactTokens(3_500)).toBe("3.5K");
+    expect(formatCompactTokens(10_400)).toBe("10.4K");
+    expect(formatCompactTokens(138_000)).toBe("138K");
+    expect(formatCompactTokens(1_000_000)).toBe("1M");
+    expect(formatCompactTokens(1_250_000)).toBe("1.3M");
   });
 
   it("formats durations", () => {

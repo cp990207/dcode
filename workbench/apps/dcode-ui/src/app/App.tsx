@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
+import { formatDuration, formatRelativeTime, formatTokens } from "../lib/format";
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
 import { messageFoldMeta } from "../markdown/messageFold";
 import { PlanPanel } from "./PlanPanel";
-import { ContextPanel } from "./ContextPanel";
+import { ContextMeterButton, ContextPopover } from "./ContextPopover";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { Sidebar } from "./Sidebar";
@@ -60,6 +60,7 @@ import {
   normalizeCompactMarker,
   normalizeContextUsage,
   type CompactMarker,
+  type ContextInfo,
 } from "../zcode/context";
 import { reconnectLabel } from "../zcode/reconnect";
 import { workspaceKey } from "../zcode/workspaces";
@@ -141,7 +142,9 @@ export function App() {
   const [rewindApplying, setRewindApplying] = useState(false);
   const [rewindError, setRewindError] = useState<string>();
   const [rewindResult, setRewindResult] = useState<string>();
-  const [showContext, setShowContext] = useState(() => loadLayout(localStorage).showContext);
+  const [showContext, setShowContext] = useState(false);
+  const [contextDemo, setContextDemo] = useState<ContextInfo>();
+  const contextAnchorRef = useRef<HTMLButtonElement | null>(null);
   const [perfRows, setPerfRows] = useState<Row[]>();
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
   const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
@@ -175,10 +178,7 @@ export function App() {
       ?.label ?? "workspace";
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
-  const contextWindow = view.usage?.contextWindow;
-  const used = contextWindow?.usedTokens ?? 0;
-  const max = contextWindow?.maxTokens ?? 0;
-  const contextInfo = normalizeContextUsage(view.usage);
+  const contextInfo = contextDemo ?? normalizeContextUsage(view.usage);
   const output = view.usage?.cumulative?.outputTokens ?? 0;
   const turns = rows.filter((row) => row.kind === "turnHeader").length;
   const subagents = subagentCounts(view.subagents, rows);
@@ -275,14 +275,10 @@ export function App() {
         setHelpOpen(true);
         return;
       }
-
-      if (event.key === "Escape" && showContext) {
-        setShowContext(false);
-      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [newSession, paletteOpen, helpOpen, showContext]);
+  }, [newSession, paletteOpen, helpOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -305,6 +301,14 @@ export function App() {
         if (!cancelled) setPanelsDemo(DEMO_PANELS);
       });
     }
+    if (params.get("popover") === "context") {
+      void import("./panelsFixture").then(({ DEMO_PANELS }) => {
+        if (!cancelled) {
+          setContextDemo(DEMO_PANELS.context);
+          setShowContext(true);
+        }
+      });
+    }
     if (params.get("visual") === "1") {
       void import("./visualFixture").then(({ makeVisualRows }) => {
         if (!cancelled) setVisualRows(makeVisualRows());
@@ -317,8 +321,12 @@ export function App() {
 
   useEffect(() => {
     if (perfRows || diffDemo || panelsDemo || visualRows) return;
-    saveLayout(localStorage, { collapsed, tab, showContext });
-  }, [collapsed, tab, showContext, perfRows, diffDemo, panelsDemo, visualRows]);
+    saveLayout(localStorage, { collapsed, tab });
+  }, [collapsed, tab, perfRows, diffDemo, panelsDemo, visualRows]);
+
+  useEffect(() => {
+    if (tab === "settings" && showContext) setShowContext(false);
+  }, [tab, showContext]);
 
   useEffect(() => {
     if (tab === "mcp" && connected) {
@@ -597,11 +605,11 @@ export function App() {
       <div className="app perf-mode">
         <main className="main">
           <PlanPanel plan={panelsDemo.plan} />
-          <ContextPanel info={panelsDemo.context} onClose={() => undefined} />
+          <ContextPopover info={panelsDemo.context} inline />
           <div className="conversation">
             <div className="empty-state">
               <div className="empty-title">面板预览</div>
-              <p>计划与上下文面板合成数据。</p>
+              <p>计划与上下文浮层合成数据。</p>
             </div>
           </div>
         </main>
@@ -802,10 +810,6 @@ export function App() {
           />
         ) : null}
 
-        {showContext ? (
-          <ContextPanel info={contextInfo} onClose={() => setShowContext(false)} />
-        ) : null}
-
         {tab === "chat" ? (
           <ChatView
             rows={rows}
@@ -870,22 +874,23 @@ export function App() {
             </span>
           ) : null}
           <span className="status-tokens">{formatTokens(output)} tok</span>
-          <button
-            type="button"
-            className={`context-button ${contextInfo.level}`}
-            title="查看上下文用量明细"
-            onClick={() => setShowContext((value) => !value)}
-          >
-            上下文 {max > 0 ? formatPercent(used, max) : "—"}
-            {contextInfo.level !== "ok" ? <Icon name="alert" size={12} /> : null}
-          </button>
+          <ContextMeterButton
+            info={contextInfo}
+            open={showContext}
+            onToggle={() => setShowContext((value) => !value)}
+            buttonRef={contextAnchorRef}
+          />
           <span className="statusbar-spacer" />
-          <span className="status-context-numbers">
-            {max > 0 ? `${formatTokens(used)} / ${formatTokens(max)}` : "无上下文数据"}
-          </span>
         </footer> : null}
       </main>
 
+      {showContext ? (
+        <ContextPopover
+          info={contextInfo}
+          anchorRef={contextAnchorRef}
+          onClose={() => setShowContext(false)}
+        />
+      ) : null}
       {toast ? <Toast message={toast.message} tone={toast.tone} onClose={closeToast} /> : null}
       {archiveTarget ? (
         <ConfirmDialog

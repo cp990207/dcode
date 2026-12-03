@@ -20,7 +20,7 @@ describe("layout persistence", () => {
 
   it("round-trips a layout", () => {
     const target = storage();
-    const state: LayoutState = { collapsed: true, tab: "trace", showContext: true };
+    const state: LayoutState = { collapsed: true, tab: "trace" };
     saveLayout(target, state);
     expect(loadLayout(target)).toEqual(state);
   });
@@ -29,7 +29,6 @@ describe("layout persistence", () => {
     expect(loadLayout(storage(JSON.stringify({ collapsed: true, tab: "unknown" })))).toEqual({
       collapsed: true,
       tab: "chat",
-      showContext: false,
     });
   });
 
@@ -42,7 +41,6 @@ describe("layout persistence", () => {
     expect(loadLayout(storage(JSON.stringify({ tab: "mcp" })))).toEqual({
       collapsed: false,
       tab: "mcp",
-      showContext: false,
     });
   });
 });

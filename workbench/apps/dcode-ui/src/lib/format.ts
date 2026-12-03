@@ -5,6 +5,20 @@ export function formatTokens(value: number): string {
   return String(Math.round(value));
 }
 
+/**
+ * Compact token count for the context popover (DSH-style): 999 → 999,
+ * 10_400 → 10.4K, 138_000 → 138K, 1_000_000 → 1M. Values are approximations
+ * whenever the caller prefixes them with "~".
+ */
+export function formatCompactTokens(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  const scaled = (candidate: number) =>
+    candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10);
+  if (value < 1_000) return String(Math.round(value));
+  if (value < 1_000_000) return `${scaled(value / 1_000)}K`;
+  return `${scaled(value / 1_000_000)}M`;
+}
+
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return "0s";
   if (ms < 1000) return `${Math.round(ms)}ms`;

@@ -574,12 +574,12 @@ async function run() {
       path: join(ARTIFACT_DIR, "settings-about.png"),
     });
 
-    log("返回对话并打开上下文面板");
+    log("返回对话并打开上下文浮层");
     await page.getByRole("button", { name: "返回对话", exact: true }).click();
-    await page.locator(".context-button").click();
-    await page.waitForSelector(".context-panel", { timeout: 10000 });
-    if (!(await page.getByText("上下文用量", { exact: true }).count())) {
-      throw new Error("上下文面板未打开");
+    await page.locator(".context-meter").click();
+    await page.waitForSelector(".context-popover", { timeout: 10000 });
+    if ((await page.locator(".context-meter").getAttribute("aria-expanded")) !== "true") {
+      throw new Error("上下文浮层未打开");
     }
 
     await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
@@ -629,14 +629,14 @@ async function run() {
     );
     log("大 diff 保护通过");
 
-    log("检查计划/上下文面板");
+    log("检查计划/上下文浮层");
     await page.goto(`${SERVER_BASE}/?panels=1`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".plan-panel", { timeout: 10000 });
-    await page.waitForSelector(".context-panel", { timeout: 10000 });
+    await page.waitForSelector(".context-popover", { timeout: 10000 });
     if (!(await page.locator(".plan-progress").innerText()).includes("2/4")) {
       throw new Error("计划进度异常");
     }
-    if (!(await page.locator(".context-breakdown").innerText()).includes("系统工具定义")) {
+    if (!(await page.locator(".cp-rows").innerText()).includes("工具定义")) {
       throw new Error("上下文组成未渲染");
     }
     await page.screenshot({ path: join(ARTIFACT_DIR, "panels-light.png") });
@@ -648,7 +648,7 @@ async function run() {
     await page.evaluate(() => {
       document.documentElement.dataset.theme = "light";
     });
-    log("计划/上下文面板通过");
+    log("计划/上下文浮层通过");
 
     log("检查命令面板与快捷键");
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
@@ -701,8 +701,8 @@ async function run() {
     );
     await page.getByRole("button", { name: "轨迹", exact: true }).click();
     await page.waitForSelector(".trace", { timeout: 5000 });
-    await page.locator(".context-button").click();
-    await page.waitForSelector(".context-panel", { timeout: 5000 });
+    await page.locator(".context-meter").click();
+    await page.waitForSelector(".context-popover", { timeout: 5000 });
     await page.waitForTimeout(150);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
@@ -710,15 +710,11 @@ async function run() {
     if (!(await page.locator(".app").evaluate((element) => element.classList.contains("sidebar-collapsed")))) {
       throw new Error("刷新后侧栏折叠状态丢失");
     }
-    if ((await page.locator(".context-panel").count()) !== 1) {
-      throw new Error("刷新后上下文面板状态丢失");
+    if ((await page.locator(".context-popover").count()) !== 0) {
+      throw new Error("刷新后上下文浮层不应保持打开");
     }
     await page.getByRole("button", { name: "展开侧边栏" }).click();
     await page.getByRole("button", { name: "对话", exact: true }).click();
-    await page.locator(".context-close").click();
-    await page.waitForFunction(() => !document.querySelector(".context-panel"), null, {
-      timeout: 5000,
-    });
     log("布局记忆通过");
 
     log("长会话性能基准（500 轮）");
