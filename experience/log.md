@@ -639,3 +639,21 @@
 - **预防措施**：视觉基线的夹具不能含时间/随机/真实网络数据；动画必须禁用；跨机器需重新生成基线；只有需要像素级定位时才引入 diff 图依赖。
 - **状态**：已落地（24 张，连续两次零差异；EXIT 0）
 - **关联**：`scripts/e2e-visual.mjs`、`src/app/visualFixture.ts`、`docs/visual-baseline.json`、`docs/visual-baseline.md`
+
+## EXP-0039：运行清单必须记录“端口监听 PID”，不能记录 Git Bash 的 `$!`
+
+- **日期**：2026-12-03
+- **场景**：实现 dcode 启动加固、`run/dcode.json`、`status`/`stop`（P4-1.3–1.5）
+- **现象**：
+  1. 启动脚本把 `$!` 写入运行清单，但 `netstat -ano` 显示的监听 PID 不同；`stop` 按清单 PID 停止会失败；
+  2. 在 Git Bash 中对后台 Windows 进程 `wait` 可能立即返回，启动脚本因此提前执行清理，删除运行清单但服务仍在运行；
+  3. 旧启动脚本退出时的清理逻辑若 `--force`，会误删新实例的运行清单。
+- **根因**：MSYS/Cygwin 的 PID 与 Windows PID 不是同一命名空间；`$!` 是 MSYS 作业 PID，`taskkill`/`netstat` 使用 Windows PID；`wait` 对 Windows 子进程的语义也不可靠。
+- **解决方案**：
+  1. 启动后轮询 `scripts/lib/port-pid.mjs`（基于 `netstat -ano`）取得真实监听 PID，写入清单 `pid`；`jobPid` 仅用于脚本内部；
+  2. 等待服务退出改为轮询端口是否仍在监听，不依赖 `wait`；
+  3. 清理运行清单时必须匹配自己的监听 PID（`clear --pid`），不要 `--force`；
+  4. `stop` 优先用清单 PID，其次端口 PID；不一致时默认拒绝，`--force` 才按端口停止。
+- **预防措施**：Windows 服务生命周期脚本以“端口 → Windows PID → 进程树”为准；清单记录可被 `taskkill` 使用的 PID；任何清理都要带所有权校验。
+- **状态**：已落地（`test-startup.sh` 5 组用例通过）
+- **关联**：`scripts/start-dcode.sh`、`scripts/status-dcode.sh`、`scripts/stop-dcode.sh`、`scripts/lib/port-pid.mjs`、`scripts/lib/run-manifest.mjs`、EXP-0038

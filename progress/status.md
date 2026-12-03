@@ -15,7 +15,7 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 进行中 | 第一批完成：基线复核、版本清单、核心边界、dogfooding 台账、doctor、healthcheck；178 单测；doctor `20 OK / 0 WARN / 0 FAIL`；e2e PASS；视觉 24 张零差异；tag `p4-foundation`、`p4-observability` |
+| Phase 4 稳定 | 🟡 进行中 | 第一批 + 启动运维完成：基线、版本清单、核心边界、dogfooding、doctor、healthcheck、启动加固/日志/status/stop；178 单测；doctor 20 OK；e2e PASS；视觉 24 张零差异；tag `p4-foundation`、`p4-observability` |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -77,13 +77,14 @@
 - 2026-12-03：**P4-1.1 完成**：`scripts/doctor.sh` 18 项环境体检（Node/pnpm/工作副本/构建/runtime host/数据/端口/版本一致性），支持 `--json` 与 `--deep`；自测与负例通过。
 - 2026-12-03：**P4-1.2 完成**：`scripts/healthcheck.sh` 校验 server-info/UI 首页/version.json/核心版本/workspace；隔离启停自测通过；记录 EXP-0038（Windows 后台进程停止）。
 - 2026-12-03：**Phase 4 第一批收口**：6 个增量完成；`git` 干净；最终构建 `version.json` 对应 HEAD；178 单测 / doctor 20 OK / e2e PASS / 视觉 24 张零差异；证据 `artifacts/phase4/batch1-final-2026-12-03.txt`。
+- 2026-12-03：**P4-1.3–1.5 完成**：启动端口预检、`run/dcode.json` 运行清单（记录 Windows 监听 PID）、`logs/dcode.log` 落盘与 10MB 轮转、`status`/`stop`；`test-startup.sh` 5 组用例全部 PASS。
 
 ## 下一步
 
-1. P4-1.3 启动加固：端口预检、`run/dcode.json` 运行清单、退出清理。
-2. P4-1.4 日志落盘与轮转（`workbench/.work/logs/`，10MB × 3，`--no-log`）。
-3. P4-1.5 `status` / `stop` 命令（按端口找 PID，`taskkill //T //F`，参考 EXP-0038）。
-4. P4-2.1–P4-2.4 数据备份/恢复/自测/文档。
+1. P4-2.1–P4-2.3 数据备份/恢复/自测（并行子任务进行中）。
+2. P4-3.1–P4-3.4 错误边界、重连策略、自动重连、诊断导出。
+3. P4-4.x 升级手册/无网络演练/实网演练。
+4. P4-5.x 运行手册/FAQ 与 Windows 启动入口。
 5. 每次改动后跑：单测 + `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`；涉核心/升级追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
 6. Phase 4 Gate 前用真实仓库做连续两周使用验证（2026-12-03 → 2026-12-17）。
 

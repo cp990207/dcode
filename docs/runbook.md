@@ -57,11 +57,28 @@ bash scripts/healthcheck.sh --workspace D:/path/to/project
 
 doctor 的 `[FAIL]` 必须先处理；`[WARN]`（如工作区未提交、UI 未对应当前 HEAD）按需处理。
 
-可通过参数指定 workspace：
+可通过参数指定 workspace / 端口 / 关闭日志：
 
 ```bash
 bash scripts/start-dcode.sh D:/path/to/project
+bash scripts/start-dcode.sh --port 3031
+bash scripts/start-dcode.sh --no-log          # 只输出到终端，不写日志文件
 ```
+
+运行状态与停止：
+
+```bash
+bash scripts/status-dcode.sh                  # 运行清单 + 端口 + 健康检查
+bash scripts/stop-dcode.sh                    # 按运行清单/端口停止并释放端口
+bash scripts/stop-dcode.sh --force            # 清单与端口 PID 不一致时按端口强制停止
+```
+
+日志：
+
+- 默认：`workbench/.work/logs/dcode.log`（gitignored），同时输出到终端；
+- 启动时若超过 10MB，轮转为 `dcode.log.1`、`.2`、`.3`（各保留一份）；
+- 运行清单：`workbench/.work/run/dcode.json`（pid/port/workspace/data/log/UI/core 版本）；
+- 清单里的 PID 是 Windows 监听 PID（不是 Git Bash 的 `$!`），供 `status`/`stop` 与 `taskkill` 使用。
 
 ## 4. 模型配置
 

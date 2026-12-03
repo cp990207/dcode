@@ -35,6 +35,9 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 
 ```bash
 bash scripts/doctor.sh              # 环境体检（工作副本/构建/runtime host/数据/端口）
+bash scripts/start-dcode.sh         # 启动；默认日志落盘 + 运行清单
+bash scripts/status-dcode.sh        # 运行状态 + 健康检查
+bash scripts/stop-dcode.sh          # 停止并释放端口
 bash scripts/healthcheck.sh         # 服务启动后检查 API/UI/版本（默认 3030）
 bash scripts/check-env.sh           # 检查本机工具链与参考仓状态
 bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 references/LOCK.md

@@ -94,9 +94,9 @@
 | P4-0.4 dogfooding 记录 | ✅ 2026-12-03 | `progress/dogfooding.md` | 起止 2026-12-03 → 2026-12-17；种入 DF-001…DF-010 |
 | P4-1.1 doctor | ✅ 2026-12-03 | `artifacts/phase4/p4-1-1-doctor.txt` | 18 项检查；`--json`/`--deep`；自测 2 用例；负例 exit 1 |
 | P4-1.2 healthcheck | ✅ 2026-12-03 | `artifacts/phase4/p4-1-2-healthcheck.txt`、`p4-1-2-healthcheck.json` | 未启动 FAIL / 启动 PASS / workspace 匹配 / 停止 FAIL；4 项检查 |
-| P4-1.3 启动加固 | ⬜ | — | — |
-| P4-1.4 日志轮转 | ⬜ | — | — |
-| P4-1.5 status/stop | ⬜ | — | — |
+| P4-1.3 启动加固 | ✅ 2026-12-03 | `artifacts/phase4/p4-1-3-startup.txt`、`p4-1-3-manifest.json` | 端口预检；运行清单记录 Windows 监听 PID；退出只清理自己的清单；重复启动幂等 |
+| P4-1.4 日志轮转 | ✅ 2026-12-03 | `artifacts/phase4/p4-1-3-startup.txt` | `logs/dcode.log`；>10MB 轮转 `.1/.2/.3`；`--no-log` 不落盘 |
+| P4-1.5 status/stop | ✅ 2026-12-03 | `artifacts/phase4/p4-1-3-startup.txt` | status 显示清单+健康；stop 按 PID/端口停止并释放；重复 stop 安全 |
 | P4-2.1 备份 | ⬜ | — | — |
 | P4-2.2 恢复 | ⬜ | — | — |
 | P4-2.3 数据工具自测 | ⬜ | — | — |
@@ -187,7 +187,7 @@
 - **证据**：`artifacts/phase4/p4-1-2-healthcheck.txt`。
 - **提交**：`feat(scripts): add runtime healthcheck`。
 
-### P4-1.3 启动加固：端口与运行清单
+### P4-1.3 启动加固：端口与运行清单 ✅
 
 - **动作**：
   - `start-dcode.sh` 启动前检查端口（Node `net` 探测）；占用且非 dcode → 失败并提示 `PORT=...`；
@@ -197,7 +197,7 @@
 - **证据**：`artifacts/phase4/p4-1-3-startup.txt`。
 - **提交**：`feat(scripts): harden startup with run manifest`。
 
-### P4-1.4 日志落盘与轮转
+### P4-1.4 日志落盘与轮转 ✅
 
 - **动作**：
   - 启动时将 stdout/stderr 同时写入 `workbench/.work/logs/dcode-YYYYMMDD-HHmmss.log`（`tee`）；
@@ -208,7 +208,7 @@
 - **证据**：`artifacts/phase4/p4-1-4-logs.txt`。
 - **提交**：`feat(scripts): persist and rotate server logs`。
 
-### P4-1.5 `status` / `stop` 命令
+### P4-1.5 `status` / `stop` 命令 ✅
 
 - **动作**：新增 `scripts/status-dcode.sh`、`scripts/stop-dcode.sh`：
   - `status`：读运行清单 + healthcheck，输出 pid/port/版本/workspace/健康状态；
@@ -399,3 +399,4 @@
 - 2026-12-03：P4-1.1 完成：doctor 环境体检（18 项，JSON/deep），自测与负例通过。
 - 2026-12-03：P4-1.2 完成：healthcheck（server-info/UI/version.json/核心版本），隔离启停自测通过。
 - 2026-12-03：第一批收口：P4-0.1–0.4、P4-1.1–1.2 完成；tag `p4-foundation`、`p4-observability`；178 单测、doctor 20 OK、e2e PASS、视觉 24 张零差异；证据 `artifacts/phase4/batch1-final-2026-12-03.txt`。
+- 2026-12-03：P4-1.3–1.5 完成：端口预检、运行清单（Windows 监听 PID）、日志落盘/10MB 轮转、status/stop；`test-startup.sh` 5 组用例通过。
