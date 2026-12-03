@@ -70,3 +70,4 @@
 ## 6. 变更记录
 
 - 2026-12-03：Phase 5 工程完成；10/10 最终回归；合并回 `phase/4-stability`；tag `p5-done`。
+- 2026-12-03：优化内容与设计判断沉淀到 [uiux-optimization-log.md](uiux-optimization-log.md)，并据此启动 Phase 6 细节打磨。
