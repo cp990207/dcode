@@ -78,7 +78,7 @@
 
 .context-popover {
   position: fixed;
-  z-index: 1200;
+  z-index: 43;
   box-sizing: border-box;
   width: 264px;
   max-width: calc(100vw - 16px);
@@ -312,7 +312,7 @@
 
 .model-popover {
   position: fixed;
-  z-index: 1200;
+  z-index: 43;
   box-sizing: border-box;
   width: 264px;
   max-width: calc(100vw - 16px);

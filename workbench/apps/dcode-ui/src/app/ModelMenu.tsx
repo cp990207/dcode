@@ -113,21 +113,17 @@ export function ModelMenu({
 
   useEffect(() => {
     if (!open) return;
-    const root = rootRef.current;
-    if (!root) return;
-    const target =
-      root.querySelector<HTMLButtonElement>(".mp-option[aria-checked='true']:not(:disabled)") ??
-      root.querySelector<HTMLButtonElement>(".mp-cell:not(:disabled)") ??
-      root.querySelector<HTMLButtonElement>(".mp-option:not(:disabled)");
-    target?.focus({ preventScroll: true });
+    // Keep the opening state quiet: focus the card, not the first row, so the
+    // menu matches the reference (no row highlight until the user navigates).
+    rootRef.current?.focus({ preventScroll: true });
   }, [open, pane]);
 
   useEffect(() => {
-    if (!autoOpen || autoOpened.current || !hasProviders) return;
+    if (!autoOpen || autoOpened.current || !hasProviders || disabled) return;
     autoOpened.current = true;
     setOpen(true);
-    setPane(modelId ? "root" : "model");
-  }, [autoOpen, hasProviders, modelId]);
+    setPane("root");
+  }, [autoOpen, hasProviders, disabled]);
 
   useEffect(() => {
     if (disabled && open) close();
@@ -218,6 +214,7 @@ export function ModelMenu({
           style={position}
           role="menu"
           aria-label="模型设置"
+          tabIndex={-1}
           onKeyDown={onPopoverKeyDown}
         >
           {pane === "root" ? (

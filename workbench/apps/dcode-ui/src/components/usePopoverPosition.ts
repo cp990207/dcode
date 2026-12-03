@@ -18,8 +18,12 @@ function computePosition(
   const actualWidth = Math.min(width, available);
   const preferred = align === "right" ? rect.right - actualWidth : rect.left;
   return {
-    left: Math.max(8, Math.min(preferred, window.innerWidth - actualWidth - 8)),
-    bottom: Math.min(Math.max(8, window.innerHeight - rect.top + gap), window.innerHeight - 8),
+    // Integer placement avoids subpixel border antialiasing drifting between
+    // captures when the trigger's fractional rect changes by a hair.
+    left: Math.round(Math.max(8, Math.min(preferred, window.innerWidth - actualWidth - 8))),
+    bottom: Math.round(
+      Math.min(Math.max(8, window.innerHeight - rect.top + gap), window.innerHeight - 8),
+    ),
     width: actualWidth,
   };
 }
