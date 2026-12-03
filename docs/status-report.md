@@ -9,7 +9,9 @@
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
 - **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
-- **G5（Phase 5 UI/UX 质感）**：🟡 工程完成（分支 `phase/5-uiux`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测 + UX E2E；视觉 24 零差异）。计划见 [plans/phase-5-uiux.md](../plans/phase-5-uiux.md)。
+- **G5（Phase 5 UI/UX 质感）**：✅ 通过，tag `p5-done`（工作区树/当前会话归档/设置导航/视觉与交互；205 单测 + UX E2E；视觉 24 零差异）。计划见 [plans/phase-5-uiux.md](../plans/phase-5-uiux.md)。
+- **G6（Phase 6 细节打磨）**：✅ 通过，tag `p6-done`（目录选择器/中性表面/焦点几何；223 单测；视觉 24 零差异；回归 10/10）。计划见 [plans/phase-6-polish.md](../plans/phase-6-polish.md)。
+- **G7（Phase 7 输入与浮层）**：✅ 通过，tag `p7-done`（输入去高亮/上下文锚定浮层/模型两级菜单/关于 0.7.0；236 单测；视觉 32 张；回归 10/10）。计划见 [plans/phase-7-composer.md](../plans/phase-7-composer.md)，Gate 见 [docs/phase-7-gate.md](phase-7-gate.md)。
 
 **可运行产物**：`http://127.0.0.1:3030`，ZCode Server 直接托管 dcode UI。
 
@@ -26,9 +28,9 @@
 | diff 展示 | ✅ | 真实 Edit 后 `file_diff`；`dcode-ui-diff.png` |
 | 单会话刷新恢复 | ✅ | 刷新后标题/历史恢复 |
 | 会话管理（列表/切换/重命名/归档/搜索） | ✅ | sessions-index + `renameSession` + task archive/unarchive |
-| 模型列表与切换 | ✅ | `modelSelectionService` + `switchModelConfig` |
+| 模型列表与切换 | ✅ | 两级菜单（模型/推理等级）+ `switchModelConfig`（含 CAS）；UX E2E 实测切换 |
 | Provider 设置页 | ✅ | 模板 + Key + BaseURL 创建/更新；隔离实例落盘校验 |
-| token/上下文用量 | ✅ | 状态栏 + 上下文面板（缓存/组成/累计）；compact 标记 |
+| token/上下文用量 | ✅ | 环形触发器 + 锚定浮层（分段条/三行图例/缓存/累计）；compact 标记 |
 | 计划面板 | ✅ | snapshot.plan 展示 |
 | 轨迹视图与搜索 | ✅ | `轨迹` tab + 过滤 |
 | 暗色/亮色主题 | ✅ | `dcode-ui-dark.png`；localStorage 持久化 |
@@ -46,9 +48,9 @@
 | 审批体验 | ✅ | 风险说明、A/Shift+A/D、默认安全焦点、输入框不劫持；真实 Write 审批 |
 | 计划/上下文面板 | ✅ | 进度条/状态点、上下文空态一行、明暗一致；flex 主布局修复 |
 | 命令面板/快捷键 | ✅ | Ctrl+K 面板、过滤/执行、? 帮助、Esc 关闭、会话命令 |
-| 布局记忆/响应式 | ✅ | 侧栏/视图/上下文持久化；≤900 抽屉；状态栏精简 |
-| 视觉基线 | ✅ | `scripts/e2e-visual.sh`：24 张（6 目标 × 明暗 × 1280/768），连续两次零差异 |
-| 运行版本清单 | ✅ | 构建生成 `dist/version.json`（UI/核心 commit/Node）；设置页“关于”；e2e 断言 |
+| 布局记忆/响应式 | ✅ | 侧栏/视图持久化；≤900 抽屉；状态栏精简 |
+| 视觉基线 | ✅ | `scripts/e2e-visual.sh`：32 张（8 目标 × 明暗 × 1280/768），像素比较 + ±2 AA 容差 |
+| 运行版本清单 | ✅ | 构建生成 `dist/version.json`（UI/阶段/核心 commit/Node）；设置页“关于”；e2e 断言 |
 | 核心边界（工作副本） | ✅ | `scripts/verify-core-boundary.sh`：17,522 文件哈希；仅 workspace/lock 两处允许差异；自测 5 用例 |
 | 环境体检 | ✅ | `scripts/doctor.sh`：18 项检查、`--json`/`--deep`、自测与负例 |
 | 运行健康检查 | ✅ | `scripts/healthcheck.sh`：server-info/UI/version.json/核心版本/workspace；隔离启停自测 |
@@ -114,23 +116,23 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：31 个文件 / 205 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 24 张视觉基线。
+3. **测试**：35 个文件 / 236 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/关于；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 32 张视觉基线（像素比较 + ±2 AA 容差）。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 6. **数据**：会话恢复依赖 ZCode 数据目录；已有脚本级备份/恢复（含 Key，归档 gitignored），无 UI 导出/导入；空会话在 Server 重启后可能不可恢复（有历史消息的会话已验证）。
 7. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
 8. **性能**：采用折叠 + `content-visibility`，未引入虚拟滚动；500 轮基准通过，但超大展开消息仍是显式高成本操作。
-9. **视觉基线**：SHA-256 与机器/字体环境相关，跨 OS/浏览器需重新生成；不覆盖真实 Provider/MCP 动态页面。
+9. **视觉基线**：32 张；manifest 存像素 SHA-256，比较允许 ±2 通道差 / ≤0.1% 像素；跨机器/字体环境需重新生成；不覆盖真实 Provider/MCP 动态页面。
 10. **移动/快捷**：≤900 抽屉与 ≤640 顶栏收窄；无触控手势；`Shift+A`/`D` 仅单测，未在 smoke 中触发持久授权。
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
+13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
 
 ## 6. 建议的下一步（按优先级）
 
 1. **Phase 4 稳定**：连续 dogfooding 至 2026-12-17，随后 G4 收口。
-2. **Phase 5 收口**：合并 `phase/5-uiux` 回 `phase/4-stability`，打 `p5-done`。
-3. **持续回归**：每次改动后跑 `bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh` 与 UI 单测。
-4. **可选打磨**：像素级视觉 diff、移动端手势、真实其他 Provider 验证。
+2. **持续回归**：每次改动后跑 `bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh` 与 UI 单测。
+3. **可选打磨**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证。
 
 ## 7. 验收方式
 
@@ -224,6 +226,7 @@ bash scripts/start-dcode.sh
 - **证据**：`artifacts/p5/`（审计/侧栏/设置/对话/右键/`ux-e2e/`）、`artifacts/p5/final-regression-2026-12-03.txt`、`docs/visual-baseline.json`。
 - **限制**：同一时刻只保持一个活动工作区的会话订阅；空白新会话未落 task index 时不会出现在已归档列表；右键菜单无子菜单/多选；视觉基线仍与机器/字体相关。
 - **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）；Phase 5 尚未合并回 `phase/4-stability` / 打 `p5-done`。
+- **后续**：Phase 5 已合并回 `phase/4-stability`，tag `p5-done`（2026-12-03）。
 
 ## 11. Phase 6 交付（2026-12-03）
 
@@ -233,4 +236,15 @@ bash scripts/start-dcode.sh
 - **证据**：`artifacts/p6/`（审计/目录探测/选择器/表面/焦点/最终回归）、`docs/visual-baseline.json`、`docs/phase-6-gate.md`、`docs/uiux-optimization-log.md`。
 - **限制**：无盘符枚举、新建文件夹、服务端截断/取消；大目录/网络盘仍可能慢；符号链接按逻辑路径保存；CSS 覆盖链仍有历史重复规则（UX-027）。
 - **收口**：Phase 6 已合并回 `phase/4-stability`，tag `p6-done`（2026-12-03）。
+- **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）。
+
+## 12. Phase 7 交付（2026-12-03）
+
+- **范围**：输入区去聚焦高亮（聚焦前后 border/shadow 一致）；上下文改为状态栏环形触发器 + 264px 锚定浮层（头部读数、4px 分段条、三行图例、缓存/累计、阈值提示）；模型改为“模型 + 档位 + chevron”触发器 + 两级菜单（模型/推理等级下钻、勾选、键盘/外部关闭、失败内联提示）；关于页 0.7.0 + 产品阶段；视觉基线扩到 32 张并改为像素比较 + AA 容差。
+- **修复**：`switchModelConfig` 信封缺少 `baseRevision` 导致 `proto.invalidPayload`；模型切换传空 `thought` 由核心选目标默认档位，档位切换传显式值。
+- **架构**：复用现有 v4 协议；不新增 Server API、不改核心；未实现 DSH 的 Agent Team 开关（协议无能力）。
+- **回归**：236 单测；构建；`e2e-smoke.sh` PASS；`e2e-ux.sh` PASS（输入焦点/上下文/模型与档位/关于）；`e2e-resilience.sh` PASS；视觉 32 张通过；启动 5 组、数据 5 组、核心边界、`doctor --deep` 全通过（10/10）。
+- **证据**：`artifacts/p7/final-regression-2026-12-03.txt`、`docs/phase-7-gate.md`、`docs/uiux-optimization-log.md`、`docs/visual-baseline.json`。
+- **限制**：模型列表无搜索；上下文分组 token 为近似；旧 CSS 规则未清理；视觉容差与机器/字体相关。
+- **收口**：Phase 7 已合并回 `phase/4-stability`，tag `p7-done`（2026-12-03）。
 - **不能宣称**：G4 时间门控未满足（dogfooding 至 2026-12-17）。

@@ -1,25 +1,27 @@
-# 视觉基线（Phase 3）
+# 视觉基线（Phase 3 → Phase 7）
 
 > 基线清单：[visual-baseline.json](visual-baseline.json)（入库）
 > 截图产物：`artifacts/visual/baseline/`、`artifacts/visual/current/`（gitignored）
-> 工具：`scripts/e2e-visual.mjs`（Playwright + 隔离 dcode Server）
+> 工具：`scripts/e2e-visual.mjs`（Playwright + 隔离 dcode Server + pngjs）
 
 ## 1. 目的
 
-用可重复的截图哈希，及时发现“样式/结构调整”造成的视觉回归。基线只覆盖**确定性夹具**，不包含真实会话/动态时间/环境相关状态。
+用可重复的截图对比，及时发现“样式/结构调整”造成的视觉回归。基线只覆盖**确定性夹具**，不包含真实会话/动态时间/环境相关状态。
 
 ## 2. 覆盖范围
 
 | 目标 | URL/夹具 | 截图元素 | 主题 | 视口 |
 | --- | --- | --- | --- | --- |
 | 对话 | `/?visual=1` | `.conversation` | light/dark | 1280×800、768×900 |
-| 计划/上下文面板 | `/?panels=1` | `.main` | light/dark | 1280×800、768×900 |
+| 计划 + 上下文浮层预览 | `/?panels=1` | `.main` | light/dark | 1280×800、768×900 |
 | Diff 统一 | `/?diff=1` | `.diff` | light/dark | 1280×800、768×900 |
 | Diff 并排 | `/?diff=1` + 点击“并排” | `.diff` | light/dark | 1280×800、768×900 |
 | 大 diff 保护 | `/?diff=large` | `.diff` | light/dark | 1280×800、768×900 |
 | 命令面板 | `/` + `Ctrl+K` | `.command-palette` | light/dark | 1280×800、768×900 |
+| 上下文浮层 | `/?popover=context` | `.context-popover` | light/dark | 1280×800、768×900 |
+| 模型菜单 | `/?popover=model` | `.model-popover` | light/dark | 1280×800、768×900 |
 
-共 24 张。夹具内容固定，不含时间戳、随机数据或真实模型输出。
+共 32 张。夹具内容固定，不含时间戳、随机数据或真实模型输出。
 
 ## 3. 命令
 
@@ -36,21 +38,23 @@ bash scripts/e2e-visual.sh
 2. 依次打开夹具，设置 viewport/theme，等待字体与布局稳定；
 3. 关闭动画/过渡/caret；
 4. 截取目标元素并写入 `artifacts/visual/{baseline|current}/`；
-5. 计算 SHA-256，与 `docs/visual-baseline.json` 对比。
+5. 用 `pngjs` 解码 RGBA，逐像素比较，允许 ±2 通道差与 ≤0.1% 超差像素；同时把像素 SHA-256 写入 manifest 供追溯。
 
 ## 4. 稳定性约定
 
 - 夹具数据固定：`src/app/visualFixture.ts`、`panelsFixture.ts`、`diffFixture.ts`；
 - 不截图动态会话、流式输出、真实 Provider/MCP 状态；
 - 截图前注入 `animation:none; transition:none; caret-color:transparent`；
-- 同一机器/浏览器/字体环境下哈希稳定；连续两次运行已验证零差异。
+- 浮层位置取整，避免亚像素抖动；
+- 圆角/阴影/半透明表面的 1–2/255 通道差视为 AA 等价，不因此重建基线；
+- 连续两次运行已验证通过；跨机器/字体环境仍需重新生成。
 
 ## 5. 更新策略
 
 - 有意的视觉变更：运行 `--update`，人工查看 `artifacts/visual/baseline/` 中变更图，确认后提交 `docs/visual-baseline.json` 与代码；
-- 意外差异：先看 `artifacts/visual/current/` 对应图，定位是回归还是夹具/环境变化；
-- 跨机器/OS/浏览器：哈希会因字体渲染差异失效，需在目标环境重新生成基线并在 PR/提交说明中注明；
-- 当前未做像素级 diff 图（无 pngjs/pixelmatch 依赖）；差异通过“基线图 vs 当前图 + 文件名”人工复核。
+- 意外差异：先看 `artifacts/visual/current/` 对应图；日志中的 `CHANGED` 给出超差像素数/最大通道差/比例；
+- 跨机器/OS/浏览器：像素哈希会因字体渲染差异失效，需在目标环境重新生成基线并在 PR/提交说明中注明；
+- 比较实现：`pngjs` 解码 + 逐像素 RGBA 差值；不再直接比较 PNG 字节哈希（编码器压缩差异会造成假阳性）。
 
 ## 6. 与 E2E 冒烟的分工
 

@@ -146,7 +146,36 @@
 - **验证**：223 单测；UX E2E 覆盖目录选择器/中性气泡/焦点几何；smoke/resilience PASS；视觉 24 张更新后连续两次零差异；核心边界/启动/数据/doctor 全绿。
 - **详细**：[Phase 6 计划](../plans/phase-6-polish.md)、[Phase 6 Gate](phase-6-gate.md)、[细节审计](research/uiux-polish-2026-12.md)。
 
-## 8. 相关文档
+## 8. Phase 7 第三轮打磨：输入区与浮层（2026-12-03）
+
+第三轮反馈集中在“高频触点的质感”，不是配色：
+
+- **输入区去高亮**：点击输入框不再改变边框/阴影；`.composer:focus-within` 与默认态使用同一组 `border-color`/`box-shadow`，光标是唯一提示。E2E 直接比较聚焦前后的 computed style。
+- **上下文浮层**：状态栏改为 14px 环形进度 + 百分比；点击打开 264px 锚定浮层（16px 圆角、hairline、prominent 阴影）。浮层内是“上下文已用 X% + ~used / max”、4px 分段条、三行图例（系统提示词/工具定义/对话消息，灰/紫/蓝），底部一行缓存与累计。7 个核心 source 归并为三组，组内 token 按字符占比分配（`~` 明示近似）。
+- **模型菜单**：原生 `<select>` 替换为“模型 + 档位 + chevron”的触发器；浮层根面板两行（模型/推理等级），下钻到分组模型列表或档位列表，尾部 check 标记当前值；Escape 先返回根面板再关闭。模型切换传空 `thought` 由核心选目标默认档位；档位切换传当前模型 + 目标 `thought`。修复了旧 `switchModelConfig` 缺少 `baseRevision` 导致的 `proto.invalidPayload`。
+- **关于**：UI 版本 0.7.0；`package.json` 的 `dcode.phase` 经构建写入 `version.json`，关于页显示“产品阶段”。
+- **不伪造能力**：DSH 的“启用智能体团队协作”开关在 ZCode 协议中没有对应项，未实现。
+- **视觉门禁**：新增上下文/模型菜单 8 张目标（共 32 张）；比较从字节哈希改为解码像素 + ±2 AA 容差，解决圆角/阴影 1–2 LSB 抖动。
+
+关键实现：
+
+| 文件 | 作用 |
+| --- | --- |
+| `src/app/ContextPopover.tsx` | 环形触发器 + 锚定浮层 |
+| `src/zcode/contextGroups.ts` | 7 源 → 3 组 + token 分配 |
+| `src/app/ModelMenu.tsx` | 两级模型/档位菜单 |
+| `src/lib/modelLabel.ts` | 模型 id/档位可读标签 |
+| `src/components/usePopoverPosition.ts` | 触发器上方 fixed 锚定 + 整数化 |
+| `src/styles-menus.css` | 浮层/菜单 token 与样式 |
+| `scripts/e2e-visual.mjs` | 像素比较 + AA 容差 |
+
+验证：236 单测；UX E2E 覆盖输入焦点恒定、上下文结构/锚定、模型/档位切换、关于 0.7.0；smoke/resilience PASS；视觉 32 张通过；启动/数据/核心边界/doctor 全绿；最终回归 **10/10 PASS**。证据 `artifacts/p7/`。
+
+关键提交：`c17e633`（输入）、`e43cbc7`（上下文）、`0eac1a2`（模型）、`52d6f6c`（关于）、`e4aef81`（视觉稳定化）。
+
+**自评价**：参考图还原 9.5、交互 9.0、代码 8.5、测试 9.5、文档 9.5，总体 **9.2/10**。扣分项：模型列表无搜索；token 分组为近似；旧 CSS 规则未清理；团队开关无协议能力。
+
+## 9. 相关文档
 
 - [Phase 5 计划](../plans/phase-5-uiux.md)
 - [Phase 5 Gate](phase-5-gate.md)

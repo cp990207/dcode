@@ -1,14 +1,14 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 7 输入区与浮层细节启动；Phase 4 dogfooding 继续）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6 已收口；Phase 7 进行中（分支 `phase/7-polish`）**
+> 更新时间：2026-12-03（Phase 7 输入区与浮层细节收口；Phase 4 dogfooding 继续）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7 已收口（tag `p5-done`/`p6-done`/`p7-done`）**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
 > Phase 5 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；G5：[docs/phase-5-gate.md](../docs/phase-5-gate.md)
 > Phase 6 计划：[plans/phase-6-polish.md](../plans/phase-6-polish.md)；审计：[docs/research/uiux-polish-2026-12.md](../docs/research/uiux-polish-2026-12.md)；G6：[docs/phase-6-gate.md](../docs/phase-6-gate.md)
-> Phase 7 计划：[plans/phase-7-composer.md](../plans/phase-7-composer.md)；审计：[docs/research/uiux-composer-2026-12.md](../docs/research/uiux-composer-2026-12.md)
+> Phase 7 计划：[plans/phase-7-composer.md](../plans/phase-7-composer.md)；审计：[docs/research/uiux-composer-2026-12.md](../docs/research/uiux-composer-2026-12.md)；G7：[docs/phase-7-gate.md](../docs/phase-7-gate.md)
 > dogfooding：[progress/dogfooding.md](dogfooding.md)
 
 ## 阶段状态
@@ -22,7 +22,7 @@
 | Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
 | Phase 5 UI/UX 质感 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
 | Phase 6 细节打磨 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
-| Phase 7 输入/浮层 | 🟡 进行中 | 分支 `phase/7-polish`；P7-0 审计与计划完成；输入去高亮、上下文浮层、模型两级菜单、关于版本 0.7.0 |
+| Phase 7 输入/浮层 | ✅ 工程完成 | 已合并回 `phase/4-stability`，tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -43,6 +43,7 @@
 
 ## 最近完成
 
+- 2026-12-03：**Phase 7 工程完成并收口**：输入框聚焦不再改变表面；上下文改为环形触发器 + 264px 锚定浮层（三行图例/分段条）；模型改为“模型/推理等级”两级菜单并修复 `switchModelConfig` 缺少 `baseRevision`；关于页 0.7.0 + 产品阶段；236 单测；**最终回归 10/10 PASS**；视觉 32 张；合并回 `phase/4-stability`，tag `p7-done`。
 - 2026-12-03：**Phase 7 启动（P7-0）**：第三轮反馈审计（UX-034…041）与计划落库；参考 DSH `ContextMeter`/`ModelSelect` 源码；分支 `phase/7-polish`，tag `p7-start`。
 - 2026-12-03：**Phase 6 工程完成并收口**：P6-1 目录选择器（`projectService.readDirectory`，面包屑/路径编辑/快捷位置/键盘/错误态）、P6-2 中性表面（气泡/输入/模型/主按钮）、P6-3 焦点几何（24px icon-only，加号中心 0 误差）、P6-4 细节巡检；223 单测；**最终回归 10/10 PASS**；视觉 24 零差异；ADR-004；合并回 `phase/4-stability`，tag `p6-done`。
 - 2026-12-03：Phase 5 收口（tag `p5-done`）：工作区树/当前会话归档/设置导航/视觉与交互；205 单测。
@@ -98,9 +99,9 @@
 ## 下一步
 
 1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
-2. 最终全量回归与 `bash scripts/rehearse-upgrade.sh` 已在收口时执行；时间窗结束前复核一次。
-3. Gate G4 前统计使用天数、P0/P1、修复与剩余风险；满足时间条件后合并 `main`、打 tag `phase-4-done`。
-4. 详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节的收口命令。
+2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`；当前最终回归 10/10 PASS。
+3. 满足时间条件后合并 `main`、打 tag `phase-4-done`；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
+4. Phase 8 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关（需核心协议能力）。
 
 ## 阻塞项
 

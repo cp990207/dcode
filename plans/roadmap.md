@@ -146,6 +146,22 @@ flowchart LR
 
 **Gate G6**：目录可选且回退手动输入；气泡/输入/主按钮中性；加号中心误差 ≤0.5px；全量回归绿；核心零修改。最终回归 10/10 PASS；合并回 `phase/4-stability`，tag `p6-done`。
 
+## Phase 7：输入区与浮层细节 ✅
+
+> 详细拆分、验收与逐项状态：[phase-7-composer.md](phase-7-composer.md)；审计：[uiux-composer-2026-12.md](../docs/research/uiux-composer-2026-12.md)；分支 `phase/7-polish`。
+
+目标：落实第三轮试用反馈——输入框点击不高亮、上下文改为 DSH 式锚定浮层、模型选择改为两级菜单、关于页版本更新。
+
+- 输入区去聚焦高亮：聚焦前后 border/shadow 完全一致；
+- 上下文：环形触发器 + 264px 锚定浮层；头部读数、分段条、三行图例（系统提示词/工具定义/对话消息）；
+- 模型：触发器“模型 + 档位 + chevron”；根面板（模型/推理等级）+ 下钻列表 + 勾选；修复 `switchModelConfig` 缺少 `baseRevision`；
+- 关于：UI 0.7.0 + `Phase 7 · 输入与菜单细节`；
+- UX E2E 覆盖输入焦点/上下文/模型/关于；视觉基线扩到 32 张，改用像素比较 + ±2 AA 容差。
+
+工程验证：236 单测；smoke/UX E2E/resilience PASS；视觉 32 张通过；启动/数据/核心边界/doctor 全绿；最终回归 **10/10 PASS**。
+
+**Gate G7**：✅ 已通过；合并回 `phase/4-stability`，tag `p7-done`。
+
 ## 横向工作流
 
 | 工作流 | 内容 |

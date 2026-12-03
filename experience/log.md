@@ -763,3 +763,34 @@
 - **预防措施**：视觉变量变更按“全局影响”处理，不要只截一个页面；新增覆盖层时先列出旧媒体查询，再在其后补移动端规则。
 - **状态**：已落地（24 张连续两次零差异；UX E2E PASS；223 单测）
 - **关联**：`workbench/apps/dcode-ui/src/styles.css`、`scripts/e2e-visual.mjs`、`scripts/e2e-ux.mjs`、EXP-0037
+
+## EXP-0047：`switchModelConfig` 是 CAS 命令，信封必须带 `baseRevision`
+
+- **日期**：2026-12-03
+- **场景**：P7-3 模型两级菜单首次真正执行模型/档位切换
+- **现象**：点击模型后 UI 显示 `switchModelConfig 失败：proto.invalidPayload`，但 payload 的 `provider/model/thought` 都在 schema 内。
+- **根因**：`COMMANDS_REQUIRING_BASE_REVISION` 包含 `switchModelConfig`；旧实现的 `envelope(..., false)` 没带 `baseRevision`，`parseCommandEnvelope` 在 payload 校验前就以 `proto.invalidPayload` 拒绝。此前 UI 只发过一次模型切换，未覆盖该路径。
+- **解决方案**：
+  1. `switchModel` 使用 `envelope("switchModelConfig", sessionId, payload, true)`，从当前 view 取 `baseRevision`/`baseLogEpoch`；
+  2. 错误信息同时带 `reasonCode` 与 `message`，不再只显示 `proto.invalidPayload`；
+  3. 模型切换传空 `thought` 让核心取目标默认档位；同模型档位切换才传显式 `thought`。
+- **预防措施**：新增/启用任何 v4 命令前，先查 `COMMANDS_REQUIRING_BASE_REVISION`；UX E2E 必须实际提交一次命令，而不是只断言菜单渲染。
+- **状态**：已落地（UX E2E 模型切换 + Max 档位切换通过）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/connection.ts`、`scripts/e2e-ux.mjs`、`packages/shared/src/zcode-protocol-v4/command.ts`
+
+## EXP-0048：视觉基线用“解码像素 + AA 容差”，不要用 PNG 字节哈希
+
+- **日期**：2026-12-03
+- **场景**：P7-5 为上下文/模型浮层新增 8 张视觉目标
+- **现象**：
+  1. 同一页面两次截图的 PNG 字节哈希不同，但解码后像素完全一致（Chromium 编码器压缩差异）；
+  2. 深色浮层圆角/阴影边缘出现 1–2/255 的通道差，集中在右侧圆角 18 个像素；整数化浮层坐标后仍偶发；
+  3. 精确哈希导致 `e2e-visual.sh` 在“基线生成/回归”之间随机失败。
+- **根因**：PNG 字节哈希测的是编码器，不是渲染；圆角+阴影的合成在 GPU 光栅化时会有 1–2 LSB 抖动，属于视觉等价。
+- **解决方案**：
+  1. 基线存 PNG 文件；比较时用 `pngjs` 解码 RGBA，逐像素计算最大通道差；
+  2. 允许 `maxDiff ≤ 2` 且超差像素 ≤0.1%，超限才失败；日志记录 `TOLERATED` 像素数；
+  3. 浮层位置取整，减少亚像素抖动；manifest 仍保留像素 SHA-256 供追溯。
+- **预防措施**：视觉门禁要区分“渲染差异”和“编码差异”；对圆角/阴影/半透明表面默认留 AA 容差，不要为了零差异反复重建基线。
+- **状态**：已落地（32 张连续两次通过；palette 偶发 3 px/max 6 被容差吸收）
+- **关联**：`scripts/e2e-visual.mjs`、`docs/visual-baseline.json`、`workbench/apps/dcode-ui/src/components/usePopoverPosition.ts`
