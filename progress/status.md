@@ -1,14 +1,16 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 4–7 已整合进 `main`，G4 候选；dogfooding 继续）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7 已收口并整合进 `main`（tag `phase-4-rc`）**
+> 更新时间：2026-12-03（Phase 8 启动；Phase 4–7 已整合进 `main`，G4 候选；dogfooding 继续）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7 已收口并整合进 `main`（tag `phase-4-rc`）；Phase 8 进行中；Phase 9 已立项**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
-> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004）
+> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
 > Phase 5 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；G5：[docs/phase-5-gate.md](../docs/phase-5-gate.md)
 > Phase 6 计划：[plans/phase-6-polish.md](../plans/phase-6-polish.md)；审计：[docs/research/uiux-polish-2026-12.md](../docs/research/uiux-polish-2026-12.md)；G6：[docs/phase-6-gate.md](../docs/phase-6-gate.md)
 > Phase 7 计划：[plans/phase-7-composer.md](../plans/phase-7-composer.md)；审计：[docs/research/uiux-composer-2026-12.md](../docs/research/uiux-composer-2026-12.md)；G7：[docs/phase-7-gate.md](../docs/phase-7-gate.md)
+> Phase 8 计划：[plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)；审计：[docs/research/uiux-composer-modes-2026-12.md](../docs/research/uiux-composer-modes-2026-12.md)
+> Phase 9 计划：[plans/phase-9-desktop.md](../plans/phase-9-desktop.md)；决策：[ADR-005](../docs/adr/ADR-005-electron-desktop-shell.md)
 > dogfooding：[progress/dogfooding.md](dogfooding.md)
 
 ## 阶段状态
@@ -23,6 +25,8 @@
 | Phase 5 UI/UX 质感 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
 | Phase 6 细节打磨 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
 | Phase 7 输入/浮层 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
+| Phase 8 模式/状态 | 🚧 进行中 | P8-0 计划/审计/ADR-005 落库；分支 `phase/8-composer`；四档模式、计划折叠、DSH 状态栏 |
+| Phase 9 桌面端 | 📋 已立项 | Electron + 自包含资源（ADR-005）；待 Phase 8 收口后启动 |
 
 ## P2-0 真实模型结果（2026-12-02）
 
