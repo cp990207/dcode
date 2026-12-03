@@ -92,7 +92,7 @@
 | P4-0.2 运行版本清单 | ✅ 2026-12-03 | `artifacts/phase4/p4-0-2-version.txt`；`artifacts/e2e/settings-about.png` | 178 单测；e2e 断言 UI 版本/构建 commit；`version.json` 含核心 commit 与 Node 版本 |
 | P4-0.3 核心边界校验 | ✅ 2026-12-03 | `artifacts/phase4/p4-0-3-core-boundary.txt`；`docs/core-boundary.md` | 17,522 个参考文件逐个校验；仅 `pnpm-workspace.yaml` + `pnpm-lock.yaml` 两处允许差异；自测 5 个用例通过 |
 | P4-0.4 dogfooding 记录 | ✅ 2026-12-03 | `progress/dogfooding.md` | 起止 2026-12-03 → 2026-12-17；种入 DF-001…DF-010 |
-| P4-1.1 doctor | ⬜ | — | — |
+| P4-1.1 doctor | ✅ 2026-12-03 | `artifacts/phase4/p4-1-1-doctor.txt` | 18 项检查；`--json`/`--deep`；自测 2 用例；负例 exit 1 |
 | P4-1.2 healthcheck | ⬜ | — | — |
 | P4-1.3 启动加固 | ⬜ | — | — |
 | P4-1.4 日志轮转 | ⬜ | — | — |
@@ -165,7 +165,7 @@
 - **证据**：`progress/dogfooding.md`。
 - **提交**：`docs(p4): start dogfooding log`。
 
-### P4-1.1 环境体检 `doctor`
+### P4-1.1 环境体检 `doctor` ✅
 
 - **动作**：新增 `scripts/doctor.mjs` + `scripts/doctor.sh`：
   - Node/pnpm 版本、`.tools/activate.sh`、参考目录与 LOCK、工作副本 commit、server dist、UI dist + `version.json`、runtime host、数据/工作区可写、端口 3030 状态（空闲或健康）、git 工作区是否干净（WARN）；
@@ -396,3 +396,4 @@
 - 2026-12-03：P4-0.4 完成：dogfooding 记录机制与问题台账建立。
 - 2026-12-03：P4-0.2 完成：运行版本清单与设置页“关于”。
 - 2026-12-03：P4-0.3 完成：核心边界校验脚本、自测与文档；实跑通过。
+- 2026-12-03：P4-1.1 完成：doctor 环境体检（18 项，JSON/deep），自测与负例通过。

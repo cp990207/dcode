@@ -32,10 +32,22 @@ bash scripts/build-dcode-ui.sh
 
 ## 3. 日常启动
 
+启动前先体检：
+
+```bash
+bash scripts/doctor.sh          # 18 项检查：工作副本/构建/runtime host/数据目录/端口
+bash scripts/doctor.sh --deep   # 额外校验工作副本核心边界（约 30s）
+bash scripts/doctor.sh --json   # 机器可读输出
+```
+
+启动：
+
 ```bash
 bash scripts/start-dcode.sh
 # 打开 http://127.0.0.1:3030
 ```
+
+doctor 的 `[FAIL]` 必须先处理；`[WARN]`（如工作区未提交、UI 未对应当前 HEAD）按需处理。
 
 可通过参数指定 workspace：
 
