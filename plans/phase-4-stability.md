@@ -106,7 +106,7 @@
 | P4-3.3 自动重连 | ✅ 2026-12-03 | `p4-3-resilience.txt`、`reconnect-*.png` | 杀 Server → 重连中 → 重启 → 已连接；有历史消息的会话恢复 |
 | P4-3.4 诊断导出 | ✅ 2026-12-03 | `p4-3-resilience.txt`、`diagnostics-panel.png` | 本地环形缓冲 50 条；Key/token 脱敏；复制/下载/清空 |
 | P4-4.1 升级手册 | ✅ 2026-12-03 | `docs/upgrade-runbook.md` | 升级前/备份/重建/构建/回归/回滚/证据模板 |
-| P4-4.2 无网络演练 | ✅ 2026-12-03 | `artifacts/upgrade/20261203T013729Z/manifest.json`、`p4-4-rehearsal.txt` | 干净候选：install/server/CLI/UI/单测 184/e2e 全成功 |
+| P4-4.2 无网络演练 | ✅ 2026-12-03 | `artifacts/upgrade/20261203T015427Z/manifest.json`、`p4-4-rehearsal.txt` | 最终源码：7 步全成功；单测 191；e2e PASS；install 119s / CLI 52s |
 | P4-4.3 实网升级 | ✅ 2026-12-03（no-op） | `artifacts/phase4/p4-4-rehearsal.txt` | 上游 `main` HEAD = 锁定 `a4b4445`，无新版本可升级；记录 live check |
 | P4-4.4 差异报告 | ✅ 2026-12-03（空差异） | `p4-4-rehearsal.txt` | 升级前后 commit 相同，差异为空；无核心/UI 适配变更 |
 | P4-5.1 运行手册/FAQ | ✅ 2026-12-03 | `docs/runbook.md` | 三问、启动/状态/日志、备份恢复、升级入口、故障表 |

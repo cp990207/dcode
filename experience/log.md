@@ -683,5 +683,5 @@
   2. 跨上游版本升级必须先在联网环境重新解析/生成锁文件，再冻结安装；
   3. 演练脚本记录 `pnpm` 版本、参考 commit、UI build 信息，失败保留候选与日志。
 - **预防措施**：不要把“参考 lockfile 可直接用于候选”当成前提；升级演练要区分“同版本流水线验证”和“实网新版本升级”。
-- **状态**：已落地（完整演练 install 117s / 单测 184 / e2e PASS）
+- **状态**：已落地（最终演练 install 119s / 单测 191 / e2e PASS，`20261203T015427Z`）
 - **关联**：`scripts/rehearse-upgrade.sh`、`docs/upgrade-runbook.md`、EXP-0008

@@ -55,7 +55,7 @@
 | 数据备份/恢复 | ✅ | `backup-data.sh`/`restore-data.sh`：tar.gz+manifest、逐文件哈希、路径安全、pre-restore 备份；5 组自测 |
 | 错误边界/自动重连 | ✅ | `?crash=1` 兜底页；指数退避 500ms→8s×8；杀 Server→重连→历史恢复；`e2e-resilience.sh` PASS |
 | 诊断导出 | ✅ | 设置页环形缓冲 50 条；Key/token 脱敏；复制/下载 JSON |
-| 升级演练 | ✅ | `rehearse-upgrade.sh` 完整演练：install/server/CLI/UI/184 单测/e2e；manifest 可追溯 |
+| 升级演练 | ✅ | `rehearse-upgrade.sh` 最终演练：7 步全成功 / 191 单测 / e2e；`20261203T015427Z` manifest 可追溯 |
 | 实网升级检查 | ✅ no-op | 上游 `main` HEAD = 锁定 `a4b4445`，无新版本；差异为空 |
 | 运行手册/Windows 入口 | ✅ | `docs/runbook.md` 三问/备份恢复/升级/故障表；`scripts/start-dcode.cmd` 实测 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |

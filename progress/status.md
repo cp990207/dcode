@@ -16,7 +16,7 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成：版本/边界/运维/备份恢复/韧性/升级演练/文档/Windows 入口；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；无网络升级演练 PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
+| Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -83,6 +83,8 @@
 - 2026-12-03：**P4-3.1–3.4 完成**：全局错误边界（`?crash=1`）、指数退避重连（500ms→8s×8）、断线自动重连与会话历史恢复、诊断面板/脱敏 JSON；`e2e-resilience.sh` PASS；191 单测。
 - 2026-12-03：**P4-4.1–4.4 完成**：升级手册；无网络完整演练（install/server/CLI/UI/184 单测/e2e）；实网检查上游 HEAD 仍为 `a4b4445`（no-op）；差异为空。
 - 2026-12-03：**P4-5.1/5.2 完成**：运行手册/FAQ 刷新（三问/备份恢复/升级入口/故障表）；Windows `scripts/start-dcode.cmd` 实测 `--help` 通过。
+- 2026-12-03：**最终回归 11/11 PASS**：构建、191 单测、e2e smoke、e2e resilience、视觉 24 零差异、启动/数据/doctor/核心边界；证据 `artifacts/phase4/final-regression-2026-12-03.txt`。
+- 2026-12-03：**最终升级演练 PASS**：7 步全成功（install 119s / CLI 52s / 单测 191 / e2e）；manifest `artifacts/upgrade/20261203T015427Z/manifest.json`。
 
 ## 下一步
 

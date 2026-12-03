@@ -1,7 +1,8 @@
 # Phase 4 Gate G4 预验收（2026-12-03）
 
-> 结论：**工程项完成，G4 时间条件未满足**。连续两周 dogfooding 周期为 **2026-12-03 → 2026-12-17**，最早 2026-12-17 才能判定 Gate。
+> 结论：**工程项完成并通过最终回归（11/11），G4 时间条件未满足**。连续两周 dogfooding 周期为 **2026-12-03 → 2026-12-17**，最早 2026-12-17 才能判定 Gate。
 > 分支：`phase/4-stability`；计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)；dogfooding：[progress/dogfooding.md](../progress/dogfooding.md)。
+> 最终源码：`62eae55`（Phase 4 工程收口前）；最终回归证据：`artifacts/phase4/final-regression-2026-12-03.txt`；最终升级演练：`artifacts/upgrade/20261203T015427Z/manifest.json`。
 
 ## 1. 交付矩阵
 
@@ -16,7 +17,7 @@
 | P4-1.3–1.5 | 启动/日志/status/stop | ✅ | `test-startup.sh` 5 组；`artifacts/phase4/p4-1-3-startup.txt` |
 | P4-2.1–2.4 | 备份/恢复/自测/文档 | ✅ | `test-data-tools.sh` 5 组；真实备份 PASS；`artifacts/phase4/p4-2-data-tools.txt` |
 | P4-3.1–3.4 | 错误边界/重连/诊断 | ✅ | `e2e-resilience.sh` PASS；`artifacts/phase4/p4-3-resilience.txt` |
-| P4-4.1–4.4 | 升级手册/演练/检查 | ✅ | 无网络完整演练 184 单测 + e2e；实网 HEAD 未变（no-op）；`artifacts/phase4/p4-4-rehearsal.txt` |
+| P4-4.1–4.4 | 升级手册/演练/检查 | ✅ | 无网络完整演练 191 单测 + e2e；实网 HEAD 未变（no-op）；`artifacts/upgrade/20261203T015427Z/manifest.json` |
 | P4-5.1–5.2 | 运行手册/Windows 入口 | ✅ | `docs/runbook.md`；`scripts/start-dcode.cmd` |
 | P4-6.1 | 两周 dogfooding | 🟡 进行中 | 起止 2026-12-03 → 2026-12-17 |
 
@@ -26,7 +27,7 @@
 
 | 项 | 命令 | 结果 |
 | --- | --- | --- |
-| 单元/渲染测试 | `pnpm --filter @dcode/ui test` | 29 文件 / 191 测试通过（最终回归刷新） |
+| 单元/渲染测试 | `pnpm --filter @dcode/ui test` | 29 文件 / **191 测试通过** |
 | 构建 | `bash scripts/build-dcode-ui.sh` | 成功；`version.json` 对应 HEAD |
 | 功能冒烟 | `bash scripts/e2e-smoke.sh` | PASS（mock LLM + 隔离 Server + Edge） |
 | 韧性 | `bash scripts/e2e-resilience.sh` | PASS（崩溃兜底 + 断线重连 + 历史恢复） |
@@ -35,7 +36,8 @@
 | 数据工具 | `bash scripts/test-data-tools.sh` | 5 组 PASS |
 | 核心边界 | `bash scripts/verify-core-boundary.sh` | 通过（仅 workspace/lock 允许差异） |
 | 环境体检 | `bash scripts/doctor.sh --deep` | PASS（20 OK / 0 WARN / 0 FAIL） |
-| 升级演练 | `bash scripts/rehearse-upgrade.sh` | 干净候选 install/server/CLI/UI/单测/e2e 全成功 |
+| 升级演练 | `bash scripts/rehearse-upgrade.sh` | 7 步全成功：install 119s / CLI 52s / 单测 191 / e2e PASS；`20261203T015427Z` |
+| 最终回归汇总 | `artifacts/phase4/final-regression-2026-12-03.txt` | **11/11 PASS**，0 FAIL |
 
 ## 3. Dogfooding 状态
 
@@ -57,8 +59,8 @@
 - [x] P4-4.x：升级手册、无网络演练、实网检查、差异报告完成；失败可回滚。
 - [x] P4-5.x：运行手册可照做；README 同步；Windows 入口可用。
 - [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
-- [ ] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（工程项已跑，待时间窗结束复核）。
-- [ ] 文档、状态、经验同步；合并 `main`；tag `phase-4-done`。
+- [x] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（11/11；时间窗结束再复核一次）。
+- [ ] 文档、状态、经验最终同步；合并 `main`；tag `phase-4-done`。
 
 ## 5. 已知限制与剩余风险
 
@@ -95,3 +97,4 @@ bash scripts/rehearse-upgrade.sh
 ## 7. 变更记录
 
 - 2026-12-03：创建 G4 预验收；工程项完成，dogfooding 时间门控至 2026-12-17。
+- 2026-12-03：最终回归 11/11；最终升级演练 191 单测 + e2e 全成功（`20261203T015427Z`）。
