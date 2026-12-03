@@ -1,4 +1,5 @@
 import { formatPercent, formatTokens } from "../lib/format";
+import { Icon } from "../components/Icon";
 import type { ContextInfo } from "../zcode/context";
 
 export function ContextPanel({ info, onClose }: { info: ContextInfo; onClose: () => void }) {
@@ -27,7 +28,7 @@ export function ContextPanel({ info, onClose }: { info: ContextInfo; onClose: ()
           aria-label="关闭上下文面板"
           onClick={onClose}
         >
-          ×
+          <Icon name="close" size={14} />
         </button>
       </div>
 

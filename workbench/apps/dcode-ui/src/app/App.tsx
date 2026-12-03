@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { formatDuration, formatPercent, formatRelativeTime, formatTokens } from "../lib/format";
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
@@ -10,6 +10,7 @@ import { ShortcutHelp } from "./ShortcutHelp";
 import { Sidebar } from "./Sidebar";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Toast } from "../components/Toast";
 import { Icon } from "../components/Icon";
 import type { CommandItem as PaletteCommand } from "./commands";
 import { loadLayout, saveLayout, type LayoutView } from "./layout";
@@ -128,6 +129,7 @@ export function App() {
   const [pendingNewSessionPath, setPendingNewSessionPath] = useState<string>();
   const [archiveTarget, setArchiveTarget] = useState<any>();
   const [archiveBusy, setArchiveBusy] = useState(false);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" }>();
   const [archived, setArchived] = useState<ArchivedSession[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
   const [sessionActionError, setSessionActionError] = useState<string>();
@@ -182,6 +184,11 @@ export function App() {
   const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
+  const closeToast = useCallback(() => setToast(undefined), []);
+  const notify = useCallback(
+    (message: string, tone: "success" | "error" = "success") => setToast({ message, tone }),
+    [],
+  );
   const permission = view.pendingInteractions?.find(
     (interaction: any) => interaction.kind === "permission",
   );
@@ -235,8 +242,22 @@ export function App() {
         return;
       }
 
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === ",") {
+        event.preventDefault();
+        setTab("settings");
+        return;
+      }
+
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen((value) => !value);
+        else setCollapsed((value) => !value);
+        return;
+      }
+
       if (event.ctrlKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
+        setTab("chat");
         newSession();
         return;
       }
@@ -320,6 +341,7 @@ export function App() {
       workspaceKey(workspacePath) === workspaceKey(pendingNewSessionPath)
     ) {
       setPendingNewSessionPath(undefined);
+      setTab("chat");
       newSession();
     }
   }, [pendingNewSessionPath, status, workspacePath, newSession]);
@@ -376,6 +398,7 @@ export function App() {
     if (!title) return;
     try {
       await renameSession(sessionId, title);
+      notify("已重命名会话");
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -393,6 +416,7 @@ export function App() {
         if (next) await openSession(next.sessionId);
         else newSession();
       }
+      notify(`已归档「${session.title || "新会话"}」`);
       if (showArchived) void refreshArchived();
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
@@ -408,6 +432,21 @@ export function App() {
       return;
     }
     void runArchive(session);
+  };
+
+  const addWorkspaceWithNotice = async (path: string, label?: string) => {
+    await addWorkspace(path, label);
+    notify("已添加并切换工作区");
+  };
+
+  const removeWorkspaceWithNotice = (path: string) => {
+    removeWorkspace(path);
+    notify("已移除工作区");
+  };
+
+  const renameWorkspaceWithNotice = (path: string, label: string) => {
+    renameWorkspace(path, label);
+    notify("已重命名工作区");
   };
 
   const newSessionInWorkspace = (path: string) => {
@@ -426,6 +465,7 @@ export function App() {
     try {
       await unarchiveSession(item);
       setArchived((items) => items.filter((entry) => entry.sessionId !== sessionId));
+      notify("已恢复会话");
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -482,7 +522,20 @@ export function App() {
     { id: "tab-chat", label: "回到对话", group: "视图", keywords: "chat 对话" },
     { id: "tab-trace", label: "查看轨迹", group: "视图", keywords: "trace 轨迹" },
     { id: "tab-mcp", label: "打开能力页", group: "视图", keywords: "capabilities mcp skills" },
-    { id: "tab-settings", label: "打开设置", group: "视图", keywords: "settings provider 模型" },
+    { id: "tab-settings", label: "打开设置", group: "视图", keywords: "settings provider 模型", hint: "Ctrl ," },
+    {
+      id: "toggle-sidebar",
+      label: collapsed ? "展开侧边栏" : "折叠侧边栏",
+      group: "视图",
+      keywords: "sidebar 侧栏",
+      hint: "Ctrl B",
+    },
+    ...workspaces.map((entry) => ({
+      id: `workspace:${entry.path}`,
+      label: `切换到工作区：${entry.label}`,
+      group: "工作区",
+      keywords: entry.path,
+    })),
     { id: "focus-search", label: "聚焦会话搜索", group: "导航", keywords: "search session 搜索" },
     { id: "help", label: "查看快捷键帮助", group: "帮助", keywords: "shortcut help", hint: "?" },
     ...sessions.slice(0, 8).map((session) => ({
@@ -496,6 +549,7 @@ export function App() {
   const runCommand = (id: string) => {
     setPaletteOpen(false);
     if (id === "new-session") {
+      setTab("chat");
       newSession();
     } else if (id === "toggle-theme") {
       setDark((value) => !value);
@@ -507,6 +561,11 @@ export function App() {
       setTab("mcp");
     } else if (id === "tab-settings") {
       setTab("settings");
+    } else if (id === "toggle-sidebar") {
+      if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen((value) => !value);
+      else setCollapsed((value) => !value);
+    } else if (id.startsWith("workspace:")) {
+      switchWorkspace(id.slice("workspace:".length));
     } else if (id === "focus-search") {
       if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(true);
       else setCollapsed(false);
@@ -516,6 +575,7 @@ export function App() {
     } else if (id === "help") {
       setHelpOpen(true);
     } else if (id.startsWith("session:")) {
+      setTab("chat");
       void openSession(id.slice("session:".length));
     }
   };
@@ -588,8 +648,14 @@ export function App() {
         activeView={tab === "settings" ? "settings" : tab === "mcp" ? "plugins" : undefined}
         onQueryChange={setSessionQuery}
         onToggleArchived={toggleArchived}
-        onOpenSession={openSession}
-        onNewSession={newSession}
+        onOpenSession={(sessionId) => {
+          setTab("chat");
+          openSession(sessionId);
+        }}
+        onNewSession={() => {
+          setTab("chat");
+          newSession();
+        }}
         onNewSessionInWorkspace={newSessionInWorkspace}
         onArchive={requestArchive}
         onRestore={(sessionId) => void runRestore(sessionId)}
@@ -598,9 +664,10 @@ export function App() {
         onCommitRename={(sessionId) => void commitRename(sessionId)}
         onCancelRename={() => setRenamingId(undefined)}
         onSwitchWorkspace={switchWorkspace}
-        onAddWorkspace={addWorkspace}
-        onRemoveWorkspace={removeWorkspace}
-        onRenameWorkspace={renameWorkspace}
+        onAddWorkspace={addWorkspaceWithNotice}
+        onRemoveWorkspace={removeWorkspaceWithNotice}
+        onRenameWorkspace={renameWorkspaceWithNotice}
+        notify={notify}
         onOpenPlugins={() => {
           setTab("mcp");
           setMobileSidebarOpen(false);
@@ -630,7 +697,7 @@ export function App() {
               else setCollapsed(false);
             }}
           >
-            ☰
+            <Icon name="panel-left" />
           </button>
           <div className="title-block">
             <h1>{tab === "settings" ? "设置" : title}</h1>
@@ -678,6 +745,16 @@ export function App() {
             </nav>
           ) : null}
           <div className="topbar-actions">
+            {tab === "settings" ? (
+              <button
+                type="button"
+                className="button settings-back"
+                onClick={() => setTab("chat")}
+              >
+                <Icon name="chevron-right" size={14} />
+                返回对话
+              </button>
+            ) : null}
             <button
               className="icon-button"
               aria-label="切换主题"
@@ -797,7 +874,7 @@ export function App() {
             onClick={() => setShowContext((value) => !value)}
           >
             上下文 {max > 0 ? formatPercent(used, max) : "—"}
-            {contextInfo.level !== "ok" ? " ⚠" : ""}
+            {contextInfo.level !== "ok" ? <Icon name="alert" size={12} /> : null}
           </button>
           <span className="statusbar-spacer" />
           <span className="status-context-numbers">
@@ -806,6 +883,7 @@ export function App() {
         </footer> : null}
       </main>
 
+      {toast ? <Toast message={toast.message} tone={toast.tone} onClose={closeToast} /> : null}
       {archiveTarget ? (
         <ConfirmDialog
           title="停止并归档这个会话？"
@@ -1043,7 +1121,7 @@ function ToolGroup({
   return (
     <div className={`tool-group${open ? " is-open" : ""}`}>
       <button type="button" className="tool-group-head" aria-expanded={open} onClick={onToggle}>
-        <span className="tool-group-caret">{open ? "▾" : "▸"}</span>
+        <span className="tool-group-caret"><Icon name={open ? "chevron-down" : "chevron-right"} size={12} /></span>
         <span className="tool-group-title">本轮 {summary.total} 个工具调用</span>
         {names.length > 0 ? <span className="tool-group-names">{names.join(" · ")}</span> : null}
         <span className="tool-group-spacer" />
@@ -1105,7 +1183,7 @@ function TurnDivider({
         title={open ? "折叠本轮" : "展开本轮"}
         onClick={onToggle}
       >
-        <span className="turn-caret">{open ? "▾" : "▸"}</span>
+        <span className="turn-caret"><Icon name={open ? "chevron-down" : "chevron-right"} size={12} /></span>
         <span>{label}</span>
       </button>
       {files ? (
@@ -1161,7 +1239,7 @@ function RewindPanel({
         <span className="rewind-title">回滚本轮文件</span>
         <span className="rewind-target">turn row #{target.rowId}</span>
         <button type="button" className="rewind-close" aria-label="关闭回滚面板" onClick={onClose}>
-          ×
+          <Icon name="close" size={14} />
         </button>
       </div>
 
@@ -1362,7 +1440,7 @@ function ToolCard({ row }: { row: Row }) {
         {duration !== undefined ? (
           <span className="tool-duration">{formatDuration(duration)}</span>
         ) : null}
-        <span className="tool-chevron">{open ? "▾" : "▸"}</span>
+        <span className="tool-chevron"><Icon name={open ? "chevron-down" : "chevron-right"} size={12} /></span>
       </button>
       {open ? (
         <div className="tool-body">
@@ -1882,8 +1960,8 @@ function Composer({
         rows={2}
       />
       <div className="composer-actions">
-        <button className="composer-button" type="button">
-          ＋
+        <button className="composer-button" type="button" aria-label="添加附件">
+          <Icon name="plus" size={15} />
         </button>
         <span className="access-mode">工作区内修改</span>
         <span className="composer-spacer" />
@@ -1923,7 +2001,7 @@ function Composer({
         )}
         {running ? (
           <button className="send-button stop" type="button" aria-label="停止" onClick={onStop}>
-            ■
+            <Icon name="stop" size={14} />
           </button>
         ) : (
           <button
@@ -1933,7 +2011,7 @@ function Composer({
             aria-label="发送消息"
             onClick={onSend}
           >
-            ↑
+            <Icon name="send" size={15} />
           </button>
         )}
       </div>

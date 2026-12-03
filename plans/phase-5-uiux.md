@@ -114,11 +114,11 @@
 | P5-2.1 设置外壳 | ✅ 2026-12-03 | 待提交 | 独立页头/左导航/独立滚动/≤768 横向导航；`p5-2-settings*.png` |
 | P5-2.2 Provider IA | ✅ 2026-12-03 | 待提交 | 搜索/分隔行/状态点/展开详情/添加面板；provider filter 单测；`p5-2-provider-detail.png`、`p5-2-add-provider.png` |
 | P5-2.3 关于/诊断 | ✅ 2026-12-03 | 待提交 | 关于 definition list；诊断工具栏 + 事件预览/空态；`p5-2-about.png`、`p5-2-diagnostics.png` |
-| P5-3.1 图标/控件 | ⬜ | | |
-| P5-3.2 布局/token | ⬜ | | |
-| P5-3.3 响应式/基线 | ⬜ | | |
-| P5-4.1 菜单/确认/toast | ⬜ | | |
-| P5-4.2 键盘/可达性 | ⬜ | | |
+| P5-3.1 图标/控件 | ✅ 2026-12-03 | 待提交 | 文字符号全部替换 SVG；控件/focus ring 统一；`p5-3-chat-light.png`、`p5-3-chat-dark.png` |
+| P5-3.2 布局/token | ✅ 2026-12-03 | 待提交 | 276px 侧栏、52px 顶栏、880px 输入区、hairline 边框与两级阴影；明暗截图 |
+| P5-3.3 响应式/基线 | 🟡 768px 已验证；基线待更新 | | `p5-2-settings-768.png`；视觉基线下一次提交 |
+| P5-4.1 菜单/确认/toast | ✅ 2026-12-03 | 待提交 | 会话/工作区右键菜单、Esc/外点、焦点、复制/归档/重命名 toast；`p5-4-context-menu.png` |
+| P5-4.2 键盘/可达性 | ✅ 2026-12-03 | 待提交 | 行 Enter/Space/F2、Shift+F10 菜单、focus-within 操作、Ctrl+B/Ctrl+,、工作区命令；smoke PASS |
 | P5-5.1 UX E2E | ⬜ | | |
 | P5-5.2 全量回归 | ⬜ | | |
 | P5-5.3 收口 | ⬜ | | |
@@ -162,3 +162,11 @@
 - 与计划的偏差：无；修复了 Phase 5 侧栏宽度覆盖 ≤900px 单列断点的问题（设置页 768px 曾只剩 276px 宽）。
 - 还欠什么/风险：设置分区记忆用 localStorage；添加 Provider 的 Base URL 覆盖仍依赖模板 API 类型；未做设置页搜索全局跳转。
 - 下一步：P5-3 视觉系统统一（图标替换、顶栏/输入区、token 与基线）。
+
+### P5-3 / P5-4 视觉系统与交互细节（2026-12-03）
+
+- 做成了什么：全部文字符号替换为 SVG（顶栏、轮次/工具折叠、关闭、发送/停止、复制/下载/清空）；顶栏 52px 并右置视图 tabs；输入区 880px/14px 圆角/accent 发送按钮；侧栏/工具卡/子 Agent 卡改用 hairline 边框与统一表面；会话与工作区右键菜单（Shift+F10 可达）、确认对话框、toast（成功/失败 tone、剪贴板 fallback）；Ctrl+B、Ctrl+,、命令面板工作区/侧栏命令；设置页“返回对话”。
+- 证据：`artifacts/p5/p5-3-chat-light.png`、`p5-3-chat-dark.png`、`p5-4-context-menu.png`；205 单测；`e2e-smoke.sh` PASS。
+- 与计划的偏差：P5-3 与 P5-4 共用 App/CSS，合并为一个提交；视觉基线更新留到 P5-5 前一次性执行。
+- 还欠什么/风险：右键菜单未支持子菜单/多选；toast 固定顶部，可能与内容重叠 2.6s；视觉基线待 `--update` 并人工审阅。
+- 下一步：视觉基线更新 + UX E2E + 全量回归。

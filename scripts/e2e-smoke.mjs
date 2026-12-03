@@ -541,17 +541,19 @@ async function run() {
     log("打开设置页并等待模板加载");
     await page.locator(".footer-button", { hasText: "设置" }).click();
     await page.waitForSelector(".settings-view", { timeout: 10000 });
+    await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
     await page.waitForFunction(
       () => document.querySelectorAll(".provider-create select option").length > 0,
       null,
       { timeout: 15000 },
     );
-    if (!(await page.getByText("添加 Provider（内置模板）", { exact: true }).count())) {
+    if (!(await page.getByText("添加 Provider", { exact: true }).count())) {
       throw new Error("设置页缺少 Provider 创建表单");
     }
 
     log("检查关于/运行版本清单");
-    await page.waitForSelector(".about-panel .about-row", { timeout: 10000 });
+    await page.locator(".settings-nav-item", { hasText: "关于" }).click();
+    await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const versionInfo = await fetch(`${SERVER_BASE}/version.json`, { cache: "no-store" }).then(
       (response) => {
         if (!response.ok) throw new Error(`version.json ${response.status}`);
@@ -561,19 +563,19 @@ async function run() {
     if (!versionInfo.version || !versionInfo.gitCommit) {
       throw new Error("version.json 缺少 version/gitCommit");
     }
-    const aboutText = await page.locator(".about-panel").innerText();
+    const aboutText = await page.locator(".about-card").innerText();
     if (!aboutText.includes(versionInfo.version)) {
       throw new Error(`关于面板缺少 UI 版本 ${versionInfo.version}`);
     }
     if (!aboutText.includes(versionInfo.gitCommit.slice(0, 12))) {
       throw new Error("关于面板缺少构建 commit");
     }
-    await page.locator(".about-panel").screenshot({
+    await page.locator(".about-card").screenshot({
       path: join(ARTIFACT_DIR, "settings-about.png"),
     });
 
-    log("打开上下文面板");
-    await page.getByRole("button", { name: "对话", exact: true }).click();
+    log("返回对话并打开上下文面板");
+    await page.getByRole("button", { name: "返回对话", exact: true }).click();
     await page.locator(".context-button").click();
     await page.waitForSelector(".context-panel", { timeout: 10000 });
     if (!(await page.getByText("上下文用量", { exact: true }).count())) {

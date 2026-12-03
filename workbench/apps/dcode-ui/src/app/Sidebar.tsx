@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../components/Icon";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
+import { copyText } from "../lib/clipboard";
 import { formatRelativeTime } from "../lib/format";
 import type { ConnectionStatus } from "../zcode/connection";
 import type { ArchivedSession } from "../zcode/sessions";
@@ -44,6 +46,7 @@ export interface SidebarProps {
   onOpenSettings: () => void;
   onCollapse: () => void;
   onCloseMobile: () => void;
+  notify: (message: string, tone?: "success" | "error") => void;
 }
 
 export function Sidebar({
@@ -80,6 +83,7 @@ export function Sidebar({
   onOpenSettings,
   onCollapse,
   onCloseMobile,
+  notify,
 }: SidebarProps) {
   const [expandedPath, setExpandedPath] = useState<string | undefined>(activeWorkspacePath);
   const [menuPath, setMenuPath] = useState<string>();
@@ -87,6 +91,10 @@ export function Sidebar({
   const [renameLabel, setRenameLabel] = useState("");
   const [removePath, setRemovePath] = useState<string>();
   const [addOpen, setAddOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<
+    | { x: number; y: number; kind: "session"; session: any }
+    | { x: number; y: number; kind: "workspace"; entry: WorkspaceEntry }
+  >();
   const activeWorkspace = workspaces.find(
     (entry) => workspaceKey(entry.path) === workspaceKey(activeWorkspacePath ?? ""),
   );
@@ -125,6 +133,73 @@ export function Sidebar({
   const removeEntry = workspaces.find(
     (entry) => workspaceKey(entry.path) === workspaceKey(removePath ?? ""),
   );
+
+  const copyWorkspacePath = (path: string) => {
+    void copyText(path).then((copied) =>
+      copied ? notify("工作区路径已复制") : notify("复制失败", "error"),
+    );
+  };
+
+  const contextItems: ContextMenuItem[] =
+    contextMenu?.kind === "session"
+      ? [
+          {
+            id: "open",
+            label: "打开会话",
+            icon: "workspace",
+            onSelect: () => onOpenSession(contextMenu.session.sessionId),
+          },
+          {
+            id: "rename",
+            label: "重命名",
+            icon: "edit",
+            onSelect: () => onStartRename(contextMenu.session),
+          },
+          {
+            id: "archive",
+            label: "归档会话",
+            icon: "archive",
+            danger: true,
+            onSelect: () => onArchive(contextMenu.session),
+          },
+          {
+            id: "copy",
+            label: "复制标题",
+            icon: "copy",
+            onSelect: () => {
+              void copyText(String(contextMenu.session.title ?? "")).then((copied) =>
+                copied ? notify("会话标题已复制") : notify("复制失败", "error"),
+              );
+            },
+          },
+        ]
+      : contextMenu?.kind === "workspace"
+        ? [
+            {
+              id: "copy-path",
+              label: "复制路径",
+              icon: "copy",
+              onSelect: () => copyWorkspacePath(contextMenu.entry.path),
+            },
+            {
+              id: "rename",
+              label: "重命名工作区",
+              icon: "edit",
+              onSelect: () => startWorkspaceRename(contextMenu.entry),
+            },
+            ...(!contextMenu.entry.builtin
+              ? [
+                  {
+                    id: "remove",
+                    label: "移除工作区",
+                    icon: "trash" as const,
+                    danger: true,
+                    onSelect: () => setRemovePath(contextMenu.entry.path),
+                  },
+                ]
+              : []),
+          ]
+        : [];
 
   return (
     <aside className="sidebar" aria-label="会话导航">
@@ -201,6 +276,17 @@ export function Sidebar({
                           className="workspace-main"
                           aria-label={`${entry.label}${isOpen ? "，已展开" : "，已折叠"}`}
                           onClick={() => handleWorkspace(entry)}
+                          onContextMenu={(event) => {
+                            event.preventDefault();
+                            setContextMenu({ x: event.clientX, y: event.clientY, kind: "workspace", entry });
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                              event.preventDefault();
+                              const rect = event.currentTarget.getBoundingClientRect();
+                              setContextMenu({ x: rect.left + 20, y: rect.top + 18, kind: "workspace", entry });
+                            }
+                          }}
                         >
                           <Icon
                             name={isOpen ? "folder-open" : "folder"}
@@ -251,7 +337,7 @@ export function Sidebar({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => void navigator.clipboard?.writeText(entry.path)}
+                        onClick={() => copyWorkspacePath(entry.path)}
                       >
                         <Icon name="copy" size={14} /> 复制路径
                       </button>
@@ -341,7 +427,17 @@ export function Sidebar({
                                   onOpenSession(session.sessionId);
                                   onCloseMobile();
                                 }}
+                                onContextMenu={(event) => {
+                                  event.preventDefault();
+                                  setContextMenu({ x: event.clientX, y: event.clientY, kind: "session", session });
+                                }}
                                 onKeyDown={(event: KeyboardEvent<HTMLLIElement>) => {
+                                  if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                                    event.preventDefault();
+                                    const rect = event.currentTarget.getBoundingClientRect();
+                                    setContextMenu({ x: rect.left + 24, y: rect.top + 20, kind: "session", session });
+                                    return;
+                                  }
                                   if (event.key === "Enter" || event.key === " ") {
                                     event.preventDefault();
                                     onOpenSession(session.sessionId);
@@ -476,6 +572,15 @@ export function Sidebar({
           busy={workspaceBusy}
           onClose={() => setAddOpen(false)}
           onSubmit={onAddWorkspace}
+        />
+      ) : null}
+
+      {contextMenu ? (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          items={contextItems}
+          onClose={() => setContextMenu(undefined)}
         />
       ) : null}
 
