@@ -25,7 +25,7 @@ PORT_PID="$ROOT/scripts/lib/port-pid.mjs"
 RUNTIME_HOST="${ZCODE_RUNTIME_HOST_PATH:-D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe}"
 
 usage() {
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ "$#" -gt 0 ]; do
