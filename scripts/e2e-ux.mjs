@@ -280,10 +280,24 @@ async function run() {
     if (surface.plusDx > 0.5 || surface.plusDy > 0.5) {
       throw new Error(`添加工作区图标偏移：dx=${surface.plusDx}, dy=${surface.plusDy}`);
     }
+    const composerBeforeFocus = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector(".composer"));
+      return { border: style.borderColor, shadow: style.boxShadow };
+    });
     await page.locator(".composer textarea").click();
     await page.waitForTimeout(300);
-    const focusRing = await page.evaluate(() => getComputedStyle(document.querySelector(".composer")).boxShadow);
-    if (!focusRing.includes("2px")) throw new Error(`输入区聚焦缺少中性光环：${focusRing}`);
+    const composerAfterFocus = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector(".composer"));
+      return { border: style.borderColor, shadow: style.boxShadow };
+    });
+    if (
+      composerAfterFocus.border !== composerBeforeFocus.border ||
+      composerAfterFocus.shadow !== composerBeforeFocus.shadow
+    ) {
+      throw new Error(
+        `输入区聚焦改变了表面：before=${JSON.stringify(composerBeforeFocus)} after=${JSON.stringify(composerAfterFocus)}`,
+      );
+    }
     await page.locator(".conversation").click({ position: { x: 20, y: 20 } });
 
     log("当前会话必须有归档入口");
@@ -431,7 +445,7 @@ async function run() {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
-    log("PASS：Phase 6 UX E2E 全部通过");
+    log("PASS：Phase 7 UX E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];

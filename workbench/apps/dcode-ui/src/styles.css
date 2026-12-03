@@ -1590,11 +1590,6 @@ a {
   box-shadow: var(--shadow-1);
 }
 
-.composer:focus-within {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-2);
-}
-
 .composer textarea {
   width: 100%;
   min-height: 44px;
@@ -4664,13 +4659,6 @@ a {
   box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-color) 60%, transparent);
 }
 
-.composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  box-shadow:
-    0 0 0 3px var(--accent-soft),
-    0 1px 2px color-mix(in srgb, var(--shadow-color) 60%, transparent);
-}
-
 .composer textarea {
   min-height: 48px;
   font-size: 14px;
@@ -4992,7 +4980,7 @@ a {
   box-shadow: inset 0 0 0 1px var(--bubble-border);
 }
 
-/* Composer: neutral focus ring, never a hue shift. */
+/* Composer: clicking the input must not repaint the surface; the caret is the only cue. */
 .composer {
   border-color: var(--border-control);
   border-radius: var(--radius-lg);
@@ -5000,9 +4988,7 @@ a {
 
 .composer:focus-within {
   border-color: var(--border-control);
-  box-shadow:
-    0 0 0 2px var(--focus-ring),
-    0 1px 2px color-mix(in srgb, var(--shadow-color) 60%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-color) 60%, transparent);
 }
 
 .composer-button {
