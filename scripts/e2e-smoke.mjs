@@ -480,7 +480,7 @@ async function run() {
     });
     await page.waitForTimeout(120);
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-light.png") });
-    const themeButton = page.getByRole("button", { name: "切换主题" });
+    const themeButton = page.getByRole("button", { name: /切换到.*主题/ });
     await themeButton.click();
     await page.waitForFunction(
       () => document.documentElement.dataset.theme === "dark",
