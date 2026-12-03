@@ -1,0 +1,97 @@
+# Phase 4 Gate G4 预验收（2026-12-03）
+
+> 结论：**工程项完成，G4 时间条件未满足**。连续两周 dogfooding 周期为 **2026-12-03 → 2026-12-17**，最早 2026-12-17 才能判定 Gate。
+> 分支：`phase/4-stability`；计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)；dogfooding：[progress/dogfooding.md](../progress/dogfooding.md)。
+
+## 1. 交付矩阵
+
+| 编号 | 范围 | 状态 | 证据 |
+| --- | --- | --- | --- |
+| P4-0.1 | 基线复核 + Phase 4 计划 | ✅ | `artifacts/phase4/baseline-2026-12-03.txt`；tag `p4-start` |
+| P4-0.2 | 运行版本清单 | ✅ | `dist/version.json` + 设置页“关于”；`artifacts/phase4/p4-0-2-version.txt` |
+| P4-0.3 | 工作副本核心边界 | ✅ | `scripts/verify-core-boundary.sh`；`artifacts/phase4/p4-0-3-core-boundary.txt` |
+| P4-0.4 | dogfooding 记录机制 | ✅ | `progress/dogfooding.md` |
+| P4-1.1 | doctor 环境体检 | ✅ | `scripts/doctor.sh` 18 项；`artifacts/phase4/p4-1-1-doctor.txt` |
+| P4-1.2 | healthcheck | ✅ | `scripts/healthcheck.sh`；`artifacts/phase4/p4-1-2-healthcheck.txt` |
+| P4-1.3–1.5 | 启动/日志/status/stop | ✅ | `test-startup.sh` 5 组；`artifacts/phase4/p4-1-3-startup.txt` |
+| P4-2.1–2.4 | 备份/恢复/自测/文档 | ✅ | `test-data-tools.sh` 5 组；真实备份 PASS；`artifacts/phase4/p4-2-data-tools.txt` |
+| P4-3.1–3.4 | 错误边界/重连/诊断 | ✅ | `e2e-resilience.sh` PASS；`artifacts/phase4/p4-3-resilience.txt` |
+| P4-4.1–4.4 | 升级手册/演练/检查 | ✅ | 无网络完整演练 184 单测 + e2e；实网 HEAD 未变（no-op）；`artifacts/phase4/p4-4-rehearsal.txt` |
+| P4-5.1–5.2 | 运行手册/Windows 入口 | ✅ | `docs/runbook.md`；`scripts/start-dcode.cmd` |
+| P4-6.1 | 两周 dogfooding | 🟡 进行中 | 起止 2026-12-03 → 2026-12-17 |
+
+## 2. 工程验证（最终回归）
+
+> 最终回归在 `phase/4-stability` 收口提交上执行；结果见 `artifacts/phase4/final-regression-2026-12-03.txt` 与 `artifacts/upgrade/<ts>/manifest.json`。
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 单元/渲染测试 | `pnpm --filter @dcode/ui test` | 29 文件 / 191 测试通过（最终回归刷新） |
+| 构建 | `bash scripts/build-dcode-ui.sh` | 成功；`version.json` 对应 HEAD |
+| 功能冒烟 | `bash scripts/e2e-smoke.sh` | PASS（mock LLM + 隔离 Server + Edge） |
+| 韧性 | `bash scripts/e2e-resilience.sh` | PASS（崩溃兜底 + 断线重连 + 历史恢复） |
+| 视觉 | `bash scripts/e2e-visual.sh` | 24 张零差异 |
+| 启动/日志 | `bash scripts/test-startup.sh` | 5 组 PASS |
+| 数据工具 | `bash scripts/test-data-tools.sh` | 5 组 PASS |
+| 核心边界 | `bash scripts/verify-core-boundary.sh` | 通过（仅 workspace/lock 允许差异） |
+| 环境体检 | `bash scripts/doctor.sh --deep` | PASS（20 OK / 0 WARN / 0 FAIL） |
+| 升级演练 | `bash scripts/rehearse-upgrade.sh` | 干净候选 install/server/CLI/UI/单测/e2e 全成功 |
+
+## 3. Dogfooding 状态
+
+- 开始：2026-12-03；计划结束：2026-12-17（连续 14 天）。
+- 当前记录：`progress/dogfooding.md`；DF-001…DF-010 已建立，P1/P2 工程项已闭环。
+- 判定标准：
+  - 连续 14 天有使用记录；
+  - 无 P0 阻断；P1 已修复或有明确绕过；
+  - 每项修复有提交、测试/证据、日志闭环；
+  - 最终回归全绿。
+- **当前不能宣称 G4 通过**：时间条件未满足，且需要真实每日使用数据。
+
+## 4. Gate G4 检查清单
+
+- [x] P4-0.x：版本清单、核心边界、dogfooding 记录机制完成。
+- [x] P4-1.x：doctor/healthcheck/start/status/stop/logs 可用，隔离生命周期验证通过。
+- [x] P4-2.x：备份/恢复/自测/文档完成，往返一致。
+- [x] P4-3.x：错误边界、重连策略、自动重连与会话恢复、诊断导出完成。
+- [x] P4-4.x：升级手册、无网络演练、实网检查、差异报告完成；失败可回滚。
+- [x] P4-5.x：运行手册可照做；README 同步；Windows 入口可用。
+- [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
+- [ ] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（工程项已跑，待时间窗结束复核）。
+- [ ] 文档、状态、经验同步；合并 `main`；tag `phase-4-done`。
+
+## 5. 已知限制与剩余风险
+
+1. **空会话不可恢复**：Server 重启后，未产生历史消息的空会话可能返回 `project.session-lineage-invalid`，客户端会新建会话兜底；有消息的会话已验证可恢复（EXP-0040）。
+2. **重连上限**：指数退避 500ms→8s，最多 8 次；超过后需手工刷新或检查 Server。
+3. **备份含密钥**：备份归档包含 `provider_config.json`（API Key），必须按私密数据处理，不能上传/提交。
+4. **运行中数据一致性**：备份默认要求停止服务；`--force` 可能得到不一致的 SQLite/WAL。
+5. **升级演练锁文件**：无网络演练复用当前工作副本 lockfile；实网升级需先联网重新解析 UI 依赖（EXP-0041）。
+6. **视觉基线环境相关**：SHA-256 与机器/字体相关，跨机器需 `--update`。
+7. **实网升级为 no-op**：2026-12-03 上游 HEAD 与锁定 commit 相同，未真正经历上游破坏性变更；下次上游更新时按升级手册执行。
+
+## 6. 如何在 2026-12-17 收口
+
+```bash
+# 1) 两周记录检查
+cat progress/dogfooding.md
+
+# 2) 最终全量回归
+pnpm --filter @dcode/ui test
+bash scripts/build-dcode-ui.sh
+bash scripts/e2e-smoke.sh
+bash scripts/e2e-resilience.sh
+bash scripts/e2e-visual.sh
+bash scripts/test-startup.sh
+bash scripts/test-data-tools.sh
+bash scripts/verify-core-boundary.sh
+bash scripts/doctor.sh --deep
+bash scripts/rehearse-upgrade.sh
+
+# 3) 更新 docs/status-report.md、progress/status.md、本文件
+# 4) 合并 main，tag phase-4-done
+```
+
+## 7. 变更记录
+
+- 2026-12-03：创建 G4 预验收；工程项完成，dogfooding 时间门控至 2026-12-17。

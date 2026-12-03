@@ -8,7 +8,7 @@
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
-- **G4（Phase 4 稳定）**：🟡 收尾（分支 `phase/4-stability`；P4-0–P4-4 已完成：运维/备份恢复/韧性/升级演练；P4-5 文档与两周 dogfooding 待完成）。计划见 [plans/phase-4-stability.md](../plans/phase-4-stability.md)。
+- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（分支 `phase/4-stability`；P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
 
 **可运行产物**：`http://127.0.0.1:3030`，ZCode Server 直接托管 dcode UI。
 
@@ -113,14 +113,16 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：26 个文件 / 165 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-visual.sh` 覆盖 24 张视觉基线。
+3. **测试**：29 个文件 / 191 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 24 张视觉基线。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
-6. **数据**：会话恢复依赖 ZCode 数据目录；无导出/导入 UI。
+6. **数据**：会话恢复依赖 ZCode 数据目录；已有脚本级备份/恢复（含 Key，归档 gitignored），无 UI 导出/导入；空会话在 Server 重启后可能不可恢复（有历史消息的会话已验证）。
 7. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
 8. **性能**：采用折叠 + `content-visibility`，未引入虚拟滚动；500 轮基准通过，但超大展开消息仍是显式高成本操作。
 9. **视觉基线**：SHA-256 与机器/字体环境相关，跨 OS/浏览器需重新生成；不覆盖真实 Provider/MCP 动态页面。
 10. **移动/快捷**：≤900 抽屉与 ≤640 顶栏收窄；无触控手势；`Shift+A`/`D` 仅单测，未在 smoke 中触发持久授权。
+11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
+12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 
 ## 6. 建议的下一步（按优先级）
 

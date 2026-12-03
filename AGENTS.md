@@ -4,11 +4,11 @@
 
 ## 当前阶段
 
-**Phase 4（稳定/日用）进行中，分支 `phase/4-stability`**。Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）。当前目标：运行版本清单、核心边界校验、启动/健康检查/日志、备份/恢复、崩溃恢复与重连、升级演练、两周 dogfooding。详细拆分见 [plans/phase-4-stability.md](plans/phase-4-stability.md)。
+**Phase 4（稳定/日用）工程项已完成，dogfooding 进行中（2026-12-03 → 2026-12-17）**。Phase 0/1/2/3 已通过 Gate 并合并 `main`（tag `phase-3-done`）；Phase 4 在分支 `phase/4-stability`，G4 待连续两周使用验证。已完成：运行版本清单、核心边界、doctor/healthcheck、启动/日志/status/stop、备份/恢复、错误边界/重连/诊断、升级演练。详细拆分与证据见 [plans/phase-4-stability.md](plans/phase-4-stability.md)、[docs/phase-4-gate.md](docs/phase-4-gate.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
-- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）；涉核心/升级时追加 `bash scripts/verify-core-boundary.sh`。
+- 改动后至少跑：`pnpm --filter @dcode/ui test` 与 `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）；韧性改动追加 `bash scripts/e2e-resilience.sh`；数据/启动工具改动追加 `bash scripts/test-data-tools.sh` / `bash scripts/test-startup.sh`；涉核心/升级时追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
 
 ## 架构不变式
 

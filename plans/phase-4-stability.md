@@ -366,17 +366,19 @@
 4. `progress/status.md` 与本计划更新；
 5. 独立提交；核心边界校验通过。
 
-## 5. Gate G4 检查清单（待完成）
+## 5. Gate G4 检查清单（工程项完成，时间门控待 2026-12-17）
 
-- [ ] P4-0.x：版本清单、核心边界、dogfooding 记录机制完成。
-- [ ] P4-1.x：doctor/healthcheck/start/status/stop/logs 可用，隔离生命周期验证通过。
-- [ ] P4-2.x：备份/恢复/自测/文档完成，往返一致。
-- [ ] P4-3.x：错误边界、重连策略、自动重连与会话恢复、诊断导出完成。
-- [ ] P4-4.x：升级手册、无网络演练、实网演练、差异报告完成；失败可回滚。
-- [ ] P4-5.x：运行手册可照做；README 同步。
+- [x] P4-0.x：版本清单、核心边界、dogfooding 记录机制完成。
+- [x] P4-1.x：doctor/healthcheck/start/status/stop/logs 可用，隔离生命周期验证通过。
+- [x] P4-2.x：备份/恢复/自测/文档完成，往返一致。
+- [x] P4-3.x：错误边界、重连策略、自动重连与会话恢复、诊断导出完成。
+- [x] P4-4.x：升级手册、无网络演练、实网检查、差异报告完成；失败可回滚。
+- [x] P4-5.x：运行手册可照做；README 同步；Windows 入口可用。
 - [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
-- [ ] 最终回归：单测/构建/e2e 冒烟/视觉基线/核心边界全绿。
-- [ ] `progress/status.md`、`docs/status-report.md`、`experience/log.md` 同步；合并 `main`；tag `phase-4-done`。
+- [ ] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（工程回归已跑，时间窗结束复核）。
+- [ ] `progress/status.md`、`docs/status-report.md`、`experience/log.md` 最终同步；合并 `main`；tag `phase-4-done`。
+
+> 预验收与详细证据：[docs/phase-4-gate.md](../docs/phase-4-gate.md)。
 
 ## 6. 风险与应对
 

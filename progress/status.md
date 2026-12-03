@@ -1,7 +1,8 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 4 工程主体完成）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 稳定进行中（分支 `phase/4-stability`）；P4-0–P4-4 完成，P4-5/6 收尾中**
+> 更新时间：2026-12-03（Phase 4 工程完成，dogfooding 进行中）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（分支 `phase/4-stability`）；G4 时间门控至 2026-12-17**
+> G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
@@ -15,7 +16,7 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 收尾 | P4-0–P4-4 完成：版本/边界/运维/备份恢复/韧性/升级演练；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；无网络升级演练 184 单测 + e2e PASS；上游 HEAD 未变化（no-op）；待 P4-5 文档与两周 dogfooding |
+| Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成：版本/边界/运维/备份恢复/韧性/升级演练/文档/Windows 入口；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；无网络升级演练 PASS；上游 HEAD 未变化（no-op）；G4 待 2026-12-17 |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -85,11 +86,10 @@
 
 ## 下一步
 
-1. P4-5.1 运行手册/FAQ 收尾；P4-5.2 Windows 一键启动（可选）。
-2. 最终全量回归：191 单测 / 构建 / e2e smoke / e2e resilience / 视觉 / 备份自测 / doctor deep。
-3. 在最终源码上再跑一次 `bash scripts/rehearse-upgrade.sh`，刷新升级证据。
-4. 连续两周 dogfooding（2026-12-03 → 2026-12-17）；每天记录 `progress/dogfooding.md`。
-5. Gate G4 前统计使用天数、P0/P1、修复与剩余风险；满足时间条件后再合并 `main`、打 tag `phase-4-done`。
+1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
+2. 最终全量回归与 `bash scripts/rehearse-upgrade.sh` 已在收口时执行；时间窗结束前复核一次。
+3. Gate G4 前统计使用天数、P0/P1、修复与剩余风险；满足时间条件后合并 `main`、打 tag `phase-4-done`。
+4. 详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节的收口命令。
 
 ## 阻塞项
 
