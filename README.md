@@ -4,7 +4,7 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 稳定进行中（分支 `phase/4-stability`）；可直接运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 稳定进行中（分支 `phase/4-stability`；P4-0–P4-4 完成，dogfooding 进行中）；可直接运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
 > Phase 3 计划：[plans/phase-3-polish.md](plans/phase-3-polish.md)；Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
@@ -39,10 +39,14 @@ bash scripts/start-dcode.sh         # 启动；默认日志落盘 + 运行清单
 bash scripts/status-dcode.sh        # 运行状态 + 健康检查
 bash scripts/stop-dcode.sh          # 停止并释放端口
 bash scripts/healthcheck.sh         # 服务启动后检查 API/UI/版本（默认 3030）
+bash scripts/backup-data.sh         # 备份会话/配置（含 Key，归档在 gitignored 目录）
+bash scripts/restore-data.sh <归档> # 校验并恢复（默认需要确认）
 bash scripts/check-env.sh           # 检查本机工具链与参考仓状态
 bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 references/LOCK.md
+bash scripts/rehearse-upgrade.sh    # 无网络升级流水线演练
 bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server + 本机浏览器
 bash scripts/e2e-visual.sh          # 视觉基线：24 张确定性截图哈希对比
+bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 ```
 
 ## 参考版本
@@ -68,6 +72,8 @@ bash scripts/e2e-visual.sh          # 视觉基线：24 张确定性截图哈希
 - 项目章程：[docs/charter.md](docs/charter.md)
 - 状态报告（完成矩阵/限制）：[docs/status-report.md](docs/status-report.md)
 - 运行手册：[docs/runbook.md](docs/runbook.md)
+- 升级手册：[docs/upgrade-runbook.md](docs/upgrade-runbook.md)
+- 核心边界：[docs/core-boundary.md](docs/core-boundary.md)
 - 视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)
 - 主执行计划：[plans/master-execution-plan.md](plans/master-execution-plan.md)
 - 架构决策：[ADR-001](docs/adr/ADR-001-integration-architecture.md)

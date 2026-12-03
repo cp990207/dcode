@@ -1,5 +1,13 @@
 # 运行手册（Runbook）
 
+## 0. 三个最常用问题
+
+| 问题 | 答案 |
+| --- | --- |
+| 我的会话/配置在哪？ | `workbench/.work/zcode-data/.zcode/`（gitignored，含 Provider Key） |
+| 怎么备份/恢复？ | `bash scripts/backup-data.sh` / `bash scripts/restore-data.sh <归档>`；详见第 5 节 |
+| 怎么升级上游？ | 先 `bash scripts/rehearse-upgrade.sh`，再按 [升级手册](upgrade-runbook.md) 执行 |
+
 ## 1. 前置条件
 
 - Windows 10/11 + Git Bash
@@ -31,6 +39,8 @@ bash scripts/build-dcode-ui.sh
 ```
 
 ## 3. 日常启动
+
+Windows 下也可以直接双击/运行 `scripts\start-dcode.cmd`（调用 Git Bash）。
 
 启动前先体检：
 
@@ -175,20 +185,65 @@ ZCode 内置 Provider 模板已包含常见供应商的 API 协议、baseURL、�
 
 ## 5. 数据与备份
 
-- 会话、配置、Provider：`workbench/.work/zcode-data/.zcode/`
-- 备份：停止 dcode 后复制整个 `zcode-data` 目录。
-- 恢复：把备份目录放回原位，再启动。
+会话、配置、Provider：`workbench/.work/zcode-data/.zcode/`。
+
+### 5.1 备份
+
+```bash
+bash scripts/status-dcode.sh          # 确认未运行；运行中默认拒绝备份
+bash scripts/backup-data.sh           # 生成 tar.gz + manifest（逐文件 SHA-256）
+bash scripts/backup-data.sh --json    # 机器可读
+bash scripts/backup-data.sh --prune 5 # 只保留最近 5 份
+```
+
+- 输出目录：`workbench/.work/backups/`（gitignored）；
+- 归档：`dcode-data-YYYYMMDD-HHmmssZ.tar.gz`；同名 `.manifest.json` 记录文件数、总大小、归档 SHA-256 与逐文件哈希；
+- **备份包含 `provider_config.json`（含 API Key）**：不要上传、不要提交、不要发给他人；备份目录权限按本机私密数据处理；
+- 运行中备份默认拒绝（SQLite/WAL 可能不一致）；`--force` 仅用于明确知道风险时。
+
+### 5.2 恢复
+
+```bash
+bash scripts/restore-data.sh workbench/.work/backups/dcode-data-YYYYMMDD-HHmmssZ.tar.gz
+# 按提示输入 yes，或加 --yes
+```
+
+- 恢复前会校验归档 SHA-256、manifest、逐文件哈希与 tar 路径安全；
+- 恢复前自动对当前数据做一份 `pre-restore` 备份；
+- 当前数据目录改名保留为 `zcode-data.before-restore-<UTC>`，不删除；
+- 服务运行中默认拒绝；恢复完成后重新启动：
+
+```bash
+bash scripts/start-dcode.sh
+bash scripts/healthcheck.sh
+```
+
+### 5.3 数据工具自测
+
+```bash
+bash scripts/test-data-tools.sh
+```
+
+覆盖：备份→修改→恢复往返、损坏归档、缺 manifest、运行中拒绝、`--prune`。
 
 ## 6. 升级参考版本
 
+完整步骤、回滚与证据模板：[升级手册](upgrade-runbook.md)。
+
+无网络流水线演练（先用当前锁定版本验证整条链路）：
+
 ```bash
-bash scripts/update-references.sh
-# 重新复制工作副本（保留旧副本以便回滚）
-mv workbench/.work/zcode workbench/.work/zcode.bak
-cp -r references/zcode workbench/.work/zcode
-# 重新安装/构建
-...
-bash scripts/build-dcode-ui.sh
+bash scripts/rehearse-upgrade.sh              # 完整：安装/构建/单测/e2e
+bash scripts/rehearse-upgrade.sh --skip-e2e   # 快速
+```
+
+实网升级的高层步骤：
+
+```bash
+bash scripts/doctor.sh --deep
+bash scripts/backup-data.sh
+bash scripts/update-references.sh             # 只更新需要的仓库可加参数，如 zcode
+# 按升级手册重建工作副本、安装、构建、回归、记录证据
 ```
 
 回归清单：
@@ -204,6 +259,9 @@ bash scripts/build-dcode-ui.sh
 cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 单元测试
 bash scripts/e2e-smoke.sh                                  # 跨进程功能/性能冒烟
 bash scripts/e2e-visual.sh                                 # 视觉基线对比（差异则非 0）
+bash scripts/e2e-resilience.sh                             # 崩溃兜底 + 断线重连 + 会话恢复
+bash scripts/test-data-tools.sh                            # 备份/恢复自测
+bash scripts/test-startup.sh                               # 启动/日志/status/stop 自测
 bash scripts/verify-core-boundary.sh                       # 工作副本核心边界校验
 bash scripts/test-core-boundary.sh                         # 边界校验脚本自测
 ```
@@ -225,6 +283,10 @@ bash scripts/test-core-boundary.sh                         # 边界校验脚本�
 | 收不到事件帧 | workspace 路径 `/` 与 `\` 不一致 | 统一使用 project rootPath |
 | Vite 5174 打不开 | 监听 localhost 而非 127.0.0.1 | 用 `http://localhost:5174` |
 | 模型列表为空 | Provider 配置未加载 | 检查 `provider_config.json` 与 mock/模型服务 |
+| topbar 显示“重连中 N/8” | WebSocket 断开，客户端指数退避重连 | 等 Server 恢复；超过 8 次转错误，需检查 `status`/日志 |
+| 页面出现“前端错误”兜底 | React 渲染异常 | 点“复制诊断”，保存 JSON；重新加载；记录到 `progress/dogfooding.md` |
+| 需要反馈问题 | 无现场信息 | 设置页 → 诊断 → 复制/下载 JSON（已脱敏，不含 Key/消息正文） |
+| 备份被拒绝 | 服务正在运行/端口被占用 | 先 `bash scripts/stop-dcode.sh`；不要随意 `--force` |
 
 ## 8. 当前限制
 

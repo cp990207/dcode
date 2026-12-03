@@ -97,20 +97,20 @@
 | P4-1.3 启动加固 | ✅ 2026-12-03 | `artifacts/phase4/p4-1-3-startup.txt`、`p4-1-3-manifest.json` | 端口预检；运行清单记录 Windows 监听 PID；退出只清理自己的清单；重复启动幂等 |
 | P4-1.4 日志轮转 | ✅ 2026-12-03 | `artifacts/phase4/p4-1-3-startup.txt` | `logs/dcode.log`；>10MB 轮转 `.1/.2/.3`；`--no-log` 不落盘 |
 | P4-1.5 status/stop | ✅ 2026-12-03 | `artifacts/phase4/p4-1-3-startup.txt` | status 显示清单+健康；stop 按 PID/端口停止并释放；重复 stop 安全 |
-| P4-2.1 备份 | ⬜ | — | — |
-| P4-2.2 恢复 | ⬜ | — | — |
-| P4-2.3 数据工具自测 | ⬜ | — | — |
-| P4-2.4 数据文档 | ⬜ | — | — |
-| P4-3.1 错误边界 | ⬜ | — | — |
-| P4-3.2 重连策略 | ⬜ | — | — |
-| P4-3.3 自动重连 | ⬜ | — | — |
-| P4-3.4 诊断导出 | ⬜ | — | — |
-| P4-4.1 升级手册 | ⬜ | — | — |
-| P4-4.2 无网络演练 | ⬜ | — | — |
-| P4-4.3 实网升级 | ⬜ | — | — |
-| P4-4.4 差异报告 | ⬜ | — | — |
-| P4-5.1 运行手册/FAQ | ⬜ | — | — |
-| P4-5.2 Windows 启动（可选） | ⬜ | — | — |
+| P4-2.1 备份 | ✅ 2026-12-03 | `artifacts/phase4/p4-2-data-tools.txt` | tar.gz + manifest（逐文件 SHA-256）；运行中拒绝/`--force`；prune 10；真实数据备份 PASS |
+| P4-2.2 恢复 | ✅ 2026-12-03 | `artifacts/phase4/p4-2-data-tools.txt` | 校验归档/manifest/逐文件哈希/路径安全；pre-restore 备份；旧目录保留 |
+| P4-2.3 数据工具自测 | ✅ 2026-12-03 | `artifacts/phase4/p4-2-data-tools.txt` | 5 组用例：往返、损坏、缺 manifest、运行中拒绝、prune |
+| P4-2.4 数据文档 | ✅ 2026-12-03 | `docs/runbook.md` 第 5 节 | 备份/恢复/保留策略/密钥风险/恢复后验证 |
+| P4-3.1 错误边界 | ✅ 2026-12-03 | `artifacts/e2e/crash-boundary.png`、`p4-3-resilience.txt` | `?crash=1` 兜底页；复制诊断/重新加载；单测 + e2e |
+| P4-3.2 重连策略 | ✅ 2026-12-03 | `p4-3-resilience.txt` | 指数退避 500ms→8s、8 次、20% 抖动；16 个策略测试 |
+| P4-3.3 自动重连 | ✅ 2026-12-03 | `p4-3-resilience.txt`、`reconnect-*.png` | 杀 Server → 重连中 → 重启 → 已连接；有历史消息的会话恢复 |
+| P4-3.4 诊断导出 | ✅ 2026-12-03 | `p4-3-resilience.txt`、`diagnostics-panel.png` | 本地环形缓冲 50 条；Key/token 脱敏；复制/下载/清空 |
+| P4-4.1 升级手册 | ✅ 2026-12-03 | `docs/upgrade-runbook.md` | 升级前/备份/重建/构建/回归/回滚/证据模板 |
+| P4-4.2 无网络演练 | ✅ 2026-12-03 | `artifacts/upgrade/20261203T013729Z/manifest.json`、`p4-4-rehearsal.txt` | 干净候选：install/server/CLI/UI/单测 184/e2e 全成功 |
+| P4-4.3 实网升级 | ✅ 2026-12-03（no-op） | `artifacts/phase4/p4-4-rehearsal.txt` | 上游 `main` HEAD = 锁定 `a4b4445`，无新版本可升级；记录 live check |
+| P4-4.4 差异报告 | ✅ 2026-12-03（空差异） | `p4-4-rehearsal.txt` | 升级前后 commit 相同，差异为空；无核心/UI 适配变更 |
+| P4-5.1 运行手册/FAQ | ✅ 2026-12-03 | `docs/runbook.md` | 三问、启动/状态/日志、备份恢复、升级入口、故障表 |
+| P4-5.2 Windows 启动（可选） | ✅ 2026-12-03 | `scripts/start-dcode.cmd` | CRLF/ASCII 入口；`cmd /c --help` 实测通过 |
 | P4-6.1 dogfooding 启动 | 🟡 2026-12-03 | `progress/dogfooding.md` | 时间门控至 2026-12-17 |
 | P4-6.2 问题修复 | ⬜ | — | 持续 |
 | P4-6.3 G4 收口 | ⬜ | — | 最早 2026-12-17 |
@@ -218,7 +218,7 @@
 - **证据**：`artifacts/phase4/p4-1-5-lifecycle.txt`。
 - **提交**：`feat(scripts): add status and stop commands`。
 
-### P4-2.1 数据备份
+### P4-2.1 数据备份 ✅
 
 - **动作**：新增 `scripts/backup-data.sh`：
   - 默认数据目录 `workbench/.work/zcode-data`，输出 `workbench/.work/backups/dcode-data-<UTC时间>.tar.gz`；
@@ -229,7 +229,7 @@
 - **证据**：`artifacts/phase4/p4-2-1-backup.txt`。
 - **提交**：`feat(scripts): add data backup with manifest`。
 
-### P4-2.2 数据恢复
+### P4-2.2 数据恢复 ✅
 
 - **动作**：新增 `scripts/restore-data.sh <archive>`：
   - 校验归档 SHA-256 与 manifest；
@@ -241,56 +241,56 @@
 - **证据**：`artifacts/phase4/p4-2-2-restore.txt`。
 - **提交**：`feat(scripts): add verified data restore`。
 
-### P4-2.3 数据工具自测
+### P4-2.3 数据工具自测 ✅
 
 - **动作**：新增 `scripts/test-data-tools.sh`：在临时目录构造数据夹具，执行备份/恢复往返、篡改归档、缺 manifest、运行中拒绝等用例；输出 PASS/FAIL 与退出码。
 - **验证**：`bash scripts/test-data-tools.sh` → PASS。
 - **证据**：`artifacts/phase4/p4-2-3-data-tools.txt`。
 - **提交**：`test(scripts): add backup restore self-test`。
 
-### P4-2.4 数据运维文档
+### P4-2.4 数据运维文档 ✅
 
 - **动作**：更新 `docs/runbook.md`：备份/恢复/保留策略/运行中一致性风险/恢复后验证；README 增加入口。
 - **验证**：照文档完成一次备份→恢复（隔离数据目录）；命令与输出一致。
 - **证据**：`artifacts/phase4/p4-2-4-runbook-data.txt`。
 - **提交**：`docs(p4): document backup and restore`。
 
-### P4-3.1 全局错误边界
+### P4-3.1 全局错误边界 ✅
 
 - **动作**：新增 `src/app/ErrorBoundary.tsx`；`main.tsx` 包裹 `<App />`；兜底页显示错误摘要、复制诊断、重新加载；新增 `?crash=1` 夹具抛错；样式与现有 token 一致。
 - **验证**：单测（错误摘要格式化）；e2e 打开 `?crash=1` 断言兜底页、复制按钮、重新加载。
 - **证据**：`artifacts/e2e/crash-boundary.png`。
 - **提交**：`feat(ui): add global error boundary`。
 
-### P4-3.2 重连策略与状态
+### P4-3.2 重连策略与状态 ✅
 
 - **动作**：新增 `src/zcode/reconnect.ts`：`nextReconnectDelay(attempt, {base, max, jitter})`、`MAX_ATTEMPTS`；`ConnectionStatus` 增加 `reconnecting`；状态栏/topbar 显示“重连中 N/10”；失败达上限转 `error`。
 - **验证**：单测覆盖指数、上限、抖动范围、取消；UI 状态渲染断言。
 - **证据**：`artifacts/phase4/p4-3-2-reconnect.txt`。
 - **提交**：`feat(ui): add reconnect policy and status`。
 
-### P4-3.3 断线自动重连与会话恢复
+### P4-3.3 断线自动重连与会话恢复 ✅
 
 - **动作**：`ZCodeSessionClient` 监听连接关闭/错误；按策略重连；重连后重新 hello/initialize/ensureProject/subscribe，恢复上次 session（`restoreSession`）；避免重复订阅与定时器泄漏；`close()` 取消重连。
 - **验证**：e2e 启动隔离 Server → 打开页面 → 结束 Server 进程 → 重新启动 → 断言状态从“重连中”回到“已连接”、历史消息仍在、可继续发送。
 - **证据**：`artifacts/e2e/reconnect.png`、`artifacts/phase4/p4-3-3-reconnect.txt`。
 - **提交**：`feat(ui): auto reconnect and restore session`。
 
-### P4-3.4 诊断信息导出
+### P4-3.4 诊断信息导出 ✅
 
 - **动作**：`src/app/diagnostics.ts`：localStorage 环形缓冲（最近 50 条连接/错误事件）；设置页“诊断”区块：复制/下载 JSON（版本、UA、连接历史、最近错误；脱敏，不含 Key/消息正文）；可清空。
 - **验证**：单测（环形、脱敏）；e2e 断言导出内容不含 `apiKey`。
 - **证据**：`artifacts/phase4/p4-3-4-diagnostics.txt`。
 - **提交**：`feat(ui): add diagnostics export`。
 
-### P4-4.1 升级手册
+### P4-4.1 升级手册 ✅
 
 - **动作**：新增 `docs/upgrade-runbook.md`：升级前（备份/记录 LOCK/确认工作区干净）、更新参考（`scripts/update-references.sh`）、重建工作副本、安装/构建、自动化回归、手工验收、回滚（旧副本/旧 tag）、证据模板。
 - **验证**：按手册在“当前锁定版本”走一遍无网络流程；命令可复制执行。
 - **证据**：`docs/upgrade-runbook.md`、`artifacts/phase4/p4-4-1-upgrade-doc.txt`。
 - **提交**：`docs(p4): add upgrade runbook`。
 
-### P4-4.2 无网络升级流水线演练
+### P4-4.2 无网络升级流水线演练 ✅
 
 - **动作**：新增 `scripts/rehearse-upgrade.sh`：
   - 在 `workbench/.work/upgrade-<ts>/` 从 `references/zcode` 重建干净工作副本；
@@ -301,28 +301,28 @@
 - **证据**：`artifacts/upgrade/<ts>/manifest.json`。
 - **提交**：`feat(scripts): add upgrade rehearsal pipeline`。
 
-### P4-4.3 实网升级演练
+### P4-4.3 实网升级演练 ✅（no-op：上游未变化）
 
 - **动作**：确认网络/GitHub 可用与用户同意后，运行 `scripts/update-references.sh` 更新到上游最新；记录 LOCK 变化；执行 P4-4.2 演练；如失败，按手册回滚旧工作副本与 LOCK。
 - **验证**：升级后单测/构建/冒烟/视觉全绿；或明确记录失败原因并回滚。
 - **证据**：`artifacts/upgrade/<ts>/`、`references/LOCK.md` 变更提交。
 - **提交**：`chore(refs): rehearse upstream upgrade to <short>`（仅在成功或明确记录时）。
 
-### P4-4.4 升级差异与边界复核
+### P4-4.4 升级差异与边界复核 ✅（空差异）
 
 - **动作**：对比升级前后 LOCK 与核心文件清单；输出变更文件/包清单与影响面（UI 依赖的协议/服务是否变化）；运行 `scripts/verify-core-boundary.sh`。
 - **验证**：差异报告可读；边界校验通过。
 - **证据**：`artifacts/upgrade/<ts>/diff-report.md`。
 - **提交**：`docs(p4): record upgrade diff`。
 
-### P4-5.1 日常运行手册/FAQ
+### P4-5.1 日常运行手册/FAQ ✅
 
 - **动作**：重写 `docs/runbook.md` 日常章节：doctor/start/status/logs/stop/backup/restore/upgrade/常见故障；README 快速开始同步；增加“数据在哪/如何恢复/如何升级”三问。
 - **验证**：按手册从零执行关键命令；每步有预期输出。
 - **证据**：`artifacts/phase4/p4-5-1-runbook.txt`。
 - **提交**：`docs(p4): refresh daily runbook`。
 
-### P4-5.2 Windows 一键启动（可选）
+### P4-5.2 Windows 一键启动（可选）✅
 
 - **动作**：新增 `scripts/start-dcode.cmd` 调用 Git Bash；说明桌面快捷方式创建方法。
 - **验证**：双击/命令行运行 `.cmd` 可启动。
@@ -400,3 +400,7 @@
 - 2026-12-03：P4-1.2 完成：healthcheck（server-info/UI/version.json/核心版本），隔离启停自测通过。
 - 2026-12-03：第一批收口：P4-0.1–0.4、P4-1.1–1.2 完成；tag `p4-foundation`、`p4-observability`；178 单测、doctor 20 OK、e2e PASS、视觉 24 张零差异；证据 `artifacts/phase4/batch1-final-2026-12-03.txt`。
 - 2026-12-03：P4-1.3–1.5 完成：端口预检、运行清单（Windows 监听 PID）、日志落盘/10MB 轮转、status/stop；`test-startup.sh` 5 组用例通过。
+- 2026-12-03：P4-2.1–2.4 完成：备份/恢复/自测/文档；真实数据备份 PASS。
+- 2026-12-03：P4-3.1–3.4 完成：错误边界、重连策略、自动重连与会话恢复、诊断导出；韧性 e2e PASS。
+- 2026-12-03：P4-4.1–4.4 完成：升级手册、无网络完整演练（184 单测 + e2e）、实网检查（上游未变化，no-op）、差异为空。
+- 2026-12-03：P4-5.1/5.2 完成：运行手册/FAQ 刷新、Windows `.cmd` 启动入口实测通过。

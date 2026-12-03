@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 4 第一批完成）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 稳定进行中（分支 `phase/4-stability`）；P4-0.1–0.4、P4-1.1–1.2 完成**
+> 更新时间：2026-12-03（Phase 4 工程主体完成）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 稳定进行中（分支 `phase/4-stability`）；P4-0–P4-4 完成，P4-5/6 收尾中**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
@@ -15,7 +15,7 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 进行中 | 第一批 + 启动运维完成：基线、版本清单、核心边界、dogfooding、doctor、healthcheck、启动加固/日志/status/stop；178 单测；doctor 20 OK；e2e PASS；视觉 24 张零差异；tag `p4-foundation`、`p4-observability` |
+| Phase 4 稳定 | 🟡 收尾 | P4-0–P4-4 完成：版本/边界/运维/备份恢复/韧性/升级演练；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；无网络升级演练 184 单测 + e2e PASS；上游 HEAD 未变化（no-op）；待 P4-5 文档与两周 dogfooding |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -78,15 +78,18 @@
 - 2026-12-03：**P4-1.2 完成**：`scripts/healthcheck.sh` 校验 server-info/UI 首页/version.json/核心版本/workspace；隔离启停自测通过；记录 EXP-0038（Windows 后台进程停止）。
 - 2026-12-03：**Phase 4 第一批收口**：6 个增量完成；`git` 干净；最终构建 `version.json` 对应 HEAD；178 单测 / doctor 20 OK / e2e PASS / 视觉 24 张零差异；证据 `artifacts/phase4/batch1-final-2026-12-03.txt`。
 - 2026-12-03：**P4-1.3–1.5 完成**：启动端口预检、`run/dcode.json` 运行清单（记录 Windows 监听 PID）、`logs/dcode.log` 落盘与 10MB 轮转、`status`/`stop`；`test-startup.sh` 5 组用例全部 PASS。
+- 2026-12-03：**P4-2.1–2.4 完成**：`backup-data.sh`/`restore-data.sh`（tar.gz + manifest、逐文件哈希、路径安全、pre-restore 备份、运行中拒绝）；`test-data-tools.sh` 5 组用例；真实数据备份 PASS。
+- 2026-12-03：**P4-3.1–3.4 完成**：全局错误边界（`?crash=1`）、指数退避重连（500ms→8s×8）、断线自动重连与会话历史恢复、诊断面板/脱敏 JSON；`e2e-resilience.sh` PASS；191 单测。
+- 2026-12-03：**P4-4.1–4.4 完成**：升级手册；无网络完整演练（install/server/CLI/UI/184 单测/e2e）；实网检查上游 HEAD 仍为 `a4b4445`（no-op）；差异为空。
+- 2026-12-03：**P4-5.1/5.2 完成**：运行手册/FAQ 刷新（三问/备份恢复/升级入口/故障表）；Windows `scripts/start-dcode.cmd` 实测 `--help` 通过。
 
 ## 下一步
 
-1. P4-2.1–P4-2.3 数据备份/恢复/自测（并行子任务进行中）。
-2. P4-3.1–P4-3.4 错误边界、重连策略、自动重连、诊断导出。
-3. P4-4.x 升级手册/无网络演练/实网演练。
-4. P4-5.x 运行手册/FAQ 与 Windows 启动入口。
-5. 每次改动后跑：单测 + `bash scripts/e2e-smoke.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`；涉核心/升级追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
-6. Phase 4 Gate 前用真实仓库做连续两周使用验证（2026-12-03 → 2026-12-17）。
+1. P4-5.1 运行手册/FAQ 收尾；P4-5.2 Windows 一键启动（可选）。
+2. 最终全量回归：191 单测 / 构建 / e2e smoke / e2e resilience / 视觉 / 备份自测 / doctor deep。
+3. 在最终源码上再跑一次 `bash scripts/rehearse-upgrade.sh`，刷新升级证据。
+4. 连续两周 dogfooding（2026-12-03 → 2026-12-17）；每天记录 `progress/dogfooding.md`。
+5. Gate G4 前统计使用天数、P0/P1、修复与剩余风险；满足时间条件后再合并 `main`、打 tag `phase-4-done`。
 
 ## 阻塞项
 

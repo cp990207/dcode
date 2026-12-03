@@ -657,3 +657,31 @@
 - **预防措施**：Windows 服务生命周期脚本以“端口 → Windows PID → 进程树”为准；清单记录可被 `taskkill` 使用的 PID；任何清理都要带所有权校验。
 - **状态**：已落地（`test-startup.sh` 5 组用例通过）
 - **关联**：`scripts/start-dcode.sh`、`scripts/status-dcode.sh`、`scripts/stop-dcode.sh`、`scripts/lib/port-pid.mjs`、`scripts/lib/run-manifest.mjs`、EXP-0038
+
+## EXP-0040：空会话在 Server 重启后不可恢复；重连测试必须先产生一条历史消息
+
+- **日期**：2026-12-03
+- **场景**：验证断线自动重连后的会话恢复（P4-3.3）
+- **现象**：连接成功后立刻杀掉 Server，再重启；客户端 `subscribeConversationV4` 返回 `project.session-lineage-invalid (fault.subscribe.resumeFailed)`，最终只能新建会话。
+- **根因**：空会话尚未形成可恢复的持久化历史/会话目录；核心的会话激活校验找不到可恢复记录。发送过消息的会话在同样强杀/重启后会恢复成功。
+- **解决方案**：
+  1. 韧性 E2E 先通过 mock LLM 发送一条消息并收到回复，再杀 Server；
+  2. 重连后断言 `.conversation` 包含回复文本，而不仅是标题；
+  3. UI 的 `restoreSession()` 失败时保持“新建会话”兜底，不阻断连接。
+- **预防措施**：验证会话恢复必须使用“有历史”的会话；不要用空会话的 lineage 失败判断重连逻辑有 bug。
+- **状态**：已落地（`scripts/e2e-resilience.mjs` PASS）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/connection.ts`、`scripts/e2e-resilience.mjs`、EXP-0039
+
+## EXP-0041：无网络升级演练需要“seed lockfile”；参考 lockfile 不含 apps/dcode-ui importer
+
+- **日期**：2026-12-03
+- **场景**：实现 P4-4.2 无网络升级流水线演练
+- **现象**：直接对候选工作副本执行 `pnpm install --frozen-lockfile` 报 `ERR_PNPM_OUTDATED_LOCKFILE`，因为 `references/zcode/pnpm-lock.yaml` 没有 `apps/dcode-ui` importer。
+- **根因**：dcode UI 是本地增量 workspace，参考快照的锁文件不包含它；同版本演练时 UI 依赖并未变化。
+- **解决方案**：
+  1. 同版本无网络演练从当前 `workbench/.work/zcode/pnpm-lock.yaml` 复制含 UI importer 的锁文件，再 `--offline --frozen-lockfile`；
+  2. 跨上游版本升级必须先在联网环境重新解析/生成锁文件，再冻结安装；
+  3. 演练脚本记录 `pnpm` 版本、参考 commit、UI build 信息，失败保留候选与日志。
+- **预防措施**：不要把“参考 lockfile 可直接用于候选”当成前提；升级演练要区分“同版本流水线验证”和“实网新版本升级”。
+- **状态**：已落地（完整演练 install 117s / 单测 184 / e2e PASS）
+- **关联**：`scripts/rehearse-upgrade.sh`、`docs/upgrade-runbook.md`、EXP-0008

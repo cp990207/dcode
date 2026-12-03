@@ -8,7 +8,7 @@
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
-- **G4（Phase 4 稳定）**：🟡 进行中（分支 `phase/4-stability`；2026-12-03 基线复核通过，计划见 [plans/phase-4-stability.md](../plans/phase-4-stability.md)；升级演练/备份工具/两周 dogfooding 待完成）。
+- **G4（Phase 4 稳定）**：🟡 收尾（分支 `phase/4-stability`；P4-0–P4-4 已完成：运维/备份恢复/韧性/升级演练；P4-5 文档与两周 dogfooding 待完成）。计划见 [plans/phase-4-stability.md](../plans/phase-4-stability.md)。
 
 **可运行产物**：`http://127.0.0.1:3030`，ZCode Server 直接托管 dcode UI。
 
@@ -51,6 +51,13 @@
 | 核心边界（工作副本） | ✅ | `scripts/verify-core-boundary.sh`：17,522 文件哈希；仅 workspace/lock 两处允许差异；自测 5 用例 |
 | 环境体检 | ✅ | `scripts/doctor.sh`：18 项检查、`--json`/`--deep`、自测与负例 |
 | 运行健康检查 | ✅ | `scripts/healthcheck.sh`：server-info/UI/version.json/核心版本/workspace；隔离启停自测 |
+| 启动/日志/状态 | ✅ | 端口预检、`run/dcode.json`、`logs/dcode.log` 10MB×3、`status`/`stop`；`test-startup.sh` 5 组 |
+| 数据备份/恢复 | ✅ | `backup-data.sh`/`restore-data.sh`：tar.gz+manifest、逐文件哈希、路径安全、pre-restore 备份；5 组自测 |
+| 错误边界/自动重连 | ✅ | `?crash=1` 兜底页；指数退避 500ms→8s×8；杀 Server→重连→历史恢复；`e2e-resilience.sh` PASS |
+| 诊断导出 | ✅ | 设置页环形缓冲 50 条；Key/token 脱敏；复制/下载 JSON |
+| 升级演练 | ✅ | `rehearse-upgrade.sh` 完整演练：install/server/CLI/UI/184 单测/e2e；manifest 可追溯 |
+| 实网升级检查 | ✅ no-op | 上游 `main` HEAD = 锁定 `a4b4445`，无新版本；差异为空 |
+| 运行手册/Windows 入口 | ✅ | `docs/runbook.md` 三问/备份恢复/升级/故障表；`scripts/start-dcode.cmd` 实测 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |
 | 真实模型验证 | ✅ | DeepSeek `deepseek-v4-pro`：读取、写入+审批、UI 展示；`artifacts/real-model/` |
 | 升级演练/备份工具 | ⚠️ | 仅文档，未执行完整演练 |
