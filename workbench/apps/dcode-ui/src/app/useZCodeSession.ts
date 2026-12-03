@@ -8,12 +8,30 @@ import type { ArchivedSession } from "../zcode/sessions";
 import type { CommandItem, SkillItem } from "../zcode/capabilities";
 import type { FileRewindPreview } from "../zcode/rewind";
 import type { ProviderSettingsView } from "@zcode/services";
+import {
+  addWorkspace as addWorkspaceEntry,
+  defaultWorkspaceEntry,
+  loadWorkspaceRegistry,
+  removeWorkspace as removeWorkspaceEntry,
+  renameWorkspace as renameWorkspaceEntry,
+  saveWorkspaceRegistry,
+  setActiveWorkspace,
+  type WorkspaceEntry,
+  type WorkspaceRegistry,
+} from "../zcode/workspaces";
 
 export interface ZCodeSessionState {
   view: SessionView;
   status: ConnectionStatus;
   error?: string;
   reconnect?: ReconnectState;
+  workspaces: WorkspaceEntry[];
+  workspacePath?: string;
+  workspaceBusy: boolean;
+  addWorkspace: (path: string, label?: string) => Promise<void>;
+  removeWorkspace: (path: string) => void;
+  renameWorkspace: (path: string, label: string) => void;
+  switchWorkspace: (path: string) => void;
   send: (text: string) => Promise<void>;
   stop: () => void;
   newSession: () => void;
@@ -75,10 +93,35 @@ export function useZCodeSession(): ZCodeSessionState {
   const [providerSettings, setProviderSettings] = useState<ProviderSettingsView>();
   const [providerSettingsLoading, setProviderSettingsLoading] = useState(false);
   const [providerSettingsError, setProviderSettingsError] = useState<string>();
+  const [registry, setRegistry] = useState<WorkspaceRegistry>({ entries: [] });
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const clientRef = useRef<ZCodeSessionClient | null>(null);
+  const activeWorkspace = registry.activePath;
 
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let info: any;
+      try {
+        const response = await fetch("/api/server-info", { cache: "no-store" });
+        info = response.ok ? await response.json() : undefined;
+      } catch {
+        info = undefined;
+      }
+      if (cancelled) return;
+      setRegistry(loadWorkspaceRegistry(localStorage, defaultWorkspaceEntry(info)));
+      setWorkspaceReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!workspaceReady) return;
     const client = new ZCodeSessionClient({
+      workspacePath: activeWorkspace,
       onView: setView,
       onStatus: (next, message, nextReconnect) => {
         setStatus(next);
@@ -100,12 +143,21 @@ export function useZCodeSession(): ZCodeSessionState {
       },
     });
     clientRef.current = client;
+    setView(emptyView());
+    setStatus("connecting");
+    setError(undefined);
+    setReconnect(undefined);
     void client.connect().catch(() => undefined);
     return () => {
       client.close();
-      clientRef.current = null;
+      if (clientRef.current === client) clientRef.current = null;
     };
-  }, []);
+  }, [workspaceReady, activeWorkspace]);
+
+  useEffect(() => {
+    if (!workspaceReady) return;
+    saveWorkspaceRegistry(localStorage, registry);
+  }, [registry, workspaceReady]);
 
   const send = useCallback(async (text: string) => {
     await clientRef.current?.send(text);
@@ -121,6 +173,37 @@ export function useZCodeSession(): ZCodeSessionState {
 
   const openSession = useCallback((sessionId: string) => {
     void clientRef.current?.openSession(sessionId).catch(() => undefined);
+  }, []);
+
+  const addWorkspace = useCallback(async (path: string, label?: string) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("连接未就绪，无法校验工作区");
+    setWorkspaceBusy(true);
+    try {
+      const validated = await client.ensureWorkspace(path);
+      const name = label?.trim() || validated.name;
+      setRegistry((current) =>
+        setActiveWorkspace(
+          addWorkspaceEntry(current, { path: validated.path, label: name }),
+          validated.path,
+        ),
+      );
+      recordEvent({ kind: "action", message: `添加工作区 ${validated.path}` });
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  }, []);
+
+  const switchWorkspace = useCallback((path: string) => {
+    setRegistry((current) => setActiveWorkspace(current, path));
+  }, []);
+
+  const removeWorkspace = useCallback((path: string) => {
+    setRegistry((current) => removeWorkspaceEntry(current, path));
+  }, []);
+
+  const renameWorkspace = useCallback((path: string, label: string) => {
+    setRegistry((current) => renameWorkspaceEntry(current, path, label));
   }, []);
 
   const switchModel = useCallback(async (providerId: string, modelId: string) => {
@@ -278,6 +361,13 @@ export function useZCodeSession(): ZCodeSessionState {
     status,
     error,
     reconnect,
+    workspaces: registry.entries,
+    workspacePath: registry.activePath,
+    workspaceBusy,
+    addWorkspace,
+    removeWorkspace,
+    renameWorkspace,
+    switchWorkspace,
     send,
     stop,
     newSession,

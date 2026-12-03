@@ -75,9 +75,13 @@ export class ZCodeSessionClient {
   private reconnectAttempt = 0;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private readonly reconnectPolicy: ReconnectPolicy;
+  private workspacePath?: string;
+  private socket?: WebSocket;
+  private serverInfo?: any;
 
   constructor(options: ZCodeSessionOptions) {
     this.options = options;
+    this.workspacePath = options.workspacePath?.trim() || undefined;
     this.reconnectPolicy = { ...DEFAULT_RECONNECT_POLICY, ...(options.reconnectPolicy ?? {}) };
   }
 
@@ -92,7 +96,7 @@ export class ZCodeSessionClient {
     await this.attemptConnect(false);
   }
 
-  private async attemptConnect(isReconnect: boolean): Promise<void> {
+  private async attemptConnect(isReconnect: boolean, allowReconnect = true): Promise<void> {
     if (this.closed) return;
     this.connecting = true;
     this.options.onStatus(
@@ -113,7 +117,11 @@ export class ZCodeSessionClient {
       if (this.closed) return;
       const message = error instanceof Error ? error.message : String(error);
       if (!isReconnect) this.options.onStatus("error", message);
-      this.scheduleReconnect(message);
+      if (allowReconnect) {
+        this.scheduleReconnect(message);
+      } else if (isReconnect) {
+        this.options.onStatus("error", message);
+      }
       if (!isReconnect) throw error;
     }
   }
@@ -123,15 +131,20 @@ export class ZCodeSessionClient {
     const serverInfo = await fetch("/api/server-info", { cache: "no-store" }).then((response) =>
       response.ok ? response.json() : Promise.reject(new Error(`server-info ${response.status}`)),
     );
+    this.serverInfo = serverInfo;
     const workspacePath =
-      this.options.workspacePath ?? serverInfo?.workspaces?.[0]?.path;
+      this.workspacePath ?? serverInfo?.workspaces?.[0]?.path;
     if (!workspacePath) throw new Error("server-info 未返回 workspace");
+    this.workspacePath = workspacePath;
 
     const wsUrl =
       this.options.wsUrl ??
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
     this.services = await connectViaWebSocket(wsUrl, {
       onClose: (event) => this.onTransportClose(event),
+      onOpenSocket: (socket) => {
+        this.socket = socket;
+      },
     });
     this.agent = this.services.zcodeAgentService;
 
@@ -180,6 +193,17 @@ export class ZCodeSessionClient {
     this.sessionsSubscriptionId = "";
     this.agent = undefined;
     this.services = undefined;
+    this.closeSocket();
+  }
+
+  private closeSocket(): void {
+    const socket = this.socket;
+    this.socket = undefined;
+    try {
+      socket?.close();
+    } catch {
+      /* 已关闭的 socket 无需处理。 */
+    }
   }
 
   private onTransportClose(event: { code: number; reason?: string }): void {
@@ -212,6 +236,26 @@ export class ZCodeSessionClient {
   }
 
   private async ensureProject(workspacePath: string): Promise<any> {
+    return this.findOrCreateProject(workspacePath);
+  }
+
+  /**
+   * Validate a directory and make it addressable as a workspace without
+   * switching the current connection. `saveProject` performs the Server-side
+   * directory check, so an invalid path fails here instead of after a switch.
+   */
+  async ensureWorkspace(path: string): Promise<{ path: string; name: string }> {
+    if (!this.services?.projectService) throw new Error("连接未就绪，无法校验工作区");
+    const requested = String(path ?? "").trim();
+    if (!requested) throw new Error("工作区路径为空");
+    const project = await this.findOrCreateProject(requested);
+    return {
+      path: project?.roots?.[0]?.rootPath ?? requested,
+      name: project?.name ?? baseName(requested),
+    };
+  }
+
+  private async findOrCreateProject(workspacePath: string): Promise<any> {
     const projectService = this.services.projectService;
     if (!projectService) throw new Error("projectService 不可用");
     const projects = await projectService.readProjects();
@@ -227,6 +271,14 @@ export class ZCodeSessionClient {
       name: baseName(workspacePath),
       roots: [workspacePath],
     });
+  }
+
+  getWorkspacePath(): string {
+    return this.projectRoot || this.workspacePath || "";
+  }
+
+  getServerInfo(): any {
+    return this.serverInfo;
   }
 
   async createSession(): Promise<void> {
@@ -596,6 +648,7 @@ export class ZCodeSessionClient {
         .catch(() => undefined);
     }
     for (const dispose of this.disposers.splice(0)) dispose();
+    this.closeSocket();
     this.options.onStatus("closed");
   }
 

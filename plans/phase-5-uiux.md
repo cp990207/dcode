@@ -108,7 +108,7 @@
 | P5-0.1 审计 | ✅ 2026-12-03 | 待提交 | `docs/research/uiux-audit-2026-12.md`；4 张截图 |
 | P5-0.2 计划 | ✅ 2026-12-03 | 待提交 | 本文件 |
 | P5-1.1 工作区模型 | ✅ 2026-12-03 | 待提交 | `workspaces.test.ts` 10 通过；`artifacts/p5/p5-1-1-workspaces.txt` |
-| P5-1.2 连接切换 | ⬜ | | |
+| P5-1.2 连接切换 | ✅ 2026-12-03 | 待提交 | `ensureWorkspace` + 第二工作区连接探测通过；`artifacts/p5/p5-1-2-workspace-switch.txt` |
 | P5-1.3 侧栏树 | ⬜ | | |
 | P5-1.4 归档/状态 | ⬜ | | |
 | P5-2.1 设置外壳 | ⬜ | | |
@@ -138,3 +138,11 @@
 - 与计划的偏差：无。
 - 还欠什么/风险：尚未接入连接与 UI；路径存在性校验在 P5-1.2 通过 `projectService` 完成。
 - 下一步：P5-1.2 客户端切换工作区、校验目录、关闭旧连接。
+
+### P5-1.2 连接切换与生命周期（2026-12-03）
+
+- 做成了什么：客户端记住当前 workspace；`ensureWorkspace` 通过 `projectService` 校验目录；旧 WebSocket 在重连/切换/关闭时显式关闭；hook 根据活动 workspace 重建连接并持久化注册表。
+- 证据：`connection.ts`、`useZCodeSession.ts`；第二工作区探测 `first:connected → first:closed → second:connected → second:closed`（`artifacts/p5/p5-1-2-workspace-switch.txt`）。
+- 与计划的偏差：切换采用“重建客户端”而非客户端内 `switchWorkspace`，实现更简单且保证旧订阅清理。
+- 还欠什么/风险：UI 尚未使用；切换失败的错误展示在 P5-1.3 对话框处理。
+- 下一步：P5-1.3 侧栏树与添加工作区对话框。
