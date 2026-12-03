@@ -4,11 +4,11 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8 已收口（tag `p5-done`/`p6-done`/`p7-done`/`p8-done`）；Phase 9 桌面端进行中；UI v0.8.0；可直接运行**
-> 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)）。
-> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；审计：[docs/research/uiux-composer-modes-2026-12.md](docs/research/uiux-composer-modes-2026-12.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8 已收口（tag `p5-done`/`p6-done`/`p7-done`/`p8-done`）；Phase 9 桌面端工程主体完成（待最终回归收口）；UI v0.9.0；Web 与桌面均可运行**
+> 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)）。
+> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
-## 运行 dcode（MVP）
+## 运行 dcode（Web）
 
 ```bash
 bash scripts/build-dcode-ui.sh   # 同步并构建 UI
@@ -17,6 +17,16 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 ```
 
 更多说明：[运行手册](docs/runbook.md)。
+
+## 运行 dcode（桌面端）
+
+```bash
+bash scripts/build-desktop.sh    # UI → 桌面壳 → staging → zip/nsis/portable
+# 产物：workbench/.work/zcode/apps/dcode-desktop/release/
+#   win-unpacked/dcode.exe / dcode-0.9.0-portable.exe / dcode-0.9.0-win-x64.exe
+```
+
+桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。详见 [桌面运行手册](docs/desktop-runbook.md)。
 
 ## 目录导航
 

@@ -404,3 +404,22 @@
     animation: none;
   }
 }
+
+/* Desktop-only native picker entry; hidden in the browser build. */
+.dp-native-trigger {
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-xs);
+  background: var(--control-bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.dp-native-trigger:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}

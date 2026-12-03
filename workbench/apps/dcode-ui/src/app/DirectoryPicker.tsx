@@ -141,6 +141,17 @@ export function DirectoryPicker({
     if (target) onSelect(target);
   };
 
+  const chooseNative = async () => {
+    const bridge = typeof window !== "undefined" ? window.dcodeDesktop : undefined;
+    if (!bridge) return;
+    try {
+      const picked = await bridge.pickDirectory();
+      if (picked) onSelect(picked);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
   const renderRow = (entry: DirectoryEntry, parentRow = false) => (
     <button
       key={entry.path}
@@ -221,6 +232,16 @@ export function DirectoryPicker({
             >
               <Icon name="edit" size={14} />
             </button>
+            {typeof window !== "undefined" && window.dcodeDesktop ? (
+              <button
+                type="button"
+                className="dp-native-trigger"
+                title="使用系统目录选择器"
+                onClick={() => void chooseNative()}
+              >
+                系统选择
+              </button>
+            ) : null}
           </>
         )}
       </div>

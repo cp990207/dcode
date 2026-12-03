@@ -33,7 +33,7 @@ dcode 目前是“ZCode Server 托管构建后的 Web UI”，通过 `scripts/st
 1. **Electron 主进程作为桌面壳**，加载本机 Server 托管的 dcode UI（`http://127.0.0.1:<port>`），不复制 UI 逻辑。
 2. **自包含运行栈**：打包便携 Node 24、Server dist 与外部依赖、`zcode-runtime-host.exe`、UI dist 到 `resources/`；不要求用户预装 Node/ZCode。
 3. **进程模型**：单实例、单 Server；Electron 启动时选空闲端口、spawn Server、健康检查后开窗；退出时按进程树清理。
-4. **数据目录**：`app.getPath("userData")/zcode-data`；工作区默认用户主目录，可在应用内切换；与 Web 模式的数据目录隔离。
+4. **数据目录**：`app.getPath("userData")/zcode-data`；默认工作区 `app.getPath("userData")/workspace`（可用 `DCODE_WORKSPACE` 覆盖），可在应用内切换；与 Web 模式的数据目录隔离。
 5. **安全默认**：`contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`；preload 仅暴露 `pickDirectory/openLogs/getInfo` 白名单；阻止导航离开本地 origin。
 6. **产物**：Windows `win-unpacked` + zip 为必交付；NSIS 安装包在工具链/网络允许时产出，不作为硬门控。
 7. **版本**：桌面端与 UI 共用产品版本（Phase 9 为 `0.9.0`）；Server/核心版本写入 `resources/manifest.json` 与关于页。
@@ -46,10 +46,15 @@ dcode 目前是“ZCode Server 托管构建后的 Web UI”，通过 `scripts/st
   - 资源分层清晰，升级 Server/UI 只需替换对应目录；
   - 与 ZCode/DSH 桌面端架构一致，后续可借鉴托盘、更新、原生能力。
 - 负面：
-  - 安装包体积大（Electron + Node + 原生依赖）；
+  - 安装包体积大（Electron + Node + 原生依赖，压缩后 138–199MB）；
   - 需要维护 staging 脚本与原生模块 ABI/平台差异；
   - Windows 进程树清理、路径含空格/中文、杀软误报需要实测；
   - 无自动更新与签名，首版靠手动替换 zip。
+- 实现补记（2026-12-03）：
+  - **Agent 未使用 Electron-as-Node**：ZCode 的 `sanitizeZCodeRuntimeEnv` 会从 agent 子进程剔除 `ELECTRON_RUN_AS_NODE`，以 electron.exe 作为 agent 命令会变成 GUI 进程并立即退出。实际用便携 `node.exe` 同时启动 Server 与 agent，代价是 +87MB。
+  - `electron-builder` 的 `extraResources` 默认排除 `node_modules`，用 `afterPack` 补拷 `server/node_modules`。
+  - 使用本机 `node_modules/electron/dist`（44.7.0）作为 `electronDist`，避免联网下载。
+  - 当前 `signAndEditExecutable: false`：未做代码签名，exe 图标/版本元数据未写入。
 - 后续动作：
   - 自动更新（需发布基础设施与签名）另立 ADR；
   - macOS/Linux 打包在 Windows 验证通过后评估；

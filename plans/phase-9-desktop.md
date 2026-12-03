@@ -125,11 +125,22 @@ P9-2 可与 P9-3.1 并行；P9-3.2 依赖 staging 与壳构建。
 
 | 任务 | 状态 | 证据 |
 | --- | --- | --- |
-| P9-0 | 待开始 | |
-| P9-1.1 | 待开始 | |
-| P9-1.2 | 待开始 | |
-| P9-1.3 | 待开始 | |
-| P9-2 | 待开始 | |
-| P9-3.1 | 待开始 | |
-| P9-3.2 | 待开始 | |
-| P9-4 | 待开始 | |
+| P9-0 | ✅ 完成 | ADR-005、本计划；tag `p9-start` |
+| P9-1.1 | ✅ 完成 | `workbench/apps/dcode-desktop`（main/preload/paths/logger/windowState）；tsup 产出 `dist/main.cjs` + `preload.cjs` |
+| P9-1.2 | ✅ 完成 | `serverProcess.ts`；`test-desktop-lifecycle.sh` PASS（启动/健康/退出/端口释放） |
+| P9-1.3 | ✅ 完成 | 单实例/窗口状态/菜单/托盘/外链拦截/崩溃提示/preload 桥 |
+| P9-2 | ✅ 完成 | `DirectoryPicker` “系统选择”；`DcodeDesktopBridge` 类型；Web 端不显示 |
+| P9-3.1 | ✅ 完成 | `stage-desktop-resources.mjs`；隔离目录 staging 启动 PASS；44 个外部依赖 |
+| P9-3.2 | ✅ 完成 | `zip` 199MB / `nsis` 154MB / `portable` 138MB；win-unpacked 与 portable 烟测曾 PASS |
+| P9-4 | 🚧 进行中 | 0.9.0 最终回归、Gate 文档、提交/tag/合并待完成 |
+
+## 6. 实现偏差与决策补记（2026-12-03）
+
+- **Agent 运行时改用便携 Node，而不是 Electron-as-Node**：ZCode 的 `sanitizeZCodeRuntimeEnv` 会从 agent 子进程环境剔除 `ELECTRON_RUN_AS_NODE`，导致以 `electron.exe` 作为 `ZCODE_AGENT_SERVER_COMMAND` 时 agent 变成 GUI 进程并立即退出。现统一用 `stage/node/node.exe` 同时启动 Server 与 agent；代价是包体 +87MB。
+- **Electron 版本固定为本机 44.7.0**：`electron-builder` 使用 `electronDist` 指向 `node_modules/electron/dist`，避免联网下载 45.6 超时。
+- **`extraResources` 默认排除 `node_modules`**：新增 `afterPack` 钩子把 `stage/server/node_modules` 补拷到 `resources/server/node_modules`，保证 zip/nsis/portable 都带依赖。
+- **Server 外置依赖自动发现**：`stage-desktop-resources.mjs` 扫描 `entry-http.js` 及 chunks 的 bare import，补齐 tsup 外置的 `hono/ws/zod` 等；按 `package.json.name` 定位真实包根（避免 `dist/cjs/package.json` 空壳）。
+- **staging 测试必须复制到隔离目录**：否则 Node 会向上找到工作副本的 `node_modules`，掩盖缺依赖。
+- **portable 启动器不转发 stdout**：`--smoke` 结果同时写入 `userData/logs/smoke.json`，打包测试优先读文件。
+- **未启用 `signAndEditExecutable`**：当前 exe 图标/版本元数据未写入、无代码签名；Gate 记录为已知限制。
+- **桌面默认工作区**：`userData/workspace`（不是用户主目录）；可用 `DCODE_WORKSPACE` 覆盖。
