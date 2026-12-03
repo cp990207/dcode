@@ -1,7 +1,7 @@
 # Phase 4：日常使用与稳定 — 执行计划
 
-> 状态：**🟡 进行中（2026-12-03 启动，P4-0.1 完成）**
-> 分支：`phase/4-stability`；每个增量独立提交，关键节点打 tag（`p4-start`、`p4-*`、`phase-4-done`）。
+> 状态：**🟡 工程完成（P4-0–P4-5），dogfooding 进行中（2026-12-03 → 2026-12-17）**
+> 分支：`phase/4-stability`；每个增量独立提交，关键节点打 tag（`p4-start`、`p4-foundation`、`p4-observability`、`p4-data-tools`、`p4-resilience`、`p4-upgrade-rehearsal`、`p4-feature-complete`、`phase-4-done`）。
 > 目标：把 dcode 从“功能完整”推进到“每天敢用、坏了能恢复、上游能升级、数据能备份”。
 > Gate G4：连续两周日常使用无阻断；升级演练通过；备份/恢复演练通过；运行手册可照做；ZCode Agent 核心零修改。
 

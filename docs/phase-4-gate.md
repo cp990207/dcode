@@ -2,7 +2,7 @@
 
 > 结论：**工程项完成并通过最终回归（11/11），G4 时间条件未满足**。连续两周 dogfooding 周期为 **2026-12-03 → 2026-12-17**，最早 2026-12-17 才能判定 Gate。
 > 分支：`phase/4-stability`；计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)；dogfooding：[progress/dogfooding.md](../progress/dogfooding.md)。
-> 最终源码：`62eae55`（Phase 4 工程收口前）；最终回归证据：`artifacts/phase4/final-regression-2026-12-03.txt`；最终升级演练：`artifacts/upgrade/20261203T015427Z/manifest.json`。
+> 最终源码：工程代码 `62eae55`，最终文档 `248ecd7`（docs-only）；最终回归证据：`artifacts/phase4/final-regression-2026-12-03.txt`；最终升级演练：`artifacts/upgrade/20261203T015427Z/manifest.json`。
 
 ## 1. 交付矩阵
 
