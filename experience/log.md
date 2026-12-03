@@ -794,3 +794,34 @@
 - **预防措施**：视觉门禁要区分“渲染差异”和“编码差异”；对圆角/阴影/半透明表面默认留 AA 容差，不要为了零差异反复重建基线。
 - **状态**：已落地（32 张连续两次通过；palette 偶发 3 px/max 6 被容差吸收）
 - **关联**：`scripts/e2e-visual.mjs`、`docs/visual-baseline.json`、`workbench/apps/dcode-ui/src/components/usePopoverPosition.ts`
+
+## EXP-0049：`switchCollaborationMode` 是会话级 CAS 命令，模式 UI 不要伪造 tok/s
+
+- **日期**：2026-12-03
+- **场景**：P8-1/P8-3 四档模式选择器与 DSH 四段式状态栏
+- **现象/事实**：
+  1. `switchCollaborationMode` 属于 `COMMANDS_REQUIRING_BASE_REVISION`；并发轮次更新会让 `baseRevision` 过期，首次实现只发一次会随机失败；
+  2. 核心 `turnHeader.modelDurationMs` 只在 highspeed Provider 下写入，普通轮次没有可靠的 decode 时长；
+  3. AI SDK v6 已把 cache read/write 并入 `inputTokens`，若总量再加缓存桶会重复计数。
+- **根因**：V4 配置命令是 CAS；快照只暴露“整轮模型耗时”而非 decode 时长；usage 字段口径与 DSH 的 uncached/cacheRead/cacheWrite 三桶不同。
+- **解决方案**：
+  1. `cas.ts` 抽出 stale 判定与 `revisionAtDecision` 收敛；模式命令最多重试一次，信封只更新 `baseRevision`、保留 `baseLogEpoch`；
+  2. 状态栏只在 `modelDurationMs`（或运行中 `activeMs`）存在时显示 tok/s，否则只显示 token；文档明确“不是 decode 速度”；
+  3. 总量 = `inputTokens + outputTokens`；缓存命中 = `cacheRead / inputTokens`，部分命中不四舍五入到 100%；
+  4. 模式成功后写工作区偏好；新会话创建后显式下发一次模式，已有会话以核心快照为准。
+- **预防措施**：新增任何 V4 配置写命令前，先确认 CAS 字段与 stale ACK；涉及速度/用量读数时先核对核心字段语义，禁止用 wall time 冒充 decode 速度。
+- **状态**：已落地（258 单测；UX E2E 四档/刷新/取消/确认/新会话继承；视觉 48 张）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/cas.ts`、`src/app/accessModes.ts`、`src/app/composerStats.ts`、`packages/shared/src/zcode-protocol-v4/command.ts`
+
+## EXP-0050：视觉基线扩到 48 张时，演示页面必须自带确定性统计
+
+- **日期**：2026-12-03
+- **场景**：P8-4 为模式菜单、计划收起/展开、状态栏新增视觉目标
+- **现象**：状态栏读数依赖真实会话的 usage/turnHeader，空会话下三段读数全部隐藏，无法形成稳定基线。
+- **解决方案**：
+  1. `visualFixture.ts` 增加确定性的 `outputTokens/modelDurationMs/toolDurationMs` 与 `DEMO_VISUAL_USAGE`，并给 assistant 行补 `assistantResponseId`；
+  2. 新增 `StatusbarPreview` 复用真实 `ComposerStatsDock` + `ContextMeterButton`，只替换数据源；
+  3. `?panels=1&expanded=1` 控制计划展开态，分别覆盖收起/展开两张目标。
+- **预防措施**：新增视觉目标前先回答“数据从哪来、是否确定、是否依赖网络/时间”；演示页优先复用真实组件，只替换 fixture。
+- **状态**：已落地（48 张基线一次更新、一次零差异）
+- **关联**：`workbench/apps/dcode-ui/src/app/visualFixture.ts`、`src/app/StatusbarPreview.tsx`、`scripts/e2e-visual.mjs`

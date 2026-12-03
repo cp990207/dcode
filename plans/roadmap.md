@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.10（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7 已收口；Phase 4–7 已整合进 `main`（tag `phase-4-rc`），G4 待 2026-12-17
+> 状态：v0.12（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8 已收口；Phase 4–8 已整合进 `main`，G4 待 2026-12-17；Phase 9（桌面端）进行中
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -8,6 +8,9 @@
 > Phase 4 详细计划：[phase-4-stability.md](phase-4-stability.md)
 > Phase 5 详细计划：[phase-5-uiux.md](phase-5-uiux.md)
 > Phase 6 详细计划：[phase-6-polish.md](phase-6-polish.md)
+> Phase 7 详细计划：[phase-7-composer.md](phase-7-composer.md)
+> Phase 8 详细计划：[phase-8-composer-modes.md](phase-8-composer-modes.md)
+> Phase 9 详细计划：[phase-9-desktop.md](phase-9-desktop.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -22,6 +25,8 @@
 | Phase 5 | UI/UX 质感升级 | 工作区树、设置信息架构、视觉系统、交互细节 | G5 |
 | Phase 6 | UI/UX 细节打磨 | 目录选择器、中性表面、焦点几何、细节巡检 | G6 |
 | Phase 7 | 输入区与浮层细节 | 输入去高亮、上下文浮层、模型两级菜单、关于 0.7.0 | G7 |
+| Phase 8 | 输入区模式与状态 | 四档模式选择器、计划折叠、DSH 四段式状态栏、关于 0.8.0 | G8 |
+| Phase 9 | 桌面端 | Electron 壳、Server 生命周期、自包含资源、Windows 产物 | G9 |
 
 ```mermaid
 flowchart LR
@@ -35,6 +40,9 @@ flowchart LR
   G3 --> P4[Phase 4 稳定]
   P4 --> P5[Phase 5 UI/UX 质感]
   P5 --> P6[Phase 6 细节打磨]
+  P6 --> P7[Phase 7 输入/浮层]
+  P7 --> P8[Phase 8 模式/状态]
+  P8 --> P9[Phase 9 桌面端]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -163,6 +171,36 @@ flowchart LR
 
 **Gate G7**：✅ 已通过；tag `p7-done`，已随 Phase 4–7 整合进 `main`（`phase-4-rc`）。
 
+## Phase 8：输入区模式与状态 ✅
+
+> 详细拆分、验收与逐项状态：[phase-8-composer-modes.md](phase-8-composer-modes.md)；审计：[uiux-composer-modes-2026-12.md](../docs/research/uiux-composer-modes-2026-12.md)；分支 `phase/8-composer`。
+
+目标：落实第四轮反馈——输入区四档模式、计划面板折叠、DSH 四段式状态栏。
+
+- 模式：计划模式 / 变更前确认 / 自主模式 / 完全访问；完全访问二次确认；按工作区记忆并在新会话继承；
+- 计划：头部保留、默认收起、进行中步骤摘要、键盘可达；
+- 状态栏：轮步/速度、累计/缓存命中、最近一轮、上下文环；前两段可看明细；
+- 关于：UI 0.8.0 + `Phase 8 · 模式与状态栏`；
+- 单测、UX E2E、视觉基线、全量回归。
+
+工程验证：258 单测；smoke/UX E2E/resilience PASS；视觉 48 张零差异；启动/数据/核心边界/doctor 全绿；最终回归 **10/10 PASS**。
+
+**Gate G8**：✅ 已通过（tag `p8-done`）：四档模式可切换且完全访问需勾选确认；计划默认收起且可展开；状态栏四段读数正确；全量回归绿；核心零修改。
+
+## Phase 9：桌面端 🚧
+
+> 详细拆分、验收与逐项状态：[phase-9-desktop.md](phase-9-desktop.md)；决策：[ADR-005](../docs/adr/ADR-005-electron-desktop-shell.md)；分支 `phase/9-desktop`。
+
+目标：交付自包含、可分发、双击即用的 Windows 桌面端。
+
+- Electron 壳：单实例、窗口状态、菜单/托盘、外链处理；
+- Server 生命周期：空闲端口、健康检查、进程树清理、崩溃提示；
+- 自包含资源：便携 Node、Server dist + 原生依赖、runtime host、UI dist；
+- 原生目录选择；Windows `win-unpacked` + zip，尽量产出 NSIS；
+- 桌面烟测 `--smoke`、staging 独立启动、全量回归。
+
+**Gate G9**：双击即用且无外部 Node/ZCode 依赖；退出无残留进程；烟测通过；全量回归绿；核心零修改。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -191,7 +229,7 @@ flowchart LR
 - `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–7 已整合，当前 tag `phase-4-rc`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；G4 通过后打 `phase-4-done` + `v0.7.0`。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；G4 通过后打 `phase-4-done` + `v0.8.0`；Phase 9 收口 `v0.9.0`。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

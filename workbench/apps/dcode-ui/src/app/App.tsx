@@ -6,6 +6,16 @@ import { messageFoldMeta } from "../markdown/messageFold";
 import { PlanPanel } from "./PlanPanel";
 import { ContextMeterButton, ContextPopover } from "./ContextPopover";
 import { ModelMenu } from "./ModelMenu";
+import { ModeMenu } from "./ModeMenu";
+import { ComposerStatsDock } from "./ComposerStatsDock";
+import { StatusbarPreview } from "./StatusbarPreview";
+import {
+  accessModeInfo,
+  normalizeAccessMode,
+  readPreferredAccessMode,
+  savePreferredAccessMode,
+  type AccessMode,
+} from "./accessModes";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { Sidebar } from "./Sidebar";
@@ -85,6 +95,7 @@ export function App() {
     newSession,
     openSession,
     switchModel,
+    switchMode,
     resolveInteraction,
     mcpServers,
     mcpLoading,
@@ -146,11 +157,13 @@ export function App() {
   const [showContext, setShowContext] = useState(false);
   const [contextDemo, setContextDemo] = useState<ContextInfo>();
   const [modelDemo, setModelDemo] = useState(false);
+  const [modeDemo, setModeDemo] = useState(false);
   const contextAnchorRef = useRef<HTMLButtonElement | null>(null);
   const [perfRows, setPerfRows] = useState<Row[]>();
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
   const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
   const [visualRows, setVisualRows] = useState<Row[]>();
+  const [visualUsage, setVisualUsage] = useState<Record<string, any>>();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dark, setDark] = useState(() => {
@@ -181,8 +194,6 @@ export function App() {
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
   const contextInfo = contextDemo ?? normalizeContextUsage(view.usage);
-  const output = view.usage?.cumulative?.outputTokens ?? 0;
-  const turns = rows.filter((row) => row.kind === "turnHeader").length;
   const subagents = subagentCounts(view.subagents, rows);
   const subagentTotal = subagents.running + subagents.ended;
   const observedMcpTools = collectObservedMcpTools(rows);
@@ -196,6 +207,36 @@ export function App() {
   const permission = view.pendingInteractions?.find(
     (interaction: any) => interaction.kind === "permission",
   );
+  const activeMode = normalizeAccessMode(view.config?.mode);
+
+  const changeAccessMode = useCallback(
+    async (next: AccessMode) => {
+      await switchMode(next);
+      savePreferredAccessMode(localStorage, workspacePath, next);
+    },
+    [switchMode, workspacePath],
+  );
+
+  /**
+   * Create a session and re-apply the workspace's last accepted mode. The core
+   * starts every new session at `build`, so inheritance needs one explicit
+   * command after creation; failures stay visible as a banner, not silent.
+   */
+  const startNewSession = useCallback(async () => {
+    const created = await newSession();
+    if (!created) return;
+    const preferred = readPreferredAccessMode(localStorage, workspacePath);
+    if (!preferred || preferred === "build") return;
+    try {
+      await switchMode(preferred);
+    } catch (cause) {
+      setSendError(
+        `新会话未能恢复${accessModeInfo(preferred).label}：${
+          cause instanceof Error ? cause.message : String(cause)
+        }`,
+      );
+    }
+  }, [newSession, switchMode, workspacePath]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -262,7 +303,7 @@ export function App() {
       if (event.ctrlKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
         setTab("chat");
-        newSession();
+        void startNewSession();
         return;
       }
 
@@ -280,7 +321,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [newSession, paletteOpen, helpOpen]);
+  }, [startNewSession, paletteOpen, helpOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -314,9 +355,15 @@ export function App() {
     if (params.get("popover") === "model") {
       setModelDemo(true);
     }
+    if (params.get("popover") === "mode") {
+      setModeDemo(true);
+    }
     if (params.get("visual") === "1") {
-      void import("./visualFixture").then(({ makeVisualRows }) => {
-        if (!cancelled) setVisualRows(makeVisualRows());
+      void import("./visualFixture").then(({ makeVisualRows, DEMO_VISUAL_USAGE }) => {
+        if (!cancelled) {
+          setVisualRows(makeVisualRows());
+          setVisualUsage(DEMO_VISUAL_USAGE);
+        }
       });
     }
     return () => {
@@ -357,9 +404,9 @@ export function App() {
     ) {
       setPendingNewSessionPath(undefined);
       setTab("chat");
-      newSession();
+      void startNewSession();
     }
-  }, [pendingNewSessionPath, status, workspacePath, newSession]);
+  }, [pendingNewSessionPath, status, workspacePath, startNewSession]);
 
   const submit = async () => {
     const text = draft.trim();
@@ -429,7 +476,7 @@ export function App() {
       if (isActive) {
         const next = allSessions.find((item) => item.sessionId !== session.sessionId);
         if (next) await openSession(next.sessionId);
-        else newSession();
+        else void startNewSession();
       }
       notify(`已归档「${session.title || "新会话"}」`);
       if (showArchived) void refreshArchived();
@@ -466,7 +513,7 @@ export function App() {
 
   const newSessionInWorkspace = (path: string) => {
     if (workspacePath && workspaceKey(path) === workspaceKey(workspacePath)) {
-      newSession();
+      void startNewSession();
       return;
     }
     setPendingNewSessionPath(path);
@@ -565,7 +612,7 @@ export function App() {
     setPaletteOpen(false);
     if (id === "new-session") {
       setTab("chat");
-      newSession();
+      void startNewSession();
     } else if (id === "toggle-theme") {
       setDark((value) => !value);
     } else if (id === "tab-chat") {
@@ -600,6 +647,7 @@ export function App() {
       <div className="app perf-mode">
         <main className="main">
           <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />
+          <StatusbarPreview rows={visualRows} usage={visualUsage ?? {}} />
         </main>
       </div>
     );
@@ -609,7 +657,12 @@ export function App() {
     return (
       <div className="app perf-mode">
         <main className="main">
-          <PlanPanel plan={panelsDemo.plan} />
+          <PlanPanel
+            plan={panelsDemo.plan}
+            initialExpanded={
+              new URLSearchParams(window.location.search).get("expanded") === "1"
+            }
+          />
           <ContextPopover info={panelsDemo.context} inline />
           <div className="conversation">
             <div className="empty-state">
@@ -669,7 +722,7 @@ export function App() {
         }}
         onNewSession={() => {
           setTab("chat");
-          newSession();
+          void startNewSession();
         }}
         onNewSessionInWorkspace={newSessionInWorkspace}
         onArchive={requestArchive}
@@ -863,6 +916,9 @@ export function App() {
             providers={view.providers}
             config={view.config}
             model={model}
+            mode={activeMode}
+            autoOpenMode={modeDemo}
+            onSwitchMode={changeAccessMode}
             onSwitchModel={switchModel}
             autoOpenModel={modelDemo}
             onKeyDown={onComposerKeyDown}
@@ -872,21 +928,19 @@ export function App() {
         ) : null}
 
         {tab !== "settings" ? <footer className="statusbar" aria-label="会话统计">
-          <span className="status-turns">{turns} 轮</span>
-          <span className="status-rows">{rows.length} 行</span>
+          <ComposerStatsDock view={view} />
           {subagentTotal > 0 ? (
             <span className="status-subagents">
               子 Agent {subagents.running} 运行 / {subagents.ended} 结束
             </span>
           ) : null}
-          <span className="status-tokens">{formatTokens(output)} tok</span>
+          <span className="statusbar-spacer" />
           <ContextMeterButton
             info={contextInfo}
             open={showContext}
             onToggle={() => setShowContext((value) => !value)}
             buttonRef={contextAnchorRef}
           />
-          <span className="statusbar-spacer" />
         </footer> : null}
       </main>
 
@@ -1947,8 +2001,11 @@ function Composer({
   providers,
   config,
   model,
+  mode,
   onSwitchModel,
+  onSwitchMode,
   autoOpenModel,
+  autoOpenMode,
   onKeyDown,
   onSend,
   onStop,
@@ -1960,8 +2017,11 @@ function Composer({
   providers: any[];
   config: any;
   model: string;
+  mode: AccessMode;
   onSwitchModel: (providerId: string, modelId: string, thought?: string) => Promise<void>;
+  onSwitchMode: (mode: AccessMode) => Promise<void>;
   autoOpenModel?: boolean;
+  autoOpenMode?: boolean;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
   onStop: () => void;
@@ -1976,7 +2036,12 @@ function Composer({
         rows={2}
       />
       <div className="composer-actions">
-        <span className="access-mode">工作区内修改</span>
+        <ModeMenu
+          mode={mode}
+          disabled={disabled}
+          autoOpen={autoOpenMode}
+          onSelect={onSwitchMode}
+        />
         <span className="composer-spacer" />
         <ModelMenu
           providers={providers}

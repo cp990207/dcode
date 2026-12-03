@@ -37,9 +37,10 @@ export interface ZCodeSessionState {
   switchWorkspace: (path: string) => void;
   send: (text: string) => Promise<void>;
   stop: () => Promise<void>;
-  newSession: () => void;
+  newSession: () => Promise<boolean>;
   openSession: (sessionId: string) => void;
   switchModel: (providerId: string, modelId: string, thought?: string) => Promise<void>;
+  switchMode: (mode: "plan" | "build" | "guarded" | "yolo") => Promise<void>;
   resolveInteraction: (interactionId: string, optionId: string) => Promise<void>;
   mcpServers: McpServerItem[];
   mcpLoading: boolean;
@@ -175,8 +176,13 @@ export function useZCodeSession(): ZCodeSessionState {
     await clientRef.current?.stop();
   }, []);
 
-  const newSession = useCallback(() => {
-    void clientRef.current?.createSession().catch(() => undefined);
+  const newSession = useCallback(async () => {
+    try {
+      await clientRef.current?.createSession();
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const openSession = useCallback((sessionId: string) => {
@@ -232,6 +238,13 @@ export function useZCodeSession(): ZCodeSessionState {
   const switchModel = useCallback(async (providerId: string, modelId: string, thought = "") => {
     await clientRef.current?.switchModel(providerId, modelId, thought);
   }, []);
+
+  const switchMode = useCallback(
+    async (mode: "plan" | "build" | "guarded" | "yolo") => {
+      await clientRef.current?.switchCollaborationMode(mode);
+    },
+    [],
+  );
 
   const resolveInteraction = useCallback(async (interactionId: string, optionId: string) => {
     await clientRef.current?.resolveInteraction(interactionId, optionId);
@@ -398,6 +411,7 @@ export function useZCodeSession(): ZCodeSessionState {
     newSession,
     openSession,
     switchModel,
+    switchMode,
     resolveInteraction,
     mcpServers,
     mcpLoading,

@@ -1,14 +1,16 @@
 # 当前进度
 
-> 更新时间：2026-12-03（Phase 4–7 已整合进 `main`，G4 候选；dogfooding 继续）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7 已收口并整合进 `main`（tag `phase-4-rc`）**
+> 更新时间：2026-12-03（Phase 8 已收口；Phase 9 启动；Phase 4–8 已整合进 `main`，G4 候选；dogfooding 继续）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8 已收口并整合进 `main`；Phase 9（桌面端）进行中**
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
-> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004）
+> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
 > Phase 5 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；G5：[docs/phase-5-gate.md](../docs/phase-5-gate.md)
 > Phase 6 计划：[plans/phase-6-polish.md](../plans/phase-6-polish.md)；审计：[docs/research/uiux-polish-2026-12.md](../docs/research/uiux-polish-2026-12.md)；G6：[docs/phase-6-gate.md](../docs/phase-6-gate.md)
 > Phase 7 计划：[plans/phase-7-composer.md](../plans/phase-7-composer.md)；审计：[docs/research/uiux-composer-2026-12.md](../docs/research/uiux-composer-2026-12.md)；G7：[docs/phase-7-gate.md](../docs/phase-7-gate.md)
+> Phase 8 计划：[plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)；审计：[docs/research/uiux-composer-modes-2026-12.md](../docs/research/uiux-composer-modes-2026-12.md)；G8：[docs/phase-8-gate.md](../docs/phase-8-gate.md)
+> Phase 9 计划：[plans/phase-9-desktop.md](../plans/phase-9-desktop.md)；决策：[ADR-005](../docs/adr/ADR-005-electron-desktop-shell.md)
 > dogfooding：[progress/dogfooding.md](dogfooding.md)
 
 ## 阶段状态
@@ -23,6 +25,8 @@
 | Phase 5 UI/UX 质感 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
 | Phase 6 细节打磨 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
 | Phase 7 输入/浮层 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
+| Phase 8 模式/状态 | ✅ 工程完成 | tag `p8-done`；四档模式/计划折叠/DSH 状态栏/关于 0.8.0；**258 单测**；UX E2E PASS；视觉 48 张；最终回归 10/10 |
+| Phase 9 桌面端 | 🚧 进行中 | Electron + 自包含资源（ADR-005）；P9-0 已完成，壳/生命周期/打包进行中 |
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -43,6 +47,8 @@
 
 ## 最近完成
 
+- 2026-12-03：**Phase 8 工程完成并收口**：四档模式选择器（计划/变更前确认/自主/完全访问，完全访问需勾选风险确认，按工作区持久化并在新会话继承）；计划面板默认收起（摘要 + 展开）；DSH 四段式状态栏（轮步·速度、累计·缓存命中、最近一轮、上下文环，含明细浮层）；UI 0.8.0；258 单测；UX E2E PASS；视觉 48 张零差异；最终回归 **10/10 PASS**；tag `p8-done`。
+- 2026-12-03：**Phase 8 启动（P8-0）**：第四轮反馈审计（UX-042…047）、协议/DSH 取证、Phase 9 计划与 ADR-005 落库；分支 `phase/8-composer`，tag `p8-start`。
 - 2026-12-03：**Phase 4–7 整合进 `main`**：`main` 从 `phase-3-done` 快进至 `5632273`（44 个提交）；新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支，仅保留 `main`。G4 仍待 2026-12-17，届时在 `main` 上打 `phase-4-done` 与 `v0.7.0`。
 - 2026-12-03：**Phase 7 工程完成并收口**：输入框聚焦不再改变表面；上下文改为环形触发器 + 264px 锚定浮层（三行图例/分段条）；模型改为“模型/推理等级”两级菜单并修复 `switchModelConfig` 缺少 `baseRevision`；关于页 0.7.0 + 产品阶段；236 单测；**最终回归 10/10 PASS**；视觉 32 张；合并回 `phase/4-stability`，tag `p7-done`。
 - 2026-12-03：**Phase 7 启动（P7-0）**：第三轮反馈审计（UX-034…041）与计划落库；参考 DSH `ContextMeter`/`ModelSelect` 源码；分支 `phase/7-polish`，tag `p7-start`。
@@ -99,10 +105,11 @@
 
 ## 下一步
 
-1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
-2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`；当前最终回归 10/10 PASS。
-3. G4 通过后在 `main` 上打 annotated tag `phase-4-done` 与 `v0.7.0`（`main` 已是 RC，无需再次合并）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
-4. Phase 8 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关（需核心协议能力）。
+1. **Phase 9**：Electron 壳 + Server 生命周期 + 自包含资源 + Windows 产物（见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)）。
+2. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
+3. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`。
+4. G4 通过后在 `main` 上打 annotated tag `phase-4-done` 与 `v0.8.0`（UI 已 0.8.0；Phase 9 收口为 `v0.9.0`）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
+5. Phase 10 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关。
 
 ## 阻塞项
 
