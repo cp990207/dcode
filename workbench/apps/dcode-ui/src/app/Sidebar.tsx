@@ -4,6 +4,9 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
 import { copyText } from "../lib/clipboard";
 import { formatRelativeTime } from "../lib/format";
+import { DirectoryPicker } from "./DirectoryPicker";
+import type { DirectoryListing } from "../zcode/directories";
+import { directoryName, normalizePath } from "../zcode/paths";
 import type { ConnectionStatus } from "../zcode/connection";
 import type { ArchivedSession } from "../zcode/sessions";
 import { sessionStatus } from "../zcode/sessionStatus";
@@ -40,6 +43,8 @@ export interface SidebarProps {
   onCancelRename: () => void;
   onSwitchWorkspace: (path: string) => void;
   onAddWorkspace: (path: string, label?: string) => Promise<void>;
+  listDirectory: (path: string, includeHidden?: boolean) => Promise<DirectoryListing>;
+  getSystemInfo: () => Promise<{ homedir: string; platform: string }>;
   onRemoveWorkspace: (path: string) => void;
   onRenameWorkspace: (path: string, label: string) => void;
   onOpenPlugins: () => void;
@@ -77,6 +82,8 @@ export function Sidebar({
   onCancelRename,
   onSwitchWorkspace,
   onAddWorkspace,
+  listDirectory,
+  getSystemInfo,
   onRemoveWorkspace,
   onRenameWorkspace,
   onOpenPlugins,
@@ -231,7 +238,6 @@ export function Sidebar({
             type="button"
             className="section-action icon-only"
             aria-label="添加工作区"
-            title="添加工作区"
             onClick={() => setAddOpen(true)}
           >
             <Icon name="plus" />
@@ -303,7 +309,6 @@ export function Sidebar({
                           <button
                             type="button"
                             aria-label={`在 ${entry.label} 新建会话`}
-                            title="新建会话"
                             onClick={(event) => {
                               event.stopPropagation();
                               onNewSessionInWorkspace(entry.path);
@@ -314,7 +319,6 @@ export function Sidebar({
                           <button
                             type="button"
                             aria-label={`${entry.label} 工作区操作`}
-                            title="工作区操作"
                             aria-expanded={workspaceKey(menuPath ?? "") === workspaceKey(entry.path)}
                             onClick={(event) => {
                               event.stopPropagation();
@@ -482,7 +486,6 @@ export function Sidebar({
                                       <button
                                         type="button"
                                         aria-label={`重命名 ${session.title || "新会话"}`}
-                                        title="重命名"
                                         onClick={(event) => {
                                           event.stopPropagation();
                                           onStartRename(session);
@@ -493,7 +496,6 @@ export function Sidebar({
                                       <button
                                         type="button"
                                         aria-label={`归档 ${session.title || "新会话"}`}
-                                        title="归档"
                                         onClick={(event) => {
                                           event.stopPropagation();
                                           onArchive(session);
@@ -570,6 +572,10 @@ export function Sidebar({
       {addOpen ? (
         <AddWorkspaceDialog
           busy={workspaceBusy}
+          currentWorkspace={activeWorkspacePath}
+          recentWorkspaces={workspaces.map((entry) => entry.path)}
+          listDirectory={listDirectory}
+          getSystemInfo={getSystemInfo}
           onClose={() => setAddOpen(false)}
           onSubmit={onAddWorkspace}
         />
@@ -603,10 +609,18 @@ export function Sidebar({
 
 function AddWorkspaceDialog({
   busy,
+  currentWorkspace,
+  recentWorkspaces,
+  listDirectory,
+  getSystemInfo,
   onClose,
   onSubmit,
 }: {
   busy: boolean;
+  currentWorkspace?: string;
+  recentWorkspaces: string[];
+  listDirectory: (path: string, includeHidden?: boolean) => Promise<DirectoryListing>;
+  getSystemInfo: () => Promise<{ homedir: string; platform: string }>;
   onClose: () => void;
   onSubmit: (path: string, label?: string) => Promise<void>;
 }) {
@@ -614,16 +628,32 @@ function AddWorkspaceDialog({
   const [label, setLabel] = useState("");
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const [homePath, setHomePath] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    input.current?.focus();
+    let active = true;
+    void getSystemInfo()
+      .then((info) => {
+        if (active) setHomePath(info.homedir);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [getSystemInfo]);
+
+  useEffect(() => {
+    if (!browsing) input.current?.focus();
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) onClose();
+      if (event.key !== "Escape" || submitting) return;
+      if (browsing) setBrowsing(false);
+      else onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, submitting]);
+  }, [browsing, onClose, submitting]);
 
   const submit = async () => {
     const value = path.trim();
@@ -640,60 +670,109 @@ function AddWorkspaceDialog({
     }
   };
 
+  const pick = (picked: string) => {
+    const normalized = normalizePath(picked);
+    setPath(normalized);
+    setLabel((current) => current.trim() || directoryName(normalized));
+    setError(undefined);
+    setBrowsing(false);
+  };
+
   return (
     <div className="modal-backdrop">
-      <div className="dialog" role="dialog" aria-modal="true" aria-label="添加工作区">
+      <div
+        className={browsing ? "dialog workspace-dialog browsing" : "dialog workspace-dialog"}
+        role="dialog"
+        aria-modal="true"
+        aria-label={browsing ? "选择工作区目录" : "添加工作区"}
+      >
         <div className="dialog-head">
-          <h2>添加工作区</h2>
+          {browsing ? (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="返回添加工作区"
+              onClick={() => setBrowsing(false)}
+            >
+              <Icon name="arrow-left" />
+            </button>
+          ) : null}
+          <h2>{browsing ? "选择工作区目录" : "添加工作区"}</h2>
           <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
-        <p className="dialog-note">
-          填写 dcode Server 所在机器上的绝对路径。目录必须存在；不会复制或移动任何文件。
-        </p>
-        <form
-          className="dialog-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          <label>
-            <span>路径</span>
-            <input
-              ref={input}
-              value={path}
-              placeholder="D:/projects/demo"
-              onChange={(event) => setPath(event.target.value)}
-            />
-          </label>
-          <label>
-            <span>显示名称（可选）</span>
-            <input
-              value={label}
-              placeholder="默认取目录名"
-              onChange={(event) => setLabel(event.target.value)}
-            />
-          </label>
-          {error ? (
-            <div className="dialog-error" role="alert">
-              {error}
-            </div>
-          ) : null}
-          <div className="dialog-actions">
-            <button type="button" className="button" onClick={onClose} disabled={submitting}>
-              取消
-            </button>
-            <button
-              type="submit"
-              className="button primary"
-              disabled={!path.trim() || submitting || busy}
+
+        {browsing ? (
+          <DirectoryPicker
+            listDirectory={listDirectory}
+            initialPath={path.trim() || undefined}
+            homePath={homePath}
+            currentWorkspace={currentWorkspace}
+            recentWorkspaces={recentWorkspaces}
+            onSelect={pick}
+            onCancel={() => setBrowsing(false)}
+          />
+        ) : (
+          <>
+            <p className="dialog-note">
+              选择 dcode Server 所在机器上的目录。目录必须存在；不会复制或移动任何文件。
+            </p>
+            <form
+              className="dialog-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+              }}
             >
-              {submitting || busy ? "正在验证…" : "添加并切换"}
-            </button>
-          </div>
-        </form>
+              <label>
+                <span>路径</span>
+                <div className="path-field">
+                  <input
+                    ref={input}
+                    value={path}
+                    placeholder="D:/projects/demo"
+                    onChange={(event) => setPath(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="button browse-button"
+                    onClick={() => setBrowsing(true)}
+                    disabled={submitting || busy}
+                  >
+                    浏览…
+                  </button>
+                </div>
+              </label>
+              <span className="dialog-hint">可直接输入绝对路径，或点“浏览…”选择文件夹。</span>
+              <label>
+                <span>显示名称（可选）</span>
+                <input
+                  value={label}
+                  placeholder="默认取目录名"
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+              </label>
+              {error ? (
+                <div className="dialog-error" role="alert">
+                  {error}
+                </div>
+              ) : null}
+              <div className="dialog-actions">
+                <button type="button" className="button" onClick={onClose} disabled={submitting}>
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="button primary"
+                  disabled={!path.trim() || submitting || busy}
+                >
+                  {submitting || busy ? "正在验证…" : "添加并切换"}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import type { McpServerItem } from "../zcode/mcp";
 import type { ArchivedSession } from "../zcode/sessions";
 import type { CommandItem, SkillItem } from "../zcode/capabilities";
 import type { FileRewindPreview } from "../zcode/rewind";
+import type { DirectoryListing } from "../zcode/directories";
 import type { ProviderSettingsView } from "@zcode/services";
 import {
   addWorkspace as addWorkspaceEntry,
@@ -29,6 +30,8 @@ export interface ZCodeSessionState {
   workspacePath?: string;
   workspaceBusy: boolean;
   addWorkspace: (path: string, label?: string) => Promise<void>;
+  listDirectory: (path: string, includeHidden?: boolean) => Promise<DirectoryListing>;
+  getSystemInfo: () => Promise<{ homedir: string; platform: string }>;
   removeWorkspace: (path: string) => void;
   renameWorkspace: (path: string, label: string) => void;
   switchWorkspace: (path: string) => void;
@@ -197,6 +200,21 @@ export function useZCodeSession(): ZCodeSessionState {
     } finally {
       setWorkspaceBusy(false);
     }
+  }, []);
+
+  const listDirectory = useCallback(
+    async (path: string, includeHidden = false): Promise<DirectoryListing> => {
+      const client = clientRef.current;
+      if (!client) throw new Error("连接未就绪，无法浏览目录");
+      return client.listDirectory(path, includeHidden);
+    },
+    [],
+  );
+
+  const getSystemInfo = useCallback(async (): Promise<{ homedir: string; platform: string }> => {
+    const client = clientRef.current;
+    if (!client) throw new Error("连接未就绪，无法读取系统信息");
+    return client.getSystemInfo();
   }, []);
 
   const switchWorkspace = useCallback((path: string) => {
@@ -370,6 +388,8 @@ export function useZCodeSession(): ZCodeSessionState {
     workspacePath: registry.activePath,
     workspaceBusy,
     addWorkspace,
+    listDirectory,
+    getSystemInfo,
     removeWorkspace,
     renameWorkspace,
     switchWorkspace,

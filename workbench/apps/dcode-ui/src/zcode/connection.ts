@@ -4,6 +4,7 @@ import {
   type ClientHello,
 } from "@zcode/shared/zcode-protocol-v4";
 import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type Row, type SessionView } from "./rows";
+import { directoryListing, type DirectoryListing } from "./directories";
 import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
 import { normalizeArchivedTasks, type ArchivedSession } from "./sessions";
 import {
@@ -78,6 +79,7 @@ export class ZCodeSessionClient {
   private workspacePath?: string;
   private socket?: WebSocket;
   private serverInfo?: any;
+  private systemInfoCache?: { homedir: string; platform: string };
 
   constructor(options: ZCodeSessionOptions) {
     this.options = options;
@@ -237,6 +239,40 @@ export class ZCodeSessionClient {
 
   private async ensureProject(workspacePath: string): Promise<any> {
     return this.findOrCreateProject(workspacePath);
+  }
+
+  /**
+   * List directories for the workspace picker through the existing project RPC.
+   * `readDirectory` rejects relative paths and returns the server-normalized
+   * path, so the picker and `saveProject` agree on what can be added.
+   */
+  async listDirectory(path: string, includeHidden = false): Promise<DirectoryListing> {
+    const requested = String(path ?? "").trim();
+    if (!requested) throw new Error("目录路径为空");
+    const projectService = this.services?.projectService;
+    if (projectService?.readDirectory) {
+      const listing = await projectService.readDirectory({ path: requested, includeHidden });
+      return directoryListing(String(listing?.path ?? requested), listing?.entries ?? []);
+    }
+    // Legacy server fallback: no absolute-path guard on the wire, so enforce it here.
+    const fileService = this.services?.fileService;
+    if (!fileService?.readdir) throw new Error("连接未就绪，无法浏览目录");
+    const entries = await fileService.readdir({ path: requested, includeHidden });
+    return directoryListing(requested, entries ?? []);
+  }
+
+  /** Host home and platform power the picker's quick-access roots. */
+  async getSystemInfo(): Promise<{ homedir: string; platform: string }> {
+    if (this.systemInfoCache) return this.systemInfoCache;
+    const systemService = this.services?.systemService;
+    if (!systemService?.info) throw new Error("连接未就绪，无法读取系统信息");
+    const info = await systemService.info();
+    const result = {
+      homedir: String(info?.homedir ?? ""),
+      platform: String(info?.platform ?? ""),
+    };
+    this.systemInfoCache = result;
+    return result;
   }
 
   /**

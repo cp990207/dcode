@@ -112,6 +112,8 @@ export function App() {
     workspacePath,
     workspaceBusy,
     addWorkspace,
+    listDirectory,
+    getSystemInfo,
     removeWorkspace,
     renameWorkspace,
     switchWorkspace,
@@ -665,6 +667,8 @@ export function App() {
         onCancelRename={() => setRenamingId(undefined)}
         onSwitchWorkspace={switchWorkspace}
         onAddWorkspace={addWorkspaceWithNotice}
+        listDirectory={listDirectory}
+        getSystemInfo={getSystemInfo}
         onRemoveWorkspace={removeWorkspaceWithNotice}
         onRenameWorkspace={renameWorkspaceWithNotice}
         notify={notify}
@@ -757,8 +761,7 @@ export function App() {
             ) : null}
             <button
               className="icon-button"
-              aria-label="切换主题"
-              title={dark ? "切换到浅色主题" : "切换到深色主题"}
+              aria-label={dark ? "切换到浅色主题" : "切换到深色主题"}
               onClick={() => setDark((value) => !value)}
             >
               <Icon name={dark ? "sun" : "moon"} />
@@ -1960,9 +1963,6 @@ function Composer({
         rows={2}
       />
       <div className="composer-actions">
-        <button className="composer-button" type="button" aria-label="添加附件">
-          <Icon name="plus" size={15} />
-        </button>
         <span className="access-mode">工作区内修改</span>
         <span className="composer-spacer" />
         {providers.length > 0 ? (
@@ -1973,7 +1973,10 @@ function Composer({
               config?.modelSelection?.modelId ?? config?.model ?? ""
             }`}
             onChange={(event) => {
-              const [providerId, modelId] = event.target.value.split("/");
+              const value = event.target.value;
+              const separator = value.indexOf("/");
+              const providerId = separator > 0 ? value.slice(0, separator) : "";
+              const modelId = separator > 0 ? value.slice(separator + 1) : "";
               if (providerId && modelId) {
                 void onSwitchModel(providerId, modelId).catch(() => undefined);
               }

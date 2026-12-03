@@ -5,6 +5,7 @@ export type IconName =
   | "search"
   | "chevron-right"
   | "chevron-down"
+  | "arrow-left"
   | "folder"
   | "folder-open"
   | "edit"
@@ -38,6 +39,7 @@ const PATHS: Record<IconName, JSX.Element> = {
   ),
   "chevron-right": <path d="m6 4 4 4-4 4" />,
   "chevron-down": <path d="m4 6 4 4 4-4" />,
+  "arrow-left": <path d="M13 8H3M7 4 3 8l4 4" />,
   folder: <path d="M2.5 4.5h3.4l1.4 1.5h6.2v6.5h-11z" />,
   "folder-open": (
     <>

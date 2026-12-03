@@ -244,6 +244,48 @@ async function run() {
     const sessionTitle = await page.locator(".workspace-sessions .session.active .session-title").innerText();
     log(`会话标题：${sessionTitle}`);
 
+    log("中性气泡、输入聚焦与加号几何");
+    const surface = await page.evaluate(() => {
+      const bubble = document.querySelector(".bubble");
+      const composer = document.querySelector(".composer");
+      const model = document.querySelector(".model-select");
+      const add = document.querySelector('button[aria-label="添加工作区"]');
+      const svg = add?.querySelector("svg");
+      if (!bubble || !composer || !model || !add || !svg) throw new Error("缺少关键控件");
+      const bubbleStyle = getComputedStyle(bubble);
+      const modelStyle = getComputedStyle(model);
+      const b = add.getBoundingClientRect();
+      const s = svg.getBoundingClientRect();
+      const rgb = bubbleStyle.backgroundColor.match(/\d+/g)?.map(Number) ?? [];
+      return {
+        bubbleBg: bubbleStyle.backgroundColor,
+        bubbleSpread: rgb.length >= 3 ? Math.max(...rgb.slice(0, 3)) - Math.min(...rgb.slice(0, 3)) : 99,
+        bubbleShadow: bubbleStyle.boxShadow,
+        bubbleRadius: bubbleStyle.borderRadius,
+        modelHeight: modelStyle.height,
+        modelRadius: modelStyle.borderRadius,
+        plusWidth: b.width,
+        plusHeight: b.height,
+        plusDx: Math.abs(b.x + b.width / 2 - (s.x + s.width / 2)),
+        plusDy: Math.abs(b.y + b.height / 2 - (s.y + s.height / 2)),
+      };
+    });
+    if (surface.bubbleSpread > 10) throw new Error(`用户气泡不是中性色：${surface.bubbleBg}`);
+    if (!surface.bubbleShadow.includes("inset")) throw new Error("用户气泡缺少内描边");
+    if (surface.bubbleRadius !== "16px") throw new Error(`用户气泡圆角异常：${surface.bubbleRadius}`);
+    if (surface.modelHeight !== "30px" || surface.modelRadius !== "10px") {
+      throw new Error(`模型选择尺寸异常：${surface.modelHeight}/${surface.modelRadius}`);
+    }
+    if (surface.plusWidth < 24 || surface.plusHeight < 24) throw new Error("添加工作区点击区小于 24px");
+    if (surface.plusDx > 0.5 || surface.plusDy > 0.5) {
+      throw new Error(`添加工作区图标偏移：dx=${surface.plusDx}, dy=${surface.plusDy}`);
+    }
+    await page.locator(".composer textarea").click();
+    await page.waitForTimeout(300);
+    const focusRing = await page.evaluate(() => getComputedStyle(document.querySelector(".composer")).boxShadow);
+    if (!focusRing.includes("2px")) throw new Error(`输入区聚焦缺少中性光环：${focusRing}`);
+    await page.locator(".conversation").click({ position: { x: 20, y: 20 } });
+
     log("当前会话必须有归档入口");
     const activeActions = await page
       .locator(".workspace-sessions .session.active .session-actions button")
@@ -290,9 +332,36 @@ async function run() {
       { timeout: 10000 },
     );
 
-    log("添加、切换、移除第二个工作区");
+    log("通过目录选择器添加第二个工作区");
     await page.getByRole("button", { name: "添加工作区" }).click();
-    await page.getByPlaceholder("D:/projects/demo").fill(WORKSPACE_TWO.replace(/\\/g, "/"));
+    await page.getByRole("button", { name: "浏览…" }).click();
+    await page.waitForSelector(".directory-picker", { timeout: 10000 });
+    await page.waitForSelector(".dp-row", { timeout: 15000 });
+    const crumbs = await page.locator(".dp-crumb").count();
+    if (crumbs < 1) throw new Error("目录选择器缺少面包屑");
+    const quick = page.getByRole("button", { name: "当前工作区" });
+    if (!(await quick.count())) throw new Error("目录选择器缺少当前工作区快捷入口");
+    await quick.click();
+    await page.waitForFunction(
+      (workspace) => document.querySelector(".dp-selection strong")?.textContent?.includes(workspace),
+      WORKSPACE_DIR.split(/[\\/]/).at(-1),
+      { timeout: 15000 },
+    );
+    await page.getByRole("button", { name: "编辑路径" }).click();
+    const pathInput = page.getByRole("textbox", { name: "目录路径" });
+    await pathInput.fill(WORKSPACE_TWO.replace(/\\/g, "/"));
+    await pathInput.press("Enter");
+    await page.waitForFunction(
+      () => document.querySelector(".dp-selection strong")?.textContent?.includes("workspace-two"),
+      null,
+      { timeout: 15000 },
+    );
+    await page.getByRole("button", { name: "选择此目录" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".workspace-dialog input")?.value.includes("workspace-two"),
+      null,
+      { timeout: 10000 },
+    );
     await page.getByPlaceholder("默认取目录名").fill("第二工作区");
     await page.getByRole("button", { name: "添加并切换" }).click();
     await page.waitForFunction(
