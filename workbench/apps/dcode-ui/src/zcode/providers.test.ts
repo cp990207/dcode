@@ -3,6 +3,7 @@ import {
   accountStatusLabel,
   buildNewProviderConfig,
   buildProviderOverlay,
+  filterProviders,
   providerKeyConfigured,
   providerKind,
   providerModelNames,
@@ -100,6 +101,18 @@ describe("provider display helpers", () => {
         models: [{ modelId: "a" }, { modelId: "b" }, { modelId: "c" }],
       }, 2),
     ).toEqual(["a", "b"]);
+  });
+
+  it("filters providers by name, id and model", () => {
+    const rows = [
+      { providerName: "DeepSeek", providerId: "deepseek", models: [{ modelId: "deepseek-v4-pro" }] },
+      { providerName: "Z.AI", providerId: "zai", templateId: "zai", models: [{ modelId: "glm-5" }] },
+    ];
+    expect(filterProviders(rows, "deep")).toEqual([rows[0]]);
+    expect(filterProviders(rows, "ZAI")).toEqual([rows[1]]);
+    expect(filterProviders(rows, "glm-5")).toEqual([rows[1]]);
+    expect(filterProviders(rows, "  ")).toBe(rows);
+    expect(filterProviders(rows, "missing")).toEqual([]);
   });
 
   it("distinguishes account, template, custom and builtin providers", () => {

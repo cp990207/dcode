@@ -19,22 +19,26 @@ export function AboutPanel() {
 
   const rows = buildInfoRows(info);
   return (
-    <div className="settings-section about-panel">
-      <div className="settings-toolbar">
-        <span className="settings-title">关于</span>
-        <span className="settings-summary">运行版本与核心来源</span>
+    <div className="settings-pane">
+      <div className="settings-section-head">
+        <div>
+          <h2>关于</h2>
+          <p>运行版本与核心来源</p>
+        </div>
       </div>
       {loading ? (
-        <div className="mcp-empty">正在读取版本信息…</div>
+        <div className="settings-empty">正在读取版本信息…</div>
       ) : (
-        <dl className="about-grid">
-          {rows.map((row) => (
-            <div className="about-row" key={row.label}>
-              <dt>{row.label}</dt>
-              <dd title={row.title}>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="settings-card about-card">
+          <dl className="about-grid">
+            {rows.map((row) => (
+              <div className="about-row" key={row.label}>
+                <dt>{row.label}</dt>
+                <dd title={row.title}>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       )}
     </div>
   );

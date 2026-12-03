@@ -111,9 +111,9 @@
 | P5-1.2 连接切换 | ✅ 2026-12-03 | 待提交 | `ensureWorkspace` + 第二工作区连接探测通过；`artifacts/p5/p5-1-2-workspace-switch.txt` |
 | P5-1.3 侧栏树 | ✅ 2026-12-03 | 待提交 | 工作区树/添加/切换/移除/持久化；`artifacts/p5/p5-1-3-sidebar.txt`、`p5-1-3-sidebar-tree.png` |
 | P5-1.4 归档/状态 | ✅ 2026-12-03 | 待提交 | 当前会话归档→自动切换；恢复；状态点；204 单测 + smoke PASS；同上证据 |
-| P5-2.1 设置外壳 | ⬜ | | |
-| P5-2.2 Provider IA | ⬜ | | |
-| P5-2.3 关于/诊断 | ⬜ | | |
+| P5-2.1 设置外壳 | ✅ 2026-12-03 | 待提交 | 独立页头/左导航/独立滚动/≤768 横向导航；`p5-2-settings*.png` |
+| P5-2.2 Provider IA | ✅ 2026-12-03 | 待提交 | 搜索/分隔行/状态点/展开详情/添加面板；provider filter 单测；`p5-2-provider-detail.png`、`p5-2-add-provider.png` |
+| P5-2.3 关于/诊断 | ✅ 2026-12-03 | 待提交 | 关于 definition list；诊断工具栏 + 事件预览/空态；`p5-2-about.png`、`p5-2-diagnostics.png` |
 | P5-3.1 图标/控件 | ⬜ | | |
 | P5-3.2 布局/token | ⬜ | | |
 | P5-3.3 响应式/基线 | ⬜ | | |
@@ -154,3 +154,11 @@
 - 与计划的偏差：P5-1.3 与 P5-1.4 共用同一组件，合并为一个提交；`Icon`/`ConfirmDialog`/部分视觉 token 提前落地（原属 P5-3.1/P5-4.1）。
 - 还欠什么/风险：归档空白新会话后未出现在已归档列表（核心 task 元数据尚未落盘，已记录为观察项）；工作区重命名对默认工作区刷新后会被 server label 覆盖（待 P5-4 决策）；右键菜单/Toast 尚未做。
 - 下一步：P5-2 设置页信息架构。
+
+### P5-2 设置页信息架构（2026-12-03）
+
+- 做成了什么：设置从会话长滚动页抽成独立页面（`SettingsPanel.tsx`）；左侧“模型与 Provider / 关于 / 诊断”导航；设置页隐藏会话 tabs 与状态栏；Provider 搜索、分隔行、状态点、展开详情、内联更新 Key、添加面板；关于用定义列表；诊断增加事件预览与空态。
+- 证据：`artifacts/p5/p5-2-settings.png`、`p5-2-provider-detail.png`、`p5-2-add-provider.png`、`p5-2-about.png`、`p5-2-diagnostics.png`、`p5-2-settings-768.png`；205 单测；`provider filter` 新增单测。
+- 与计划的偏差：无；修复了 Phase 5 侧栏宽度覆盖 ≤900px 单列断点的问题（设置页 768px 曾只剩 276px 宽）。
+- 还欠什么/风险：设置分区记忆用 localStorage；添加 Provider 的 Base URL 覆盖仍依赖模板 API 类型；未做设置页搜索全局跳转。
+- 下一步：P5-3 视觉系统统一（图标替换、顶栏/输入区、token 与基线）。

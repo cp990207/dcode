@@ -1,13 +1,20 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../components/Icon";
 import { copyText } from "../lib/clipboard";
-import { clearEvents, collectDiagnostics, readEvents } from "./diagnostics";
+import { clearEvents, collectDiagnostics, readEvents, type DiagnosticEvent } from "./diagnostics";
 import { loadRuntimeInfo } from "./version";
 
+function eventTime(event: DiagnosticEvent): string {
+  const date = new Date(event.at);
+  if (Number.isNaN(date.getTime())) return event.at;
+  return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
 export function DiagnosticsPanel() {
-  const [count, setCount] = useState(0);
+  const [events, setEvents] = useState<DiagnosticEvent[]>([]);
   const [notice, setNotice] = useState<string>();
 
-  const refresh = () => setCount(readEvents().length);
+  const refresh = () => setEvents(readEvents());
   useEffect(refresh, []);
 
   const exportReport = async () => {
@@ -57,26 +64,49 @@ export function DiagnosticsPanel() {
   };
 
   return (
-    <div className="settings-section diagnostics-panel">
-      <div className="settings-toolbar">
-        <span className="settings-title">诊断</span>
-        <span className="settings-summary">{count} 条连接/错误事件</span>
+    <div className="settings-pane">
+      <div className="settings-section-head">
+        <div>
+          <h2>诊断</h2>
+          <p>{events.length} 条连接/错误事件 · 只保存在本机</p>
+        </div>
       </div>
-      <div className="settings-note">
-        诊断信息包含版本、浏览器、连接历史与最近错误；消息正文与 Key 不会写入。事件保存在本机
-        localStorage。
-      </div>
-      <div className="diagnostics-actions">
-        <button type="button" className="restore-button" onClick={() => void copy()}>
-          复制诊断
-        </button>
-        <button type="button" className="restore-button" onClick={() => void download()}>
-          下载 JSON
-        </button>
-        <button type="button" className="mcp-refresh" onClick={clear}>
-          清空
-        </button>
-        {notice ? <span className="diagnostics-notice">{notice}</span> : null}
+      <div className="settings-card">
+        <p className="settings-hint">
+          诊断信息包含版本、浏览器、连接历史与最近错误；消息正文与 Key 不会写入。事件保存在本机
+          localStorage。
+        </p>
+        <div className="diagnostics-actions">
+          <button type="button" className="button" onClick={() => void copy()}>
+            <Icon name="copy" size={14} /> 复制诊断
+          </button>
+          <button type="button" className="button" onClick={() => void download()}>
+            <Icon name="download" size={14} /> 下载 JSON
+          </button>
+          <button
+            type="button"
+            className="button danger"
+            onClick={clear}
+            disabled={events.length === 0}
+          >
+            <Icon name="trash" size={14} /> 清空
+          </button>
+          {notice ? <span className="diagnostics-notice">{notice}</span> : null}
+        </div>
+        {events.length === 0 ? (
+          <div className="settings-empty">还没有诊断事件。</div>
+        ) : (
+          <ul className="diagnostics-events">
+            {events.slice(0, 12).map((event, index) => (
+              <li key={`${event.at}-${index}`}>
+                <span className="diagnostics-time">{eventTime(event)}</span>
+                <span className={`diagnostics-kind ${event.kind}`}>{event.kind}</span>
+                <span className="diagnostics-message">{event.message}</span>
+                {event.detail ? <span className="diagnostics-detail">{event.detail}</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

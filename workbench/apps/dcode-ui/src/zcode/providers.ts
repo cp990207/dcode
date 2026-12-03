@@ -113,3 +113,23 @@ export function providerModelNames(provider: any, limit = 6): string[] {
 export function providerModelTotal(provider: any): number {
   return Array.isArray(provider?.models) ? provider.models.length : 0;
 }
+
+/** Searchable provider text: name, ids, template and model ids. */
+export function providerSearchText(provider: any): string {
+  return [
+    provider?.providerName,
+    provider?.providerId,
+    provider?.templateId,
+    ...providerModelNames(provider, 100),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+/** Case-insensitive filter used by the settings page. */
+export function filterProviders<T>(providers: readonly T[], query: string): readonly T[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return providers;
+  return providers.filter((provider) => providerSearchText(provider).includes(needle));
+}
