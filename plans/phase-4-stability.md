@@ -90,7 +90,7 @@
 | --- | --- | --- | --- |
 | P4-0.1 基线复核 + 计划 | ✅ 2026-12-03 | `artifacts/phase4/baseline-2026-12-03.txt`；tag `p4-start` | 165 单测 / 构建 / 冒烟 PASS（171ms·19,919 节点·60fps）/ 视觉 24 张零差异 / 参考校验通过 |
 | P4-0.2 运行版本清单 | ✅ 2026-12-03 | `artifacts/phase4/p4-0-2-version.txt`；`artifacts/e2e/settings-about.png` | 178 单测；e2e 断言 UI 版本/构建 commit；`version.json` 含核心 commit 与 Node 版本 |
-| P4-0.3 核心边界校验 | ⬜ | — | — |
+| P4-0.3 核心边界校验 | ✅ 2026-12-03 | `artifacts/phase4/p4-0-3-core-boundary.txt`；`docs/core-boundary.md` | 17,522 个参考文件逐个校验；仅 `pnpm-workspace.yaml` + `pnpm-lock.yaml` 两处允许差异；自测 5 个用例通过 |
 | P4-0.4 dogfooding 记录 | ✅ 2026-12-03 | `progress/dogfooding.md` | 起止 2026-12-03 → 2026-12-17；种入 DF-001…DF-010 |
 | P4-1.1 doctor | ⬜ | — | — |
 | P4-1.2 healthcheck | ⬜ | — | — |
@@ -142,7 +142,7 @@
 - **回滚**：删除版本区块不影响主流程；`version.json` 为构建产物，可随时重建。
 - **提交**：`feat(ui): expose build and core version`。
 
-### P4-0.3 核心边界校验
+### P4-0.3 核心边界校验 ✅
 
 - **动作**：
   1. 新增 `scripts/verify-core-boundary.sh`：以 `references/zcode/.dcode-manifest.sha256` 为基准，校验 `workbench/.work/zcode` 中所有核心源文件；
@@ -395,3 +395,4 @@
 - 2026-12-03：创建 Phase 4 计划；完成 P4-0.1 基线复核；建立 `phase/4-stability` 分支与 `p4-start` tag。
 - 2026-12-03：P4-0.4 完成：dogfooding 记录机制与问题台账建立。
 - 2026-12-03：P4-0.2 完成：运行版本清单与设置页“关于”。
+- 2026-12-03：P4-0.3 完成：核心边界校验脚本、自测与文档；实跑通过。

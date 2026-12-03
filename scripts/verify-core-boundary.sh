@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# 校验工作副本 workbench/.work/zcode 的 ZCode 核心源码未被修改。
+#
+# 基准：references/zcode/.dcode-manifest.sha256（参考快照逐文件哈希）。
+# 允许的集成缝：
+#   - apps/dcode-ui/：我们的 UI（不在参考清单中，属于新增目录）；
+#   - pnpm-workspace.yaml：仅允许增加一行 "  - apps/dcode-ui"；
+#   - pnpm-lock.yaml：仅允许由 apps/dcode-ui 依赖解析带来的变更（限制 diff 行数）。
+#
+# 用法：
+#   bash scripts/verify-core-boundary.sh
+#   bash scripts/verify-core-boundary.sh --work DIR --reference DIR --manifest FILE --lock FILE --no-source-check
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK="$ROOT/workbench/.work/zcode"
+REF="$ROOT/references/zcode"
+LOCK="$ROOT/references/LOCK.md"
+MANIFEST=""
+SOURCE_CHECK=1
+
+usage() {
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --work) WORK="$2"; shift 2 ;;
+    --reference) REF="$2"; shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --lock) LOCK="$2"; shift 2 ;;
+    --no-source-check) SOURCE_CHECK=0; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "未知参数：$1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+[ -d "$WORK" ] || { echo "[missing] 工作副本：$WORK" >&2; exit 2; }
+[ -d "$REF" ] || { echo "[missing] 参考目录：$REF" >&2; exit 2; }
+[ -n "$MANIFEST" ] || MANIFEST="$REF/.dcode-manifest.sha256"
+[ -f "$MANIFEST" ] || { echo "[missing] 参考清单：$MANIFEST" >&2; exit 2; }
+
+WORK_ABS="$(cd "$WORK" && pwd)"
+REF_ABS="$(cd "$REF" && pwd)"
+fail=0
+
+if [ "$SOURCE_CHECK" -eq 1 ]; then
+  if [ -f "$WORK_ABS/.dcode-source.json" ] && [ -f "$LOCK" ]; then
+    commit="$(sed -n 's/.*"commit":"\([^"]*\)".*/\1/p' "$WORK_ABS/.dcode-source.json" | head -1)"
+    short="$(printf '%s' "$commit" | cut -c1-12)"
+    if [ -z "$short" ] || ! grep -q "\`zcode\`.*\`$short\`" "$LOCK"; then
+      echo "[mismatch] 工作副本 commit ${short:-<empty>} 未在 LOCK.md 中找到" >&2
+      fail=1
+    else
+      echo "[source] 工作副本 commit $short 与 LOCK.md 一致"
+    fi
+  else
+    echo "[missing] 缺少 .dcode-source.json 或 LOCK.md" >&2
+    fail=1
+  fi
+fi
+
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+(cd "$WORK_ABS" && sha256sum -c "$MANIFEST" --quiet 2>&1) > "$tmp"
+
+allow_workspace=0
+allow_lock=0
+while IFS= read -r line; do
+  case "$line" in
+    *": FAILED open or read"*) path="${line%%: FAILED open or read*}" ;;
+    *": FAILED"*) path="${line%%: FAILED*}" ;;
+    *) continue ;;
+  esac
+  case "$path" in
+    "./pnpm-workspace.yaml") allow_workspace=1 ;;
+    "./pnpm-lock.yaml") allow_lock=1 ;;
+    *) echo "[modified] $path" >&2; fail=1 ;;
+  esac
+done < "$tmp"
+
+if [ "$allow_workspace" -eq 1 ]; then
+  if diff -q <(grep -v -x '  - apps/dcode-ui' "$WORK_ABS/pnpm-workspace.yaml") \
+    "$REF_ABS/pnpm-workspace.yaml" >/dev/null 2>&1; then
+    echo "[allowed] pnpm-workspace.yaml：仅新增 apps/dcode-ui workspace"
+  else
+    echo "[modified] pnpm-workspace.yaml：除 dcode-ui workspace 行外还有差异" >&2
+    fail=1
+  fi
+fi
+
+if [ "$allow_lock" -eq 1 ]; then
+  if ! grep -q '^  apps/dcode-ui:' "$WORK_ABS/pnpm-lock.yaml"; then
+    echo "[modified] pnpm-lock.yaml：差异未包含 apps/dcode-ui importer" >&2
+    fail=1
+  else
+    diff_lines="$(diff -u "$REF_ABS/pnpm-lock.yaml" "$WORK_ABS/pnpm-lock.yaml" | wc -l | tr -d ' ')"
+    if [ "${diff_lines:-0}" -gt 120 ]; then
+      echo "[modified] pnpm-lock.yaml：diff 过大（$diff_lines 行），请人工复核" >&2
+      fail=1
+    else
+      echo "[allowed] pnpm-lock.yaml：apps/dcode-ui 依赖解析（diff $diff_lines 行）"
+    fi
+  fi
+fi
+
+if [ "$fail" -eq 0 ]; then
+  echo "核心边界校验通过：工作副本核心源码与参考快照一致。"
+else
+  echo "核心边界校验失败：见上。" >&2
+fi
+exit "$fail"

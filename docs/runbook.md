@@ -167,7 +167,11 @@ bash scripts/build-dcode-ui.sh
 cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 单元测试
 bash scripts/e2e-smoke.sh                                  # 跨进程功能/性能冒烟
 bash scripts/e2e-visual.sh                                 # 视觉基线对比（差异则非 0）
+bash scripts/verify-core-boundary.sh                       # 工作副本核心边界校验
+bash scripts/test-core-boundary.sh                         # 边界校验脚本自测
 ```
+
+核心边界校验说明见 [core-boundary.md](core-boundary.md)：参考清单中的核心源文件必须逐文件哈希一致；仅允许 `apps/dcode-ui`、`pnpm-workspace.yaml` 一行和 `pnpm-lock.yaml` 的 UI 依赖解析差异。
 
 `e2e-visual.sh` 启动隔离 Server（18031）与静态夹具，截取 light/dark × 1280/768 的对话、面板、Diff、大 diff、命令面板共 24 张，与 `docs/visual-baseline.json` 的 SHA-256 对比；有意修改视觉后运行 `bash scripts/e2e-visual.sh --update` 更新基线。详见 [视觉基线](visual-baseline.md)。
 
