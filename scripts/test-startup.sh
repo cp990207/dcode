@@ -40,7 +40,7 @@ kill_tree() {
 
 stop_server() {
   if [ -f "$RUN_FILE" ] || [ -n "$(port_pid)" ]; then
-    bash "$ROOT/scripts/stop-dcode.sh" > "$TMP/stop.log" 2>&1 || true
+    bash "$ROOT/scripts/stop-dcode.sh" --port "$PORT" > "$TMP/stop.log" 2>&1 || true
   fi
   local pid
   pid="$(port_pid)"
@@ -119,7 +119,7 @@ if [ "$duplicate_code" -ne 0 ] || ! grep -q "已在运行" "$TMP/duplicate.log";
 fi
 echo "PASS: 同端口重复启动幂等"
 
-bash "$ROOT/scripts/stop-dcode.sh" > "$TMP/stop1.log" 2>&1
+bash "$ROOT/scripts/stop-dcode.sh" --port "$PORT" > "$TMP/stop1.log" 2>&1
 for _ in $(seq 1 40); do
   [ -z "$(port_pid)" ] && break
   sleep 0.5
@@ -134,7 +134,7 @@ if bash "$ROOT/scripts/status-dcode.sh" > "$TMP/status-stopped.txt" 2>&1; then
 fi
 echo "PASS: 停止后 status 返回非 0"
 
-bash "$ROOT/scripts/stop-dcode.sh" > "$TMP/stop2.log" 2>&1
+bash "$ROOT/scripts/stop-dcode.sh" --port "$PORT" > "$TMP/stop2.log" 2>&1
 [ $? -eq 0 ] || { echo "FAIL: 重复 stop 应安全返回 0" >&2; exit 1; }
 echo "PASS: 重复 stop 安全"
 

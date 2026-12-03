@@ -318,8 +318,9 @@ try {
 
   log("检查设置页诊断面板");
   await page.locator(".footer-button", { hasText: "设置" }).click();
-  await page.waitForSelector(".diagnostics-panel", { timeout: 10000 });
-  const diagnosticsText = await page.locator(".diagnostics-panel").innerText();
+  await page.locator(".settings-nav-item", { hasText: "诊断" }).click();
+  await page.waitForSelector(".diagnostics-actions", { timeout: 10000 });
+  const diagnosticsText = await page.locator(".settings-content").innerText();
   if (!diagnosticsText.includes("诊断") || diagnosticsText.includes("0 条连接/错误事件")) {
     throw new Error(`诊断面板未记录事件：${diagnosticsText.replace(/\s+/g, " ")}`);
   }
