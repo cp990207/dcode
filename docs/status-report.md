@@ -286,7 +286,7 @@ bash scripts/start-dcode.sh
 ## 16. 2026-12-04 收口复核
 
 - **代码状态**：`main` @ `572f7ed`，工作区仅有本次文档修订；ZCode 核心零修改。
-- **现场回归**：38 文件 / **258 单测**；`e2e-smoke` PASS；`e2e-ux` PASS；视觉 **48 张** PASS；桌面四项 **4/4 PASS**；`test-startup` 5 组 PASS；`test-data-tools` 5 组 PASS；`e2e-resilience` PASS；核心边界 PASS；`doctor --deep` PASS（19 OK / 1 WARN / 0 FAIL，WARN=复核时文档修订未提交；提交后工作区干净）。
+- **现场回归**：38 文件 / **258 单测**；`e2e-smoke` PASS；`e2e-ux` PASS；视觉 **48 张** PASS；桌面四项 **4/4 PASS**；`test-startup` 5 组 PASS；`test-data-tools` 5 组 PASS；`e2e-resilience` PASS；核心边界 PASS；`doctor --deep` PASS（复核时 19 OK / 1 WARN / 0 FAIL，WARN=文档修订未提交；提交并重建 UI 后 **20 OK / 0 WARN / 0 FAIL**）。
 - **产物确认**：`win-unpacked/dcode.exe`、`dcode-0.9.0-win-x64.zip`、`dcode-0.9.0-win-x64.exe`、`dcode-0.9.0-portable.exe` 均在；桌面烟测 `app=0.9.0 / ui=0.9.0 / connected=true`。
 - **文档口径修订**：Gate 状态去“草稿”；测试/视觉计数统一为 258/48；G4 版本 tag 统一为 `v0.9.0`；工作台 README 重写；运行手册补桌面命令；计划中的 `v0.7.0` 残留清理；dogfooding 记录 DF-021；新增 EXP-0055。
 - **版本追溯**：补打 annotated tag `v0.9.0`（指向 Phase 9 合并提交 `572f7ed`）。

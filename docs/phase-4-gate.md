@@ -54,7 +54,7 @@
 | 启动 | `bash scripts/test-startup.sh` | 5 组 PASS |
 | 数据 | `bash scripts/test-data-tools.sh` | 5 组 PASS |
 | 核心边界 | `bash scripts/verify-core-boundary.sh` | PASS（核心零修改） |
-| 体检 | `bash scripts/doctor.sh --deep` | PASS（19 OK / 1 WARN / 0 FAIL；WARN=复核时文档修订未提交，提交后工作区干净） |
+| 体检 | `bash scripts/doctor.sh --deep` | PASS（复核时 19 OK / 1 WARN / 0 FAIL；提交并重建 UI 后 **20 OK / 0 WARN / 0 FAIL**） |
 
 - 证据：`artifacts/e2e/`、`artifacts/p5/ux-e2e/`、`artifacts/visual/current/`、`artifacts/p9/`。
 - 结论：工程基线保持；不改变 G4 时间门控，不提前宣称 G4 通过；`v0.9.0` 已在 2026-12-04 补打。
