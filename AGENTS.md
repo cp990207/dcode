@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**Phase 8、Phase 9 均已收口并合并 `main`（tag `p8-done`/`phase-8-done`、`p9-done`/`phase-9-done`、产品 `v0.9.0`）；当前无进行中阶段，等待 G4 时间门控（2026-12-17）；2026-12-04 已完成收口复核**。Phase 7（tag `p7-done`）、Phase 6（`p6-done`）、Phase 5（`p5-done`）、Phase 4（工程完成，dogfooding 至 2026-12-17）已收口；Phase 0/1/2/3 已通过 Gate（`phase-3-done`）。Phase 9 已交付：Electron 壳、Server 生命周期、原生目录选择桥、自包含 staging（便携 Node + 44 个外部依赖 + runtime host + UI）、Windows `zip`/`nsis`/`portable` 产物；11/11 回归 PASS。详见 [plans/phase-9-desktop.md](plans/phase-9-desktop.md)、[docs/desktop-runbook.md](docs/desktop-runbook.md)、[docs/phase-9-gate.md](docs/phase-9-gate.md)。
+**Phase 10 进行中（输入、模型与启动体验）**：`/` 命令面板、Provider 常用模板、连接降噪、IME/输入框/会话滚动人体工学；分支 `phase/10-ergonomics`（tag `p10-start`），计划 [plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)。Phase 8、Phase 9 已收口并合并 `main`（tag `p8-done`/`phase-8-done`、`p9-done`/`phase-9-done`、产品 `v0.9.0`）；G4 时间门控（2026-12-17）继续。Phase 7（tag `p7-done`）、Phase 6（`p6-done`）、Phase 5（`p5-done`）、Phase 4（工程完成，dogfooding 至 2026-12-17）已收口；Phase 0/1/2/3 已通过 Gate（`phase-3-done`）。Phase 9 已交付：Electron 壳、Server 生命周期、原生目录选择桥、自包含 staging（便携 Node + 44 个外部依赖 + runtime host + UI）、Windows `zip`/`nsis`/`portable` 产物；11/11 回归 PASS。详见 [plans/phase-9-desktop.md](plans/phase-9-desktop.md)、[docs/desktop-runbook.md](docs/desktop-runbook.md)、[docs/phase-9-gate.md](docs/phase-9-gate.md)。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
