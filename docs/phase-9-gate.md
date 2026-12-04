@@ -75,4 +75,5 @@
 - 复核对象：`main` @ `572f7ed`（Phase 9 合并提交），工作区干净，核心零修改。
 - 现场回归：38 文件 / 258 单测；`e2e-smoke` PASS；`e2e-ux` PASS；视觉 48 张 PASS；桌面四项 **4/4 PASS**；启动 5 组、数据 5 组、韧性 PASS；核心边界 PASS；`doctor --deep` 复核时 19 OK / 1 WARN / 0 FAIL（WARN=文档修订未提交）；提交并重建 UI 后 20 OK / 0 WARN / 0 FAIL。
 - 版本追溯：补打 annotated tag `v0.9.0`（指向 `572f7ed`）；此前只有阶段 tag，没有产品版本 tag。
+- 产物修复：复核发现 zip 半成品（34MB，中央目录缺失）；已用 `build-desktop.sh zip` 重建为 199MB，`unzip -t` 通过，win-unpacked 烟测 PASS。
 - 文档：Gate 状态去“草稿”，统一测试/视觉计数、G4 版本 tag 与工作台 README；未改变任何交付结论。
