@@ -99,14 +99,59 @@ describe("provider overlay", () => {
 
   it("works for a provider without a personal layer", () => {
     const config = buildProviderOverlay(
-      { effectiveConfig: { api: { type: "openai-completions" } } },
+      { effectiveConfig: { api: { type: "openai-chat-completions" } } },
       { apiKey: "sk-new", baseUrl: "https://new.example.com" },
     );
 
     expect(config).toEqual({
       access: { type: "api-key", apiKey: "sk-new" },
       visibility: "visible",
-      api: { type: "openai-completions", baseUrl: "https://new.example.com" },
+      api: { type: "openai-chat-completions", baseUrl: "https://new.example.com" },
+    });
+  });
+
+  it("preserves a coding-plan access type when replacing the key", () => {
+    const config = buildProviderOverlay(
+      {
+        effectiveConfig: {
+          access: { type: "zhipu-coding-plan-api-key" },
+          api: { type: "anthropic-messages", baseUrl: "https://api.z.ai/api/anthropic" },
+        },
+      },
+      { apiKey: "sk-plan" },
+    );
+
+    expect(config.access).toEqual({ type: "zhipu-coding-plan-api-key", apiKey: "sk-plan" });
+    // Base URL is inherited from the template; no need to copy it into the
+    // personal overlay just to change the key.
+    expect(config.api).toBeUndefined();
+  });
+
+  it("preserves a coding-plan access type when saving only the endpoint", () => {
+    const config = buildProviderOverlay(
+      {
+        personalConfig: { visibility: "visible" },
+        effectiveConfig: {
+          access: { type: "zhipu-coding-plan-api-key", apiKey: "sk-plan" },
+          api: { type: "anthropic-messages", baseUrl: "https://api.z.ai/api/anthropic" },
+        },
+      },
+      { baseUrl: "https://proxy.example.com" },
+    );
+
+    expect(config.access).toEqual({ type: "zhipu-coding-plan-api-key" });
+    expect(config.api).toEqual({
+      type: "anthropic-messages",
+      baseUrl: "https://proxy.example.com",
+    });
+  });
+
+  it("supports changing the protocol without losing the base URL", () => {
+    const config = buildProviderOverlay(provider, { protocol: "openai-responses" });
+
+    expect(config.api).toEqual({
+      type: "openai-responses",
+      baseUrl: "https://old.example.com",
     });
   });
 });

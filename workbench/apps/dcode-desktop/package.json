@@ -7,7 +7,7 @@
   "author": "caope",
   "main": "dist/main.cjs",
   "dcode": {
-    "phase": "Phase 10 · 输入、模型与启动体验"
+    "phase": "Phase 11 · Provider 自由配置与桌面主题"
   },
   "scripts": {
     "build": "tsup",

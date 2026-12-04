@@ -91,7 +91,7 @@ import {
 } from "../zcode/context";
 import { connectionStatusView } from "../zcode/connectionStatus";
 import { useDelayedFlag } from "./useDelayedFlag";
-import { isNearBottom, scrollMetrics, shouldOfferJump } from "./scrollFollow";
+import { FOLLOW_THRESHOLD, isNearBottom, scrollMetrics, shouldOfferJump } from "./scrollFollow";
 import { workspaceKey } from "../zcode/workspaces";
 
 type View = LayoutView;
@@ -142,7 +142,16 @@ export function App() {
     providerSettingsError,
     refreshProviderSettings,
     createProvider,
+    createCustomProvider,
+    addProviderModel,
+    saveProviderModel,
+    deleteProviderModel,
+    setProviderModelEnabled,
+    deleteProvider,
+    testProviderModel,
     saveProvider,
+    sessionError,
+    retrySession,
     workspaces,
     workspacePath,
     workspaceBusy,
@@ -302,6 +311,7 @@ export function App() {
     // per-element color transitions briefly show light surfaces in dark mode.
     root.classList.add("theme-switching");
     root.dataset.theme = dark ? "dark" : "light";
+    window.dcodeDesktop?.setThemeSource?.(dark ? "dark" : "light");
     try {
       localStorage.setItem("dcode-theme", dark ? "dark" : "light");
     } catch {
@@ -447,8 +457,11 @@ export function App() {
   }, [tab, connected, refreshMcp, refreshSkills, refreshCommands]);
 
   useEffect(() => {
-    if (tab === "settings" && connected) void refreshProviderSettings();
-  }, [tab, connected, refreshProviderSettings]);
+    // Provider settings are read-only w.r.t. the session. Keep them available
+    // even while the transport reconnects, so a missing Provider never hides
+    // the very screen needed to add one.
+    if (tab === "settings" && status !== "connecting") void refreshProviderSettings();
+  }, [tab, status, refreshProviderSettings]);
   useEffect(() => {
     if (!pendingNewSessionPath) return;
     if (status === "error") {
@@ -977,6 +990,34 @@ export function App() {
           </div>
         ) : null}
 
+        {connected && !view.sessionId && tab !== "settings" ? (
+          <div className="session-cta" role="status">
+            <div className="session-cta-text">
+              <strong>
+                {(view.providers?.length ?? 0) === 0
+                  ? "还没有可用的模型 Provider"
+                  : "会话尚未就绪"}
+              </strong>
+              <p>
+                {sessionError ??
+                  ((view.providers?.length ?? 0) === 0
+                    ? "配置一个 Provider 和至少一个模型后，即可创建会话并开始对话。"
+                    : "已有可用的模型，但创建会话失败；可重试，或检查 Provider 配置。")}
+              </p>
+            </div>
+            <div className="session-cta-actions">
+              <button type="button" className="button primary" onClick={() => setTab("settings")}>
+                配置 Provider
+              </button>
+              {(view.providers?.length ?? 0) > 0 ? (
+                <button type="button" className="button" onClick={() => void retrySession()}>
+                  重试创建会话
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         {permission ? (
           <ApprovalPanel interaction={permission} onResolve={resolveInteraction} />
         ) : null}
@@ -1013,7 +1054,14 @@ export function App() {
             error={providerSettingsError}
             onRefresh={() => void refreshProviderSettings()}
             onCreate={createProvider}
+            onCreateCustom={createCustomProvider}
             onSave={saveProvider}
+            onAddModel={addProviderModel}
+            onSaveModel={saveProviderModel}
+            onDeleteModel={deleteProviderModel}
+            onSetModelEnabled={setProviderModelEnabled}
+            onDeleteProvider={deleteProvider}
+            onTestModel={testProviderModel}
           />
         ) : (
           <CapabilitiesView
@@ -1054,7 +1102,7 @@ export function App() {
               slashActiveId={
                 slashOpen && slashItems.length > 0 ? composerCommandOptionId(slashIndex) : undefined
               }
-              disabled={!connected || sending}
+              disabled={!connected || sending || !view.sessionId}
               running={running}
               providers={view.providers}
               config={view.config}
@@ -1137,6 +1185,28 @@ export function App() {
 
 type TurnControl = { action: "expand" | "collapse"; nonce: number };
 
+/**
+ * Pin a scroll container to its floor. `content-visibility: auto` estimates
+ * unrendered turns with `contain-intrinsic-size`; assigning scrollTop once can
+ * land short because the last turn grows after it renders. Re-pin for a few
+ * frames so the honest floor is reached, and let the caller cancel on unmount.
+ */
+function pinToBottom(element: HTMLElement): () => void {
+  let frame = 0;
+  let handle = 0;
+  const settle = () => {
+    // A reader who scrolled away during the settle window owns the viewport.
+    // Programmatic pins always leave the container at its (estimated) floor.
+    const floor = element.scrollHeight - element.clientHeight;
+    if (floor - element.scrollTop > FOLLOW_THRESHOLD) return;
+    element.scrollTop = element.scrollHeight;
+    frame += 1;
+    if (frame < 4) handle = requestAnimationFrame(settle);
+  };
+  handle = requestAnimationFrame(settle);
+  return () => cancelAnimationFrame(handle);
+}
+
 function ChatView({
   rows,
   availability,
@@ -1161,14 +1231,20 @@ function ChatView({
     if (!element) return;
     setFollowing(true);
     setOfferJump(false);
-    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    element.scrollTop = element.scrollHeight;
+    pinToBottom(element);
   };
 
   useLayoutEffect(() => {
     const element = conversationRef.current;
     if (!element) return;
-    if (following) element.scrollTop = element.scrollHeight;
+    if (following) {
+      element.scrollTop = element.scrollHeight;
+      setOfferJump(shouldOfferJump(scrollMetrics(element)));
+      return pinToBottom(element);
+    }
     setOfferJump(shouldOfferJump(scrollMetrics(element)));
+    return undefined;
   }, [rows, following]);
 
   useEffect(() => {
@@ -1177,6 +1253,7 @@ function ChatView({
     setFollowing(true);
     setOfferJump(false);
     element.scrollTop = element.scrollHeight;
+    return pinToBottom(element);
   }, [sessionId]);
 
   useEffect(() => {
@@ -1234,13 +1311,14 @@ function ChatView({
           onRewind={onRewind}
         />
       ))}
-      {turns.map((turn) => (
+      {turns.map((turn, index) => (
         <TurnBlock
           key={`turn-${turn.header.rowId}`}
           turn={turn}
           availability={availability}
           onRewind={onRewind}
           control={turnControl}
+          latest={index === turns.length - 1}
         />
       ))}
       {offerJump ? (
@@ -1328,11 +1406,13 @@ function TurnBlock({
   availability,
   onRewind,
   control,
+  latest,
 }: {
   turn: TurnGroup;
   availability: Record<string, any>;
   onRewind: (row: Row) => void;
   control: TurnControl;
+  latest?: boolean;
 }) {
   const [open, setOpen] = useState(true);
   const [toolsOpen, setToolsOpen] = useState(turn.header.state === "running");
@@ -1348,7 +1428,7 @@ function TurnBlock({
   const toolCount = turn.body.filter((row) => row.kind === "toolCall").length;
 
   return (
-    <section className={`turn${open ? "" : " is-collapsed"}`}>
+    <section className={`turn${open ? "" : " is-collapsed"}${latest ? " latest" : ""}`}>
       <TurnDivider
         row={turn.header}
         availability={availability}

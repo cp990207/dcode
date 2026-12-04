@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-03，2026-12-04 复核 + Phase 10）
+# dcode 状态报告（2026-12-03，2026-12-04 复核 + Phase 10/11）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -15,11 +15,12 @@
 - **G8（Phase 8 模式与状态）**：✅ 通过，tag `p8-done` / `phase-8-done`（四档模式选择器/完全访问勾选确认/计划折叠/DSH 四段式状态栏/关于 0.8.0；258 单测；UX E2E；视觉 48 张；回归 10/10）。计划见 [plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)，Gate 见 [docs/phase-8-gate.md](phase-8-gate.md)。
 - **G9（Phase 9 桌面端）**：✅ 通过，tag `p9-done` / `phase-9-done` / `v0.9.0`（Electron 壳/生命周期/原生目录桥/自包含 staging/zip+NSIS+portable；11/11 回归 PASS）。计划见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)，运行手册 [docs/desktop-runbook.md](desktop-runbook.md)，Gate [docs/phase-9-gate.md](phase-9-gate.md)。
 - **G10（Phase 10 输入/模型/启动）**：✅ 通过，tag `p10-done` / `phase-10-done` / `v0.10.0`（`/` 命令面板/Provider 常用模板/连接降噪/IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)，Gate [docs/phase-10-gate.md](phase-10-gate.md)。
+- **G11（Phase 11 Provider/主题）**：✅ 通过，tag `p11-done` / `phase-11-done` / `v0.11.0`（无 Provider 首次启动、自定义协议/URL/Key/模型/思考、Provider 编辑/测试连接、桌面原生主题同步与持久化；331 单测；`e2e-provider` PASS；桌面 4/4；核心零修改）。计划见 [plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)，Gate [docs/phase-11-gate.md](phase-11-gate.md)。
 
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → `win-unpacked/dcode.exe` / `dcode-0.10.0-win-x64.zip` / NSIS / portable。
+- 桌面：`bash scripts/build-desktop.sh` → `win-unpacked/dcode.exe` / `dcode-0.11.0-win-x64.zip` / NSIS / portable。
 
 ## 2. 完成矩阵
 
@@ -306,3 +307,13 @@ bash scripts/start-dcode.sh
 - **证据**：`artifacts/p5/ux-e2e/`、`artifacts/visual/`、`docs/phase-10-gate.md`、`plans/phase-10-ergonomics.md`、`docs/research/uiux-ergonomics-2026-12.md`。
 - **限制**：`@` 文件/会话补全未实现；命令目录不逐会话刷新；Provider 无连通性测试入口；斜杠面板与 Ctrl+K 命令面板仍是两套。
 - **收口**：已合并 `main`；tag `p10-done` / `phase-10-done` / `v0.10.0`。
+
+## 18. Phase 11 交付（2026-12-04）
+
+- **范围**：无 Provider 首启解耦（`bootstrapSession` / `ensureSession` / 无会话 CTA）；自定义 Provider（协议、Base URL、可空 Key、模型列表、思考开关/等级/映射、上下文/输出）；Provider 编辑（名称/协议/URL/Key、模型增删启停、测试连接、删除）；桌面 `nativeTheme` 同步 + `theme.json` 持久化 + preload 首帧/重载注入。
+- **回归**：**46 文件 / 331 单测**；`e2e-provider` PASS（空数据首连 1.4s、34 模板、自定义端点对话、测试连接成功/失败、模型编辑/增删）；`e2e-smoke`/`e2e-ux`（连续两次）/`e2e-resilience` PASS；视觉 **52 张** PASS；桌面四项 **4/4 PASS**（dark 持久化 + empty-profile connected）；`test-startup` 5 组、`test-data-tools` 5 组、核心边界 PASS；`doctor --deep` 20 OK / 0 WARN / 0 FAIL（合并后重建 UI 复核）。
+- **产物**：`dcode-0.11.0-win-x64.zip`（199MB）、`dcode-0.11.0-win-x64.exe`（NSIS 154MB）、`dcode-0.11.0-portable.exe`（138MB）、`win-unpacked/dcode.exe`。
+- **证据**：`artifacts/p11/provider-e2e/`、`artifacts/visual/`、`docs/phase-11-gate.md`、`docs/research/provider-config-2026-12.md`、`progress/handoff-phase-11.md`。
+- **额外修复**：Provider 复选框被全局 input 规则拉伸；长会话 `content-visibility` 估算导致“回到底部”差约 420px；E2E 状态栏/滚动采样竞态。
+- **限制**：空 Key 仅能保存草稿、Provider 不可执行；无模型自动发现/显示名/拖拽排序；特殊网关需自定义思考映射；未新增 `provider-custom` 视觉目标（由 `e2e-provider` 覆盖）。
+- **收口**：已合并 `main`；tag `p11-done` / `phase-11-done` / `v0.11.0`。

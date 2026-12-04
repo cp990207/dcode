@@ -4,6 +4,7 @@
 > 分支：`phase/11-provider`（基于 `main`，tag `p11-start`）。
 > 审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)。
 > 证据：`artifacts/p11/`（gitignored）。
+> 进度（2026-12-04）：已收口。P11-1…P11-4 完成；**331 单测**；`e2e-provider` PASS（空数据首连 1.4s、自定义端点对话、测试连接、模型编辑）；smoke/UX/韧性/视觉 52 PASS；桌面 4/4；启动/数据/边界/doctor 全绿；tag `p11-done` / `phase-11-done` / `v0.11.0`。
 
 ## 0. 目标与验收（用户可感知）
 

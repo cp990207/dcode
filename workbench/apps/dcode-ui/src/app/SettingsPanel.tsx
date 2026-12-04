@@ -1,20 +1,17 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ProviderSettingsView } from "@zcode/services";
 import { Icon } from "../components/Icon";
 import { AboutPanel } from "./AboutPanel";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import {
   accountStatusLabel,
-  buildNewProviderConfig,
-  buildProviderOverlay,
   filterProviders,
   providerKeyConfigured,
   providerKind,
   providerModelNames,
   providerModelTotal,
-  providerTemplateLabel,
 } from "../zcode/providers";
-import { remainingProviderTemplates, resolveProviderPresets } from "../zcode/providerPresets";
+import { ProviderCreateForm, ProviderEditor, type ProviderFormCallbacks } from "./ProviderForms";
 
 type SettingsSection = "providers" | "about" | "diagnostics";
 
@@ -26,21 +23,11 @@ const SECTIONS: Array<{ id: SettingsSection; label: string; icon: "workspace" | 
   { id: "diagnostics", label: "诊断", icon: "alert" },
 ];
 
-export interface SettingsPanelProps {
+export interface SettingsPanelProps extends ProviderFormCallbacks {
   settings?: ProviderSettingsView;
   loading: boolean;
   error?: string;
   onRefresh: () => void;
-  onCreate: (input: {
-    templateId: string;
-    providerName?: string;
-    initialConfig: Record<string, any>;
-  }) => Promise<void>;
-  onSave: (
-    providerId: string,
-    config: Record<string, any>,
-    metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
-  ) => Promise<void>;
 }
 
 export function SettingsPanel({
@@ -48,8 +35,7 @@ export function SettingsPanel({
   loading,
   error,
   onRefresh,
-  onCreate,
-  onSave,
+  ...callbacks
 }: SettingsPanelProps) {
   const [section, setSection] = useState<SettingsSection>(() => {
     try {
@@ -140,8 +126,7 @@ export function SettingsPanel({
               </div>
 
               <p className="settings-hint">
-                API Key 只保存在本机 gitignored 数据目录；保存后如模型下拉未更新，请重启 dcode
-                Server。
+                API Key 只保存在本机 gitignored 数据目录；保存后模型下拉会自动刷新。
               </p>
 
               {error ? (
@@ -153,23 +138,30 @@ export function SettingsPanel({
               {adding ? (
                 <ProviderCreateForm
                   templates={templates}
-                  onCreate={onCreate}
+                  loading={loading}
                   onClose={() => setAdding(false)}
+                  onCreate={callbacks.onCreate}
+                  onCreateCustom={callbacks.onCreateCustom}
                 />
               ) : null}
 
-              {loading && providers.length === 0 ? (
+              {loading && providers.length === 0 && !adding ? (
                 <div className="settings-empty">正在加载 Provider 配置…</div>
               ) : filtered.length === 0 ? (
                 <div className="settings-empty">
                   {providers.length === 0
-                    ? "还没有配置 Provider。"
+                    ? "还没有配置 Provider。点击“添加 Provider”开始。"
                     : `没有匹配 “${query.trim()}” 的 Provider。`}
                 </div>
               ) : (
                 <ul className="provider-list">
                   {filtered.map((provider) => (
-                    <ProviderRow key={provider.providerId} provider={provider} onSave={onSave} />
+                    <ProviderRow
+                      key={provider.providerId}
+                      provider={provider}
+                      revision={settings?.revision ?? 0}
+                      callbacks={callbacks}
+                    />
                   ))}
                 </ul>
               )}
@@ -195,10 +187,12 @@ function providerKindLabel(provider: any): string {
 
 function ProviderRow({
   provider,
-  onSave,
+  revision,
+  callbacks,
 }: {
   provider: any;
-  onSave: SettingsPanelProps["onSave"];
+  revision: number;
+  callbacks: ProviderFormCallbacks;
 }) {
   const [open, setOpen] = useState(false);
   const kind = providerKind(provider);
@@ -251,14 +245,18 @@ function ProviderRow({
               ))}
             </ul>
           ) : null}
-          {models.length > 0 ? (
-            <div className="provider-models">
-              <span>模型</span>
-              <code title={models.join("\n")}>{models.join(", ")}</code>
-            </div>
-          ) : null}
           {kind === "template" || kind === "custom" ? (
-            <ProviderEditor provider={provider} onSave={onSave} />
+            <ProviderEditor
+              provider={provider}
+              revision={revision}
+              onSave={callbacks.onSave}
+              onAddModel={callbacks.onAddModel}
+              onSaveModel={callbacks.onSaveModel}
+              onDeleteModel={callbacks.onDeleteModel}
+              onSetModelEnabled={callbacks.onSetModelEnabled}
+              onDeleteProvider={callbacks.onDeleteProvider}
+              onTestModel={callbacks.onTestModel}
+            />
           ) : (
             <p className="provider-note">
               {kind === "account"
@@ -269,251 +267,5 @@ function ProviderRow({
         </div>
       ) : null}
     </li>
-  );
-}
-
-function ProviderEditor({
-  provider,
-  onSave,
-}: {
-  provider: any;
-  onSave: SettingsPanelProps["onSave"];
-}) {
-  const [apiKey, setApiKey] = useState("");
-  const [baseUrl, setBaseUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError(undefined);
-    setNotice(undefined);
-    try {
-      const config = buildProviderOverlay(provider, { apiKey, baseUrl });
-      await onSave(provider.providerId, config, {
-        providerName: provider.providerName,
-        templateId: provider.templateId,
-        enabled: provider.enabled,
-      });
-      setApiKey("");
-      setBaseUrl("");
-      setNotice("已保存；如模型下拉未更新请重启 Server。");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form className="provider-editor" onSubmit={(event) => void submit(event)}>
-      <div className="provider-editor-head">更新 Key / Base URL</div>
-      <div className="provider-editor-grid">
-        <label>
-          <span>新 API Key（留空保留原值）</span>
-          <input
-            type="password"
-            autoComplete="off"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-        </label>
-        <label>
-          <span>Base URL（留空保留原值）</span>
-          <input
-            type="text"
-            value={baseUrl}
-            placeholder={provider?.effectiveConfig?.api?.baseUrl ?? ""}
-            onChange={(event) => setBaseUrl(event.target.value)}
-          />
-        </label>
-      </div>
-      {error ? <div className="provider-form-error">{error}</div> : null}
-      {notice ? <div className="provider-form-notice">{notice}</div> : null}
-      <div className="provider-editor-actions">
-        <button type="submit" className="button primary" disabled={busy}>
-          {busy ? "保存中…" : "保存"}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function ProviderCreateForm({
-  templates,
-  onCreate,
-  onClose,
-}: {
-  templates: readonly any[];
-  onCreate: SettingsPanelProps["onCreate"];
-  onClose: () => void;
-}) {
-  const [templateId, setTemplateId] = useState("");
-  const [providerName, setProviderName] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [baseUrl, setBaseUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
-  const { groups, recommendedIds } = useMemo(
-    () => resolveProviderPresets(templates),
-    [templates],
-  );
-  const remaining = useMemo(
-    () => remainingProviderTemplates(templates, recommendedIds),
-    [recommendedIds, templates],
-  );
-  const selectedPreset = groups
-    .flatMap((group) => group.presets)
-    .find((preset) => preset.templateId === templateId);
-
-  useEffect(() => {
-    if (templateId || templates.length === 0) return;
-    const preferred = groups[0]?.presets[0]?.templateId ?? templates[0].templateId;
-    setTemplateId(preferred);
-  }, [groups, templateId, templates]);
-
-  const template = templates.find((item: any) => item.templateId === templateId);
-  const selectTemplate = (nextId: string) => {
-    setTemplateId(nextId);
-    setBaseUrl("");
-  };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError(undefined);
-    setNotice(undefined);
-    try {
-      const initialConfig = buildNewProviderConfig(template, { apiKey, baseUrl });
-      await onCreate({
-        templateId,
-        ...(providerName.trim() ? { providerName: providerName.trim() } : {}),
-        initialConfig,
-      });
-      setApiKey("");
-      setBaseUrl("");
-      setProviderName("");
-      setNotice("已创建 Provider；如模型下拉未更新请重启 Server。");
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="settings-card provider-create" onSubmit={(event) => void submit(event)}>
-      <div className="settings-card-head">
-        <div>
-          <h3>添加 Provider</h3>
-          <p>先选常用模板（套餐 / API 直连），填入 Key 即用；更多模板可在下方展开。</p>
-        </div>
-        <button type="button" className="icon-button" aria-label="关闭添加表单" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-      </div>
-      {groups.length > 0 ? (
-        <div className="provider-preset-groups" aria-label="常用模板">
-          {groups.map((group) => (
-            <section key={group.vendor} className="provider-preset-group">
-              <h4>{group.vendor}</h4>
-              <div className="provider-preset-grid">
-                {group.presets.map((preset) => (
-                  <button
-                    key={preset.templateId}
-                    type="button"
-                    className={
-                      preset.templateId === templateId
-                        ? "provider-preset-card active"
-                        : "provider-preset-card"
-                    }
-                    aria-pressed={preset.templateId === templateId}
-                    onClick={() => selectTemplate(preset.templateId)}
-                  >
-                    <span className={`provider-preset-badge ${preset.flavor}`}>
-                      {preset.badge}
-                    </span>
-                    <span className="provider-preset-title">{preset.title}</span>
-                    <span className="provider-preset-meta">
-                      {preset.protocolLabel} · {preset.modelCount} 个模型
-                    </span>
-                    <span className="provider-preset-desc">{preset.description}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : null}
-      {selectedPreset ? (
-        <div className="provider-preset-selected">
-          <span className={`provider-preset-badge ${selectedPreset.flavor}`}>
-            {selectedPreset.badge}
-          </span>
-          <strong>{selectedPreset.title}</strong>
-          <code>{selectedPreset.baseUrl || "自定义端点"}</code>
-        </div>
-      ) : null}
-      <details className="provider-all-templates" open={groups.length === 0}>
-        <summary>全部模板（{templates.length}）</summary>
-        <label>
-          <span>模板</span>
-          <select
-            value={templateId}
-            onChange={(event) => selectTemplate(event.target.value)}
-            disabled={templates.length === 0}
-          >
-            {templates.map((item: any) => (
-              <option key={item.templateId} value={item.templateId}>
-                {providerTemplateLabel(item)} ({item.templateId})
-              </option>
-            ))}
-          </select>
-        </label>
-      </details>
-      <div className="provider-create-grid">
-        <label>
-          <span>名称（可选）</span>
-          <input
-            type="text"
-            value={providerName}
-            onChange={(event) => setProviderName(event.target.value)}
-          />
-        </label>
-        <label>
-          <span>API Key</span>
-          <input
-            type="password"
-            autoComplete="off"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-        </label>
-        <label>
-          <span>Base URL（可选）</span>
-          <input
-            type="text"
-            value={baseUrl}
-            placeholder={template?.config?.api?.baseUrl ?? "覆盖模板 Base URL"}
-            onChange={(event) => setBaseUrl(event.target.value)}
-          />
-        </label>
-      </div>
-      {error ? <div className="provider-form-error">{error}</div> : null}
-      {notice ? <div className="provider-form-notice">{notice}</div> : null}
-      <div className="settings-card-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy}>
-          取消
-        </button>
-        <button
-          type="submit"
-          className="button primary"
-          disabled={busy || !templateId || !apiKey.trim()}
-        >
-          {busy ? "创建中…" : "添加 Provider"}
-        </button>
-      </div>
-    </form>
   );
 }

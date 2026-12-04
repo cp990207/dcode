@@ -4,6 +4,7 @@ declare const __APP_VERSION__: string;
 
 interface DcodeDesktopBridge {
   platform: string;
+  initialTheme?: "light" | "dark";
   pickDirectory: () => Promise<string | null>;
   openLogs: () => Promise<boolean>;
   getInfo: () => Promise<{
@@ -14,6 +15,7 @@ interface DcodeDesktopBridge {
     logDir: string;
     serverPort?: number;
   }>;
+  setThemeSource?: (source: "light" | "dark") => void;
 }
 
 interface Window {

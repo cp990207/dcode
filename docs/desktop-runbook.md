@@ -1,4 +1,4 @@
-# dcode 桌面端运行手册（Phase 9）
+# dcode 桌面端运行手册（Phase 11）
 
 > 适用：Windows 10/11 x64。桌面端 = Electron 壳 + 自包含 ZCode Server + dcode UI。
 > 源码：`workbench/apps/dcode-desktop`；构建脚本：`scripts/build-desktop.sh`；打包配置：`electron-builder.config.cjs`。
@@ -19,9 +19,9 @@ bash scripts/build-desktop.sh dir
 ```
 workbench/.work/zcode/apps/dcode-desktop/release/
   win-unpacked/dcode.exe          # 免安装目录版
-  dcode-0.10.0-win-x64.zip         # 便携 zip
-  dcode-0.10.0-win-x64.exe         # NSIS 安装包
-  dcode-0.10.0-portable.exe        # 单文件便携版
+  dcode-0.11.0-win-x64.zip         # 便携 zip
+  dcode-0.11.0-win-x64.exe         # NSIS 安装包
+  dcode-0.11.0-portable.exe        # 单文件便携版
 ```
 
 国内网络构建 electron-builder 时可加镜像：
@@ -34,8 +34,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击 `release/win-unpacked/dcode.exe`。
-- 便携版：双击 `dcode-0.10.0-portable.exe`（首次自解压，略慢）。
-- 安装包：双击 `dcode-0.10.0-win-x64.exe`，可选安装目录。
+- 便携版：双击 `dcode-0.11.0-portable.exe`（首次自解压，略慢）。
+- 安装包：双击 `dcode-0.11.0-win-x64.exe`，可选安装目录。
 
 启动流程：Electron → 选空闲端口 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查 → 加载 `http://127.0.0.1:<port>` → 显示窗口。
 
@@ -49,6 +49,7 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 | 桌面日志 | `%APPDATA%\dcode\logs\desktop.log` |
 | Server 日志 | `%APPDATA%\dcode\logs\server.log` |
 | 烟测结果 | `%APPDATA%\dcode\logs\smoke.json` |
+| 主题偏好（light/dark） | `%APPDATA%\dcode\theme.json` |
 
 日志按 5MB 轮转为 `*.log.1`。菜单“文件 → 打开日志目录”可直接打开。
 
@@ -63,6 +64,15 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 | `ZCODE_RUNTIME_HOST_PATH` | `zcode-runtime-host.exe` 路径 |
 | `DCODE_DESKTOP_QUIET` | 不把桌面日志写到 stdout |
 | `ELECTRON_BUILDER_BINARIES_MIRROR` | electron-builder 二进制镜像 |
+
+## 4.1 主题与原生外观（Phase 11）
+
+- 应用内主题切换会同步 Windows 原生菜单栏/标题栏，并写入 `userData/theme.json`。
+- 启动时主进程先读取 `theme.json` 再创建窗口，避免暗色启动闪白；渲染进程首帧通过 `--dcode-theme=` 注入值，不依赖随机端口下的 localStorage。
+- 排障：
+  - 亮色应用主题下原生菜单仍是深色：确认 `theme.json` 内容为 `{"theme":"light"}`，并检查 `logs/smoke.json` 的 `themeSource` / `shouldUseDarkColors` / `uiTheme`。
+  - 主题切换后重启丢失：检查 `%APPDATA%\dcode` 是否可写；桌面端不使用 Web 的 localStorage 作为事实源。
+- `dcode.exe --smoke` 会输出并落盘 `themeSource`、`shouldUseDarkColors`、`uiTheme`，`scripts/test-desktop-package.mjs` 预置 dark 主题并断言三者一致。
 
 ## 5. 自包含 staging 布局
 

@@ -589,8 +589,8 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.10.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 10")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("v0.11.0")) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes("Phase 11")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
 
     log("Provider 常用模板");
     await page.locator(".settings-nav-item", { hasText: "模型与 Provider" }).click();
@@ -805,8 +805,19 @@ async function run() {
     log("DSH 四段式状态栏读数与明细");
     await page.goto(`${SERVER_BASE}/?visual=1`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".statusbar .stat-pill", { timeout: 30000 });
+    // The recent-turn pill is fed by a later view update than the static
+    // fixture skeleton; wait for the full reading instead of sampling once.
+    const statusReadings = ["2 轮 2 步", "102 tok/s", "1.7M tok", "缓存命中 93%", "310 tok", "2%"];
+    await page.waitForFunction(
+      (readings) => {
+        const text = document.querySelector(".statusbar")?.innerText ?? "";
+        return readings.every((reading) => text.includes(reading));
+      },
+      statusReadings,
+      { timeout: 15000 },
+    );
     const statusbar = await page.locator(".statusbar").innerText();
-    for (const reading of ["2 轮 2 步", "102 tok/s", "1.7M tok", "缓存命中 93%", "310 tok", "2%"]) {
+    for (const reading of statusReadings) {
       if (!statusbar.includes(reading)) {
         throw new Error(`状态栏缺少读数：${reading}（实际：${statusbar.replace(/\n/g, " | ")}）`);
       }
@@ -833,11 +844,23 @@ async function run() {
     log("会话跟随底部与回到底部");
     await page.goto(`${SERVER_BASE}/?perf=40`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conversation .turn-divider", { timeout: 30000 });
+    // Fixture rows grow after first paint (content-visibility + async view
+    // updates), so wait until the tail-follow intent has settled at the floor.
+    await page.waitForFunction(
+      () => {
+        const element = document.querySelector(".conversation");
+        if (!element) return false;
+        const floor = element.scrollHeight - element.clientHeight;
+        return floor >= 100 && floor - element.scrollTop <= 30;
+      },
+      null,
+      { timeout: 10000 },
+    );
     const initialScroll = await page.evaluate(() => {
       const element = document.querySelector(".conversation");
       return { top: element.scrollTop, floor: element.scrollHeight - element.clientHeight };
     });
-    if (initialScroll.floor < 100 || initialScroll.top < initialScroll.floor - 30) {
+    if (initialScroll.top < initialScroll.floor - 30) {
       throw new Error(`会话未默认跟随底部：${JSON.stringify(initialScroll)}`);
     }
     await page.evaluate(() => {
@@ -862,7 +885,7 @@ async function run() {
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
-    log("PASS：Phase 10 UX E2E 全部通过");
+    log("PASS：Phase 11 UX E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];

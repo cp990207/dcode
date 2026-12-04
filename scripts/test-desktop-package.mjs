@@ -110,12 +110,56 @@ function providerConfig(baseUrl) {
   };
 }
 
+async function runSmokeProcess(exe, dir) {
+  const child = spawn(exe, ["--smoke"], {
+    cwd: dir,
+    env: {
+      ...process.env,
+      DCODE_USER_DATA_DIR: dir,
+      DCODE_WORKSPACE: join(dir, "workspace"),
+      DCODE_DESKTOP_QUIET: "1",
+    },
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  child.stdout.on("data", (chunk) => (output += chunk.toString()));
+  child.stderr.on("data", (chunk) => (output += chunk.toString()));
+
+  const exitCode = await Promise.race([
+    new Promise((resolve) => child.once("exit", resolve)),
+    sleep(120_000).then(() => "timeout"),
+  ]);
+  if (exitCode === "timeout") {
+    killTree(child);
+    throw new Error(`packaged smoke timed out (${dir})\n${output}`);
+  }
+  const line = output.split(/\r?\n/).find((entry) => entry.startsWith("DCODE_SMOKE_OK "));
+  let result;
+  if (line) {
+    result = JSON.parse(line.slice("DCODE_SMOKE_OK ".length));
+  } else {
+    // The portable stub does not forward the child's stdout; the app writes
+    // the same result to userData/logs/smoke.json before exiting.
+    const smokeFile = join(dir, "logs", "smoke.json");
+    if (!existsSync(smokeFile)) {
+      throw new Error(`packaged smoke failed (exit=${exitCode})\n${output}`);
+    }
+    result = JSON.parse(readFileSync(smokeFile, "utf8"));
+    if (result.error) throw new Error(`packaged smoke error: ${result.error}\n${output}`);
+  }
+  return { result, output, exitCode };
+}
+
 async function main() {
   if (!existsSync(EXE)) throw new Error(`缺少打包产物：${EXE}（先运行 bash scripts/build-desktop.sh）`);
   const runDir = join(ROOT, "workbench", ".work", `desktop-package-${Date.now()}`);
   const dataDir = join(runDir, "zcode-data", ".zcode", "v2");
   mkdirSync(dataDir, { recursive: true });
   mkdirSync(join(runDir, "workspace"), { recursive: true });
+  // Phase 11: preseed the desktop theme and prove both the native chrome and
+  // the renderer honor it (localStorage is ephemeral under the random port).
+  writeFileSync(join(runDir, "theme.json"), `${JSON.stringify({ theme: "dark" }, null, 2)}\n`);
 
   const mockPort = await freePort();
   const mock = spawn(
@@ -132,56 +176,58 @@ async function main() {
     `${JSON.stringify(providerConfig(`http://127.0.0.1:${mockPort}`), null, 2)}\n`,
   );
 
-  const child = spawn(EXE, ["--smoke"], {
-    cwd: runDir,
-    env: {
-      ...process.env,
-      DCODE_USER_DATA_DIR: runDir,
-      DCODE_WORKSPACE: join(runDir, "workspace"),
-      DCODE_DESKTOP_QUIET: "1",
-    },
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk.toString()));
-  child.stderr.on("data", (chunk) => (output += chunk.toString()));
-
-  const exitCode = await Promise.race([
-    new Promise((resolve) => child.once("exit", resolve)),
-    sleep(120_000).then(() => "timeout"),
-  ]);
-  killTree(mock);
-  if (exitCode === "timeout") {
-    killTree(child);
-    throw new Error(`packaged smoke timed out\n${output}`);
+  let first;
+  try {
+    first = await runSmokeProcess(EXE, runDir);
+  } finally {
+    killTree(mock);
   }
-  const line = output.split(/\r?\n/).find((entry) => entry.startsWith("DCODE_SMOKE_OK "));
-  let result;
-  if (line) {
-    result = JSON.parse(line.slice("DCODE_SMOKE_OK ".length));
-  } else {
-    // The portable stub does not forward the child's stdout; the app writes
-    // the same result to userData/logs/smoke.json before exiting.
-    const smokeFile = join(runDir, "logs", "smoke.json");
-    if (!existsSync(smokeFile)) {
-      throw new Error(`packaged smoke failed (exit=${exitCode})\n${output}\n${mockLog}`);
-    }
-    result = JSON.parse(readFileSync(smokeFile, "utf8"));
-    if (result.error) throw new Error(`packaged smoke error: ${result.error}\n${output}`);
-  }
-  const uiVersion = JSON.parse(readFileSync(UI_PKG, "utf8")).version;
+  const result = first.result;
+  const { output, exitCode } = first;
   if (!result.serverReady || !result.windowLoaded || !result.connected) {
     throw new Error(`packaged smoke result incomplete: ${JSON.stringify(result)}`);
   }
+  const uiVersion = JSON.parse(readFileSync(UI_PKG, "utf8")).version;
   if (!result.packaged) throw new Error("packaged smoke did not report app.isPackaged");
   if (result.version !== uiVersion) {
     throw new Error(`UI version mismatch: packaged=${result.version} source=${uiVersion}`);
   }
+  if (result.themeSource !== "light" && result.themeSource !== "dark") {
+    throw new Error(`packaged smoke reported invalid themeSource: ${result.themeSource}`);
+  }
+  if (result.themeSource !== "dark" || result.uiTheme !== "dark") {
+    throw new Error(
+      `persisted dark theme was not applied: native=${result.themeSource} ui=${result.uiTheme}`,
+    );
+  }
+  if (result.shouldUseDarkColors !== true) {
+    throw new Error("nativeTheme.shouldUseDarkColors did not follow the persisted theme");
+  }
   if (exitCode !== 0) throw new Error(`packaged app exited code=${exitCode}\n${output}`);
+
+  // Phase 11 regression: a fresh profile without any Provider must still reach
+  // "connected" (previously createSession failure drove a permanent reconnect).
+  const emptyDir = join(ROOT, "workbench", ".work", `desktop-package-empty-${Date.now()}`);
+  mkdirSync(join(emptyDir, "workspace"), { recursive: true });
+  const empty = await runSmokeProcess(EXE, emptyDir);
+  if (!empty.result.connected) {
+    throw new Error(
+      `empty-Provider smoke did not connect: ${JSON.stringify(empty.result)}\n${empty.output}`,
+    );
+  }
+  if (empty.result.themeSource !== "light" || empty.result.uiTheme !== "light") {
+    throw new Error(
+      `empty-Provider default theme mismatch: native=${empty.result.themeSource} ui=${empty.result.uiTheme}`,
+    );
+  }
+  if (empty.exitCode !== 0) {
+    throw new Error(`empty-Provider smoke exited code=${empty.exitCode}\n${empty.output}`);
+  }
+  rmSync(emptyDir, { recursive: true, force: true });
+
   rmSync(runDir, { recursive: true, force: true });
   console.log(
-    `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true`,
+    `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} empty-profile=connected`,
   );
 }
 

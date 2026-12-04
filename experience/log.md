@@ -937,3 +937,60 @@
 - **预防措施**：给使用 `content-visibility` 的列表加“滚动后可见性”断言时，必须等待渲染而不是假设同步。
 - **状态**：已落地（smoke PASS）
 - **关联**：`scripts/e2e-smoke.mjs`、`workbench/apps/dcode-ui/src/app/App.tsx`、`src/styles.css`
+
+## EXP-0059：无 Provider 时建会话失败会把连接拖进永久重连
+
+- **日期**：2026-12-04
+- **场景**：Phase 11 首次启动，桌面数据目录没有任何 Provider，打开 dcode UI。
+- **现象**：界面每 8–10 秒一轮“重连中”；设置页 Provider 模板显示 0，无法创建第一个 Provider。Server 日志 `sendConversationCommandV4 FAIL ... ZCODE_AGENT_PROVIDER_NOT_READY`。
+- **根因**：`ZCodeSessionClient.open()` 把 `restoreSession/createSession` 视为连接成功的必要条件；没有 Provider 时 `createSession` 必然失败，`open()` 抛错进入指数退避，`connected` 永不发出；而设置页加载 Provider 数据又被 `connected` 门控，形成“先有模型才能连上、先连上才能配模型”的死锁。
+- **解决方案**：`open()` 内新增 `bootstrapSession()`，会话失败只记录 `sessionError` 并回滚半成品 `sessionId`，传输仍完成并发出 `connected`；新增 `ensureSession()` 在配置 Provider 后原地补建会话；设置页改为 `status !== "connecting"` 即加载；主区域显示“还没有可用的模型 Provider”CTA。
+- **预防措施**：不要把“业务对象就绪”当作“传输可用”的前置条件；连接层应区分 transport 状态与 session 状态，并给出可恢复的错误通道。
+- **状态**：已落地（`e2e-provider` 空数据首连 1.4s，无重连）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/connection.ts`、`src/app/useZCodeSession.ts`、`src/app/App.tsx`
+
+## EXP-0060：ZCode Provider 模型配置分“智能推荐”和“手动完整”两套规则
+
+- **日期**：2026-12-04
+- **场景**：自定义 Provider 添加任意模型 ID，设置思考等级与上下文。
+- **现象**：`provider_config.json` 能保存稀疏模型配置，但不确定是否足以让模型可执行。
+- **根因**：核心 `setExact(..., useRecommendedConfig)` 有两种规则：`provider-model`（稀疏，允许推荐规则叠加）与 `manual-provider-model`（必须完整，字段受 `manualModelConfigSchema` 约束）。内置配置有一条 `modelMatch: ".*"` 兜底规则，提供 `contextWindow`、`supportsToolCall`、输入/输出格式、`maxOutputTokens` 与 `reasoningLevel` 默认值；因此任意模型 ID 都可以用稀疏配置 + `useRecommendedConfig=true`。
+- **补充结论**：Provider 可执行性走 `completeProviderConfigDataSchema`，`access.apiKey` 必须非空；空 Key 的 Provider 可以保存但不能对话，UI 必须明确提示。
+- **预防措施**：新增模型优先用智能模式 + 稀疏 overlay；需要完全自定义时改用 `useRecommendedConfig=false` 并补齐 `manualModelConfigSchema` 字段。不要假设“保存成功 = 模型可执行”。
+- **状态**：已落地（自定义端点真实对话与测试连接通过）
+- **关联**：`references/zcode/packages/provider/src/config/model-config.ts`、`config/rule-data-schema.ts`、`config/manual-model-config.ts`、`config/provider-data-schema.ts`、`workbench/apps/dcode-ui/src/zcode/customProvider.ts`
+
+## EXP-0061：桌面主题不能只存在 localStorage，原生 chrome 要 `nativeTheme`
+
+- **日期**：2026-12-04
+- **场景**：桌面端亮色应用主题下，Windows 菜单栏/标题栏仍是深色；重启后主题也丢失。
+- **根因**：UI 主题只是 `data-theme`，从未通知主进程；原生菜单/标题栏跟随 Windows 应用模式。桌面 Server 每次随机端口，origin 变化导致按 origin 隔离的 `localStorage["dcode-theme"]` 每次启动丢失。
+- **解决方案**：主进程启动前读取 `userData/theme.json` 并设置 `nativeTheme.themeSource`，创建窗口时用主题背景色；preload 通过 `additionalArguments` 注入首帧主题；渲染进程应用主题时经校验过的 `dcode:set-theme` IPC 回报主进程；烟测输出 `themeSource/shouldUseDarkColors/uiTheme`。
+- **预防措施**：桌面端持久化不要依赖页面 origin；首帧需要的主进程状态用 `additionalArguments` 注入，避免先亮后暗闪烁。
+- **状态**：已落地（单测 + 桌面烟测断言；待最终桌面回归）
+- **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`preload.ts`、`themeState.ts`、`workbench/apps/dcode-ui/src/main.tsx`、`src/app/App.tsx`
+
+## EXP-0062：Provider 表单的全局 input 规则会把复选框拉成大方块
+
+- **日期**：2026-12-04
+- **场景**：Provider 编辑器的模型行启用复选框。
+- **现象**：复选框被拉伸到约 64px，模型行横向溢出，设置页出现水平滚动。
+- **根因**：历史样式 `.provider-editor input { width: 100%; height: 30px; ... }` 命中所有 input，包括 `type=checkbox`；`.provider-model-summary > input[type=checkbox] { flex: none }` 只阻止收缩，没重置宽高。
+- **解决方案**：为 `.provider-form/.provider-editor/.model-draft-fields` 下的 checkbox 增加显式 `width/height/min-width`、透明背景与 `accent-color`；E2E 增加“设置内容无横向溢出 + 复选框宽度 ≤24px”断言。
+- **预防措施**：表单级 `input` 选择器必须排除 checkbox/radio，或在组件层显式复位；视觉问题尽量落成可测断言。
+- **状态**：已落地（e2e-provider 断言通过）
+- **关联**：`workbench/apps/dcode-ui/src/styles-provider-config.css`、`scripts/e2e-provider.mjs`
+
+## EXP-0063：`content-visibility` 的高度估算会让“回到底部”差一轮
+
+- **日期**：2026-12-04
+- **场景**：Phase 11 回归 `e2e-ux` 的 `?perf=40` 长会话，首次加载应默认跟随底部；以及点击“回到底部”。
+- **现象**：`scrollTop` 比 `scrollHeight - clientHeight` 少约 420px，最新一轮有一半在视口下方；E2E 偶发失败（同一脚本前一次能过）。
+- **根因**：`.turn` 使用 `content-visibility: auto` + `contain-intrinsic-size: auto 360px`；未渲染的最后一轮按 360px 估算，赋值 `scrollTop = scrollHeight` 时落在估算底部；该轮渲染后实际高约 780px，`scrollHeight` 增长 420px，但没有再次贴底。E2E 立即采样还会受异步 rows 更新影响。
+- **解决方案**：
+  - 最后一轮加 `.turn.latest { content-visibility: visible; }`，让 `scrollHeight` 包含真实尾部高度；
+  - 新增 `pinToBottom()`：先同步贴底，再用最多 4 帧 RAF 校正内容增长；若检测到读者已离开底部（>24px）则停止，避免覆盖用户上滚；
+  - E2E 改为等待状态栏/滚动位置稳定后再断言，而不是单次采样。
+- **预防措施**：对使用 `content-visibility` 的滚动容器，“滚到底”必须考虑估算高度；最后一项保持渲染是最小成本方案。
+- **状态**：已落地（`e2e-ux` 连续两次 PASS，视觉 52 张无回归）
+- **关联**：`workbench/apps/dcode-ui/src/styles.css`、`src/app/App.tsx`、`scripts/e2e-ux.mjs`

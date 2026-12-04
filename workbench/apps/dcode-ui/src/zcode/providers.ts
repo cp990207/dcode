@@ -8,6 +8,7 @@ export interface ProviderDraft {
 export interface ProviderUpdateDraft {
   apiKey?: string;
   baseUrl?: string;
+  protocol?: string;
 }
 
 const FALLBACK_API_TYPE = "anthropic-messages";
@@ -63,23 +64,44 @@ export function buildProviderOverlay(
   const nextKey = draft.apiKey?.trim();
   const existingAccess =
     base.access && typeof base.access === "object" ? { ...base.access } : {};
+  const effectiveAccess =
+    provider?.effectiveConfig?.access ?? provider?.effectiveBuiltinConfig?.access;
   if (nextKey) {
-    base.access = { ...existingAccess, type: "api-key", apiKey: nextKey };
+    base.access = {
+      ...existingAccess,
+      // Editing a Coding Plan key must not silently downgrade it to a plain
+      // API-key provider; preserve whatever the template/core established.
+      type: accessTypeOf({
+        config: { access: existingAccess.type ? existingAccess : effectiveAccess },
+      }),
+      apiKey: nextKey,
+    };
   } else if (!existingAccess.type) {
-    base.access = { ...existingAccess, type: "api-key" };
+    // Saving an endpoint-only change on a template Provider must not replace
+    // a Coding Plan access type with the generic api-key type.
+    base.access = {
+      ...existingAccess,
+      type: accessTypeOf({ config: { access: effectiveAccess } }),
+    };
   }
   if (!base.visibility) base.visibility = "visible";
 
   const baseUrl = draft.baseUrl?.trim();
-  if (baseUrl) {
+  const protocol = draft.protocol?.trim();
+  if (baseUrl || protocol) {
     const existingApi =
       base.api && typeof base.api === "object" ? { ...base.api } : {};
-    const type =
-      existingApi.type ??
-      provider?.effectiveConfig?.api?.type ??
-      provider?.effectiveBuiltinConfig?.api?.type ??
-      FALLBACK_API_TYPE;
-    base.api = { ...existingApi, type, baseUrl };
+    const effectiveApi = provider?.effectiveConfig?.api ?? provider?.effectiveBuiltinConfig?.api;
+    const type = protocol || existingApi.type || effectiveApi?.type || FALLBACK_API_TYPE;
+    base.api = {
+      ...existingApi,
+      type,
+      ...(baseUrl
+        ? { baseUrl }
+        : existingApi.baseUrl
+          ? { baseUrl: existingApi.baseUrl }
+          : {}),
+    };
   }
   return base;
 }

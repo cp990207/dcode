@@ -114,3 +114,15 @@ DSH 的 Models 设置页由 `packages/client/ui-settings-models` 实现，关键
 | 不能改已有 Provider / 不能测连接 | UI 只包了 3 个 RPC | P11-3 |
 | 菜单栏亮色下仍深色 | 未同步 `nativeTheme` | P11-4 |
 | 桌面主题每次重启丢失 | 随机端口导致 localStorage origin 变化 | P11-4 |
+
+## 7. 实施结果（2026-12-04）
+
+- P0 死锁已修复：`open()` 不再因 `createSession` 失败进入重连；设置页去 `connected` 门控；无会话时显示配置入口；配置 Provider 后 `ensureSession()` 原地补建。`e2e-provider` 空数据首连 1.4s，等待 3s 无重连。
+- DSH 模式已迁移（受 ZCode schema 限制）：
+  - 模板 / 自定义双模式；自定义协议三选一、Base URL、可空 Key、动态模型列表；
+  - 模型级思考开关、等级列表、请求映射预设/自定义、上下文窗口、最大输出；
+  - Provider 名称/协议/URL/Key 编辑、模型增删启停、测试连接、删除 Provider；
+  - Key 只写不读，UI 不回显；空 Key 明确标记“不可执行”。
+- 未迁移：模型显示名、模型发现、拖拽排序、系统凭据库（ZCode 无对应字段/RPC；Key 仍在 gitignored `provider_config.json`）。
+- 新增回归：`scripts/e2e-provider.mjs/.sh`（空数据首启 → 34 模板 → 自定义端点 → 对话 → 测试连接成功/失败 → 模型编辑/增删 → 落盘校验）。
+- 桌面主题：`nativeTheme.themeSource` + `userData/theme.json` + `dcode:get-theme`/`dcode:set-theme` IPC；打包烟测预置 dark 并断言原生/UI 一致；另跑一次空 profile 断言仍能 connected。
