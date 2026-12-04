@@ -11,7 +11,7 @@ import {
 const build = {
   app: "dcode-ui",
   version: "0.10.0",
-  phase: "Phase 10 · 输入、模型与启动体验",
+  phase: "Phase 11 · Provider 自由配置与桌面主题",
   gitCommit: "8dca1af1234567890",
   gitBranch: "phase/4-stability",
   gitDirty: false,
@@ -83,7 +83,7 @@ describe("buildInfoRows", () => {
     const rows = buildInfoRows({ build, server: { version: "4.0.0", protocolVersion: "4" } });
     const values = Object.fromEntries(rows.map((row) => [row.label, row.value]));
     expect(values["dcode UI"]).toBe("v0.10.0");
-    expect(values["产品阶段"]).toBe("Phase 10 · 输入、模型与启动体验");
+    expect(values["产品阶段"]).toBe("Phase 11 · Provider 自由配置与桌面主题");
     expect(values["构建来源"]).toBe("phase/4-stability @ 8dca1af12345");
     expect(values["ZCode 核心"]).toBe("v4.0.0 @ a4b4445141eb");
     expect(values["协议版本"]).toBe("4");
@@ -122,7 +122,7 @@ describe("loadRuntimeInfo", () => {
     }) as unknown as typeof fetch;
     const info = await loadRuntimeInfo(fetcher);
     expect(info.build?.version).toBe("0.10.0");
-    expect(info.build?.phase).toBe("Phase 10 · 输入、模型与启动体验");
+    expect(info.build?.phase).toBe("Phase 11 · Provider 自由配置与桌面主题");
     expect(info.server).toBeUndefined();
   });
 

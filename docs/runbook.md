@@ -172,12 +172,14 @@ ZCode 内置 Provider 模板已包含常见供应商的 API 协议、baseURL、�
 
 可用模板包括 `deepseek`、`anthropic`、`openai`、`moonshot-kimi`、`zai-api`、`qwen-alibaba-model-studio-cn` 等；完整列表见 ZCode 内置配置 `config/provider/zcode-builtin.json`。
 
-步骤：
+步骤（优先用 UI）：
 
-1. 停止 dcode；
-2. 编辑 `workbench/.work/zcode-data/.zcode/v2/provider_config.json`；
-3. `bash scripts/start-dcode.sh` 重新启动（Registry 只在启动时刷新）；
-4. 在模型下拉中选择对应 Provider/模型，发送一条消息验证。
+1. 打开设置 → 模型与 Provider → 添加 Provider；
+2. 选择常用模板，或“自定义 Provider”填写协议（OpenAI Chat Completions / OpenAI Responses / Anthropic Messages）、Base URL、Key 与模型；
+3. 模型级可设置是否支持思考、思考等级/请求映射、上下文窗口与最大输出；
+4. 保存后模型下拉自动刷新；可直接“测试”连接，或发送一条消息验证。
+
+仍可手工编辑：停止 dcode → 修改 `provider_config.json` → `bash scripts/start-dcode.sh`（Registry 只在启动时刷新）。
 
 注意：
 
@@ -296,7 +298,7 @@ bash scripts/test-core-boundary.sh                         # 边界校验脚本�
 
 - DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点与错误分支未验证。
 - MCP 完整工具清单接口未暴露，能力页只展示实际发生过的调用。
-- Provider UI 覆盖内置模板；任意自建模型清单仍走 `provider_config.json`。
+- Provider UI 已支持模板与自定义端点；仍不支持模型自动发现/显示名/拖拽排序，特殊网关需手工调整思考映射。
 - 长会话采用消息折叠 + `content-visibility`，未引入虚拟滚动；超大展开消息仍是显式高成本操作。
 - 视觉基线 SHA-256 与机器/字体相关，跨 OS/浏览器需重新生成（`e2e-visual.sh --update`）。
 - 窄屏只做 ≤900px 抽屉与 ≤640 顶栏收窄，无触控手势。

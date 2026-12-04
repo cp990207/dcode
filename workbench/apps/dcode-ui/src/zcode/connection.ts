@@ -36,6 +36,7 @@ export interface ZCodeSessionOptions {
   onView: (view: SessionView) => void;
   onStatus: (status: ConnectionStatus, error?: string, reconnect?: ReconnectState) => void;
   onWorkspaceSlashCommands?: (commands: WorkspaceSlashCommandItem[]) => void;
+  onSessionError?: (error: string | undefined) => void;
   workspacePath?: string;
   wsUrl?: string;
   reconnectPolicy?: Partial<ReconnectPolicy>;
@@ -87,6 +88,7 @@ export class ZCodeSessionClient {
   private socket?: WebSocket;
   private serverInfo?: any;
   private systemInfoCache?: { homedir: string; platform: string };
+  private sessionBootstrapError?: string;
 
   constructor(options: ZCodeSessionOptions) {
     this.options = options;
@@ -189,15 +191,58 @@ export class ZCodeSessionClient {
     this.disposers.push(() => disposeIndex?.dispose?.());
     await this.subscribeSessionsIndex();
 
-    if (!(await this.restoreSession())) {
-      await this.createSession();
-    }
+    // A session that cannot be created (for example when no Provider is
+    // configured yet) must not turn the whole connection into a reconnect
+    // loop: settings and capabilities stay usable without a session.
+    await this.bootstrapSession();
 
     // Auxiliary catalogs must not delay the "connected" signal: the session is
     // usable now, and the model/command menus fill in as their RPCs settle.
     void this.loadModels();
     void this.subscribeWorkspaceConfig();
     void this.loadWorkspacePresentationCommands();
+  }
+
+  private async bootstrapSession(): Promise<boolean> {
+    try {
+      if (!(await this.restoreSession())) {
+        await this.createSession();
+      }
+      this.setSessionBootstrapError(undefined);
+      return true;
+    } catch (error) {
+      this.rollbackSession();
+      this.setSessionBootstrapError(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
+
+  /**
+   * Try to restore or create a session without tearing down the transport.
+   * Used after the user adds a Provider so the app can leave the "no model"
+   * state without a reload. Returns whether a subscribed session exists.
+   */
+  async ensureSession(): Promise<boolean> {
+    if (this.sessionId && this.subscriptionId) return true;
+    return this.bootstrapSession();
+  }
+
+  private rollbackSession(): void {
+    this.sessionId = "";
+    this.subscriptionId = "";
+    this.removeStoredSessionId();
+    this.view = {
+      ...emptyView(),
+      sessions: this.view.sessions,
+      providers: this.view.providers,
+    };
+    this.options.onView(this.view);
+  }
+
+  private setSessionBootstrapError(message: string | undefined): void {
+    if (this.sessionBootstrapError === message) return;
+    this.sessionBootstrapError = message;
+    this.options.onSessionError?.(message);
   }
 
   private teardownTransport(): void {
@@ -336,42 +381,49 @@ export class ZCodeSessionClient {
   }
 
   async createSession(): Promise<void> {
-    if (this.subscriptionId) {
-      await this.agent
-        .unsubscribeConversationV4({
-          workspacePath: this.projectRoot,
-          subscriptionId: this.subscriptionId,
-        })
-        .catch(() => undefined);
-      this.subscriptionId = "";
-    }
+    try {
+      if (this.subscriptionId) {
+        await this.agent
+          .unsubscribeConversationV4({
+            workspacePath: this.projectRoot,
+            subscriptionId: this.subscriptionId,
+          })
+          .catch(() => undefined);
+        this.subscriptionId = "";
+      }
 
-    this.removeStoredSessionId();
-    this.sessionId = `sess_${crypto.randomUUID()}`;
-    this.view = {
-      ...emptyView(),
-      sessions: this.view.sessions,
-      providers: this.view.providers,
-      sessionId: this.sessionId,
-    };
-    this.options.onView(this.view);
-
-    const createAck = await this.agent.sendConversationCommandV4({
-      workspacePath: this.projectRoot,
-      projectId: this.projectId,
-      envelope: this.envelope("createSession", null, {
-        workspaceId: this.projectRoot,
+      this.removeStoredSessionId();
+      this.sessionId = `sess_${crypto.randomUUID()}`;
+      this.view = {
+        ...emptyView(),
+        sessions: this.view.sessions,
+        providers: this.view.providers,
         sessionId: this.sessionId,
-      }),
-    });
-    if (createAck?.status !== "accepted") {
-      throw new Error(`createSession 失败：${createAck?.status ?? "unknown"}`);
-    }
-    const createdId = createAck?.result?.sessionId;
-    if (createdId) this.sessionId = createdId;
+      };
+      this.options.onView(this.view);
 
-    await this.subscribeSession();
-    this.storeSessionId(this.sessionId);
+      const createAck = await this.agent.sendConversationCommandV4({
+        workspacePath: this.projectRoot,
+        projectId: this.projectId,
+        envelope: this.envelope("createSession", null, {
+          workspaceId: this.projectRoot,
+          sessionId: this.sessionId,
+        }),
+      });
+      if (createAck?.status !== "accepted") {
+        throw new Error(`createSession 失败：${createAck?.status ?? "unknown"}`);
+      }
+      const createdId = createAck?.result?.sessionId;
+      if (createdId) this.sessionId = createdId;
+
+      await this.subscribeSession();
+      this.storeSessionId(this.sessionId);
+      this.setSessionBootstrapError(undefined);
+    } catch (error) {
+      this.rollbackSession();
+      this.setSessionBootstrapError(error instanceof Error ? error.message : String(error));
+      throw error;
+    }
   }
 
   private async subscribeSession(): Promise<void> {
@@ -479,15 +531,149 @@ export class ZCodeSessionClient {
   }
 
   async createProvider(input: {
-    templateId: string;
+    templateId?: string;
     providerName?: string;
     initialConfig: Record<string, any>;
   }): Promise<ProviderSettingsView> {
     const service = this.services?.providerSettingsService;
     if (!service?.createPersonalProvider) throw new Error("Provider 设置服务不可用");
-    const result = await service.createPersonalProvider(input);
+    const result = await service.createPersonalProvider({
+      ...(input.templateId ? { templateId: input.templateId } : {}),
+      ...(input.providerName ? { providerName: input.providerName } : {}),
+      initialConfig: input.initialConfig,
+    });
     await this.loadModels();
     return result?.view ?? this.loadProviderSettings();
+  }
+
+  /**
+   * Template-less create plus model upsert. Models are added one by one so a
+   * single bad model ID does not roll back the whole Provider; the caller gets
+   * the per-model errors and can keep editing.
+   */
+  async createCustomProvider(input: {
+    providerName?: string;
+    initialConfig: Record<string, any>;
+    models: Array<{ modelId: string; config: Record<string, any> }>;
+  }): Promise<{
+    view: ProviderSettingsView;
+    providerId: string;
+    modelErrors: Array<{ modelId: string; error: string }>;
+  }> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.createPersonalProvider || !service.addPersonalModel) {
+      throw new Error("Provider 设置服务不可用");
+    }
+    const created = await service.createPersonalProvider({
+      ...(input.providerName ? { providerName: input.providerName } : {}),
+      initialConfig: input.initialConfig,
+    });
+    let view: ProviderSettingsView = created.view;
+    const modelErrors: Array<{ modelId: string; error: string }> = [];
+    for (const model of input.models) {
+      try {
+        view = await service.addPersonalModel(created.providerId, model.modelId, model.config, true);
+      } catch (error) {
+        modelErrors.push({
+          modelId: model.modelId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    await this.loadModels();
+    return { view, providerId: created.providerId, modelErrors };
+  }
+
+  async addProviderModel(
+    providerId: string,
+    modelId: string,
+    config: Record<string, any>,
+  ): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.addPersonalModel) throw new Error("Provider 设置服务不可用");
+    const view = await service.addPersonalModel(providerId, modelId, config, true);
+    await this.loadModels();
+    return view;
+  }
+
+  async saveProviderModel(input: {
+    providerId: string;
+    originalModelId: string;
+    nextModelId: string;
+    config: Record<string, any>;
+    basedOnRevision: number;
+  }): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.savePersonalModelDraft) throw new Error("Provider 设置服务不可用");
+    const view = await service.savePersonalModelDraft({
+      providerId: input.providerId,
+      originalModelId: input.originalModelId,
+      nextModelId: input.nextModelId,
+      personalConfig: input.config,
+      useRecommendedConfig: true,
+      basedOnRevision: input.basedOnRevision,
+    });
+    await this.loadModels();
+    return view;
+  }
+
+  async deleteProviderModel(providerId: string, modelId: string): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.deletePersonalModel) throw new Error("Provider 设置服务不可用");
+    const view = await service.deletePersonalModel(providerId, modelId);
+    await this.loadModels();
+    return view;
+  }
+
+  async setProviderModelEnabled(
+    providerId: string,
+    modelId: string,
+    enabled: boolean,
+  ): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.setPersonalModelEnabled) throw new Error("Provider 设置服务不可用");
+    const view = await service.setPersonalModelEnabled(providerId, modelId, enabled);
+    await this.loadModels();
+    return view;
+  }
+
+  async deleteProvider(providerId: string): Promise<ProviderSettingsView> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.deletePersonalProvider) throw new Error("Provider 设置服务不可用");
+    const view = await service.deletePersonalProvider(providerId);
+    await this.loadModels();
+    return view;
+  }
+
+  async testProviderModel(
+    providerId: string,
+    modelId: string,
+  ): Promise<{ success: boolean; message?: string }> {
+    const service = this.services?.providerSettingsService;
+    if (!service?.testModelConnectivity) throw new Error("连接测试服务不可用");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<{ success: false; message: string }>((resolve) => {
+      timer = setTimeout(
+        () => resolve({ success: false, message: "连接测试超时（30 秒）" }),
+        30_000,
+      );
+    });
+    const request = service
+      .testModelConnectivity({
+        workspacePath: this.projectRoot,
+        providerId,
+        modelId,
+      })
+      .then((result: any) =>
+        result?.success
+          ? { success: true as const }
+          : { success: false as const, message: result?.error?.message ?? "连接失败" },
+      );
+    try {
+      return await Promise.race([request, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   async saveProvider(

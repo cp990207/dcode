@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   shell,
   Tray,
 } from "electron";
@@ -14,6 +15,12 @@ import { resolvePaths, resolveResources, type DesktopPaths, type DesktopResource
 import { createLogger, type DesktopLogger } from "./logger";
 import { startServer, type ServerHandle } from "./serverProcess";
 import { loadWindowState, saveWindowState, type WindowState } from "./windowState";
+import {
+  backgroundForTheme,
+  readTheme,
+  writeTheme,
+  type DesktopTheme,
+} from "./themeState";
 
 app.setName("dcode");
 if (process.env.DCODE_USER_DATA_DIR) {
@@ -29,6 +36,16 @@ let logger: DesktopLogger;
 let paths: DesktopPaths;
 let resources: DesktopResources;
 let windowState: WindowState;
+let appTheme: DesktopTheme = "light";
+
+function applyNativeTheme(theme: DesktopTheme, persist = true): void {
+  appTheme = theme;
+  nativeTheme.themeSource = theme;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setBackgroundColor(backgroundForTheme(theme));
+  }
+  if (persist && paths) writeTheme(paths.userData, theme);
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -144,7 +161,7 @@ function createWindow(): BrowserWindow {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    backgroundColor: "#f6f5f2",
+    backgroundColor: backgroundForTheme(appTheme),
     title: "dcode",
     ...(resources.icon && existsSync(resources.icon) ? { icon: resources.icon } : {}),
     webPreferences: {
@@ -152,6 +169,7 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      additionalArguments: [`--dcode-theme=${appTheme}`],
     },
   });
 
@@ -227,6 +245,9 @@ async function runSmoke(win: BrowserWindow, active: ServerHandle): Promise<void>
   const version = await fetch(`${active.origin}/version.json`, { cache: "no-store" })
     .then((response) => (response.ok ? response.json() : undefined))
     .catch(() => undefined);
+  const uiTheme = await win.webContents
+    .executeJavaScript("document.documentElement.dataset.theme ?? ''", true)
+    .catch(() => "");
   const result = {
     serverReady: true,
     windowLoaded: true,
@@ -240,6 +261,9 @@ async function runSmoke(win: BrowserWindow, active: ServerHandle): Promise<void>
     origin: active.origin,
     userData: paths.userData,
     logFile: logger?.file ?? "",
+    themeSource: nativeTheme.themeSource,
+    shouldUseDarkColors: nativeTheme.shouldUseDarkColors,
+    uiTheme,
   };
   try {
     writeFileSync(join(paths.logDir, "smoke.json"), `${JSON.stringify(result)}\n`);
@@ -254,7 +278,15 @@ async function bootstrap(): Promise<void> {
   await app.whenReady();
   paths = resolvePaths();
   resources = resolveResources();
+  appTheme = readTheme(paths.userData);
+  nativeTheme.themeSource = appTheme;
   logger = createLogger(paths.logDir, "desktop.log");
+  nativeTheme.on("updated", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.setBackgroundColor(
+      backgroundForTheme(nativeTheme.shouldUseDarkColors ? "dark" : "light"),
+    );
+  });
   logger.info("starting desktop", {
     version: app.getVersion(),
     packaged: app.isPackaged,
@@ -376,6 +408,20 @@ if (!gotLock) {
     logDir: paths?.logDir ?? "",
     serverPort: server?.port,
   }));
+
+  ipcMain.on("dcode:get-theme", (event) => {
+    // Read-only and used from preload before the frame is fully committed;
+    // sender identity is the security boundary here.
+    if (!mainWindow || event.sender !== mainWindow.webContents) return;
+    event.returnValue = appTheme;
+  });
+
+  ipcMain.on("dcode:set-theme", (event, source: unknown) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return;
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) return;
+    if (source !== "light" && source !== "dark") return;
+    applyNativeTheme(source);
+  });
 
   void bootstrap();
 }

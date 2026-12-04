@@ -75,15 +75,45 @@ export interface ZCodeSessionState {
   providerSettingsError?: string;
   refreshProviderSettings: () => Promise<void>;
   createProvider: (input: {
-    templateId: string;
+    templateId?: string;
     providerName?: string;
     initialConfig: Record<string, any>;
   }) => Promise<void>;
+  createCustomProvider: (input: {
+    providerName?: string;
+    initialConfig: Record<string, any>;
+    models: Array<{ modelId: string; config: Record<string, any> }>;
+  }) => Promise<{ modelErrors: Array<{ modelId: string; error: string }> }>;
+  addProviderModel: (
+    providerId: string,
+    modelId: string,
+    config: Record<string, any>,
+  ) => Promise<void>;
+  saveProviderModel: (input: {
+    providerId: string;
+    originalModelId: string;
+    nextModelId: string;
+    config: Record<string, any>;
+    basedOnRevision: number;
+  }) => Promise<void>;
+  deleteProviderModel: (providerId: string, modelId: string) => Promise<void>;
+  setProviderModelEnabled: (
+    providerId: string,
+    modelId: string,
+    enabled: boolean,
+  ) => Promise<void>;
+  deleteProvider: (providerId: string) => Promise<void>;
+  testProviderModel: (
+    providerId: string,
+    modelId: string,
+  ) => Promise<{ success: boolean; message?: string }>;
   saveProvider: (
     providerId: string,
     config: Record<string, any>,
     metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
   ) => Promise<void>;
+  sessionError?: string;
+  retrySession: () => Promise<boolean>;
 }
 
 export function useZCodeSession(): ZCodeSessionState {
@@ -110,6 +140,7 @@ export function useZCodeSession(): ZCodeSessionState {
   const [providerSettings, setProviderSettings] = useState<ProviderSettingsView>();
   const [providerSettingsLoading, setProviderSettingsLoading] = useState(false);
   const [providerSettingsError, setProviderSettingsError] = useState<string>();
+  const [sessionError, setSessionError] = useState<string>();
   const [registry, setRegistry] = useState<WorkspaceRegistry>({ entries: [] });
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
@@ -166,12 +197,17 @@ export function useZCodeSession(): ZCodeSessionState {
         if (!active) return;
         setWorkspaceSlashCommands(next);
       },
+      onSessionError: (message) => {
+        if (!active) return;
+        setSessionError(message);
+      },
     });
     clientRef.current = client;
     setView(emptyView());
     setStatus("connecting");
     setError(undefined);
     setReconnect(undefined);
+    setSessionError(undefined);
     setWorkspaceSlashCommands([]);
     composerCatalogKey.current = "";
     void client.connect().catch(() => undefined);
@@ -202,6 +238,12 @@ export function useZCodeSession(): ZCodeSessionState {
     } catch {
       return false;
     }
+  }, []);
+
+  const retrySession = useCallback(async () => {
+    const client = clientRef.current;
+    if (!client) return false;
+    return client.ensureSession();
   }, []);
 
   const openSession = useCallback((sessionId: string) => {
@@ -414,16 +456,89 @@ export function useZCodeSession(): ZCodeSessionState {
 
   const createProvider = useCallback(
     async (input: {
-      templateId: string;
+      templateId?: string;
       providerName?: string;
       initialConfig: Record<string, any>;
     }) => {
       const client = clientRef.current;
       if (!client) throw new Error("客户端未连接");
       setProviderSettings(await client.createProvider(input));
+      // The first Provider changes the app from "no model" to usable; retry
+      // the session in place instead of asking the user to reload.
+      await client.ensureSession();
     },
     [],
   );
+
+  const createCustomProvider = useCallback(
+    async (input: {
+      providerName?: string;
+      initialConfig: Record<string, any>;
+      models: Array<{ modelId: string; config: Record<string, any> }>;
+    }) => {
+      const client = clientRef.current;
+      if (!client) throw new Error("客户端未连接");
+      const result = await client.createCustomProvider(input);
+      setProviderSettings(result.view);
+      // At least one model made it in: the Provider may already be usable, so
+      // let the session bootstrap decide instead of blocking on partial errors.
+      if (result.modelErrors.length < input.models.length) await client.ensureSession();
+      return { modelErrors: result.modelErrors };
+    },
+    [],
+  );
+
+  const addProviderModel = useCallback(
+    async (providerId: string, modelId: string, config: Record<string, any>) => {
+      const client = clientRef.current;
+      if (!client) throw new Error("客户端未连接");
+      setProviderSettings(await client.addProviderModel(providerId, modelId, config));
+      await client.ensureSession();
+    },
+    [],
+  );
+
+  const saveProviderModel = useCallback(
+    async (input: {
+      providerId: string;
+      originalModelId: string;
+      nextModelId: string;
+      config: Record<string, any>;
+      basedOnRevision: number;
+    }) => {
+      const client = clientRef.current;
+      if (!client) throw new Error("客户端未连接");
+      setProviderSettings(await client.saveProviderModel(input));
+    },
+    [],
+  );
+
+  const deleteProviderModel = useCallback(async (providerId: string, modelId: string) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    setProviderSettings(await client.deleteProviderModel(providerId, modelId));
+  }, []);
+
+  const setProviderModelEnabled = useCallback(
+    async (providerId: string, modelId: string, enabled: boolean) => {
+      const client = clientRef.current;
+      if (!client) throw new Error("客户端未连接");
+      setProviderSettings(await client.setProviderModelEnabled(providerId, modelId, enabled));
+    },
+    [],
+  );
+
+  const deleteProvider = useCallback(async (providerId: string) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    setProviderSettings(await client.deleteProvider(providerId));
+  }, []);
+
+  const testProviderModel = useCallback(async (providerId: string, modelId: string) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    return client.testProviderModel(providerId, modelId);
+  }, []);
 
   const saveProvider = useCallback(
     async (
@@ -434,6 +549,7 @@ export function useZCodeSession(): ZCodeSessionState {
       const client = clientRef.current;
       if (!client) throw new Error("客户端未连接");
       setProviderSettings(await client.saveProvider(providerId, config, metadata));
+      await client.ensureSession();
     },
     [],
   );
@@ -488,6 +604,15 @@ export function useZCodeSession(): ZCodeSessionState {
     providerSettingsError,
     refreshProviderSettings,
     createProvider,
+    createCustomProvider,
+    addProviderModel,
+    saveProviderModel,
+    deleteProviderModel,
+    setProviderModelEnabled,
+    deleteProvider,
+    testProviderModel,
     saveProvider,
+    sessionError,
+    retrySession,
   };
 }

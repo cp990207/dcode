@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.17（2026-12-04）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10 已收口；Phase 4–10 已整合进 `main`；产品 v0.10.0（tag `v0.10.0`）；G4 待 2026-12-17
+> 状态：v0.19（2026-12-04）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11 已收口；Phase 4–11 已整合进 `main`；产品 v0.11.0（tag `v0.11.0` / `phase-11-done`）；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -12,6 +12,7 @@
 > Phase 8 详细计划：[phase-8-composer-modes.md](phase-8-composer-modes.md)
 > Phase 9 详细计划：[phase-9-desktop.md](phase-9-desktop.md)
 > Phase 10 详细计划：[phase-10-ergonomics.md](phase-10-ergonomics.md)
+> Phase 11 详细计划：[phase-11-provider-config.md](phase-11-provider-config.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -29,6 +30,7 @@
 | Phase 8 | 输入区模式与状态 | 四档模式选择器、计划折叠、DSH 四段式状态栏、关于 0.8.0 | G8 |
 | Phase 9 | 桌面端 | Electron 壳、Server 生命周期、自包含资源、Windows 产物 | G9 |
 | Phase 10 | 输入、模型与启动体验 | `/` 命令面板、Provider 常用模板、连接降噪、人体工学增量 | G10 |
+| Phase 11 | Provider 自由配置与桌面主题 | 无 Provider 首次启动、自定义 Provider/模型/思考、Provider 编辑、原生菜单主题 | G11 |
 
 ```mermaid
 flowchart LR
@@ -46,6 +48,7 @@ flowchart LR
   P7 --> P8[Phase 8 模式/状态]
   P8 --> P9[Phase 9 桌面端]
   P9 --> P10[Phase 10 输入/模型/启动]
+  P10 --> P11[Phase 11 Provider/主题]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -227,6 +230,20 @@ flowchart LR
 
 **Gate G10**：✅ 已通过（tag `p10-done` / `phase-10-done` / `v0.10.0`）：`/` 面板与模板可用；启动无常驻连接文案；会话跟随底部；全量回归绿；核心零修改。
 
+## Phase 11：Provider 自由配置与桌面主题 ✅
+
+> 详细拆分、验收与逐项状态：[phase-11-provider-config.md](phase-11-provider-config.md)；Gate：[docs/phase-11-gate.md](../docs/phase-11-gate.md)；审计：[provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)；已收口（tag `p11-start` / `p11-done` / `phase-11-done` / `v0.11.0`）。
+
+目标：解决“没有 Provider 就永远连不上、连不上就配不了 Provider”的首次启动死锁；让任意 OpenAI/Anthropic 兼容端点都能自由配置 URL/Key/模型名/思考等级；桌面原生菜单栏跟随亮暗主题并在重启后保持。
+
+- P11-1 连接与设置解耦：建会话失败不再触发永久重连；无 Provider 时有配置入口；
+- P11-2 自定义 Provider：无模板创建、协议/URL/Key/模型列表；
+- P11-3 模型与 Provider 编辑：思考开关/等级/映射、模型增删、测试连接、删除 Provider；
+- P11-4 桌面主题：`nativeTheme` 同步、`userData/theme.json` 持久化、窗口背景；
+- P11-5 单测/E2E/视觉/桌面回归与文档收口。
+
+**Gate G11**：空 Provider 可进入应用并完成首次配置；任意协议端点可创建并发送；菜单栏/标题栏亮暗一致且重启保持；全量回归绿；核心零修改。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -252,10 +269,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–10 已整合，当前 tag `phase-10-done` / `v0.10.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–11 已整合，当前 tag `phase-11-done` / `v0.11.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。
