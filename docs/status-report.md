@@ -116,6 +116,7 @@
 - 上下文与压缩：`artifacts/real-model/p2-3-context.txt`
 - Provider 设置：`artifacts/real-model/p2-1-provider-ui.txt`
 - 跨进程冒烟：`artifacts/e2e/phase2-smoke.txt`、`phase2-smoke.log`、`phase2-smoke.png`
+- 桌面端：`artifacts/p9/`、`workbench/.work/zcode/apps/dcode-desktop/release/`（gitignored）
 - 研究：`docs/research/`
 - 计划：`plans/`
 - 经验：`experience/log.md`

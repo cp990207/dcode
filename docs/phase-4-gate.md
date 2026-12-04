@@ -108,6 +108,7 @@ bash scripts/e2e-resilience.sh
 bash scripts/e2e-visual.sh
 bash scripts/test-startup.sh
 bash scripts/test-data-tools.sh
+bash scripts/test-desktop.sh
 bash scripts/verify-core-boundary.sh
 bash scripts/doctor.sh --deep
 bash scripts/rehearse-upgrade.sh

@@ -108,12 +108,12 @@ P9-2 可与 P9-3.1 并行；P9-3.2 依赖 staging 与壳构建。
 
 ## 3. 验收清单（Gate 前）
 
-- [ ] 双击 `dcode.exe` 自动起 Server、打开 UI，无外部 Node/ZCode 安装要求。
-- [ ] 关闭应用后无残留 node/server 进程；端口冲突可自愈。
-- [ ] 单实例、窗口状态、外链、菜单、托盘可用。
-- [ ] 原生目录选择可用，Web 端不受影响。
-- [ ] staging server 独立启动通过；打包烟测 `--smoke` 通过。
-- [ ] 全量回归绿；文档/Gate/版本/合并/tag 完成。
+- [x] 双击 `dcode.exe` 自动起 Server、打开 UI，无外部 Node/ZCode 安装要求。
+- [x] 关闭应用后无残留 node/server 进程；端口冲突可自愈。
+- [x] 单实例、窗口状态、外链、菜单、托盘可用。
+- [x] 原生目录选择可用，Web 端不受影响。
+- [x] staging server 独立启动通过；打包烟测 `--smoke` 通过。
+- [x] 全量回归绿；文档/Gate/版本/合并/tag 完成（Gate G9 / `v0.9.0`）。
 
 ## 4. 回滚策略
 

@@ -215,6 +215,7 @@
 - 2026-12-02：P3-10.2 完成：G3 收口；合并 main；tag `phase-3-done`。
 - 2026-12-03：Phase 4 启动；创建 `plans/phase-4-stability.md`（25 项拆分）；P4-0.1 基线复核通过；切分支 `phase/4-stability`，tag `p4-start`。
 - 2026-12-03：Phase 4–7 整合进 `main`（`phase-4-rc`）；`p7-start`/`p7-done` 改为 annotated；删除已合并阶段分支。
+- 2026-12-04：Phase 9 收口复核：258 单测 / smoke / UX / 视觉 48 / 桌面 4/4 / 启动 / 数据 / 韧性 / 边界 / doctor 全绿；文档口径统一；补打 `v0.9.0`。
 
 ## Phase 5 收口（2026-12-03）
 
