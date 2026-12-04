@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from "react";
 import { formatDuration, formatRelativeTime, formatTokens } from "../lib/format";
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
@@ -8,6 +8,22 @@ import { ContextMeterButton, ContextPopover } from "./ContextPopover";
 import { ModelMenu } from "./ModelMenu";
 import { ModeMenu } from "./ModeMenu";
 import { ComposerStatsDock } from "./ComposerStatsDock";
+import {
+  COMPOSER_COMMAND_MENU_ID,
+  ComposerCommandMenu,
+  composerCommandOptionId,
+} from "./ComposerCommandMenu";
+import {
+  buildComposerCommandGroups,
+  defaultComposerSelection,
+  detectSlashTrigger,
+  filterComposerCommandGroups,
+  flattenComposerCommands,
+  insertComposerCommand,
+  isComposingKeyboardEvent,
+  shouldSubmitOnEnter,
+  type SlashTrigger,
+} from "./composerCommands";
 import { StatusbarPreview } from "./StatusbarPreview";
 import {
   accessModeInfo,
@@ -73,7 +89,9 @@ import {
   type CompactMarker,
   type ContextInfo,
 } from "../zcode/context";
-import { reconnectLabel } from "../zcode/reconnect";
+import { connectionStatusView } from "../zcode/connectionStatus";
+import { useDelayedFlag } from "./useDelayedFlag";
+import { isNearBottom, scrollMetrics, shouldOfferJump } from "./scrollFollow";
 import { workspaceKey } from "../zcode/workspaces";
 
 type View = LayoutView;
@@ -109,6 +127,10 @@ export function App() {
     commandsLoading,
     commandsError,
     refreshCommands,
+    agents,
+    agentsError,
+    workspaceSlashCommands,
+    composerCatalogLoading,
     renameSession,
     archiveSession,
     unarchiveSession,
@@ -137,6 +159,42 @@ export function App() {
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const [followRequest, setFollowRequest] = useState(0);
+  const [slashOpen, setSlashOpen] = useState(false);
+  const [slashTrigger, setSlashTrigger] = useState<SlashTrigger>();
+  const [slashIndex, setSlashIndex] = useState(0);
+  const composerRef = useRef<HTMLElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const composingRef = useRef(false);
+  const composerCatalog = useMemo(
+    () =>
+      buildComposerCommandGroups({
+        builtin: workspaceSlashCommands,
+        commands,
+        skills,
+        agents,
+      }),
+    [agents, commands, skills, workspaceSlashCommands],
+  );
+  const slashGroups = useMemo(
+    () =>
+      slashOpen && slashTrigger
+        ? filterComposerCommandGroups(composerCatalog, slashTrigger.query)
+        : [],
+    [composerCatalog, slashOpen, slashTrigger],
+  );
+  const slashItems = useMemo(() => flattenComposerCommands(slashGroups), [slashGroups]);
+
+  useEffect(() => {
+    if (!slashOpen) return;
+    setSlashIndex((current) => Math.min(current, Math.max(0, slashItems.length - 1)));
+  }, [slashItems.length, slashOpen]);
+
+  const initialConnectingVisible = useDelayedFlag(status === "connecting", 1200);
+  const connectionView = connectionStatusView(status, {
+    reconnect,
+    initialConnectingVisible,
+  });
   const [sessionQuery, setSessionQuery] = useState("");
   const [renamingId, setRenamingId] = useState<string>();
   const [renameDraft, setRenameDraft] = useState("");
@@ -412,6 +470,9 @@ export function App() {
     const text = draft.trim();
     if (!text || !connected || sending) return;
     setDraft("");
+    setSlashOpen(false);
+    setSlashTrigger(undefined);
+    setFollowRequest((current) => current + 1);
     setSendError(undefined);
     setSending(true);
     try {
@@ -423,8 +484,67 @@ export function App() {
     }
   };
 
+  const updateSlashState = (value: string, caret: number) => {
+    const trigger = detectSlashTrigger(value, caret);
+    if (!trigger) {
+      setSlashOpen(false);
+      setSlashTrigger(undefined);
+      return;
+    }
+    setSlashTrigger(trigger);
+    const groups = filterComposerCommandGroups(composerCatalog, trigger.query);
+    setSlashIndex(defaultComposerSelection(groups, trigger.query));
+    setSlashOpen(true);
+  };
+
+  const onComposerChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    const value = event.target.value;
+    setDraft(value);
+    updateSlashState(value, event.target.selectionStart ?? value.length);
+  };
+
+  const selectSlashItem = (index: number) => {
+    const item = slashItems[index];
+    if (!item || !slashTrigger) return;
+    const next = insertComposerCommand(draft, slashTrigger, item.insert);
+    setDraft(next.draft);
+    setSlashOpen(false);
+    setSlashTrigger(undefined);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
   const onComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (slashOpen && !composingRef.current && !isComposingKeyboardEvent(event.nativeEvent)) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setSlashIndex((current) =>
+          slashItems.length === 0 ? 0 : (current + 1) % slashItems.length,
+        );
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setSlashIndex((current) =>
+          slashItems.length === 0 ? 0 : (current - 1 + slashItems.length) % slashItems.length,
+        );
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        if (slashItems.length > 0) selectSlashItem(slashIndex);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSlashOpen(false);
+        setSlashTrigger(undefined);
+        return;
+      }
+    }
+    if (shouldSubmitOnEnter(event.nativeEvent, slashOpen)) {
       event.preventDefault();
       void submit();
     }
@@ -776,18 +896,26 @@ export function App() {
                 "模型连接 · 运行信息 · 诊断"
               ) : (
                 <>
-                  {workspaceLabel} · {model} ·{" "}
-                  <span className={`conn-state ${status}`}>
-                    {status === "connected"
-                      ? "已连接"
-                      : status === "reconnecting"
-                        ? reconnectLabel(reconnect)
-                        : status === "connecting"
-                          ? "连接中"
-                          : status === "closed"
-                            ? "已关闭"
-                            : "错误"}
-                  </span>
+                  {workspaceLabel} · {model}
+                  {connectionView ? (
+                    <>
+                      {" · "}
+                      {connectionView.connected ? (
+                        <span
+                          className="conn-state connected"
+                          title={connectionView.label}
+                          aria-label={connectionView.label}
+                        >
+                          <span className="conn-dot" aria-hidden="true" />
+                          <span className="sr-only">{connectionView.label}</span>
+                        </span>
+                      ) : (
+                        <span className={`conn-state ${connectionView.tone}`} role="status">
+                          {connectionView.label}
+                        </span>
+                      )}
+                    </>
+                  ) : null}
                 </>
               )}
             </span>
@@ -873,6 +1001,8 @@ export function App() {
             rows={rows}
             availability={view.availability}
             onRewind={(row) => void openRewind(row)}
+            sessionId={view.sessionId}
+            followRequest={followRequest}
           />
         ) : tab === "trace" ? (
           <TraceView rows={rows} />
@@ -908,23 +1038,53 @@ export function App() {
         )}
 
         {tab !== "settings" ? (
-          <Composer
-            draft={draft}
-            setDraft={setDraft}
-            disabled={!connected || sending}
-            running={running}
-            providers={view.providers}
-            config={view.config}
-            model={model}
-            mode={activeMode}
-            autoOpenMode={modeDemo}
-            onSwitchMode={changeAccessMode}
-            onSwitchModel={switchModel}
-            autoOpenModel={modelDemo}
-            onKeyDown={onComposerKeyDown}
-            onSend={() => void submit()}
-            onStop={stop}
-          />
+          <>
+            <Composer
+              draft={draft}
+              sectionRef={composerRef}
+              textareaRef={textareaRef}
+              onChange={onComposerChange}
+              onCompositionStart={() => {
+                composingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                composingRef.current = false;
+              }}
+              slashOpen={slashOpen}
+              slashActiveId={
+                slashOpen && slashItems.length > 0 ? composerCommandOptionId(slashIndex) : undefined
+              }
+              disabled={!connected || sending}
+              running={running}
+              providers={view.providers}
+              config={view.config}
+              model={model}
+              mode={activeMode}
+              autoOpenMode={modeDemo}
+              onSwitchMode={changeAccessMode}
+              onSwitchModel={switchModel}
+              autoOpenModel={modelDemo}
+              onKeyDown={onComposerKeyDown}
+              onSend={() => void submit()}
+              onStop={stop}
+            />
+            {slashOpen ? (
+              <ComposerCommandMenu
+                anchorRef={composerRef}
+                groups={slashGroups}
+                selectedIndex={slashIndex}
+                query={slashTrigger?.query ?? ""}
+                loading={composerCatalogLoading}
+                error={commandsError || agentsError || skillsError}
+                onHover={setSlashIndex}
+                onSelect={selectSlashItem}
+                onClose={() => {
+                  setSlashOpen(false);
+                  setSlashTrigger(undefined);
+                }}
+              />
+            ) : null}
+          </>
         ) : null}
 
         {tab !== "settings" ? <footer className="statusbar" aria-label="会话统计">
@@ -981,13 +1141,56 @@ function ChatView({
   rows,
   availability,
   onRewind,
+  sessionId,
+  followRequest,
 }: {
   rows: Row[];
   availability: Record<string, any>;
   onRewind: (row: Row) => void;
+  sessionId?: string;
+  followRequest?: number;
 }) {
   const [turnControl, setTurnControl] = useState<TurnControl>({ action: "expand", nonce: 0 });
+  const conversationRef = useRef<HTMLElement>(null);
+  const [following, setFollowing] = useState(true);
+  const [offerJump, setOfferJump] = useState(false);
   const { leading, turns } = splitTurns(rows);
+
+  const jumpToBottom = () => {
+    const element = conversationRef.current;
+    if (!element) return;
+    setFollowing(true);
+    setOfferJump(false);
+    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+  };
+
+  useLayoutEffect(() => {
+    const element = conversationRef.current;
+    if (!element) return;
+    if (following) element.scrollTop = element.scrollHeight;
+    setOfferJump(shouldOfferJump(scrollMetrics(element)));
+  }, [rows, following]);
+
+  useEffect(() => {
+    const element = conversationRef.current;
+    if (!element) return;
+    setFollowing(true);
+    setOfferJump(false);
+    element.scrollTop = element.scrollHeight;
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!followRequest) return;
+    jumpToBottom();
+  }, [followRequest]);
+
+  const handleConversationScroll = () => {
+    const element = conversationRef.current;
+    if (!element) return;
+    const metrics = scrollMetrics(element);
+    setFollowing(isNearBottom(metrics));
+    setOfferJump(shouldOfferJump(metrics));
+  };
 
   if (rows.length === 0) {
     return (
@@ -1005,7 +1208,12 @@ function ChatView({
   };
 
   return (
-    <section className="conversation" aria-label="对话">
+    <section
+      className="conversation"
+      aria-label="对话"
+      ref={conversationRef}
+      onScroll={handleConversationScroll}
+    >
       {turns.length > 0 ? (
         <div className="conversation-toolbar">
           <span>{turns.length} 轮</span>
@@ -1035,6 +1243,12 @@ function ChatView({
           control={turnControl}
         />
       ))}
+      {offerJump ? (
+        <button type="button" className="jump-to-bottom" onClick={jumpToBottom}>
+          <Icon name="chevron-down" size={14} />
+          回到底部
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -1995,7 +2209,13 @@ function CapabilitiesView({
 
 function Composer({
   draft,
-  setDraft,
+  sectionRef,
+  textareaRef,
+  onChange,
+  onCompositionStart,
+  onCompositionEnd,
+  slashOpen,
+  slashActiveId,
   disabled,
   running,
   providers,
@@ -2011,7 +2231,13 @@ function Composer({
   onStop,
 }: {
   draft: string;
-  setDraft: (value: string) => void;
+  sectionRef: RefObject<HTMLElement | null>;
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  onChange: (event: ChangeEvent<HTMLTextAreaElement>) => void;
+  onCompositionStart: () => void;
+  onCompositionEnd: () => void;
+  slashOpen: boolean;
+  slashActiveId?: string;
   disabled: boolean;
   running: boolean;
   providers: any[];
@@ -2026,14 +2252,38 @@ function Composer({
   onSend: () => void;
   onStop: () => void;
 }) {
+  const MAX_COMPOSER_ROWS = 8;
+  useLayoutEffect(() => {
+    const element = textareaRef.current;
+    if (!element) return;
+    element.style.height = "auto";
+    const style = getComputedStyle(element);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 20;
+    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    const border =
+      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+    const maxHeight = lineHeight * MAX_COMPOSER_ROWS + padding + border;
+    const nextHeight = Math.min(Math.max(element.scrollHeight, 44), maxHeight);
+    element.style.height = `${nextHeight}px`;
+    element.style.overflowY = element.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, [draft, textareaRef]);
+
   return (
-    <section className="composer" aria-label="输入区">
+    <section className="composer" aria-label="输入区" ref={sectionRef}>
       <textarea
+        ref={textareaRef}
         value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={onChange}
+        onCompositionStart={onCompositionStart}
+        onCompositionEnd={onCompositionEnd}
         onKeyDown={onKeyDown}
-        placeholder="发消息或创建任务，/ 调用指令，@ 文件或对话"
-        rows={2}
+        placeholder="发消息或创建任务，/ 调用命令"
+        rows={1}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={slashOpen}
+        aria-controls={slashOpen ? COMPOSER_COMMAND_MENU_ID : undefined}
+        aria-activedescendant={slashOpen ? slashActiveId : undefined}
       />
       <div className="composer-actions">
         <ModeMenu

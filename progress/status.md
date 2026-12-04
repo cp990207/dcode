@@ -1,7 +1,8 @@
 # 当前进度
 
-> 更新时间：2026-12-04（Phase 9 收口复核完成；G4 时间门控继续）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9 已收口并整合进 `main`**
+> 更新时间：2026-12-04（Phase 10 工程完成，进入 Gate 收口）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9 已收口并整合进 `main`；Phase 10 工程完成（本地回归通过，待 Gate/合并）**
+> Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
@@ -28,6 +29,7 @@
 | Phase 7 输入/浮层 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
 | Phase 8 模式/状态 | ✅ 工程完成 | tag `p8-done` / `phase-8-done`；四档模式/计划折叠/DSH 状态栏/关于 0.8.0；**258 单测**；UX E2E PASS；视觉 48 张；最终回归 10/10 |
 | Phase 9 桌面端 | ✅ 工程完成 | tag `p9-done` / `phase-9-done` / `v0.9.0`；Electron 44.7 + 便携 Node 24.23 + 自包含 staging；`zip`/`nsis`/`portable`；11/11 回归 PASS；桌面四项全 PASS |
+| Phase 10 输入/模型/启动 | ✅ 工程完成 | 分支 `phase/10-ergonomics`；`/` 命令面板、Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4 PASS |
 
 ## Phase 9 收口（2026-12-03）
 
@@ -85,6 +87,35 @@
 - 便携版由 NSIS 自解压，首次启动略慢。
 - 包体较大（Electron + Node + 原生依赖）。
 - 桌面默认工作区是 `userData/workspace`（不是用户主目录），可在应用内切换。
+
+## Phase 10 工程完成（2026-12-04）
+
+> 分支 `phase/10-ergonomics`（tag `p10-start`）。计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)；Gate：[docs/phase-10-gate.md](../docs/phase-10-gate.md)。
+
+- 输入区 `/` 命令面板：
+  - 命令（内置 + 用户/插件）、技能、子智能体三组；插入 `/name`、`$name`、`@name`；
+  - 触发边界排除 URL、`//`、词内 `/`；↑/↓ 循环、Enter/Tab 选中、Esc 关闭；
+  - 数据源：V4 `workspace-config` + legacy `readWorkspacePresentation`（内置目录）+ `commandsService`/`skillsService`/`subagentsService`；
+  - IME composing 不响应，面板打开时 Enter 不发送。
+- Provider 常用模板：
+  - 10 张卡片：Kimi 3（2 套餐 + API）、MiniMax 2（套餐 + API）、GLM 4（2 套餐 + 2 API）、DeepSeek 1；
+  - 保留“全部模板”折叠列表；新建时继承模板 `access.type` 与 `apiKeyManagementUrl`（GLM 套餐不再被降级为 `api-key`）。
+- 启动连接降噪：
+  - 正常启动不显示“连接中/正在连接…”；connected 仅保留 6px 状态点（可读文本供读屏）；
+  - 模型列表、命令目录改为 connected 后后台加载，不阻塞会话可用。
+- 人体工学：
+  - 中文 IME Enter 不再误发送；
+  - 输入框 1–8 行自适应，超过后内部滚动；
+  - 会话默认跟随底部；上滚暂停；显示“回到底部”按钮；发送/切换会话恢复跟随。
+- 版本：UI/桌面 `0.10.0`，关于页 `Phase 10 · 输入、模型与启动体验`。
+- 验证：
+  - 单测 **43 文件 / 300 通过**；
+  - `e2e-smoke` PASS；`e2e-ux` PASS（含 `/` 面板、IME、输入框高度、Provider 卡片、回到底部）；
+  - `e2e-resilience` PASS；视觉 **52 张**通过（新增 `slash-menu`）；
+  - `test-startup` 5 组、`test-data-tools` 5 组、核心边界 PASS；
+  - 桌面四项 **4/4 PASS**（staging / lifecycle / win-unpacked / portable，均为 0.10.0）；
+  - `doctor --deep` 20 OK / 0 WARN / 0 FAIL（提交后重建 UI 复核）。
+- 产物：`release/dcode-0.10.0-portable.exe`（138MB）、`dcode-0.10.0-win-x64.exe`（154MB）、`dcode-0.10.0-win-x64.zip`（199MB）。
 
 ## P2-0 真实模型结果（2026-12-02）
 
@@ -168,7 +199,7 @@
 1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
 2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`。
 3. G4 通过后在 `main` 上打 annotated tag `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打在 Phase 9 合并提交 `572f7ed`）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
-4. Phase 10 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关、桌面签名/自动更新。
+4. Phase 10 收口：跑最终回归、填 `docs/phase-10-gate.md`、合并 `main`，tag `p10-done` / `phase-10-done` / `v0.10.0`。
 
 ## 阻塞项
 
@@ -217,6 +248,8 @@
 - 2026-12-03：Phase 4 启动；创建 `plans/phase-4-stability.md`（25 项拆分）；P4-0.1 基线复核通过；切分支 `phase/4-stability`，tag `p4-start`。
 - 2026-12-03：Phase 4–7 整合进 `main`（`phase-4-rc`）；`p7-start`/`p7-done` 改为 annotated；删除已合并阶段分支。
 - 2026-12-04：Phase 9 收口复核：258 单测 / smoke / UX / 视觉 48 / 桌面 4/4 / 启动 / 数据 / 韧性 / 边界 / doctor 全绿；文档口径统一；补打 `v0.9.0`。
+- 2026-12-04：Phase 10 启动（P10-0）：第五轮反馈审计（UX-048…057）、计划与路线图落库；分支 `phase/10-ergonomics`，tag `p10-start`。
+- 2026-12-04：Phase 10 工程完成：`/` 命令面板、10 个 Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS。
 
 ## Phase 5 收口（2026-12-03）
 

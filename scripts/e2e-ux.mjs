@@ -256,6 +256,20 @@ async function run() {
     page.setDefaultTimeout(10000);
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    const connectedState = await page.evaluate(() => ({
+      topbar: document.querySelector(".subtitle")?.textContent ?? "",
+      state: document.querySelector(".conn-state")?.textContent ?? "",
+      sidebarNotice: document.querySelector(".workspace-connecting")?.textContent ?? "",
+    }));
+    if (connectedState.topbar.includes("连接中") || connectedState.topbar.includes("正在连接")) {
+      throw new Error(`连接成功后顶栏仍有检查文案：${connectedState.topbar}`);
+    }
+    if (!connectedState.state.includes("已连接")) {
+      throw new Error(`连接状态缺少可读文本：${JSON.stringify(connectedState)}`);
+    }
+    if (connectedState.sidebarNotice.includes("正在连接")) {
+      throw new Error("连接成功后侧栏仍有连接提示");
+    }
 
     log("发送一条消息，得到有历史的会话");
     await page.locator(".composer textarea").fill("你好，UX E2E");
@@ -328,6 +342,90 @@ async function run() {
       );
     }
     await page.locator(".conversation").click({ position: { x: 20, y: 20 } });
+
+    log("输入区斜杠命令面板");
+    const composerInput = page.locator(".composer textarea");
+    await composerInput.fill("/");
+    await page.waitForSelector(".composer-command-menu", { timeout: 5000 });
+    const slashMenuText = await page.locator(".composer-command-menu").innerText();
+    if (!slashMenuText.includes("命令")) throw new Error(`斜杠面板缺少命令分组：${slashMenuText}`);
+    if (!slashMenuText.includes("输入内容以搜索命令、技能或子智能体")) {
+      throw new Error("斜杠面板缺少搜索提示");
+    }
+    await composerInput.press("ArrowDown");
+    await composerInput.press("Enter");
+    const firstPick = await composerInput.inputValue();
+    if (!firstPick.startsWith("/")) throw new Error(`斜杠面板首次选中未填回：${firstPick}`);
+    if ((await page.locator(".composer-command-menu").count()) !== 0) {
+      throw new Error("斜杠面板选中后未关闭");
+    }
+
+    await composerInput.fill("/comp");
+    await page.waitForSelector(".composer-command-menu", { timeout: 5000 });
+    const slashOptions = await page.locator(".composer-command-item").allInnerTexts();
+    if (!slashOptions.some((text) => text.includes("/compact"))) {
+      throw new Error(`斜杠过滤未命中 /compact：${slashOptions.join(" | ")}`);
+    }
+    await composerInput.press("Enter");
+    const compactPick = await composerInput.inputValue();
+    if (!compactPick.startsWith("/compact ")) {
+      throw new Error(`/compact 未正确填入：${compactPick}`);
+    }
+
+    await composerInput.fill("/");
+    await page.waitForSelector(".composer-command-menu", { timeout: 5000 });
+    await composerInput.press("Escape");
+    if ((await page.locator(".composer-command-menu").count()) !== 0) {
+      throw new Error("Esc 未关闭斜杠面板");
+    }
+    if ((await composerInput.inputValue()) !== "/") {
+      throw new Error("Esc 关闭斜杠面板时改动了草稿");
+    }
+    await composerInput.fill("");
+
+    log("输入框 IME Enter 与 1–8 行自适应");
+    await composerInput.fill("中文输入测试");
+    await page.evaluate(() => {
+      const element = document.querySelector(".composer textarea");
+      element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
+      element.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          code: "Enter",
+          keyCode: 229,
+          which: 229,
+          bubbles: true,
+          cancelable: true,
+          isComposing: true,
+        }),
+      );
+    });
+    await page.waitForTimeout(120);
+    if ((await composerInput.inputValue()) !== "中文输入测试") {
+      throw new Error("IME composing 期间按 Enter 误发送了消息");
+    }
+    await page.evaluate(() => {
+      document
+        .querySelector(".composer textarea")
+        .dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "" }));
+    });
+    await composerInput.fill("");
+    const shortHeight = await composerInput.evaluate(
+      (element) => element.getBoundingClientRect().height,
+    );
+    await composerInput.fill(
+      Array.from({ length: 12 }, (_, index) => `line ${index + 1}`).join("\n"),
+    );
+    const tallHeight = await composerInput.evaluate(
+      (element) => element.getBoundingClientRect().height,
+    );
+    if (tallHeight <= shortHeight + 40) {
+      throw new Error(`输入框未随内容增高：${shortHeight} -> ${tallHeight}`);
+    }
+    if (tallHeight > 220) {
+      throw new Error(`输入框未封顶在 8 行：${tallHeight}`);
+    }
+    await composerInput.fill("");
 
     log("模型两级菜单");
     await page.locator(".model-trigger").click();
@@ -491,8 +589,31 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.9.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 9")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("v0.10.0")) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes("Phase 10")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+
+    log("Provider 常用模板");
+    await page.locator(".settings-nav-item", { hasText: "模型与 Provider" }).click();
+    await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
+    await page.waitForSelector(".provider-preset-card", { timeout: 10000 });
+    const presetText = await page.locator(".provider-preset-groups").innerText();
+    for (const vendor of ["Kimi", "MiniMax", "GLM", "DeepSeek"]) {
+      if (!presetText.includes(vendor)) throw new Error(`常用模板缺少厂商：${vendor}`);
+    }
+    if ((await page.locator(".provider-preset-badge.plan").count()) < 4) {
+      throw new Error("套餐模板徽标数量不足");
+    }
+    if ((await page.locator(".provider-preset-badge.api").count()) < 3) {
+      throw new Error("API 直连模板徽标数量不足");
+    }
+    await page.locator(".provider-preset-card", { hasText: "BigModel Coding Plan" }).click();
+    const selectedPreset = await page.locator(".provider-preset-selected").innerText();
+    if (!selectedPreset.includes("open.bigmodel.cn/api/anthropic")) {
+      throw new Error(`GLM 套餐端点未展示：${selectedPreset}`);
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "provider-presets.png") });
+    await page.getByRole("button", { name: "关闭添加表单" }).click();
+
     await page.locator(".settings-nav-item", { hasText: "诊断" }).click();
     await page.waitForSelector(".diagnostics-actions", { timeout: 10000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "settings-diagnostics.png") });
@@ -709,10 +830,39 @@ async function run() {
     await page.keyboard.press("Escape");
     await page.screenshot({ path: join(ARTIFACT_DIR, "statusbar-stats.png") });
 
+    log("会话跟随底部与回到底部");
+    await page.goto(`${SERVER_BASE}/?perf=40`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conversation .turn-divider", { timeout: 30000 });
+    const initialScroll = await page.evaluate(() => {
+      const element = document.querySelector(".conversation");
+      return { top: element.scrollTop, floor: element.scrollHeight - element.clientHeight };
+    });
+    if (initialScroll.floor < 100 || initialScroll.top < initialScroll.floor - 30) {
+      throw new Error(`会话未默认跟随底部：${JSON.stringify(initialScroll)}`);
+    }
+    await page.evaluate(() => {
+      const element = document.querySelector(".conversation");
+      element.scrollTop = 0;
+      element.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+    await page.waitForSelector(".jump-to-bottom", { timeout: 5000 });
+    await page.locator(".jump-to-bottom").click();
+    await page.waitForFunction(
+      () => {
+        const element = document.querySelector(".conversation");
+        return element && element.scrollHeight - element.clientHeight - element.scrollTop <= 30;
+      },
+      null,
+      { timeout: 5000 },
+    );
+    if ((await page.locator(".jump-to-bottom").count()) !== 0) {
+      throw new Error("回到底部后按钮未消失");
+    }
+
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
-    log("PASS：Phase 8 UX E2E 全部通过");
+    log("PASS：Phase 10 UX E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];

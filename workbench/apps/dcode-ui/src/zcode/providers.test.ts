@@ -41,6 +41,28 @@ describe("new provider config", () => {
       }),
     ).toThrow("Base URL");
   });
+
+  it("keeps a coding-plan access type and its key management URL", () => {
+    const config = buildNewProviderConfig(
+      {
+        templateId: "zai-api",
+        config: {
+          access: {
+            type: "zhipu-coding-plan-api-key",
+            apiKeyManagementUrl: "https://z.ai/manage-apikey/apikey-list",
+          },
+          api: { type: "anthropic-messages", baseUrl: "https://api.z.ai/api/anthropic" },
+        },
+      },
+      { apiKey: "sk-plan" },
+    );
+
+    expect(config.access).toEqual({
+      type: "zhipu-coding-plan-api-key",
+      apiKey: "sk-plan",
+      apiKeyManagementUrl: "https://z.ai/manage-apikey/apikey-list",
+    });
+  });
 });
 
 describe("provider overlay", () => {

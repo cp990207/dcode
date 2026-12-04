@@ -14,6 +14,7 @@ import {
   providerModelTotal,
   providerTemplateLabel,
 } from "../zcode/providers";
+import { remainingProviderTemplates, resolveProviderPresets } from "../zcode/providerPresets";
 
 type SettingsSection = "providers" | "about" | "diagnostics";
 
@@ -354,12 +355,29 @@ function ProviderCreateForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const { groups, recommendedIds } = useMemo(
+    () => resolveProviderPresets(templates),
+    [templates],
+  );
+  const remaining = useMemo(
+    () => remainingProviderTemplates(templates, recommendedIds),
+    [recommendedIds, templates],
+  );
+  const selectedPreset = groups
+    .flatMap((group) => group.presets)
+    .find((preset) => preset.templateId === templateId);
 
   useEffect(() => {
-    if (!templateId && templates.length > 0) setTemplateId(templates[0].templateId);
-  }, [templateId, templates]);
+    if (templateId || templates.length === 0) return;
+    const preferred = groups[0]?.presets[0]?.templateId ?? templates[0].templateId;
+    setTemplateId(preferred);
+  }, [groups, templateId, templates]);
 
   const template = templates.find((item: any) => item.templateId === templateId);
+  const selectTemplate = (nextId: string) => {
+    setTemplateId(nextId);
+    setBaseUrl("");
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -389,18 +407,61 @@ function ProviderCreateForm({
       <div className="settings-card-head">
         <div>
           <h3>添加 Provider</h3>
-          <p>选择内置模板，只需要 API Key；Base URL 可选。</p>
+          <p>先选常用模板（套餐 / API 直连），填入 Key 即用；更多模板可在下方展开。</p>
         </div>
         <button type="button" className="icon-button" aria-label="关闭添加表单" onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
-      <div className="provider-create-grid">
+      {groups.length > 0 ? (
+        <div className="provider-preset-groups" aria-label="常用模板">
+          {groups.map((group) => (
+            <section key={group.vendor} className="provider-preset-group">
+              <h4>{group.vendor}</h4>
+              <div className="provider-preset-grid">
+                {group.presets.map((preset) => (
+                  <button
+                    key={preset.templateId}
+                    type="button"
+                    className={
+                      preset.templateId === templateId
+                        ? "provider-preset-card active"
+                        : "provider-preset-card"
+                    }
+                    aria-pressed={preset.templateId === templateId}
+                    onClick={() => selectTemplate(preset.templateId)}
+                  >
+                    <span className={`provider-preset-badge ${preset.flavor}`}>
+                      {preset.badge}
+                    </span>
+                    <span className="provider-preset-title">{preset.title}</span>
+                    <span className="provider-preset-meta">
+                      {preset.protocolLabel} · {preset.modelCount} 个模型
+                    </span>
+                    <span className="provider-preset-desc">{preset.description}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : null}
+      {selectedPreset ? (
+        <div className="provider-preset-selected">
+          <span className={`provider-preset-badge ${selectedPreset.flavor}`}>
+            {selectedPreset.badge}
+          </span>
+          <strong>{selectedPreset.title}</strong>
+          <code>{selectedPreset.baseUrl || "自定义端点"}</code>
+        </div>
+      ) : null}
+      <details className="provider-all-templates" open={groups.length === 0}>
+        <summary>全部模板（{templates.length}）</summary>
         <label>
           <span>模板</span>
           <select
             value={templateId}
-            onChange={(event) => setTemplateId(event.target.value)}
+            onChange={(event) => selectTemplate(event.target.value)}
             disabled={templates.length === 0}
           >
             {templates.map((item: any) => (
@@ -410,6 +471,8 @@ function ProviderCreateForm({
             ))}
           </select>
         </label>
+      </details>
+      <div className="provider-create-grid">
         <label>
           <span>名称（可选）</span>
           <input

@@ -8,6 +8,8 @@ import { DirectoryPicker } from "./DirectoryPicker";
 import type { DirectoryListing } from "../zcode/directories";
 import { directoryName, normalizePath } from "../zcode/paths";
 import type { ConnectionStatus } from "../zcode/connection";
+import { connectionStatusView } from "../zcode/connectionStatus";
+import { useDelayedFlag } from "./useDelayedFlag";
 import type { ArchivedSession } from "../zcode/sessions";
 import { sessionStatus } from "../zcode/sessionStatus";
 import {
@@ -105,6 +107,8 @@ export function Sidebar({
   const activeWorkspace = workspaces.find(
     (entry) => workspaceKey(entry.path) === workspaceKey(activeWorkspacePath ?? ""),
   );
+  const initialConnectingVisible = useDelayedFlag(connectionStatus === "connecting", 1200);
+  const connectionView = connectionStatusView(connectionStatus, { initialConnectingVisible });
 
   useEffect(() => {
     setExpandedPath(activeWorkspacePath);
@@ -393,14 +397,8 @@ export function Sidebar({
                         </button>
                       </div>
 
-                      {connectionStatus !== "connected" ? (
-                        <div className="workspace-connecting">
-                          {connectionStatus === "connecting"
-                            ? "正在连接…"
-                            : connectionStatus === "reconnecting"
-                              ? "正在重连…"
-                              : "连接已断开"}
-                        </div>
+                      {connectionView && !connectionView.connected ? (
+                        <div className="workspace-connecting">{connectionView.label}</div>
                       ) : null}
 
                       <ul className="session-list">

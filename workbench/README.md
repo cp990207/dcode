@@ -46,4 +46,4 @@ cd workbench/.work/zcode && pnpm --filter @dcode/ui test
 - 构建产物、截图、实验数据放 `artifacts/`，不提交。
 - 需要复用上游代码时，以包/适配层形式引入，并记录来源与许可。
 - 每个模块的 README 说明职责、边界与运行方式。
-- 版本节奏：UI 与桌面共用产品版本（当前 `0.9.0`）；阶段 tag 形如 `p9-done` / `phase-9-done`，版本 tag 形如 `v0.9.0`。
+- 版本节奏：UI 与桌面共用产品版本（当前 `0.10.0`）；阶段 tag 形如 `p10-done` / `phase-10-done`，版本 tag 形如 `v0.10.0`。

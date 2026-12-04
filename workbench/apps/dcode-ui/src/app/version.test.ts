@@ -10,8 +10,8 @@ import {
 
 const build = {
   app: "dcode-ui",
-  version: "0.9.0",
-  phase: "Phase 9 · 桌面端",
+  version: "0.10.0",
+  phase: "Phase 10 · 输入、模型与启动体验",
   gitCommit: "8dca1af1234567890",
   gitBranch: "phase/4-stability",
   gitDirty: false,
@@ -30,7 +30,7 @@ describe("parseBuildInfo", () => {
   it("fills optional fields and keeps dirty flag", () => {
     const parsed = parseBuildInfo({
       app: "dcode-ui",
-      version: "0.9.0",
+      version: "0.10.0",
       gitCommit: "abc",
       gitDirty: true,
     });
@@ -82,8 +82,8 @@ describe("buildInfoRows", () => {
   it("shows build, phase, core and protocol rows", () => {
     const rows = buildInfoRows({ build, server: { version: "4.0.0", protocolVersion: "4" } });
     const values = Object.fromEntries(rows.map((row) => [row.label, row.value]));
-    expect(values["dcode UI"]).toBe("v0.9.0");
-    expect(values["产品阶段"]).toBe("Phase 9 · 桌面端");
+    expect(values["dcode UI"]).toBe("v0.10.0");
+    expect(values["产品阶段"]).toBe("Phase 10 · 输入、模型与启动体验");
     expect(values["构建来源"]).toBe("phase/4-stability @ 8dca1af12345");
     expect(values["ZCode 核心"]).toBe("v4.0.0 @ a4b4445141eb");
     expect(values["协议版本"]).toBe("4");
@@ -121,8 +121,8 @@ describe("loadRuntimeInfo", () => {
       return new Response("not found", { status: 404 });
     }) as unknown as typeof fetch;
     const info = await loadRuntimeInfo(fetcher);
-    expect(info.build?.version).toBe("0.9.0");
-    expect(info.build?.phase).toBe("Phase 9 · 桌面端");
+    expect(info.build?.version).toBe("0.10.0");
+    expect(info.build?.phase).toBe("Phase 10 · 输入、模型与启动体验");
     expect(info.server).toBeUndefined();
   });
 
