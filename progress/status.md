@@ -114,7 +114,7 @@
   - `e2e-resilience` PASS；视觉 **52 张**通过（新增 `slash-menu`）；
   - `test-startup` 5 组、`test-data-tools` 5 组、核心边界 PASS；
   - 桌面四项 **4/4 PASS**（staging / lifecycle / win-unpacked / portable，均为 0.10.0）；
-  - `doctor --deep` 19 OK / 1 WARN / 0 FAIL（WARN=开发中未提交），提交后重建 UI 再复核。
+  - `doctor --deep` 20 OK / 0 WARN / 0 FAIL（提交后重建 UI 复核）。
 - 产物：`release/dcode-0.10.0-portable.exe`（138MB）、`dcode-0.10.0-win-x64.exe`（154MB）、`dcode-0.10.0-win-x64.zip`（199MB）。
 
 ## P2-0 真实模型结果（2026-12-02）

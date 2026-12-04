@@ -52,7 +52,7 @@ bash scripts/build-desktop.sh && bash scripts/test-desktop.sh
 bash scripts/doctor.sh --deep
 ```
 
-结果：300 单测；smoke/UX/韧性 PASS；视觉 52；桌面 4/4；启动 5 组；数据 5 组；边界 PASS；doctor 19 OK / 1 WARN（未提交）。
+结果：300 单测；smoke/UX/韧性 PASS；视觉 52；桌面 4/4；启动 5 组；数据 5 组；边界 PASS；doctor 20 OK / 0 WARN / 0 FAIL（提交后重建）。
 
 ## 3. 已知问题与后续
 

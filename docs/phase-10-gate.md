@@ -30,7 +30,7 @@
 | 启动 | `bash scripts/test-startup.sh` | 5 组 PASS |
 | 数据 | `bash scripts/test-data-tools.sh` | 5 组 PASS |
 | 核心边界 | `bash scripts/verify-core-boundary.sh` | PASS（核心零修改） |
-| 体检 | `bash scripts/doctor.sh --deep` | 19 OK / 1 WARN / 0 FAIL（WARN=开发中未提交；提交后重建 UI 复核） |
+| 体检 | `bash scripts/doctor.sh --deep` | 20 OK / 0 WARN / 0 FAIL（提交后重建 UI 复核） |
 
 ## 3. 关键验收
 
