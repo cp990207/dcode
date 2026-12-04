@@ -8,14 +8,14 @@ interface Position {
 
 function computePosition(
   anchor: HTMLElement | null,
-  width: number,
+  width: number | "anchor",
   align: "left" | "right",
   gap: number,
 ): Position | undefined {
   if (!anchor || typeof window === "undefined") return undefined;
   const rect = anchor.getBoundingClientRect();
   const available = Math.max(200, window.innerWidth - 16);
-  const actualWidth = Math.min(width, available);
+  const actualWidth = Math.min(width === "anchor" ? rect.width : width, available);
   const preferred = align === "right" ? rect.right - actualWidth : rect.left;
   return {
     // Integer placement avoids subpixel border antialiasing drifting between
@@ -35,7 +35,7 @@ function computePosition(
  */
 export function usePopoverPosition(
   anchorRef: RefObject<HTMLElement | null> | undefined,
-  width: number,
+  width: number | "anchor",
   align: "left" | "right" = "left",
   gap = 8,
 ): CSSProperties {

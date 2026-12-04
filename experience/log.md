@@ -904,3 +904,36 @@
 - **预防措施**：每个 Phase Gate 的收口清单增加“文档口径交叉检索 + 版本 tag 存在性”一项；不要只改 `progress/status.md`。
 - **状态**：已落地（2026-12-04 复核；补打 `v0.9.0`；DF-021 闭环）
 - **关联**：`progress/status.md`、`docs/status-report.md`、`plans/roadmap.md`、`workbench/README.md`、`docs/phase-4-gate.md`
+
+## EXP-0056：workspace-config 可能先被空种子占位，内置命令要读 workspace presentation
+
+- **日期**：2026-12-04
+- **场景**：P10-1 订阅 V4 `workspace-config` 获取内置斜杠命令（`/goal`、`/compact` 等）。
+- **现象**：订阅 ACK 正常，但快照 `configOptions=[]`、`slashCommands=[]`；面板只有技能/子智能体，`/comp` 找不到 `/compact`。
+- **根因**：任务索引同步器在无 live session 时先订阅，`WorkspaceConfigPublisher` 以空状态建 publisher；之后会话创建不会自动重新 seed，后续订阅者拿到同一份空快照。宿主侧没有生产调用 `publishWorkspaceConfig` 的补发路径。
+- **解决方案**：内置命令改走 `zcodeAgentService.readWorkspacePresentation`（需要 live session，连接就绪后后台调用）；`workspace-config` 保留为增量来源，空快照不覆盖已有目录。
+- **预防措施**：不要假设“订阅即拿到完整目录”；对 conflated topic 先验证种子是否依赖 live session，再决定主来源。
+- **状态**：已落地（`/compact` E2E 通过）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/connection.ts`、`references/zcode/apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/workspace-config-publisher.ts`
+
+## EXP-0057：桌面专项脚本不要硬编码产物版本
+
+- **日期**：2026-12-04
+- **场景**：P10-5 把 UI/桌面版本从 0.9.0 升到 0.10.0 后跑 `test-desktop.sh`。
+- **现象**：win-unpacked 通过（0.10.0），portable 报 `UI version mismatch: packaged=0.9.0 source=0.10.0`。
+- **根因**：`test-desktop.sh` 写死了 `release/dcode-0.9.0-portable.exe`，实际测的是旧产物；`build-desktop.sh` 已经产出 `dcode-0.10.0-portable.exe`。
+- **解决方案**：从 `workbench/apps/dcode-ui/package.json` 读取版本拼出 portable 路径；`node -p` 必须在 `cd "$ROOT"` 后用相对路径，Git Bash 的 `/d/...` 路径 Node 不认。
+- **预防措施**：测试脚本中的产物名一律从版本源派生；版本升级后先跑一遍桌面四项。
+- **状态**：已落地（4/4 PASS，均 0.10.0）
+- **关联**：`scripts/test-desktop.sh`、`workbench/apps/dcode-ui/package.json`
+
+## EXP-0058：会话默认跟随底部后，`content-visibility` 夹具需要等待渲染
+
+- **日期**：2026-12-04
+- **场景**：P10-4 给 `ChatView` 加跟随底部，`?perf=500` 冒烟断言首个 `.message-fold` 的“展开全文”。
+- **现象**：冒烟失败“长消息折叠按钮缺失”，但页面与数据都正常。
+- **根因**：首屏现在直接滚到底部，第一个折叠按钮在视口外；`.message-fold` 所在长消息使用 `content-visibility: auto`，未渲染时 `innerText` 为空。`scrollIntoViewIfNeeded()` 后立刻读取仍可能拿到空文本。
+- **解决方案**：滚动后 `waitForFunction` 等待 `.message-fold` 文本出现，再断言；不要用固定延时。
+- **预防措施**：给使用 `content-visibility` 的列表加“滚动后可见性”断言时，必须等待渲染而不是假设同步。
+- **状态**：已落地（smoke PASS）
+- **关联**：`scripts/e2e-smoke.mjs`、`workbench/apps/dcode-ui/src/app/App.tsx`、`src/styles.css`

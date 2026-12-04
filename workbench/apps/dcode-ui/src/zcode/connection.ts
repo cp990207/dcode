@@ -8,10 +8,14 @@ import { directoryListing, type DirectoryListing } from "./directories";
 import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
 import { normalizeArchivedTasks, type ArchivedSession } from "./sessions";
 import {
+  normalizeAgents,
   normalizeCommands,
   normalizeSkills,
+  normalizeWorkspaceSlashCommands,
+  type AgentItem,
   type CommandItem,
   type SkillItem,
+  type WorkspaceSlashCommandItem,
 } from "./capabilities";
 import {
   normalizeFileRewindPreview,
@@ -31,6 +35,7 @@ export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "er
 export interface ZCodeSessionOptions {
   onView: (view: SessionView) => void;
   onStatus: (status: ConnectionStatus, error?: string, reconnect?: ReconnectState) => void;
+  onWorkspaceSlashCommands?: (commands: WorkspaceSlashCommandItem[]) => void;
   workspacePath?: string;
   wsUrl?: string;
   reconnectPolicy?: Partial<ReconnectPolicy>;
@@ -68,6 +73,7 @@ export class ZCodeSessionClient {
   private sessionId = "";
   private subscriptionId = "";
   private sessionsSubscriptionId = "";
+  private workspaceConfigSubscriptionId = "";
   private clientId = getClientId();
   private disposers: Array<() => void> = [];
   private view: SessionView = emptyView();
@@ -166,12 +172,16 @@ export class ZCodeSessionClient {
     const project = await this.ensureProject(workspacePath);
     this.projectRoot = project.roots?.[0]?.rootPath ?? workspacePath;
     this.projectId = project.id;
-    await this.loadModels();
 
     const dispose = this.agent.onDynamicConversationFrame({
       workspacePath: this.projectRoot,
     })((frame: any) => this.onFrame(frame));
     this.disposers.push(() => dispose?.dispose?.());
+
+    const disposeConfig = this.agent.onDynamicWorkspaceConfigFrame({
+      workspacePath: this.projectRoot,
+    })((frame: any) => this.onWorkspaceConfigFrame(frame));
+    this.disposers.push(() => disposeConfig?.dispose?.());
 
     const disposeIndex = this.agent.onDynamicSessionsIndexFrame({
       workspacePath: this.projectRoot,
@@ -182,6 +192,12 @@ export class ZCodeSessionClient {
     if (!(await this.restoreSession())) {
       await this.createSession();
     }
+
+    // Auxiliary catalogs must not delay the "connected" signal: the session is
+    // usable now, and the model/command menus fill in as their RPCs settle.
+    void this.loadModels();
+    void this.subscribeWorkspaceConfig();
+    void this.loadWorkspacePresentationCommands();
   }
 
   private teardownTransport(): void {
@@ -194,6 +210,7 @@ export class ZCodeSessionClient {
     }
     this.subscriptionId = "";
     this.sessionsSubscriptionId = "";
+    this.workspaceConfigSubscriptionId = "";
     this.agent = undefined;
     this.services = undefined;
     this.closeSocket();
@@ -376,6 +393,22 @@ export class ZCodeSessionClient {
     }
   }
 
+  /**
+   * Workspace-config carries the builtin slash-command catalog. A missing
+   * subscription only narrows the palette to user/plugin commands, so this
+   * never blocks the session.
+   */
+  private async subscribeWorkspaceConfig(): Promise<void> {
+    try {
+      const ack = await this.agent.subscribeWorkspaceConfigV4({
+        workspacePath: this.projectRoot,
+      });
+      this.workspaceConfigSubscriptionId = ack?.ack?.subscriptionId ?? "";
+    } catch {
+      /* 命令目录订阅失败不阻塞会话。 */
+    }
+  }
+
   private async loadModels(): Promise<void> {
     try {
       const view = await this.services.modelSelectionService.getView({ selection: null });
@@ -409,6 +442,34 @@ export class ZCodeSessionClient {
     const service = this.services?.commandsService;
     if (!service?.list) throw new Error("Commands 服务不可用");
     return normalizeCommands(await service.list({ workspacePath: this.projectRoot }));
+  }
+
+  async loadSubagents(): Promise<AgentItem[]> {
+    if (!this.projectRoot) throw new Error("工作区未初始化");
+    const service = this.services?.subagentsService;
+    if (!service?.list) throw new Error("Subagents 服务不可用");
+    return normalizeAgents(await service.list({ workspacePath: this.projectRoot }));
+  }
+
+  /**
+   * The workspace-config topic can be seeded empty when early background
+   * subscribers create the publisher before any session exists. The legacy
+   * workspace presentation always materializes the builtin catalog from the
+   * live session, so use it as the primary source and keep the topic as a
+   * best-effort live update.
+   */
+  private async loadWorkspacePresentationCommands(): Promise<void> {
+    try {
+      const presentation = await this.agent?.readWorkspacePresentation?.({
+        workspacePath: this.projectRoot,
+      });
+      const commands = normalizeWorkspaceSlashCommands({
+        slashCommands: presentation?.slashCommands,
+      });
+      if (commands.length > 0) this.options.onWorkspaceSlashCommands?.(commands);
+    } catch {
+      /* 命令目录失败不阻塞会话；面板只显示用户/插件命令。 */
+    }
   }
 
   async loadProviderSettings(): Promise<ProviderSettingsView> {
@@ -734,6 +795,14 @@ export class ZCodeSessionClient {
         })
         .catch(() => undefined);
     }
+    if (this.workspaceConfigSubscriptionId) {
+      void this.agent
+        ?.unsubscribeWorkspaceConfigV4({
+          workspacePath: this.projectRoot,
+          subscriptionId: this.workspaceConfigSubscriptionId,
+        })
+        .catch(() => undefined);
+    }
     for (const dispose of this.disposers.splice(0)) dispose();
     this.closeSocket();
     this.options.onStatus("closed");
@@ -791,5 +860,29 @@ export class ZCodeSessionClient {
       };
       this.options.onView(this.view);
     }
+  }
+
+  private onWorkspaceConfigFrame(frame: any): void {
+    if (this.closed) return;
+    const payload = frame?.frame?.payload;
+    if (!payload) return;
+    if (payload.kind === "snapshot" && payload.snapshot) {
+      this.emitWorkspaceSlashCommands(payload.snapshot.config);
+      return;
+    }
+    if (payload.kind === "deltas" && Array.isArray(payload.deltas)) {
+      const updated = [...payload.deltas]
+        .reverse()
+        .find((delta: any) => delta?.op === "config.updated" && delta.config);
+      if (updated) this.emitWorkspaceSlashCommands(updated.config);
+    }
+  }
+
+  private emitWorkspaceSlashCommands(config: any): void {
+    const commands = normalizeWorkspaceSlashCommands(config);
+    // An empty topic snapshot is a known seed state (no live session yet); it
+    // must not wipe the catalog loaded from the workspace presentation.
+    if (commands.length === 0) return;
+    this.options.onWorkspaceSlashCommands?.(commands);
   }
 }

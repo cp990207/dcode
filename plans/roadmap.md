@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.16（2026-12-04）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9 已收口；Phase 10 进行中（输入、模型与启动体验）；Phase 4–9 已整合进 `main`；产品 v0.10.0 开发中；G4 待 2026-12-17
+> 状态：v0.17（2026-12-04）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10 已收口；Phase 4–10 已整合进 `main`；产品 v0.10.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -213,19 +213,19 @@ flowchart LR
 
 **Gate G9**：✅ 已通过（tag `p9-done` / `phase-9-done` / `v0.9.0`）：双击即用且无外部 Node/ZCode 依赖；退出无残留进程；烟测通过；全量回归绿；核心零修改。
 
-## Phase 10：输入、模型与启动体验 🟡（进行中）
+## Phase 10：输入、模型与启动体验 ✅
 
-> 详细拆分、验收与逐项状态：[phase-10-ergonomics.md](phase-10-ergonomics.md)；审计：[uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)；分支 `phase/10-ergonomics`（tag `p10-start`）。
+> 详细拆分、验收与逐项状态：[phase-10-ergonomics.md](phase-10-ergonomics.md)；审计：[uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)；Gate：[docs/phase-10-gate.md](../docs/phase-10-gate.md)；分支 `phase/10-ergonomics`（tag `p10-start`）。
 
 目标：落实第五轮反馈——输入 `/` 自动补全、Provider 常用模板（Kimi/MiniMax/GLM/DeepSeek，区分套餐与 API 直连）、启动连接状态降噪；并按 DSH 对照补齐 IME 安全 Enter、输入框自适应、会话跟随底部。
 
-- P10-1 `/` 命令面板：命令/技能/智能体三组，键盘与 IME 安全，数据来自 V4 `workspace-config` + capabilities；
-- P10-2 Provider 常用模板：卡片 + 套餐/API 徽标 + 全部模板；修复套餐 access 类型被覆盖；
-- P10-3 连接降噪：异常才显示；模型列表后台加载，不阻塞 connected；
-- P10-4 人体工学：IME Enter、1–8 行自适应、跟随底部 + 回到底部；
-- P10-5 回归、Gate、版本 `v0.10.0`、合并 `main`。
+- `/` 命令面板：命令/技能/智能体三组，键盘与 IME 安全；数据来自 `workspace-config` + `readWorkspacePresentation` + capabilities；
+- Provider 常用模板：10 张卡片 + 套餐/API 徽标 + 全部模板；修复套餐 access 类型被覆盖；
+- 连接降噪：异常才显示；模型/命令目录后台加载，不阻塞 connected；
+- 人体工学：IME Enter、1–8 行自适应、跟随底部 + 回到底部；
+- 验证：300 单测；UX E2E/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS；版本 `0.10.0`。
 
-**Gate G10**：`/` 面板与模板可用；启动无常驻连接文案；会话跟随底部；全量回归绿；核心零修改。
+**Gate G10**：✅ 工程完成；`/` 面板与模板可用；启动无常驻连接文案；会话跟随底部；全量回归绿；核心零修改（待合并/tag）。
 
 ## 横向工作流
 
@@ -252,7 +252,7 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–9 已整合，当前 tag `phase-9-done` / `v0.9.0`；Phase 10 在 `phase/10-ergonomics` 开发。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–10 已整合，当前 tag `phase-9-done` / `v0.9.0`（Phase 10 合并后补 `phase-10-done` / `v0.10.0`）。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
 - 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 收口已打 `v0.9.0`；Phase 10 收口目标 `v0.10.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。

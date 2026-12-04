@@ -45,6 +45,7 @@ const TARGETS = [
   { name: "palette", path: "/", selector: ".command-palette", palette: true },
   { name: "context-popover", path: "/?popover=context", selector: ".context-popover" },
   { name: "model-menu", path: "/?popover=model", selector: ".model-popover", connected: true },
+  { name: "slash-menu", path: "/", selector: ".composer-command-menu", slash: true, connected: true },
   { name: "mode-menu", path: "/?popover=mode", selector: ".mode-menu", connected: true },
   { name: "plan-collapsed", path: "/?panels=1", selector: ".plan-panel" },
   { name: "plan-expanded", path: "/?panels=1&expanded=1", selector: ".plan-panel" },
@@ -325,6 +326,10 @@ async function run() {
       if (target.palette) {
         await page.keyboard.press("Control+K");
         await page.waitForSelector(".command-palette", { timeout: 10000 });
+      } else if (target.slash) {
+        await page.locator(".composer textarea").fill("/");
+        await page.waitForSelector(".composer-command-menu", { timeout: 10000 });
+        await page.waitForTimeout(800);
       } else {
         await page.waitForSelector(target.selector, { timeout: 30000 });
       }

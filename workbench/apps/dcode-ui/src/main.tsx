@@ -5,6 +5,8 @@ import "./styles.css";
 import "./styles-picker.css";
 import "./styles-menus.css";
 import "./styles-status.css";
+import "./styles-composer-menu.css";
+import "./styles-provider-presets.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("root element missing");

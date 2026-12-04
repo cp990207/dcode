@@ -19,9 +19,9 @@ bash scripts/build-desktop.sh dir
 ```
 workbench/.work/zcode/apps/dcode-desktop/release/
   win-unpacked/dcode.exe          # 免安装目录版
-  dcode-0.9.0-win-x64.zip         # 便携 zip
-  dcode-0.9.0-win-x64.exe         # NSIS 安装包
-  dcode-0.9.0-portable.exe        # 单文件便携版
+  dcode-0.10.0-win-x64.zip         # 便携 zip
+  dcode-0.10.0-win-x64.exe         # NSIS 安装包
+  dcode-0.10.0-portable.exe        # 单文件便携版
 ```
 
 国内网络构建 electron-builder 时可加镜像：
@@ -34,8 +34,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击 `release/win-unpacked/dcode.exe`。
-- 便携版：双击 `dcode-0.9.0-portable.exe`（首次自解压，略慢）。
-- 安装包：双击 `dcode-0.9.0-win-x64.exe`，可选安装目录。
+- 便携版：双击 `dcode-0.10.0-portable.exe`（首次自解压，略慢）。
+- 安装包：双击 `dcode-0.10.0-win-x64.exe`，可选安装目录。
 
 启动流程：Electron → 选空闲端口 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查 → 加载 `http://127.0.0.1:<port>` → 显示窗口。
 

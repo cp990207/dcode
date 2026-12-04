@@ -17,6 +17,13 @@ function apiTypeOf(template: any): string | undefined {
   return typeof type === "string" && type ? type : undefined;
 }
 
+function accessTypeOf(template: any): string {
+  const type = template?.config?.access?.type;
+  // Coding-plan templates must keep their dedicated access type; downgrading
+  // them to "api-key" loses the plan semantics inside the core.
+  return type === "zhipu-coding-plan-api-key" ? type : "api-key";
+}
+
 /**
  * 新建 Provider 的个人层配置：只写 access/visibility（以及可选 api 覆盖）。
  * group 与 builtinModelIds 由模板继承，服务端明确禁止出现在 initialConfig。
@@ -24,8 +31,15 @@ function apiTypeOf(template: any): string | undefined {
 export function buildNewProviderConfig(template: any, draft: ProviderDraft): Record<string, any> {
   const apiKey = draft.apiKey?.trim();
   if (!apiKey) throw new Error("API Key 不能为空");
+  const managementUrl = template?.config?.access?.apiKeyManagementUrl;
   const config: Record<string, any> = {
-    access: { type: "api-key", apiKey },
+    access: {
+      type: accessTypeOf(template),
+      apiKey,
+      ...(typeof managementUrl === "string" && managementUrl
+        ? { apiKeyManagementUrl: managementUrl }
+        : {}),
+    },
     visibility: "visible",
   };
   const baseUrl = draft.baseUrl?.trim();

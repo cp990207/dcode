@@ -5,7 +5,7 @@ import { emptyView, type Row, type SessionView } from "../zcode/rows";
 import { recordEvent } from "./diagnostics";
 import type { McpServerItem } from "../zcode/mcp";
 import type { ArchivedSession } from "../zcode/sessions";
-import type { CommandItem, SkillItem } from "../zcode/capabilities";
+import type { AgentItem, CommandItem, SkillItem, WorkspaceSlashCommandItem } from "../zcode/capabilities";
 import type { FileRewindPreview } from "../zcode/rewind";
 import type { DirectoryListing } from "../zcode/directories";
 import type { ProviderSettingsView } from "@zcode/services";
@@ -54,6 +54,12 @@ export interface ZCodeSessionState {
   commandsLoading: boolean;
   commandsError?: string;
   refreshCommands: () => Promise<void>;
+  agents: AgentItem[];
+  agentsLoading: boolean;
+  agentsError?: string;
+  workspaceSlashCommands: WorkspaceSlashCommandItem[];
+  composerCatalogLoading: boolean;
+  refreshComposerCatalogs: () => Promise<void>;
   renameSession: (sessionId: string, title: string) => Promise<void>;
   archiveSession: (sessionId: string) => Promise<void>;
   unarchiveSession: (session: ArchivedSession) => Promise<void>;
@@ -94,6 +100,13 @@ export function useZCodeSession(): ZCodeSessionState {
   const [commands, setCommands] = useState<CommandItem[]>([]);
   const [commandsLoading, setCommandsLoading] = useState(false);
   const [commandsError, setCommandsError] = useState<string>();
+  const [agents, setAgents] = useState<AgentItem[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
+  const [agentsError, setAgentsError] = useState<string>();
+  const [workspaceSlashCommands, setWorkspaceSlashCommands] = useState<WorkspaceSlashCommandItem[]>(
+    [],
+  );
+  const composerCatalogKey = useRef("");
   const [providerSettings, setProviderSettings] = useState<ProviderSettingsView>();
   const [providerSettingsLoading, setProviderSettingsLoading] = useState(false);
   const [providerSettingsError, setProviderSettingsError] = useState<string>();
@@ -149,12 +162,18 @@ export function useZCodeSession(): ZCodeSessionState {
           recordEvent({ kind: "error", message });
         }
       },
+      onWorkspaceSlashCommands: (next) => {
+        if (!active) return;
+        setWorkspaceSlashCommands(next);
+      },
     });
     clientRef.current = client;
     setView(emptyView());
     setStatus("connecting");
     setError(undefined);
     setReconnect(undefined);
+    setWorkspaceSlashCommands([]);
+    composerCatalogKey.current = "";
     void client.connect().catch(() => undefined);
     return () => {
       active = false;
@@ -289,6 +308,33 @@ export function useZCodeSession(): ZCodeSessionState {
       setCommandsLoading(false);
     }
   }, []);
+
+  const refreshAgents = useCallback(async () => {
+    if (!clientRef.current) return;
+    setAgentsLoading(true);
+    setAgentsError(undefined);
+    try {
+      setAgents(await clientRef.current.loadSubagents());
+    } catch (cause) {
+      setAgentsError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setAgentsLoading(false);
+    }
+  }, []);
+
+  /** Warm the slash palette once per workspace after the session is usable. */
+  const refreshComposerCatalogs = useCallback(async () => {
+    await Promise.all([refreshCommands(), refreshSkills(), refreshAgents()]);
+  }, [refreshAgents, refreshCommands, refreshSkills]);
+
+  useEffect(() => {
+    if (status === "reconnecting") composerCatalogKey.current = "";
+    if (status !== "connected" || !activeWorkspace) return;
+    const key = activeWorkspace.toLowerCase();
+    if (composerCatalogKey.current === key) return;
+    composerCatalogKey.current = key;
+    void refreshComposerCatalogs();
+  }, [activeWorkspace, refreshComposerCatalogs, status]);
 
   const renameSession = useCallback(async (sessionId: string, title: string) => {
     await clientRef.current?.renameSession(sessionId, title);
@@ -425,6 +471,12 @@ export function useZCodeSession(): ZCodeSessionState {
     commandsLoading,
     commandsError,
     refreshCommands,
+    agents,
+    agentsLoading,
+    agentsError,
+    workspaceSlashCommands,
+    composerCatalogLoading: skillsLoading || commandsLoading || agentsLoading,
+    refreshComposerCatalogs,
     renameSession,
     archiveSession,
     unarchiveSession,

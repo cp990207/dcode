@@ -1,13 +1,13 @@
 {
   "name": "@dcode/desktop",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "dcode desktop shell (Electron)",
   "author": "caope",
   "main": "dist/main.cjs",
   "dcode": {
-    "phase": "Phase 9 · 桌面端"
+    "phase": "Phase 10 · 输入、模型与启动体验"
   },
   "scripts": {
     "build": "tsup",

@@ -727,6 +727,13 @@ async function run() {
 
     const firstFold = page.locator(".message-fold").first();
     await firstFold.scrollIntoViewIfNeeded();
+    // ChatView follows the tail on load; the first fold sits under
+    // `content-visibility: auto`, so wait for its text after scrolling.
+    await page.waitForFunction(
+      () => document.querySelector(".message-fold")?.textContent?.includes("展开全文"),
+      null,
+      { timeout: 10000 },
+    );
     if (!(await firstFold.innerText()).includes("展开全文")) {
       throw new Error("长消息折叠按钮缺失");
     }

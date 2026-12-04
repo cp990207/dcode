@@ -3,6 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/workbench/.work/zcode/apps/dcode-desktop"
+VERSION="$(cd "$ROOT" && node -p "require('./workbench/apps/dcode-ui/package.json').version")"
+PORTABLE="$APP/release/dcode-${VERSION}-portable.exe"
 
 if [ -f "$ROOT/.tools/activate.sh" ]; then
   # shellcheck disable=SC1091
@@ -18,9 +20,9 @@ bash "$ROOT/scripts/test-desktop-lifecycle.sh"
 echo "== 3/4 win-unpacked 烟测"
 bash "$ROOT/scripts/test-desktop-package.sh"
 
-if [ -f "$APP/release/dcode-0.9.0-portable.exe" ]; then
-  echo "== 4/4 便携版烟测"
-  DCODE_DESKTOP_EXE="$APP/release/dcode-0.9.0-portable.exe" bash "$ROOT/scripts/test-desktop-package.sh"
+if [ -f "$PORTABLE" ]; then
+  echo "== 4/4 便携版烟测（$(basename "$PORTABLE")）"
+  DCODE_DESKTOP_EXE="$PORTABLE" bash "$ROOT/scripts/test-desktop-package.sh"
 else
   echo "== 4/4 便携版不存在，跳过（先运行 bash scripts/build-desktop.sh）"
 fi

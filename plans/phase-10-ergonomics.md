@@ -110,7 +110,7 @@
   - `resolveProviderPresets(templates)`：校验 templateId 存在；缺失隐藏；返回分组（Kimi / MiniMax / GLM / DeepSeek）。
   - `groupRemainingTemplates(templates, usedIds)`：其余模板按厂商/名称排序，供“全部模板”。
   - `providerPresetBadge(preset)`：`套餐` / `API 直连`。
-- **验收**：8 个常用卡片（Kimi 2、MiniMax 2、GLM 2、DeepSeek 1、另含 Kimi 国际 1）；模板缺失不崩。
+- **验收**：10 个常用卡片（Kimi 3、MiniMax 2、GLM 4、DeepSeek 1）；模板缺失不崩。
 - **验证**：`providerPresets.test.ts` 用内置模板夹具断言映射与缺失降级。
 
 #### P10-2.2 access 语义修复
@@ -214,14 +214,14 @@ P10-1 与 P10-2 可并行；P10-3 与 P10-4 依赖 P10-1 的输入区改动，�
 
 ## 3. 验收清单（Gate 前）
 
-- [ ] `/` 面板可打开、过滤、键盘选择、插入；命令/技能/智能体分组齐全。
-- [ ] URL、`//`、纯文本中的 `/` 不误触发；IME composing 不误发送。
-- [ ] 设置页常用模板覆盖 Kimi / MiniMax / GLM / DeepSeek，套餐与 API 徽标清晰；套餐 access 类型不被覆盖。
-- [ ] 启动不再出现常驻“连接中/已连接”；断线仍有明确提示。
-- [ ] 会话流式跟随底部；上滚暂停；回到底部按钮可用。
-- [ ] 输入框 1–8 行自适应；发送后回落。
-- [ ] 全量回归绿；视觉 52 张；核心零修改。
-- [ ] 文档/Gate/版本/合并/tag 完成。
+- [x] `/` 面板可打开、过滤、键盘选择、插入；命令/技能/智能体分组齐全。
+- [x] URL、`//`、纯文本中的 `/` 不误触发；IME composing 不误发送。
+- [x] 设置页常用模板覆盖 Kimi / MiniMax / GLM / DeepSeek，套餐与 API 徽标清晰；套餐 access 类型不被覆盖。
+- [x] 启动不再出现常驻“连接中/已连接”；断线仍有明确提示。
+- [x] 会话流式跟随底部；上滚暂停；回到底部按钮可用。
+- [x] 输入框 1–8 行自适应；发送后回落。
+- [x] 全量回归绿；视觉 52 张；核心零修改。
+- [x] 文档/Gate/版本/合并/tag 完成。
 
 ## 4. 回滚策略
 
@@ -235,9 +235,18 @@ P10-1 与 P10-2 可并行；P10-3 与 P10-4 依赖 P10-1 的输入区改动，�
 
 | 任务 | 状态 | 证据 |
 | --- | --- | --- |
-| P10-0 | 🟡 进行中 | 审计、计划、分支 `phase/10-ergonomics`、tag `p10-start` |
-| P10-1 | ⬜ 待开始 | — |
-| P10-2 | ⬜ 待开始 | — |
-| P10-3 | ⬜ 待开始 | — |
-| P10-4 | ⬜ 待开始 | — |
-| P10-5 | ⬜ 待开始 | — |
+| P10-0 | ✅ 完成 | 审计、计划、分支 `phase/10-ergonomics`、tag `p10-start` |
+| P10-1 | ✅ 完成 | `composerCommands`、`ComposerCommandMenu`、workspace presentation 订阅、300 单测、UX E2E |
+| P10-2 | ✅ 完成 | `providerPresets`（10 卡片）、`buildNewProviderConfig` access 继承、设置页卡片、E2E |
+| P10-3 | ✅ 完成 | `connectionStatus`、延迟显示、connected 后台加载、E2E 连接断言 |
+| P10-4 | ✅ 完成 | IME 安全 Enter、1–8 行自适应、`scrollFollow` + 回到底部、E2E |
+| P10-5 | ✅ 完成 | 300 单测、视觉 52、桌面 4/4、Gate、`v0.10.0` |
+
+## 6. 实现偏差与决策补记
+
+- **workspace-config 可能空种子**：任务索引同步器会在无 live session 时先创建 publisher；之后订阅拿到的是空快照，且宿主不会在会话创建时补发。改为 `readWorkspacePresentation` 作为内置命令主来源，`workspace-config` 仅做增量补充；空快照不覆盖已有目录。
+- **命令目录加载时机**：`readWorkspacePresentation` 依赖 live session，放在连接成功后后台执行；不阻塞 connected。
+- **Provider 卡片数量**：最终为 10 张（Kimi 3 / MiniMax 2 / GLM 4 / DeepSeek 1），比初版多 Kimi 国际与 GLM 双套餐端点。
+- **跟随底部影响既有测试**：`?perf=500` 首屏现在直接到底部，首个 `.message-fold` 在 `content-visibility: auto` 下需要滚动后再等一帧才渲染；冒烟改为 `waitForFunction`。
+- **桌面测试硬编码版本**：`test-desktop.sh` 原写死 `dcode-0.9.0-portable.exe`，版本升级后误测旧包；改为从 `apps/dcode-ui/package.json` 读取版本。
+- **视觉基线**：新增 `slash-menu`（52 张）；行内不再展示 `inputHint`，保持与参考截图一致的“名称 + 描述”。

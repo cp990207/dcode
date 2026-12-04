@@ -46,6 +46,9 @@
 
 - V4 `workspace-config` topic 的载荷包含 `configOptions` 与 `slashCommands`；命令项字段为 `name/description/inputHint/source`，`source` 区分 `builtin|custom`。
   - `references/zcode/packages/shared/src/zcode-protocol-v4/workspace-config.ts:46-68`。
+- 协议目录当前只发布 4 个内置命令：`/goal`、`/workflow`、`/compact`、`/init`；`/site-analytics` 等来自插件/自定义命令。
+  - `references/zcode/apps/zcode-cli/packages/bootstrap/src/slash-command-surface.ts:8-23`。
+  - `references/zcode/packages/shared/src/zcode-slash-command-help.ts:1-9`。
 - 客户端订阅方法：`subscribeWorkspaceConfigV4`、`onDynamicWorkspaceConfigFrame`。
   - `references/zcode/packages/services/src/zcode-agent/zcodeAgentService.ts:7869-7905`。
 - 该目录才包含 `/goal`、`/compact`、`/init` 等内置命令；`commandsService.list` 只覆盖用户/插件命令文件。
@@ -82,10 +85,13 @@
   - `references/zcode/config/provider/zcode-builtin.json`。
 - GLM 套餐模板的 `access.type` 为 `zhipu-coding-plan-api-key`；普通模板为 `api-key`。
   - `references/zcode/packages/provider/src/config/provider-data-schema.ts:22-36`。
-- DSH 的目录 Provider 采用“选择内置 Provider → 只填 Key”的模式，Kimi/MiniMax/Moonshot/DeepSeek 的默认端点由目录给出。
-  - `references/dsh/packages/llm/llm-pi-ai/src/provider-data.generated.ts:18-31`。
+- DSH 的目录 Provider 采用“选择内置 Provider → 只填 Key”的模式，Kimi/MiniMax/GLM/DeepSeek 的默认端点由目录给出；DSH 没有单独的 Kimi/MiniMax/GLM 预设文件，只有 pi-ai catalog（如 `kimi-coding`、`moonshotai-cn`、`minimax-cn`、`zai`、`zai-coding-cn`、`deepseek`）。
+  - `references/dsh/packages/llm/llm-pi-ai/src/provider-data.generated.ts:18-52`。
   - DSH 设置页文案：“从内置目录中选择 OpenAI、Anthropic、Kimi 等提供商，填入其 API 密钥即可使用。”
   - `references/dsh/packages/client/ui-settings-models/src/client/locales.ts:199-203`。
+- 因此“套餐 vs API 直连”的显式语义以 ZCode 内置模板为准（DSH 只靠 provider id/端点区分）。
+- 核心存在 `testModelConnectivity` RPC，但 dcode UI 启动流程不调用它；本轮的“连接检查”指首次 WebSocket 连接状态，不新增模型探测。
+  - `references/zcode/packages/services/src/model-provider/providerFacadeServices.ts:67-70`。
 
 ## 3. 决策
 
@@ -120,3 +126,10 @@
 - E2E：`e2e-ux.sh` 覆盖 `/` 面板键盘路径、Esc、Enter 发送、IME composing、输入框增高、回到底部、Provider 模板选择。
 - 视觉：`slash-menu` 目标（明暗 × 1280/768），其余目标零差异。
 - 回归：构建、258+ 单测、smoke、UX E2E、韧性、视觉、启动、数据、核心边界、doctor、桌面四项（受影响时）。
+
+## 6. 实现补记（2026-12-04）
+
+- `workspace-config` 在无 live session 时可能先被任务索引同步器创建为空 publisher，之后订阅只拿到空快照；实现改为 `readWorkspacePresentation` 作为内置命令主来源，topic 仅做增量补充（EXP-0056）。
+- 内置命令目录在 connected 后后台加载；面板首次打开可能短暂只有用户/插件命令，属于可接受降级。
+- 最终 Provider 卡片为 10 张：Kimi 3（2 套餐 + API）、MiniMax 2（套餐 + API）、GLM 4（2 套餐 + 2 API）、DeepSeek 1。
+- 视觉新增 `slash-menu`，基线从 48 张扩展到 52 张；行内不展示 `inputHint`，保持“名称 + 描述”的参考形态。
