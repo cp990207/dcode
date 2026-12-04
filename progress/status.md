@@ -106,7 +106,7 @@
 
 - 2026-12-03：**Phase 9 工程完成并收口**：Electron 壳、Server 生命周期、原生目录桥、自包含 staging、Windows `zip`/`nsis`/`portable`；258 单测；11/11 回归 PASS；桌面四项全 PASS；tag `p9-done` / `phase-9-done`。
 - 2026-12-03：**Phase 9 工程主体完成**：Electron 壳、Server 生命周期、原生目录桥、自包含 staging（便携 Node + 44 个外部依赖 + runtime host + UI）、Windows `zip`/`nsis`/`portable` 产物；staging 隔离/生命周期/打包烟测均跑通；剩余 0.9.0 最终回归、Gate 与合并。
-- 2026-12-03：**Phase 8 工程完成并收口**：四档模式选择器（计划/变更前确认/自主/完全访问，完全访问需勾选风险确认，按工作区持久化并在新会话继承）；计划面板默认收起（摘要 + 展开）；DSH 四段式状态栏（轮步·速度、累计·缓存命中、最近一轮、上下文环，含明细浮层）；UI 0.8.0；258 单测；UX E2E PASS；视觉 48 张零差异；最终回归 **10/10 PASS**；tag `p8-done`。
+- 2026-12-03：**Phase 8 工程完成并收口**：四档模式选择器（计划/变更前确认/自主/完全访问，完全访问需勾选风险确认，按工作区持久化并在新会话继承）；计划面板默认收起（摘要 + 展开）；DSH 四段式状态栏（轮步·速度、累计·缓存命中、最近一轮、上下文环，含明细浮层）；UI 0.8.0；258 单测；UX E2E PASS；视觉 48 张零差异；最终回归 **10/10 PASS**；tag `p8-done` / `phase-8-done`。
 - 2026-12-03：**Phase 8 启动（P8-0）**：第四轮反馈审计（UX-042…047）、协议/DSH 取证、Phase 9 计划与 ADR-005 落库；分支 `phase/8-composer`，tag `p8-start`。
 - 2026-12-03：**Phase 4–7 整合进 `main`**：`main` 从 `phase-3-done` 快进至 `5632273`（44 个提交）；新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支，仅保留 `main`。G4 仍待 2026-12-17；版本 tag 口径后在 Phase 9 收口时更新为 `v0.9.0`。
 - 2026-12-03：**Phase 7 工程完成并收口**：输入框聚焦不再改变表面；上下文改为环形触发器 + 264px 锚定浮层（三行图例/分段条）；模型改为“模型/推理等级”两级菜单并修复 `switchModelConfig` 缺少 `baseRevision`；关于页 0.7.0 + 产品阶段；236 单测；**最终回归 10/10 PASS**；视觉 32 张；合并回 `phase/4-stability`，tag `p7-done`。

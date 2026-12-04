@@ -128,7 +128,7 @@
 - 全量回归：构建、单测、smoke、UX E2E、韧性、视觉、启动、数据、核心边界、doctor。
 - 更新 `docs/uiux-optimization-log.md`、`progress/status.md`、`progress/dogfooding.md`、`AGENTS.md`、`README.md`、`plans/roadmap.md`、`experience/log.md`。
 - Gate 文档 `docs/phase-8-gate.md`：交付矩阵、回归结果、自评分、限制。
-- 合并回 `main`，tag `p8-done`。
+- 合并回 `main`，tag `p8-done` / `phase-8-done`。
 
 ## 2. 依赖与顺序
 
@@ -168,4 +168,4 @@ P8-2 与 P8-3 可在 P8-1 后并行（不同文件）；P8-4 依赖全部完成�
 | P8-2 | ✅ 完成 | 默认收起 + 摘要；`initialExpanded`；UX E2E 高度/条目；视觉 2 目标 |
 | P8-3.1 | ✅ 完成 | `composerStats.ts` 10 单测（空/多轮/速度/缓存/运行中/诚实百分比） |
 | P8-3.2 | ✅ 完成 | 三段读数 + 明细浮层 + 右侧上下文环；UX E2E 读数/明细；视觉 `statusbar-stats` |
-| P8-4 | ✅ 完成 | 258 单测；smoke/UX/视觉/韧性/启动/数据/边界/doctor；tag `p8-done` |
+| P8-4 | ✅ 完成 | 258 单测；smoke/UX/视觉/韧性/启动/数据/边界/doctor；tag `p8-done` / `phase-8-done` |

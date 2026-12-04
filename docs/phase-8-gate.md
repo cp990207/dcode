@@ -1,6 +1,6 @@
 # Phase 8 Gate G8：输入区模式与状态（2026-12-03）
 
-> 结论：**工程完成；最终回归 10/10 PASS；tag `p8-done`；合并回 `main`**。
+> 结论：**工程完成；最终回归 10/10 PASS；tag `p8-done` / `phase-8-done`；合并回 `main`**。
 > 分支：`phase/8-composer`（基于 `main`，tag `p8-start`）。
 > 计划：[plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)；审计：[docs/research/uiux-composer-modes-2026-12.md](research/uiux-composer-modes-2026-12.md)。
 > 证据：`artifacts/p8/`（gitignored）。
@@ -20,7 +20,7 @@
 | P8-4.1 | 版本/阶段 | ✅ | `@dcode/ui` 0.8.0；`Phase 8 · 模式与状态栏`；关于页 E2E |
 | P8-4.2 | 单测/E2E/视觉 | ✅ | **258 单测**；smoke PASS；UX E2E PASS；视觉 **48 张**零差异 |
 | P8-4.3 | 全量回归 | ✅ | **10/10 PASS**；doctor 19 OK / 1 WARN / 0 FAIL |
-| P8-4.4 | 文档/合并/tag | ✅ | 本文件；合并 `main`；tag `p8-done` |
+| P8-4.4 | 文档/合并/tag | ✅ | 本文件；合并 `main`；tag `p8-done` / `phase-8-done` |
 
 关键提交：
 
