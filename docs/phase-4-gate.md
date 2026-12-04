@@ -39,6 +39,26 @@
 | 升级演练 | `bash scripts/rehearse-upgrade.sh` | 7 步全成功：install 119s / CLI 52s / 单测 191 / e2e PASS；`20261203T015427Z` |
 | 最终回归汇总 | `artifacts/phase4/final-regression-2026-12-03.txt` | **11/11 PASS**，0 FAIL |
 
+### 2.1 2026-12-04 复核（Phase 9 后）
+
+> 目的：Phase 8/9 合并后重新确认 G4 的工程基线没有被破坏；时间门控仍按 2026-12-17。
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 单元/渲染 | `pnpm --filter @dcode/ui test` | 38 文件 / **258 通过** |
+| Web 冒烟 | `bash scripts/e2e-smoke.sh` | PASS |
+| UX E2E | `bash scripts/e2e-ux.sh` | PASS |
+| 韧性 | `bash scripts/e2e-resilience.sh` | PASS |
+| 视觉 | `bash scripts/e2e-visual.sh` | **48 张 PASS**（±2 AA 容差） |
+| 桌面专项 | `bash scripts/test-desktop.sh` | **4/4 PASS**（staging/生命周期/win-unpacked/portable） |
+| 启动 | `bash scripts/test-startup.sh` | 5 组 PASS |
+| 数据 | `bash scripts/test-data-tools.sh` | 5 组 PASS |
+| 核心边界 | `bash scripts/verify-core-boundary.sh` | PASS（核心零修改） |
+| 体检 | `bash scripts/doctor.sh --deep` | PASS（19 OK / 1 WARN / 0 FAIL；WARN=复核时文档修订未提交，提交后工作区干净） |
+
+- 证据：`artifacts/e2e/`、`artifacts/p5/ux-e2e/`、`artifacts/visual/current/`、`artifacts/p9/`。
+- 结论：工程基线保持；不改变 G4 时间门控，不提前宣称 G4 通过；`v0.9.0` 已在 2026-12-04 补打。
+
 ## 3. Dogfooding 状态
 
 - 开始：2026-12-03；计划结束：2026-12-17（连续 14 天）。
@@ -61,7 +81,7 @@
 - [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
 - [x] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（11/11；时间窗结束再复核一次）。
 - [x] 文档、状态、经验同步；Phase 4–7 已整合 `main`（tag `phase-4-rc`）。
-- [ ] G4 通过后打 annotated tag `phase-4-done` 与 `v0.7.0`。
+- [ ] G4 通过后打 annotated tag `phase-4-done` 与 `v0.9.0`（Phase 9 收口产品版本；`v0.9.0` 已于 2026-12-04 补打）。
 
 ## 5. 已知限制与剩余风险
 
@@ -93,7 +113,7 @@ bash scripts/doctor.sh --deep
 bash scripts/rehearse-upgrade.sh
 
 # 3) 更新 docs/status-report.md、progress/status.md、本文件
-# 4) main 已是 RC；G4 通过后打 annotated tag phase-4-done 与 v0.7.0
+# 4) main 已是 RC；G4 通过后打 annotated tag phase-4-done 与 v0.9.0
 ```
 
 ## 7. 变更记录
@@ -102,4 +122,5 @@ bash scripts/rehearse-upgrade.sh
 - 2026-12-03：最终回归 11/11；最终升级演练 191 单测 + e2e 全成功（`20261203T015427Z`）。
 - 2026-12-03：Phase 5 UI/UX 工程完成（`phase/5-uiux`）：205 单测 + UX E2E + 视觉 24 零差异；G4 最终回归将在 2026-12-17 覆盖合并后的分支。
 - 2026-12-03：Phase 6 细节打磨工程完成（`phase/6-polish`）：目录选择器 + 中性表面 + 焦点几何；223 单测 + UX E2E + 视觉 24 零差异；G4 最终回归命令已包含 `e2e-ux.sh`。
-- 2026-12-03：Phase 4–7 整合进 `main`：`main` 从 `phase-3-done` 快进至 `5632273`；新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支。G4 时间门控不变，通过后仅打 `phase-4-done` + `v0.7.0`。
+- 2026-12-03：Phase 4–7 整合进 `main`：`main` 从 `phase-3-done` 快进至 `5632273`；新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支。G4 时间门控不变，通过后打 `phase-4-done` + 当时产品版本。
+- 2026-12-04：Phase 8/9 收口后复核：产品版本 0.9.0，补打 `v0.9.0`；G4 收口 tag 口径更新为 `phase-4-done` + `v0.9.0`；现场回归结果见新增 §2.1。

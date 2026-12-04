@@ -4,7 +4,7 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9 已收口（tag `p5-done`/`p6-done`/`p7-done`/`p8-done`/`p9-done`）；UI v0.9.0；Web 与桌面均可运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9 已收口（tag `p5-done`/`p6-done`/`p7-done`/`p8-done`/`p9-done`）；UI v0.9.0（版本 tag `v0.9.0`）；Web 与桌面均可运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)）。
 > Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
@@ -56,7 +56,8 @@ bash scripts/update-references.sh   # 拉取/更新参考源码，并重建 refe
 bash scripts/rehearse-upgrade.sh    # 无网络升级流水线演练
 bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server + 本机浏览器
 bash scripts/e2e-ux.sh              # UX E2E：目录选择/归档/工作区/设置/输入/上下文/模型
-bash scripts/e2e-visual.sh          # 视觉基线：32 张确定性截图（像素比较 + AA 容差）
+bash scripts/e2e-visual.sh          # 视觉基线：48 张确定性截图（像素比较 + AA 容差）
+bash scripts/test-desktop.sh       # 桌面专项：staging/生命周期/win-unpacked/portable
 bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 ```
 
@@ -97,5 +98,11 @@ bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 - Phase 4 G4 预验收：[docs/phase-4-gate.md](docs/phase-4-gate.md)
 - Phase 5 UI/UX 计划：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)
 - Phase 5 G5：[docs/phase-5-gate.md](docs/phase-5-gate.md)
+- Phase 6 G6：[docs/phase-6-gate.md](docs/phase-6-gate.md)
+- Phase 7 G7：[docs/phase-7-gate.md](docs/phase-7-gate.md)
+- Phase 8 G8：[docs/phase-8-gate.md](docs/phase-8-gate.md)
+- Phase 9 计划：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)
+- Phase 9 G9：[docs/phase-9-gate.md](docs/phase-9-gate.md)
+- 桌面运行手册：[docs/desktop-runbook.md](docs/desktop-runbook.md)
 - 当前进度：[progress/status.md](progress/status.md)
 - dogfooding 记录：[progress/dogfooding.md](progress/dogfooding.md)

@@ -342,7 +342,7 @@
 
 ### P4-6.3 G4 复盘与收口
 
-- **动作**：统计使用天数、阻断次数、修复数、剩余风险；全量回归；更新状态报告；`main` 已是 RC；G4 通过后打 `phase-4-done` + `v0.7.0`。
+- **动作**：统计使用天数、阻断次数、修复数、剩余风险；全量回归；更新状态报告；`main` 已是 RC；G4 通过后打 `phase-4-done` + 当时产品版本（Phase 9 收口为 0.9.0，tag `v0.9.0` 已于 2026-12-04 补打）。
 - **验证**：见第 5 节 Gate 清单。
 - **提交**：`docs(p4): close phase 4 gate` + tag。
 
@@ -354,7 +354,7 @@
 | 脚本自测 | `scripts/test-*.sh` 临时夹具 | 核心边界、备份/恢复、doctor 负例 |
 | 集成 | `scripts/e2e-smoke.sh`（mock LLM + 隔离 Server + Edge） | 启动、设置页、重连、崩溃兜底 |
 | 生命周期 | 隔离端口/数据/workspace 启停 | start/status/stop/logs/healthcheck |
-| 视觉 | `scripts/e2e-visual.sh` 24 张基线 | UI 改动回归 |
+| 视觉 | `scripts/e2e-visual.sh` 48 张基线（Phase 8 后） | UI 改动回归 |
 | 升级 | `scripts/rehearse-upgrade.sh` + 实网演练 | 上游兼容性 |
 | 手工 | 真实模型 + 真实仓库每日使用 | dogfooding |
 
@@ -376,7 +376,7 @@
 - [x] P4-5.x：运行手册可照做；README 同步；Windows 入口可用。
 - [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
 - [ ] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（工程回归已跑，时间窗结束复核）。
-- [ ] `progress/status.md`、`docs/status-report.md`、`experience/log.md` 最终同步；`main` 已为 RC（`phase-4-rc`）；G4 通过后打 `phase-4-done` + `v0.7.0`。
+- [ ] `progress/status.md`、`docs/status-report.md`、`experience/log.md` 最终同步；`main` 已为 RC（`phase-4-rc`）；G4 通过后打 `phase-4-done` + 当时产品版本（当前 0.9.0，tag `v0.9.0` 已于 2026-12-04 补打）。
 
 > 预验收与详细证据：[docs/phase-4-gate.md](../docs/phase-4-gate.md)。
 

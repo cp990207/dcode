@@ -884,3 +884,23 @@
 - **预防措施**：每次新增 workspace app，先更新核心边界脚本与文档，再跑 `doctor --deep`；不要直接把边界失败当成“核心被改”。
 - **状态**：已落地（核心边界 PASS；doctor 18 OK / 2 WARN / 0 FAIL）
 - **关联**：`scripts/verify-core-boundary.sh`、`docs/core-boundary.md`、`workbench/.work/zcode/pnpm-workspace.yaml`
+
+## EXP-0055：阶段收口后必须做一次“文档口径一致性”复核
+
+- **日期**：2026-12-04
+- **场景**：Phase 9 收口后复核 `main`，功能/产物正常，但文档历史层积导致口径不一致。
+- **现象**：
+  1. `progress/status.md` 仍写“待补 resilience/startup/data/边界/doctor（正在跑）”，而同一文件下方已记录 11/11 PASS；
+  2. `docs/status-report.md` 的完成矩阵仍有“升级演练 ⚠️ 仅文档”“dogfooding ❌ 未开始”，且测试数停在 236、视觉停在 32；
+  3. G4 收口 tag 在 `roadmap`/`phase-4-gate`/`phase-5-gate`/`phase-4-stability`/`master-execution-plan` 中仍写 `v0.7.0`；
+  4. `workbench/README.md` 仍写“当前为空；UI 集成方式待 ADR-002”；
+  5. 计划承诺“Phase 9 收口 `v0.9.0`”，但仓库只有阶段 tag，没有产品版本 tag。
+- **根因**：阶段文档按时间累积，收口提交只更新“主状态文件”，没有对索引/历史计划/README 做一次交叉检索；版本号与测试计数是高频漂移字段。
+- **解决方案**：
+  1. 用 `git grep` 检索版本号、tag、测试数、视觉数、“草稿/待补/未开始”等关键词；
+  2. 区分“历史记录”与“当前口径”：历史 Gate 保留当时数字，但补一行“后续口径”说明；
+  3. 索引文档（README/status-report/roadmap）只保留当前口径；
+  4. 收口时同时补产品版本 tag，并在 Gate/状态文件写清指向的 commit。
+- **预防措施**：每个 Phase Gate 的收口清单增加“文档口径交叉检索 + 版本 tag 存在性”一项；不要只改 `progress/status.md`。
+- **状态**：已落地（2026-12-04 复核；补打 `v0.9.0`；DF-021 闭环）
+- **关联**：`progress/status.md`、`docs/status-report.md`、`plans/roadmap.md`、`workbench/README.md`、`docs/phase-4-gate.md`

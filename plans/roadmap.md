@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.14（2026-12-03）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9 已收口；Phase 4–9 已整合进 `main`，G4 待 2026-12-17
+> 状态：v0.15（2026-12-04）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9 已收口；Phase 4–9 已整合进 `main`；产品 v0.9.0（tag `v0.9.0`），G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -205,9 +205,10 @@ flowchart LR
 - 自包含 staging：便携 Node 24.23 + Server dist + 44 个外部依赖 + runtime host + UI + manifest；
 - 产物：`win-unpacked/dcode.exe`、`dcode-0.9.0-win-x64.zip`（199MB）、`dcode-0.9.0-win-x64.exe`（NSIS 154MB）、`dcode-0.9.0-portable.exe`（138MB）；
 - 已验证：staging 隔离启动、生命周期（启动/退出/无残留）、win-unpacked/portable `--smoke` 曾 PASS；
-- 最终回归 **11/11 PASS**；桌面四项全 PASS；Gate [docs/phase-9-gate.md](../docs/phase-9-gate.md)；运行手册 [docs/desktop-runbook.md](../docs/desktop-runbook.md)。
+- 最终回归 **11/11 PASS**；桌面四项全 PASS；Gate [docs/phase-9-gate.md](../docs/phase-9-gate.md)；运行手册 [docs/desktop-runbook.md](../docs/desktop-runbook.md)；
+- 2026-12-04 复核：单测 258、smoke/UX E2E/视觉 48 张/桌面四项等回归重新跑通；补打版本 tag `v0.9.0`。
 
-**Gate G9**：✅ 已通过（tag `p9-done` / `phase-9-done`）：双击即用且无外部 Node/ZCode 依赖；退出无残留进程；烟测通过；全量回归绿；核心零修改。
+**Gate G9**：✅ 已通过（tag `p9-done` / `phase-9-done` / `v0.9.0`）：双击即用且无外部 Node/ZCode 依赖；退出无残留进程；烟测通过；全量回归绿；核心零修改。
 
 ## 横向工作流
 
@@ -237,7 +238,7 @@ flowchart LR
 - `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–7 已整合，当前 tag `phase-4-rc`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；G4 通过后打 `phase-4-done` + `v0.8.0`；Phase 9 收口 `v0.9.0`。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 收口已打 `v0.9.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准，当前 0.9.0）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

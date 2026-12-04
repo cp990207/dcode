@@ -15,6 +15,7 @@
 - 本地 Node 24.23.0（`scripts/setup-toolchain.sh`）
 - 已安装 ZCode（用于复用 `zcode-runtime-host.exe`）
 - 参考源码已拉取（`references/LOCK.md`）
+- 桌面端产物自包含，不要求目标机预装 Node/ZCode；源码构建仍使用 `.tools` 便携 Node 与本机 runtime host
 
 ## 2. 首次初始化
 
@@ -259,18 +260,19 @@ bash scripts/update-references.sh             # 只更新需要的仓库可加�
 ```bash
 cd workbench/.work/zcode && pnpm --filter @dcode/ui test   # 单元测试
 bash scripts/e2e-smoke.sh
-bash scripts/e2e-ux.sh                                  # 跨进程功能/性能冒烟
+bash scripts/e2e-ux.sh                                  # UX E2E：工作区/设置/输入/上下文/模型/模式
 bash scripts/e2e-visual.sh                                 # 视觉基线对比（差异则非 0）
 bash scripts/e2e-resilience.sh                             # 崩溃兜底 + 断线重连 + 会话恢复
 bash scripts/test-data-tools.sh                            # 备份/恢复自测
 bash scripts/test-startup.sh                               # 启动/日志/status/stop 自测
+bash scripts/test-desktop.sh                               # 桌面：staging/生命周期/打包烟测
 bash scripts/verify-core-boundary.sh                       # 工作副本核心边界校验
 bash scripts/test-core-boundary.sh                         # 边界校验脚本自测
 ```
 
 核心边界校验说明见 [core-boundary.md](core-boundary.md)：参考清单中的核心源文件必须逐文件哈希一致；仅允许 `apps/dcode-ui`、`pnpm-workspace.yaml` 一行和 `pnpm-lock.yaml` 的 UI 依赖解析差异。
 
-`e2e-visual.sh` 启动隔离 Server（18031）与静态夹具，截取 light/dark × 1280/768 的对话、面板、Diff、大 diff、命令面板共 24 张，与 `docs/visual-baseline.json` 的 SHA-256 对比；有意修改视觉后运行 `bash scripts/e2e-visual.sh --update` 更新基线。详见 [视觉基线](visual-baseline.md)。
+`e2e-visual.sh` 启动隔离 Server（18031）与静态夹具，截取 12 个目标 × 明暗 × 1280/768 共 48 张（对话、面板、Diff、大 diff、命令面板、上下文/模型/模式浮层、计划收起/展开、状态栏），与 `docs/visual-baseline.json` 对比（解码像素 + ±2 AA 容差）；有意修改视觉后运行 `bash scripts/e2e-visual.sh --update` 更新基线。详见 [视觉基线](visual-baseline.md)。
 
 `e2e-smoke.sh` 会启动 mock LLM（18000）与隔离 dcode Server（18030），用本机 Edge/Chrome 验证连接、发送、新建会话、能力页、设置页、上下文面板；并用真实 `Read` 工具调用验证轮次分组。脚本末尾执行 500 轮合成会话性能基准，结果写入 `artifacts/perf/long-session.json`；日志与截图写入 `artifacts/e2e/` 与 `artifacts/perf/`。
 

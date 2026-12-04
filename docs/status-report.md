@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-03）
+# dcode 状态报告（2026-12-03，2026-12-04 复核）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -8,12 +8,12 @@
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
-- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
+- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。Phase 9 收口后产品版本为 0.9.0；G4 通过时打 `phase-4-done` + `v0.9.0`。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
 - **G5（Phase 5 UI/UX 质感）**：✅ 通过，tag `p5-done`（工作区树/当前会话归档/设置导航/视觉与交互；205 单测 + UX E2E；视觉 24 零差异）。计划见 [plans/phase-5-uiux.md](../plans/phase-5-uiux.md)。
 - **G6（Phase 6 细节打磨）**：✅ 通过，tag `p6-done`（目录选择器/中性表面/焦点几何；223 单测；视觉 24 零差异；回归 10/10）。计划见 [plans/phase-6-polish.md](../plans/phase-6-polish.md)。
 - **G7（Phase 7 输入与浮层）**：✅ 通过，tag `p7-done`（输入去高亮/上下文锚定浮层/模型两级菜单/关于 0.7.0；236 单测；视觉 32 张；回归 10/10）。计划见 [plans/phase-7-composer.md](../plans/phase-7-composer.md)，Gate 见 [docs/phase-7-gate.md](phase-7-gate.md)。
 - **G8（Phase 8 模式与状态）**：✅ 通过，tag `p8-done` / `phase-8-done`（四档模式选择器/完全访问勾选确认/计划折叠/DSH 四段式状态栏/关于 0.8.0；258 单测；UX E2E；视觉 48 张；回归 10/10）。计划见 [plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)，Gate 见 [docs/phase-8-gate.md](phase-8-gate.md)。
-- **G9（Phase 9 桌面端）**：✅ 通过，tag `p9-done` / `phase-9-done`（Electron 壳/生命周期/原生目录桥/自包含 staging/zip+NSIS+portable；11/11 回归 PASS）。计划见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)，运行手册 [docs/desktop-runbook.md](desktop-runbook.md)，Gate 草稿 [docs/phase-9-gate.md](phase-9-gate.md)。
+- **G9（Phase 9 桌面端）**：✅ 通过，tag `p9-done` / `phase-9-done` / `v0.9.0`（Electron 壳/生命周期/原生目录桥/自包含 staging/zip+NSIS+portable；11/11 回归 PASS）。计划见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)，运行手册 [docs/desktop-runbook.md](desktop-runbook.md)，Gate [docs/phase-9-gate.md](phase-9-gate.md)。
 
 **可运行产物**：
 
@@ -47,7 +47,7 @@
 | Skills/Commands 管理 | ✅ | 15 Skills / 8 Commands 可见；命令可填入输入框；4 个归一化单测 |
 | 检查点/回滚 UI | ✅ | 预览 safe/unsafe/ignored + 冲突禁用 + 显式确认；真实写入后回滚删除 |
 | 子 Agent 可视化 | ✅ | `subagent` 只读卡片 + 状态栏统计；真实 Explore 子 Agent 验证 |
-| 自动化 Playwright 套件 | ✅ | `scripts/e2e-smoke.sh`：连接/发送/工具审批/轮次分组/Diff/大 diff/命令面板/布局/性能；165 个单测 |
+| 自动化 Playwright 套件 | ✅ | `scripts/e2e-smoke.sh`：连接/发送/工具审批/轮次分组/Diff/大 diff/命令面板/布局/性能；`e2e-ux.sh`、`e2e-resilience.sh`、`e2e-visual.sh`；38 文件 / 258 单测 |
 | Markdown / 代码块 / 高亮 | ✅ | 安全 Markdown 渲染；代码块 banner/复制/折叠；零依赖 TS/JS/JSON/CSS/HTML/Bash/Python 高亮 |
 | 轮次分组 / 工具卡 | ✅ | turn 分组、工具组折叠、历史轮默认折叠、当前轮展开；工具卡一行摘要/中文状态/耗时 |
 | 长内容性能 | ✅ | 长消息折叠；`content-visibility:auto`；500 轮基准 275ms / 19,919 节点 / 60fps |
@@ -71,8 +71,8 @@
 | 运行手册/Windows 入口 | ✅ | `docs/runbook.md` 三问/备份恢复/升级/故障表；`scripts/start-dcode.cmd` 实测 |
 | 真实 Provider 配置路径 | ✅ | 内置模板 + Key 加载模型；`docs/research/provider-config-verification.md` |
 | 真实模型验证 | ✅ | DeepSeek `deepseek-v4-pro`：读取、写入+审批、UI 展示；`artifacts/real-model/` |
-| 升级演练/备份工具 | ⚠️ | 仅文档，未执行完整演练 |
-| 两周 dogfooding | ❌ | 未开始 |
+| 升级演练/备份工具 | ✅ | `rehearse-upgrade.sh` 7 步全成功；`test-data-tools.sh` 5 组 PASS |
+| 两周 dogfooding | 🟡 | 进行中：2026-12-03 → 2026-12-17；台账 `progress/dogfooding.md` |
 
 ## 3. 已实现的关键流程
 
@@ -124,23 +124,25 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：35 个文件 / 236 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/关于；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 32 张视觉基线（像素比较 + ±2 AA 容差）。
+3. **测试**：38 个文件 / 258 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/模式/计划折叠/状态栏/关于；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 48 张视觉基线（像素比较 + ±2 AA 容差）；`test-desktop.sh` 覆盖 staging/生命周期/打包烟测。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 6. **数据**：会话恢复依赖 ZCode 数据目录；已有脚本级备份/恢复（含 Key，归档 gitignored），无 UI 导出/导入；空会话在 Server 重启后可能不可恢复（有历史消息的会话已验证）。
 7. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
 8. **性能**：采用折叠 + `content-visibility`，未引入虚拟滚动；500 轮基准通过，但超大展开消息仍是显式高成本操作。
-9. **视觉基线**：32 张；manifest 存像素 SHA-256，比较允许 ±2 通道差 / ≤0.1% 像素；跨机器/字体环境需重新生成；不覆盖真实 Provider/MCP 动态页面。
+9. **视觉基线**：48 张（12 目标 × 明暗 × 1280/768）；manifest 存像素 SHA-256，比较允许 ±2 通道差 / ≤0.1% 像素；跨机器/字体环境需重新生成；不覆盖真实 Provider/MCP 动态页面。
 10. **移动/快捷**：≤900 抽屉与 ≤640 顶栏收窄；无触控手势；`Shift+A`/`D` 仅单测，未在 smoke 中触发持久授权。
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
+14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；包体 138–199MB；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
+15. **桌面开发依赖**：打包使用工作副本根 `node_modules/electron`（44.7.0）作为 `electronDist`；`apps/dcode-desktop/package.json` 的开发依赖声明为 `^45.6.0`，仅影响 `pnpm start` 的开发启动，不影响打包产物。后续可在 Phase 10 统一。
 
 ## 6. 建议的下一步（按优先级）
 
-1. **Phase 4 稳定**：连续 dogfooding 至 2026-12-17，随后 G4 收口。
-2. **持续回归**：每次改动后跑 `bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh` 与 UI 单测。
-3. **可选打磨**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证。
+1. **G4 时间门控**：连续 dogfooding 至 2026-12-17，随后 G4 收口（`phase-4-done` + `v0.9.0`）。
+2. **持续回归**：每次改动后跑 UI 单测、`bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh`；桌面改动追加 `bash scripts/test-desktop.sh`。
+3. **可选打磨（Phase 10 候选，未承诺）**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证、桌面签名/自动更新/Electron 版本统一。
 
 ## 7. 验收方式
 
@@ -261,5 +263,31 @@ bash scripts/start-dcode.sh
 
 - `main` 从 `phase-3-done`（`5fd5b5f`）快进至 `5632273`，包含 Phase 4–7 共 44 个提交。
 - 新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支，仅保留 `main`。
-- G4 时间门控不变：2026-12-17 全量回归通过后，在 `main` 上打 `phase-4-done` 与 `v0.7.0`。
+- G4 时间门控不变：2026-12-17 全量回归通过后，在 `main` 上打 `phase-4-done` 与 `v0.9.0`（Phase 9 收口版本）。
 - 远程：尚未配置；建议尽快添加私有 remote 并推送 `main` + tags。
+
+## 14. Phase 8 交付（2026-12-03）
+
+- **范围**：四档模式选择器（计划 / 变更前确认 / 自主 / 完全访问；完全访问需勾选风险确认；按工作区持久化并在新会话继承）；计划面板默认收起（摘要 + 展开）；DSH 四段式状态栏（轮步·速度、累计·缓存命中、最近一轮、上下文环，含明细浮层）；关于 0.8.0。
+- **回归**：258 单测；smoke/UX E2E/resilience PASS；视觉 48 张零差异；启动/数据/核心边界/doctor 全绿；最终回归 **10/10 PASS**。
+- **证据**：`artifacts/p8/`、`docs/phase-8-gate.md`、`docs/visual-baseline.json`。
+- **限制**：模式是会话级 `switchCollaborationMode`，不是“只改下一次提交”的草稿模型；tok/s 只在核心提供 `modelDurationMs` 时显示，不是 decode 速度。
+- **收口**：tag `p8-done` / `phase-8-done`。
+
+## 15. Phase 9 交付（2026-12-03）
+
+- **范围**：Electron 壳（单实例/窗口状态/菜单/托盘/外链拦截/崩溃提示/`--smoke`/`--auto-quit-ms`）；Server 生命周期（空闲端口/便携 Node 启动/Bearer 健康检查/`taskkill /T /F` 清理）；原生目录选择桥；自包含 staging（便携 Node 24.23 + Server dist + 44 个外部依赖 + runtime host + UI + manifest）；Windows `win-unpacked` / zip / NSIS / portable。
+- **回归**：258 单测；smoke/UX E2E/resilience/视觉 48 张 PASS；桌面四项（staging 隔离/生命周期/win-unpacked/portable）PASS；启动/数据/核心边界/doctor 全绿；最终回归 **11/11 PASS**。
+- **产物**：`win-unpacked/dcode.exe`、`dcode-0.9.0-win-x64.zip`（199MB）、`dcode-0.9.0-win-x64.exe`（NSIS 154MB）、`dcode-0.9.0-portable.exe`（138MB）。
+- **证据**：`artifacts/p9/`、`docs/phase-9-gate.md`、`docs/desktop-runbook.md`、`workbench/apps/dcode-desktop`。
+- **限制**：未签名、未写 exe 图标/版本元数据；无自动更新；仅 Windows x64；包体较大；单实例/单 Server；默认工作区 `userData/workspace`。
+- **收口**：tag `p9-done` / `phase-9-done` / `v0.9.0`。
+
+## 16. 2026-12-04 收口复核
+
+- **代码状态**：`main` @ `572f7ed`，工作区仅有本次文档修订；ZCode 核心零修改。
+- **现场回归**：38 文件 / **258 单测**；`e2e-smoke` PASS；`e2e-ux` PASS；视觉 **48 张** PASS；桌面四项 **4/4 PASS**；`test-startup` 5 组 PASS；`test-data-tools` 5 组 PASS；`e2e-resilience` PASS；核心边界 PASS；`doctor --deep` PASS（19 OK / 1 WARN / 0 FAIL，WARN=复核时文档修订未提交；提交后工作区干净）。
+- **产物确认**：`win-unpacked/dcode.exe`、`dcode-0.9.0-win-x64.zip`、`dcode-0.9.0-win-x64.exe`、`dcode-0.9.0-portable.exe` 均在；桌面烟测 `app=0.9.0 / ui=0.9.0 / connected=true`。
+- **文档口径修订**：Gate 状态去“草稿”；测试/视觉计数统一为 258/48；G4 版本 tag 统一为 `v0.9.0`；工作台 README 重写；运行手册补桌面命令；计划中的 `v0.7.0` 残留清理；dogfooding 记录 DF-021；新增 EXP-0055。
+- **版本追溯**：补打 annotated tag `v0.9.0`（指向 Phase 9 合并提交 `572f7ed`）。
+- **仍待时间门控**：G4 最早 2026-12-17；不提前宣称通过。

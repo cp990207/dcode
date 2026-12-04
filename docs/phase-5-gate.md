@@ -64,7 +64,7 @@
 
 ## 5. 后续
 
-- 2026-12-17：按 `docs/phase-4-gate.md` §6 做 G4 最终回归（含 Phase 5 的 205 单测 + UX E2E）；`main` 已是 RC（`phase-4-rc`），通过后打 `phase-4-done` + `v0.7.0`。
+- 2026-12-17：按 `docs/phase-4-gate.md` §6 做 G4 最终回归（当前基线为 258 单测 + UX E2E；Phase 5 自身的 205 单测为历史记录）；`main` 已是 RC（`phase-4-rc`），通过后打 `phase-4-done` + 当时产品版本（Phase 9 收口为 0.9.0，tag `v0.9.0` 已于 2026-12-04 补打）。
 - Phase 5 之后的 UI 改进进入 backlog：侧栏宽度可拖拽、工作区多订阅、通知中心、移动端手势。
 
 ## 6. 变更记录

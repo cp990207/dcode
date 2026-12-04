@@ -143,4 +143,5 @@ P9-2 可与 P9-3.1 并行；P9-3.2 依赖 staging 与壳构建。
 - **staging 测试必须复制到隔离目录**：否则 Node 会向上找到工作副本的 `node_modules`，掩盖缺依赖。
 - **portable 启动器不转发 stdout**：`--smoke` 结果同时写入 `userData/logs/smoke.json`，打包测试优先读文件。
 - **未启用 `signAndEditExecutable`**：当前 exe 图标/版本元数据未写入、无代码签名；Gate 记录为已知限制。
+- **Electron 版本口径**：打包通过 `electronDist` 固定使用工作副本根 `node_modules/electron`（44.7.0）；`apps/dcode-desktop/package.json` 的开发依赖仍为 `^45.6.0`，仅影响 `pnpm start`，建议 Phase 10 统一。
 - **桌面默认工作区**：`userData/workspace`（不是用户主目录）；可用 `DCODE_WORKSPACE` 覆盖。
