@@ -81,7 +81,7 @@
 - [ ] 连续两周（2026-12-03 → 2026-12-17）日常使用无阻断；问题闭环。
 - [x] 最终回归：单测/构建/e2e 冒烟/韧性/视觉/数据/启动/核心边界全绿（11/11；时间窗结束再复核一次）。
 - [x] 文档、状态、经验同步；Phase 4–7 已整合 `main`（tag `phase-4-rc`）。
-- [ ] G4 通过后打 annotated tag `phase-4-done` 与 `v0.9.0`（Phase 9 收口产品版本；`v0.9.0` 已于 2026-12-04 补打）。
+- [ ] G4 通过后打 annotated tag `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打）。
 
 ## 5. 已知限制与剩余风险
 
@@ -114,7 +114,7 @@ bash scripts/doctor.sh --deep
 bash scripts/rehearse-upgrade.sh
 
 # 3) 更新 docs/status-report.md、progress/status.md、本文件
-# 4) main 已是 RC；G4 通过后打 annotated tag phase-4-done 与 v0.9.0
+# 4) main 已是 RC；G4 通过后打 annotated tag phase-4-done（v0.9.0 已补打）
 ```
 
 ## 7. 变更记录
@@ -124,4 +124,4 @@ bash scripts/rehearse-upgrade.sh
 - 2026-12-03：Phase 5 UI/UX 工程完成（`phase/5-uiux`）：205 单测 + UX E2E + 视觉 24 零差异；G4 最终回归将在 2026-12-17 覆盖合并后的分支。
 - 2026-12-03：Phase 6 细节打磨工程完成（`phase/6-polish`）：目录选择器 + 中性表面 + 焦点几何；223 单测 + UX E2E + 视觉 24 零差异；G4 最终回归命令已包含 `e2e-ux.sh`。
 - 2026-12-03：Phase 4–7 整合进 `main`：`main` 从 `phase-3-done` 快进至 `5632273`；新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支。G4 时间门控不变，通过后打 `phase-4-done` + 当时产品版本。
-- 2026-12-04：Phase 8/9 收口后复核：产品版本 0.9.0，补打 `v0.9.0`；G4 收口 tag 口径更新为 `phase-4-done` + `v0.9.0`；现场回归结果见新增 §2.1。
+- 2026-12-04：Phase 8/9 收口后复核：产品版本 0.9.0，补打 `v0.9.0`；G4 收口只需打 `phase-4-done`；现场回归结果见新增 §2.1。

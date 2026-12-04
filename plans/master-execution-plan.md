@@ -206,7 +206,7 @@
 | P4-6 | 两周 dogfooding 报告 | 问题清单、修复记录、剩余风险 |
 
 - **验证**：升级演练成功；备份恢复成功；手册可照做。
-- **Gate**：`main` 已整合 Phase 4–9 并打 RC tag `phase-4-rc`；G4 通过后打 `phase-4-done` + 当时产品版本（Phase 9 收口为 0.9.0，tag `v0.9.0` 已于 2026-12-04 补打）。
+- **Gate**：`main` 已整合 Phase 4–9 并打 RC tag `phase-4-rc`；G4 通过后打 `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打）。
 
 ---
 

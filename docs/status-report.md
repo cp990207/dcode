@@ -8,7 +8,7 @@
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
-- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。Phase 9 收口后产品版本为 0.9.0；G4 通过时打 `phase-4-done` + `v0.9.0`。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
+- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。Phase 9 收口后产品版本为 0.9.0；G4 通过时打 `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
 - **G5（Phase 5 UI/UX 质感）**：✅ 通过，tag `p5-done`（工作区树/当前会话归档/设置导航/视觉与交互；205 单测 + UX E2E；视觉 24 零差异）。计划见 [plans/phase-5-uiux.md](../plans/phase-5-uiux.md)。
 - **G6（Phase 6 细节打磨）**：✅ 通过，tag `p6-done`（目录选择器/中性表面/焦点几何；223 单测；视觉 24 零差异；回归 10/10）。计划见 [plans/phase-6-polish.md](../plans/phase-6-polish.md)。
 - **G7（Phase 7 输入与浮层）**：✅ 通过，tag `p7-done`（输入去高亮/上下文锚定浮层/模型两级菜单/关于 0.7.0；236 单测；视觉 32 张；回归 10/10）。计划见 [plans/phase-7-composer.md](../plans/phase-7-composer.md)，Gate 见 [docs/phase-7-gate.md](phase-7-gate.md)。
@@ -141,7 +141,7 @@
 
 ## 6. 建议的下一步（按优先级）
 
-1. **G4 时间门控**：连续 dogfooding 至 2026-12-17，随后 G4 收口（`phase-4-done` + `v0.9.0`）。
+1. **G4 时间门控**：连续 dogfooding 至 2026-12-17，随后 G4 收口（打 `phase-4-done`；`v0.9.0` 已补打）。
 2. **持续回归**：每次改动后跑 UI 单测、`bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh`；桌面改动追加 `bash scripts/test-desktop.sh`。
 3. **可选打磨（Phase 10 候选，未承诺）**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证、桌面签名/自动更新/Electron 版本统一。
 
@@ -264,7 +264,7 @@ bash scripts/start-dcode.sh
 
 - `main` 从 `phase-3-done`（`5fd5b5f`）快进至 `5632273`，包含 Phase 4–7 共 44 个提交。
 - 新增 annotated tag `phase-4-rc`；`p7-start`/`p7-done` 改为 annotated；删除 8 个已合并阶段分支，仅保留 `main`。
-- G4 时间门控不变：2026-12-17 全量回归通过后，在 `main` 上打 `phase-4-done` 与 `v0.9.0`（Phase 9 收口版本）。
+- G4 时间门控不变：2026-12-17 全量回归通过后，在 `main` 上打 `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打）。
 - 远程：尚未配置；建议尽快添加私有 remote 并推送 `main` + tags。
 
 ## 14. Phase 8 交付（2026-12-03）

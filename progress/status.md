@@ -166,7 +166,7 @@
 
 1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
 2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`。
-3. G4 通过后在 `main` 上打 annotated tag `phase-4-done` 与 `v0.9.0`（`v0.9.0` 已于 2026-12-04 补打在 Phase 9 合并提交 `572f7ed`）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
+3. G4 通过后在 `main` 上打 annotated tag `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打在 Phase 9 合并提交 `572f7ed`）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
 4. Phase 10 候选（未承诺）：模型列表搜索、`styles.css` 整合、上下文精确分组 token、Agent Team 开关、桌面签名/自动更新。
 
 ## 阻塞项
