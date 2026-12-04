@@ -1,6 +1,6 @@
 # Phase 10 交接单：输入、模型与启动体验
 
-> 状态：工程完成，等待合并 `main` 与 tag `p10-done` / `phase-10-done` / `v0.10.0`。
+> 状态：已收口并合并 `main`；tag `p10-done` / `phase-10-done` / `v0.10.0`。
 > 分支：`phase/10-ergonomics`（tag `p10-start`）。
 > Gate：[docs/phase-10-gate.md](../docs/phase-10-gate.md)；计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)。
 
@@ -68,5 +68,5 @@ bash scripts/doctor.sh --deep
 2. Gate 自评分与限制确认。
 3. `progress/status.md`、`plans/roadmap.md`、`AGENTS.md`、`README.md`、`docs/status-report.md` 更新。
 4. 提交 `feat(p10): ...`；合并 `main`（`--no-ff`）。
-5. 打 annotated tag：`p10-done`、`phase-10-done`、`v0.10.0`。
+5. 已打 annotated tag：`p10-done`、`phase-10-done`、`v0.10.0`。
 6. 重建 UI 后 `doctor --deep` 复核 20 OK。

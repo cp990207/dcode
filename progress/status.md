@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-04（Phase 10 工程完成，进入 Gate 收口）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9 已收口并整合进 `main`；Phase 10 工程完成（本地回归通过，待 Gate/合并）**
+> 更新时间：2026-12-04（Phase 10 已收口，等 G4 时间门控）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9 已收口并整合进 `main`；Phase 10 已收口并合并 `main`（tag `p10-done` / `phase-10-done` / `v0.10.0`）**
 > Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
 > 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005）
@@ -29,7 +29,7 @@
 | Phase 7 输入/浮层 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
 | Phase 8 模式/状态 | ✅ 工程完成 | tag `p8-done` / `phase-8-done`；四档模式/计划折叠/DSH 状态栏/关于 0.8.0；**258 单测**；UX E2E PASS；视觉 48 张；最终回归 10/10 |
 | Phase 9 桌面端 | ✅ 工程完成 | tag `p9-done` / `phase-9-done` / `v0.9.0`；Electron 44.7 + 便携 Node 24.23 + 自包含 staging；`zip`/`nsis`/`portable`；11/11 回归 PASS；桌面四项全 PASS |
-| Phase 10 输入/模型/启动 | ✅ 工程完成 | 分支 `phase/10-ergonomics`；`/` 命令面板、Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4 PASS |
+| Phase 10 输入/模型/启动 | ✅ 已收口 | tag `p10-done` / `phase-10-done` / `v0.10.0`；`/` 命令面板、Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4 PASS |
 
 ## Phase 9 收口（2026-12-03）
 
@@ -88,7 +88,9 @@
 - 包体较大（Electron + Node + 原生依赖）。
 - 桌面默认工作区是 `userData/workspace`（不是用户主目录），可在应用内切换。
 
-## Phase 10 工程完成（2026-12-04）
+## Phase 10 收口（2026-12-04）
+
+- 已合并 `main`（`--no-ff`）；tag `p10-done` / `phase-10-done` / `v0.10.0`。
 
 > 分支 `phase/10-ergonomics`（tag `p10-start`）。计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)；Gate：[docs/phase-10-gate.md](../docs/phase-10-gate.md)。
 
@@ -199,7 +201,7 @@
 1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
 2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`。
 3. G4 通过后在 `main` 上打 annotated tag `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打在 Phase 9 合并提交 `572f7ed`）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
-4. Phase 10 收口：跑最终回归、填 `docs/phase-10-gate.md`、合并 `main`，tag `p10-done` / `phase-10-done` / `v0.10.0`。
+4. Phase 10 已收口（tag `p10-done` / `phase-10-done` / `v0.10.0`），无剩余动作。
 
 ## 阻塞项
 
@@ -249,7 +251,7 @@
 - 2026-12-03：Phase 4–7 整合进 `main`（`phase-4-rc`）；`p7-start`/`p7-done` 改为 annotated；删除已合并阶段分支。
 - 2026-12-04：Phase 9 收口复核：258 单测 / smoke / UX / 视觉 48 / 桌面 4/4 / 启动 / 数据 / 韧性 / 边界 / doctor 全绿；文档口径统一；补打 `v0.9.0`。
 - 2026-12-04：Phase 10 启动（P10-0）：第五轮反馈审计（UX-048…057）、计划与路线图落库；分支 `phase/10-ergonomics`，tag `p10-start`。
-- 2026-12-04：Phase 10 工程完成：`/` 命令面板、10 个 Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS。
+- 2026-12-04：Phase 10 工程完成并收口：`/` 命令面板、10 个 Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS；合并 `main`，tag `p10-done` / `phase-10-done` / `v0.10.0`。
 
 ## Phase 5 收口（2026-12-03）
 

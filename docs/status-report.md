@@ -14,7 +14,7 @@
 - **G7（Phase 7 输入与浮层）**：✅ 通过，tag `p7-done`（输入去高亮/上下文锚定浮层/模型两级菜单/关于 0.7.0；236 单测；视觉 32 张；回归 10/10）。计划见 [plans/phase-7-composer.md](../plans/phase-7-composer.md)，Gate 见 [docs/phase-7-gate.md](phase-7-gate.md)。
 - **G8（Phase 8 模式与状态）**：✅ 通过，tag `p8-done` / `phase-8-done`（四档模式选择器/完全访问勾选确认/计划折叠/DSH 四段式状态栏/关于 0.8.0；258 单测；UX E2E；视觉 48 张；回归 10/10）。计划见 [plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)，Gate 见 [docs/phase-8-gate.md](phase-8-gate.md)。
 - **G9（Phase 9 桌面端）**：✅ 通过，tag `p9-done` / `phase-9-done` / `v0.9.0`（Electron 壳/生命周期/原生目录桥/自包含 staging/zip+NSIS+portable；11/11 回归 PASS）。计划见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)，运行手册 [docs/desktop-runbook.md](desktop-runbook.md)，Gate [docs/phase-9-gate.md](phase-9-gate.md)。
-- **G10（Phase 10 输入/模型/启动）**：✅ 工程完成（`/` 命令面板/Provider 常用模板/连接降噪/IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)，Gate [docs/phase-10-gate.md](phase-10-gate.md)。
+- **G10（Phase 10 输入/模型/启动）**：✅ 通过，tag `p10-done` / `phase-10-done` / `v0.10.0`（`/` 命令面板/Provider 常用模板/连接降噪/IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)，Gate [docs/phase-10-gate.md](phase-10-gate.md)。
 
 **可运行产物**：
 
@@ -305,4 +305,4 @@ bash scripts/start-dcode.sh
 - **产物**：`dcode-0.10.0-win-x64.zip`（199MB）、`dcode-0.10.0-win-x64.exe`（NSIS 154MB）、`dcode-0.10.0-portable.exe`（138MB）。
 - **证据**：`artifacts/p5/ux-e2e/`、`artifacts/visual/`、`docs/phase-10-gate.md`、`plans/phase-10-ergonomics.md`、`docs/research/uiux-ergonomics-2026-12.md`。
 - **限制**：`@` 文件/会话补全未实现；命令目录不逐会话刷新；Provider 无连通性测试入口；斜杠面板与 Ctrl+K 命令面板仍是两套。
-- **收口**：待合并 `main`，tag `p10-done` / `phase-10-done` / `v0.10.0`。
+- **收口**：已合并 `main`；tag `p10-done` / `phase-10-done` / `v0.10.0`。

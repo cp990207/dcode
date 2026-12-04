@@ -1,6 +1,6 @@
 # Phase 10 Gate G10：输入、模型与启动体验（2026-12-04）
 
-> 结论：**工程完成；最终回归 10/10 PASS；待合并 `main` 并打 tag `p10-done` / `phase-10-done` / `v0.10.0`**。
+> 结论：**工程完成；最终回归 10/10 PASS；Gate 通过；已合并 `main`；tag `p10-done` / `phase-10-done` / `v0.10.0`**。
 > 分支：`phase/10-ergonomics`（基于 `main`，tag `p10-start`）。
 > 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](research/uiux-ergonomics-2026-12.md)。
 > 证据：`artifacts/p5/ux-e2e/`、`artifacts/visual/`、`artifacts/p10/`（gitignored）、`workbench/.work/zcode/apps/dcode-desktop/release/`。
