@@ -1,7 +1,8 @@
 # 当前进度
 
-> 更新时间：2026-12-04（Phase 11 已收口：Provider 自由配置与桌面主题）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11 已收口并整合进 `main`；产品 v0.11.0**
+> 更新时间：2026-12-05（Phase 12 已收口：模型与 Provider 交互复刻）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口并整合进 `main`；最近收口版本 v0.12.0；下一步：桌面包体、构建一致性与测试可复现性优化**
+> Phase 12 计划：[plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)；审计：[docs/research/provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)
 > Phase 11 计划：[plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)；审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)
 > Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
@@ -32,6 +33,23 @@
 | Phase 9 桌面端 | ✅ 工程完成 | tag `p9-done` / `phase-9-done` / `v0.9.0`；Electron 44.7 + 便携 Node 24.23 + 自包含 staging；`zip`/`nsis`/`portable`；11/11 回归 PASS；桌面四项全 PASS |
 | Phase 10 输入/模型/启动 | ✅ 已收口 | tag `p10-done` / `phase-10-done` / `v0.10.0`；`/` 命令面板、Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4 PASS |
 | Phase 11 Provider/主题 | ✅ 已收口 | tag `p11-done` / `phase-11-done` / `v0.11.0`；空 Provider 首启、模板/自定义 Provider、协议/URL/Key/模型/思考、Provider 编辑与测试连接、桌面 `nativeTheme` 主题持久化；331 单测；桌面 4/4 |
+| Phase 12 Provider 交互 | ✅ 已收口 | 分支 `phase/12-provider-ux` 已合并 `main`；tag `p12-start` / `p12-done` / `phase-12-done` / `v0.12.0`；账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/韧性/启动/数据/边界/doctor/桌面 4/4 PASS |
+
+## Phase 12 收口（2026-12-05）
+
+> 分支 `phase/12-provider-ux`（tag `p12-start`）；计划：[plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)；审计：[docs/research/provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)；交接：[progress/handoff-phase-12.md](handoff-phase-12.md)。
+
+- 目标：按 DSH Models 设置的交互重排 Provider 配置；隐藏 ZCode 账户/内置 Provider；模板创建只问 API Key；自定义 Provider 才要求协议、端点与模型；已保存 Key 支持更换/清除；模型行默认折叠；一次只展开一个 Provider。
+- 任务：P12-0 审计/计划/分支；P12-1 列表收口；P12-2 添加流程；P12-3 编辑器；P12-4 样式/可访问性；P12-5 回归/收口。
+- 范围外：核心/RPC/配置文件结构不变；不实现模型发现、模型显示名、拖拽排序、Provider ID 自定义。
+- 当前进度：
+  - P12-1 完成：`visibleProviders()` 只保留模板/自定义 Provider；统计/搜索/导航计数同步；单 Provider 展开；打开添加卡片收起当前行。
+  - P12-2 完成：模板模式分组下拉 + 摘要（协议/端点/模型/获取 Key）+ 仅 API Key；名称/URL 进高级；自定义模式模型行折叠、首行/新增行默认展开。
+  - P12-3 完成：已保存 Key 8 点掩码 + 更换/清除/撤销；模板协议只读；模型行折叠/保存/取消；删除 Provider 移入危险区；`buildProviderOverlay` 支持 `clearApiKey`。
+  - P12-4 完成：模板摘要/Key 掩码/折叠行/高级区样式；复选框复位；模板与自定义面板保持挂载，切换不丢草稿。
+  - 验证：**47 文件 / 339 单测 PASS**；`e2e-provider` PASS（模板只填 Key/协议只读、自定义模型展开、测试连接成功/失败、模型增删、Key 掩码）；`e2e-ux` PASS（导航「模型」、34 模板、摘要端点/获取 Key、列表仅 1 个用户 Provider、无账户/内置行、0.12.0/Phase 12）；`e2e-smoke` 连续两次 PASS；视觉 52 张 PASS；韧性、启动 5 组、数据 5 组、核心边界、`doctor --deep` PASS；桌面 4/4 PASS（staging/lifecycle/win-unpacked/portable，ui 0.12.0）。
+  - 产物：`dcode-0.12.0-win-x64.zip` / NSIS / portable / `win-unpacked`。
+  - 收口：已提交并合并 `main`；tag `p12-done` / `phase-12-done` / `v0.12.0`。
 
 ## Phase 11 收口（2026-12-04）
 
@@ -220,6 +238,8 @@
 3. G4 通过后在 `main` 上打 annotated tag `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打在 Phase 9 合并提交 `572f7ed`）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
 4. Phase 10 已收口（tag `p10-done` / `phase-10-done` / `v0.10.0`），无剩余动作。
 5. Phase 11 已收口（tag `p11-done` / `phase-11-done` / `v0.11.0`），无剩余动作。
+6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
+7. 下一步：从干净 `main` 切工程优化分支，完成桌面包体裁剪、UI/Server/CLI 构建新鲜度与桌面测试可复现性改造。
 
 ## 阻塞项
 
@@ -271,6 +291,7 @@
 - 2026-12-04：Phase 10 启动（P10-0）：第五轮反馈审计（UX-048…057）、计划与路线图落库；分支 `phase/10-ergonomics`，tag `p10-start`。
 - 2026-12-04：Phase 10 工程完成并收口：`/` 命令面板、10 个 Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS；合并 `main`，tag `p10-done` / `phase-10-done` / `v0.10.0`。
 - 2026-12-04：Phase 11 工程完成并收口：空 Provider 首启解耦、模板/自定义 Provider（协议/URL/Key/模型/思考）、Provider 编辑/测试连接、桌面 `nativeTheme` 主题持久化；331 单测；`e2e-provider`/smoke/UX/韧性/视觉 52/桌面 4/4/启动/数据/边界 PASS；`doctor --deep` 20 OK；合并 `main`，tag `p11-done` / `phase-11-done` / `v0.11.0`。
+- 2026-12-05：Phase 12 工程完成并收口：账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS；合并 `main`，tag `p12-done` / `phase-12-done` / `v0.12.0`。
 
 ## Phase 5 收口（2026-12-03）
 

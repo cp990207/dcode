@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.19（2026-12-04）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11 已收口；Phase 4–11 已整合进 `main`；产品 v0.11.0（tag `v0.11.0` / `phase-11-done`）；G4 待 2026-12-17
+> 状态：v0.21（2026-12-05）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12 已收口；Phase 4–12 已整合进 `main`；产品 v0.12.0 为最近收口版本；下一步为桌面包体、构建一致性与测试可复现性优化；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -13,6 +13,7 @@
 > Phase 9 详细计划：[phase-9-desktop.md](phase-9-desktop.md)
 > Phase 10 详细计划：[phase-10-ergonomics.md](phase-10-ergonomics.md)
 > Phase 11 详细计划：[phase-11-provider-config.md](phase-11-provider-config.md)
+> Phase 12 详细计划：[phase-12-provider-ux.md](phase-12-provider-ux.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -31,6 +32,7 @@
 | Phase 9 | 桌面端 | Electron 壳、Server 生命周期、自包含资源、Windows 产物 | G9 |
 | Phase 10 | 输入、模型与启动体验 | `/` 命令面板、Provider 常用模板、连接降噪、人体工学增量 | G10 |
 | Phase 11 | Provider 自由配置与桌面主题 | 无 Provider 首次启动、自定义 Provider/模型/思考、Provider 编辑、原生菜单主题 | G11 |
+| Phase 12 | 模型与 Provider 交互复刻 | 账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑 | G12 |
 
 ```mermaid
 flowchart LR
@@ -49,6 +51,7 @@ flowchart LR
   P8 --> P9[Phase 9 桌面端]
   P9 --> P10[Phase 10 输入/模型/启动]
   P10 --> P11[Phase 11 Provider/主题]
+  P11 --> P12[Phase 12 Provider 交互复刻]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -244,6 +247,20 @@ flowchart LR
 
 **Gate G11**：空 Provider 可进入应用并完成首次配置；任意协议端点可创建并发送；菜单栏/标题栏亮暗一致且重启保持；全量回归绿；核心零修改。
 
+## Phase 12：模型与 Provider 设置交互复刻 ✅（已收口）
+
+> 详细拆分、验收与逐项状态：[phase-12-provider-ux.md](phase-12-provider-ux.md)；审计：[provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)；分支 `phase/12-provider-ux`（tag `p12-start`）。
+
+目标：按 DSH Models 设置重排交互——隐藏 ZCode 账户/内置 Provider；模板创建只问 API Key；自定义 Provider 才要求协议、端点与模型；已保存 Key 有更换/清除状态；模型行默认折叠；一次只展开一个 Provider。
+
+- 列表收口：仅用户添加的模板/自定义 Provider；统计/搜索同步；单展开；
+- 模板创建：分组下拉 + 模板摘要（协议/端点/模型/获取 Key）+ 仅 Key；名称/URL 进高级；
+- 自定义创建：基础字段 + 折叠模型行；思考映射进行内高级；
+- 编辑：Key 掩码 + 更换/清除；模板协议只读；模型行折叠/保存/取消；删除 Provider 危险区；
+- 回归：单测/E2E/视觉/桌面；核心零修改；版本 `0.12.0`。
+
+**Gate G12**：列表无账户/内置 Provider；模板创建只填 Key；自定义模型行折叠；编辑 Key 状态清晰；全量回归绿；核心零修改。✅ 已通过并收口（桌面 4/4）；tag `p12-done` / `phase-12-done` / `v0.12.0`。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -269,10 +286,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–11 已整合，当前 tag `phase-11-done` / `v0.11.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–12 已整合；当前收口 tag `phase-12-done` / `v0.12.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

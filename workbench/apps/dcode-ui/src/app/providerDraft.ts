@@ -55,8 +55,26 @@ export function modelToDraft(model: any, protocol: string): CustomModelDraft {
 export function modelThinkingSummary(model: any, protocol: string): string {
   const draft = modelToDraft(model, protocol);
   if (!draft.thinking) return "不支持思考";
-  const levels = parseThinkingLevels(draft.thinkingLevels);
+  const levels = parseThinkingLevels(draft.thinkingLevels).filter(
+    (level) => level !== "disabled" && level !== "off",
+  );
   return levels.length > 0 ? levels.join(" · ") : "思考等级未设置";
+}
+
+/** One-line summary for a folded model row while it is being drafted. */
+export function modelDraftSummary(draft: CustomModelDraft): string {
+  const parts: string[] = [];
+  if (draft.thinking) {
+    const levels = parseThinkingLevels(draft.thinkingLevels);
+    parts.push(levels.length > 0 ? `思考 ${levels.join(" · ")}` : "思考等级未设置");
+  } else {
+    parts.push("不发送思考参数");
+  }
+  const context = String(draft.contextWindow ?? "").trim();
+  if (context) parts.push(`上下文 ${context}`);
+  const output = String(draft.maxOutputTokens ?? "").trim();
+  if (output) parts.push(`输出 ${output}`);
+  return parts.join(" · ");
 }
 
 export function modelContextSummary(model: any): string | undefined {

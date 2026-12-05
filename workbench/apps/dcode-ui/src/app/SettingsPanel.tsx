@@ -4,12 +4,13 @@ import { Icon } from "../components/Icon";
 import { AboutPanel } from "./AboutPanel";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import {
-  accountStatusLabel,
   filterProviders,
   providerKeyConfigured,
   providerKind,
   providerModelNames,
   providerModelTotal,
+  providerTemplateLabel,
+  visibleProviders,
 } from "../zcode/providers";
 import { ProviderCreateForm, ProviderEditor, type ProviderFormCallbacks } from "./ProviderForms";
 
@@ -18,7 +19,7 @@ type SettingsSection = "providers" | "about" | "diagnostics";
 const SECTION_KEY = "dcode-settings-section:v1";
 
 const SECTIONS: Array<{ id: SettingsSection; label: string; icon: "workspace" | "info" | "alert" }> = [
-  { id: "providers", label: "模型与 Provider", icon: "workspace" },
+  { id: "providers", label: "模型", icon: "workspace" },
   { id: "about", label: "关于", icon: "info" },
   { id: "diagnostics", label: "诊断", icon: "alert" },
 ];
@@ -47,13 +48,22 @@ export function SettingsPanel({
   });
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const providers = settings?.providers ?? [];
+  const [openProviderId, setOpenProviderId] = useState<string>();
+  const [savedNotice, setSavedNotice] = useState<string>();
+  const providers = useMemo(
+    () => visibleProviders(settings?.providers ?? []),
+    [settings?.providers],
+  );
   const templates = settings?.providerTemplates ?? [];
-  const personal = providers.filter((provider) => {
-    const kind = providerKind(provider);
-    return kind === "template" || kind === "custom";
-  });
-  const configured = personal.filter((provider) => providerKeyConfigured(provider)).length;
+  const templateNames = useMemo(
+    () =>
+      new Map(
+        templates.map((template) => [String(template.templateId), providerTemplateLabel(template)]),
+      ),
+    [templates],
+  );
+  const configured = providers.filter((provider) => providerKeyConfigured(provider)).length;
+  const modelTotal = providers.reduce((total, provider) => total + providerModelTotal(provider), 0);
   const filtered = useMemo(() => filterProviders(providers, query), [providers, query]);
 
   useEffect(() => {
@@ -63,6 +73,26 @@ export function SettingsPanel({
       /* 设置分区记忆不是关键路径。 */
     }
   }, [section]);
+
+  useEffect(() => {
+    if (!openProviderId) return;
+    if (providers.some((provider) => provider.providerId === openProviderId)) return;
+    setOpenProviderId(undefined);
+  }, [openProviderId, providers]);
+
+  const wrapCreate = async (input: Parameters<ProviderFormCallbacks["onCreate"]>[0]) => {
+    await callbacks.onCreate(input);
+    setSavedNotice(`已添加 ${input.providerName ?? "Provider"}。`);
+  };
+  const wrapCreateCustom = async (
+    input: Parameters<ProviderFormCallbacks["onCreateCustom"]>[0],
+  ) => {
+    const result = await callbacks.onCreateCustom(input);
+    if (result.modelErrors.length === 0) {
+      setSavedNotice(`已添加 ${input.providerName ?? "自定义 Provider"}。`);
+    }
+    return result;
+  };
 
   return (
     <section className="settings-view" aria-label="设置">
@@ -90,9 +120,9 @@ export function SettingsPanel({
             <>
               <div className="settings-section-head">
                 <div>
-                  <h2>模型与 Provider</h2>
+                  <h2>模型</h2>
                   <p>
-                    {providers.length} 个 Provider · {configured} 个个人 Key 已配置
+                    {providers.length} 个 Provider · {modelTotal} 个模型 · {configured} 个 Key 已配置
                   </p>
                 </div>
                 <div className="settings-actions">
@@ -108,7 +138,12 @@ export function SettingsPanel({
                   <button
                     type="button"
                     className="button primary"
-                    onClick={() => setAdding((value) => !value)}
+                    onClick={() => {
+                      const next = !adding;
+                      setAdding(next);
+                      if (next) setOpenProviderId(undefined);
+                      setSavedNotice(undefined);
+                    }}
                   >
                     <Icon name="plus" size={14} />
                     {adding ? "收起" : "添加 Provider"}
@@ -126,8 +161,23 @@ export function SettingsPanel({
               </div>
 
               <p className="settings-hint">
+                在这里管理你自己添加的 Provider。ZCode 账户与内置 Provider 不在此列表。
                 API Key 只保存在本机 gitignored 数据目录；保存后模型下拉会自动刷新。
               </p>
+
+              {savedNotice ? (
+                <div className="settings-saved" role="status">
+                  <Icon name="check" size={14} />
+                  <span>{savedNotice}</span>
+                  <button
+                    type="button"
+                    className="text-action"
+                    onClick={() => setSavedNotice(undefined)}
+                  >
+                    关闭
+                  </button>
+                </div>
+              ) : null}
 
               {error ? (
                 <div className="error-banner" role="alert">
@@ -140,8 +190,8 @@ export function SettingsPanel({
                   templates={templates}
                   loading={loading}
                   onClose={() => setAdding(false)}
-                  onCreate={callbacks.onCreate}
-                  onCreateCustom={callbacks.onCreateCustom}
+                  onCreate={wrapCreate}
+                  onCreateCustom={wrapCreateCustom}
                 />
               ) : null}
 
@@ -160,6 +210,15 @@ export function SettingsPanel({
                       key={provider.providerId}
                       provider={provider}
                       revision={settings?.revision ?? 0}
+                      templateName={templateNames.get(String(provider.templateId))}
+                      open={openProviderId === provider.providerId}
+                      onToggle={() => {
+                        setAdding(false);
+                        setSavedNotice(undefined);
+                        setOpenProviderId((current) =>
+                          current === provider.providerId ? undefined : provider.providerId,
+                        );
+                      }}
                       callbacks={callbacks}
                     />
                   ))}
@@ -177,54 +236,56 @@ export function SettingsPanel({
   );
 }
 
-function providerKindLabel(provider: any): string {
+function providerKindLabel(provider: any, templateName?: string): string {
   const kind = providerKind(provider);
-  if (kind === "account") return "账户登录";
-  if (kind === "template") return `模板 ${provider.templateId}`;
-  if (kind === "custom") return "个人自定义";
+  if (kind === "template") {
+    return `模板 · ${templateName ?? provider.templateId}`;
+  }
+  if (kind === "custom") return "自定义";
   return "内置";
 }
 
 function ProviderRow({
   provider,
   revision,
+  templateName,
+  open,
+  onToggle,
   callbacks,
 }: {
   provider: any;
   revision: number;
+  templateName?: string;
+  open: boolean;
+  onToggle: () => void;
   callbacks: ProviderFormCallbacks;
 }) {
-  const [open, setOpen] = useState(false);
   const kind = providerKind(provider);
   const keyed = providerKeyConfigured(provider);
-  const account = accountStatusLabel(provider.accountState);
   const models = providerModelNames(provider);
   const total = providerModelTotal(provider);
   const executable = provider.executable !== false;
-  const unavailable = kind === "account" && provider.accountState?.availability !== "available";
-  const tone = !executable || unavailable ? "error" : keyed || kind === "builtin" ? "ok" : "warn";
+  const tone = !executable || total === 0 ? "error" : keyed ? "ok" : "warn";
   const badge = !executable
     ? "不可执行"
-    : kind === "account"
-      ? (account ?? "账户")
-      : kind === "builtin"
-        ? "内置"
-        : keyed
-          ? "Key 已配置"
-          : "Key 未配置";
+    : total === 0
+      ? "无模型"
+      : keyed
+        ? "Key 已配置"
+        : "Key 未配置";
   return (
     <li className={`provider-item${open ? " open" : ""}`}>
       <button
         type="button"
         className="provider-summary"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={onToggle}
       >
         <span className={`provider-dot ${tone}`} aria-hidden="true" />
         <span className="provider-main">
           <span className="provider-name">{provider.providerName}</span>
           <span className="provider-meta">
-            {providerKindLabel(provider)} · {total} 个模型
+            {providerKindLabel(provider, templateName)} · {total} 个模型
             {models.length > 0 ? ` · ${models.slice(0, 3).join(", ")}` : ""}
             {total > Math.min(models.length, 3) ? " …" : ""}
           </span>
@@ -257,13 +318,7 @@ function ProviderRow({
               onDeleteProvider={callbacks.onDeleteProvider}
               onTestModel={callbacks.onTestModel}
             />
-          ) : (
-            <p className="provider-note">
-              {kind === "account"
-                ? "由账户登录提供，凭据由 ZCode 账户体系统一管理。"
-                : "由内置 Provider 配置提供，无需在此填写 Key。"}
-            </p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </li>

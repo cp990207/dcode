@@ -581,7 +581,7 @@ async function run() {
     log("设置页导航与返回");
     await page.locator(".footer-button", { hasText: "设置" }).click();
     await page.waitForSelector(".settings-layout", { timeout: 10000 });
-    for (const label of ["模型与 Provider", "关于", "诊断"]) {
+    for (const label of ["模型", "关于", "诊断"]) {
       if (!(await page.locator(".settings-nav-item", { hasText: label }).count())) {
         throw new Error(`设置导航缺少：${label}`);
       }
@@ -589,30 +589,43 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.11.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 11")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("v0.12.0")) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes("Phase 12")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
 
-    log("Provider 常用模板");
-    await page.locator(".settings-nav-item", { hasText: "模型与 Provider" }).click();
+    log("Provider 模板选择与摘要");
+    await page.locator(".settings-nav-item", { hasText: "模型" }).click();
     await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
-    await page.waitForSelector(".provider-preset-card", { timeout: 10000 });
-    const presetText = await page.locator(".provider-preset-groups").innerText();
+    await page.waitForSelector(".provider-template-select select", { timeout: 10000 });
+    const templateOptions = await page
+      .locator(".provider-template-select select option")
+      .allInnerTexts();
+    const groupLabels = await page
+      .locator(".provider-template-select optgroup")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("label") ?? ""));
     for (const vendor of ["Kimi", "MiniMax", "GLM", "DeepSeek"]) {
-      if (!presetText.includes(vendor)) throw new Error(`常用模板缺少厂商：${vendor}`);
+      if (!groupLabels.includes(vendor)) throw new Error(`常用模板缺少厂商：${vendor}`);
     }
-    if ((await page.locator(".provider-preset-badge.plan").count()) < 4) {
-      throw new Error("套餐模板徽标数量不足");
+    if (templateOptions.length < 30) {
+      throw new Error(`模板选项不足：${templateOptions.length}`);
     }
-    if ((await page.locator(".provider-preset-badge.api").count()) < 3) {
-      throw new Error("API 直连模板徽标数量不足");
-    }
-    await page.locator(".provider-preset-card", { hasText: "BigModel Coding Plan" }).click();
-    const selectedPreset = await page.locator(".provider-preset-selected").innerText();
+    await page.locator(".provider-template-select select").selectOption("bigmodel-api");
+    const selectedPreset = await page.locator(".provider-template-summary").innerText();
     if (!selectedPreset.includes("open.bigmodel.cn/api/anthropic")) {
       throw new Error(`GLM 套餐端点未展示：${selectedPreset}`);
     }
+    if (!selectedPreset.includes("获取 API Key")) {
+      throw new Error(`模板摘要缺少获取 Key 链接：${selectedPreset}`);
+    }
     await page.screenshot({ path: join(ARTIFACT_DIR, "provider-presets.png") });
     await page.getByRole("button", { name: "关闭添加表单" }).click();
+    const providerRows = await page.locator(".provider-item").count();
+    if (providerRows !== 1) {
+      throw new Error(`Provider 列表应只显示用户添加的 1 项，实际 ${providerRows}`);
+    }
+    const providerText = await page.locator(".provider-list").innerText();
+    if (providerText.includes("账户") || providerText.includes("内置")) {
+      throw new Error(`Provider 列表仍包含账户/内置条目：${providerText}`);
+    }
 
     await page.locator(".settings-nav-item", { hasText: "诊断" }).click();
     await page.waitForSelector(".diagnostics-actions", { timeout: 10000 });
@@ -885,7 +898,7 @@ async function run() {
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
-    log("PASS：Phase 11 UX E2E 全部通过");
+    log("PASS：Phase 12 UX E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];

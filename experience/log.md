@@ -994,3 +994,46 @@
 - **预防措施**：对使用 `content-visibility` 的滚动容器，“滚到底”必须考虑估算高度；最后一项保持渲染是最小成本方案。
 - **状态**：已落地（`e2e-ux` 连续两次 PASS，视觉 52 张无回归）
 - **关联**：`workbench/apps/dcode-ui/src/styles.css`、`src/app/App.tsx`、`scripts/e2e-ux.mjs`
+
+## EXP-0064：Provider 设置页应按“用户添加的 Provider”过滤账户/内置行
+
+- **日期**：2026-12-04
+- **场景**：DSH 对齐改造模型设置页，`providerSettingsService.getView()` 同时返回 10 个 `zhipu-account` 内置 Provider 和用户个人 Provider。
+- **现象**：设置列表、搜索、统计里混入大量“账户登录”条目；用户无法编辑，也不需要在本页管理。
+- **根因**：UI 直接渲染 `settings.providers` 全量数组；`providerKind()` 虽能区分 `account`/`builtin`，但没有在列表层过滤。
+- **解决方案**：新增 `visibleProviders()`，只保留 `templateId`（模板）或 `personalConfig`（自定义）的 Provider；统计、搜索、导航计数、空态全部基于过滤后的数组。
+- **预防措施**：设置页新增数据源时先问“这一行是否属于本页的管理范围”；账户/内置等只读 Provider 不要把“展示”当作“可配置”。
+- **状态**：已落地（`e2e-ux` 断言列表仅 1 个用户 Provider，无账户/内置行）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/providers.ts`、`src/app/SettingsPanel.tsx`、`references/dsh/packages/client/ui-settings-models/src/client/ModelsSection.tsx`
+
+## EXP-0065：模板创建的主字段由“模板已经提供了什么”决定
+
+- **日期**：2026-12-04
+- **场景**：Provider 模板创建表单同时平铺名称、API Key、Base URL，用户不知道哪些必须填。
+- **根因**：模板 `config` 已包含 `api.type`、`api.baseUrl`、`builtinModelIds`、`apiKeyManagementUrl`；只有 `access.apiKey` 是模板无法提供、核心又要求非空的字段。把可继承字段与必填字段放在同一视觉层级，导致认知负担。
+- **解决方案**：模板模式改为“分组下拉 + 模板摘要（协议/端点/模型/获取 Key）+ API Key”；显示名称和 Base URL 覆盖收进高级折叠；模板 Provider 协议在编辑器中只读。自定义模式才暴露协议、端点与模型列表。
+- **预防措施**：新建表单先列“模板能提供 / 用户必须提供”两列，再决定字段层级；高级覆盖不要和必填项并排。
+- **状态**：已落地（`e2e-provider` 模板只填 Key + 协议只读断言）
+- **关联**：`workbench/apps/dcode-ui/src/app/ProviderForms.tsx`、`src/zcode/providers.ts`、`references/zcode/config/provider/zcode-builtin.json`
+
+## EXP-0066：折叠模型行时父容器方向要一起改
+
+- **日期**：2026-12-04
+- **场景**：自定义 Provider 的模型行从“字段 + 删除按钮”改成“摘要按钮 + 折叠字段”。
+- **现象**：模型字段被挤到摘要右侧并溢出设置页，截图才暴露；单测/E2E 的文本断言全部通过。
+- **根因**：`.provider-model-draft` 原本是 `display:flex` 行布局；新增的 `.model-draft-summary` 与 `.model-draft-fields` 成为并排子项，字段不再占满整行。
+- **解决方案**：父容器改为 `flex-direction: column`，摘要在上、字段在下；保留 `.provider-model-draft > .model-draft-fields { flex:1; min-width:0 }`。
+- **预防措施**：给已有 flex 容器插入新的兄弟节点时，同步检查方向与换行；涉及布局的改动必须看截图，不只依赖文本断言。
+- **状态**：已落地（`e2e-provider` 重新截图确认）
+- **关联**：`workbench/apps/dcode-ui/src/styles-provider-config.css`、`src/app/ProviderForms.tsx`
+
+## EXP-0067：`content-visibility` 下的折叠断言要等待布局后的 `innerText`
+
+- **日期**：2026-12-04（2026-12-05 复核修正）
+- **场景**：Phase 12 回归连续运行 `e2e-smoke.sh`，500 轮长会话的“展开全文”按钮偶发判定缺失。
+- **现象**：同一构建第一次 FAIL、第二次 PASS；`waitForFunction` 已等到 `textContent` 包含“展开全文”，随后的 `innerText` 仍为空。
+- **根因**：`.turn` 使用 `content-visibility: auto`；元素进入视口后需要下一帧布局才会产生可见文本，`innerText` 依赖布局，`textContent` 不依赖。
+- **解决方案**：`waitForFunction` 直接等待 `innerText` 包含“展开全文”，再读取断言；滚动/可见性仍由 `scrollIntoViewIfNeeded` 保证。不要用 `textContent` 替代可见性检查。
+- **预防措施**：对 `content-visibility`/虚拟列表元素做文本断言时，等待布局后的 `innerText` 或显式检查 `boundingBox`；`textContent` 只能证明节点存在，不能证明可见。
+- **状态**：已落地（`e2e-smoke` 连续两次 PASS）
+- **关联**：`scripts/e2e-smoke.mjs`、`workbench/apps/dcode-ui/src/styles.css`

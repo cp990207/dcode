@@ -34,6 +34,7 @@ temp/
 .env.*
 !.env.example
 !**/.env.example
+provider_config.json
 
 # ---- Reference sources (shallow clones, pinned in references/LOCK.md) ----
 /references/*

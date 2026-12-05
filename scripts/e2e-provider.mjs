@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * Phase 11 Provider E2E: first launch with no Provider must still connect,
+ * Phase 12 Provider E2E: first launch with no Provider must still connect,
  * then the UI creates a template-less custom Provider (protocol + URL + key +
- * model + thinking), sends a message, tests connectivity and edits models.
+ * model + thinking), sends a message, tests connectivity and edits models;
+ * finally a template Provider is created with only an API key to prove the
+ * template flow stays minimal and its protocol is read-only.
  *
  * Run: bash scripts/e2e-provider.sh
  */
@@ -20,7 +22,7 @@ const RUN_ROOT = join(ROOT, "workbench", ".work", "e2e-provider");
 const RUN_DIR = join(RUN_ROOT, `run-${Date.now()}`);
 const DATA_DIR = join(RUN_DIR, "data");
 const WORKSPACE_DIR = join(RUN_DIR, "workspace");
-const ARTIFACT_DIR = join(ROOT, "artifacts", "p11", "provider-e2e");
+const ARTIFACT_DIR = join(ROOT, "artifacts", "p12", "provider-e2e");
 const LOG_PATH = join(ARTIFACT_DIR, "e2e-provider.log");
 const MOCK_PORT = 18060;
 const SERVER_PORT = 18061;
@@ -210,30 +212,31 @@ async function run() {
     log("设置页加载内置模板（不依赖会话）");
     await page.locator(".footer-button", { hasText: "设置" }).click();
     await page.waitForSelector(".settings-layout", { timeout: 10000 });
-    await page.locator(".settings-nav-item", { hasText: "模型与 Provider" }).click();
+    await page.locator(".settings-nav-item", { hasText: "模型" }).click();
     await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
     await page.waitForFunction(
-      () => {
-        const summary = document.querySelector(".provider-all-templates summary");
-        return summary && /全部模板（(?:[3-9][0-9])）/.test(summary.textContent ?? "");
-      },
+      () => document.querySelectorAll(".provider-template-select select option").length >= 30,
       null,
       { timeout: 20000 },
     );
-    const templateSummary = await page.locator(".provider-all-templates summary").innerText();
-    const recommendedCards = await page.locator(".provider-preset-card").count();
-    if (recommendedCards < 8) {
-      throw new Error(`常用模板卡片不足：${recommendedCards}`);
+    const templateCount = await page.locator(".provider-template-select select option").count();
+    const templateSummary = await page.locator(".provider-template-summary").innerText();
+    if (templateCount < 30) throw new Error(`模板数量不足：${templateCount}`);
+    if (!templateSummary.includes("获取 API Key")) {
+      throw new Error(`模板摘要缺少获取 Key 链接：${templateSummary}`);
     }
-    log(`模板加载：${templateSummary}，常用卡片 ${recommendedCards}`);
+    log(`模板加载：${templateCount} 个，摘要 ${templateSummary.split("\n")[0]}`);
 
     log("自定义 Provider：协议 / URL / Key / 模型 / 思考");
     await page.waitForSelector(".provider-create-mode", { timeout: 10000 });
-    await page.locator(".provider-mode", { hasText: "自定义 Provider" }).click();
-    await page.waitForSelector(".provider-form", { timeout: 5000 });
+    await page.locator(".provider-mode", { hasText: "自定义 API" }).click();
+    await page.waitForSelector('.provider-create-panel[data-mode="custom"] .provider-form', {
+      state: "visible",
+      timeout: 5000,
+    });
 
-    const draft = page.locator(".provider-form");
-    await draft.locator("label", { hasText: "名称（可选）" }).locator("input").fill("E2E 自定义");
+    const draft = page.locator('.provider-create-panel[data-mode="custom"] .provider-form');
+    await draft.locator("label", { hasText: "显示名称" }).locator("input").fill("E2E 自定义");
     await draft.locator("label", { hasText: "API 协议" }).locator("select").selectOption("anthropic-messages");
     await draft.locator("label", { hasText: "Base URL" }).locator("input").fill(MOCK_BASE);
     await draft.locator("label", { hasText: "API Key（可留空暂存）" }).locator("input").fill("mock-key");
@@ -241,11 +244,11 @@ async function run() {
     await modelDraft.locator("label", { hasText: "模型 ID" }).locator("input").fill("probe-model");
     await modelDraft.locator(".model-thinking-switch input").check();
     await modelDraft.locator("label", { hasText: "思考等级" }).locator("input").fill("low, high");
+    await modelDraft.locator("details.model-draft-advanced summary").click();
     await modelDraft
       .locator("label", { hasText: "请求映射" })
       .locator("select")
       .selectOption("anthropic-effort");
-    await modelDraft.locator("details.model-draft-advanced summary").click();
     await modelDraft.locator("label", { hasText: "上下文窗口" }).locator("input").fill("256000");
     await modelDraft.locator("label", { hasText: "最大输出 tokens" }).locator("input").fill("64000");
     await page.screenshot({ path: join(ARTIFACT_DIR, "custom-provider-draft.png") });
@@ -314,7 +317,7 @@ async function run() {
     log("Provider 编辑：测试连接、改思考等级、加删模型");
     await page.locator(".footer-button", { hasText: "设置" }).click();
     await page.waitForSelector(".settings-layout", { timeout: 10000 });
-    await page.locator(".settings-nav-item", { hasText: "模型与 Provider" }).click();
+    await page.locator(".settings-nav-item", { hasText: "模型" }).click();
     await page.locator(".provider-summary", { hasText: "E2E 自定义" }).click();
     await page.waitForSelector(".provider-editor", { timeout: 10000 });
     const editorLayout = await page.evaluate(() => {
@@ -340,7 +343,7 @@ async function run() {
       { timeout: 35000 },
     );
 
-    await modelRow.getByRole("button", { name: "编辑", exact: true }).click();
+    await modelRow.getByRole("button", { name: "模型选项 probe-model" }).click();
     await modelRow.locator("label", { hasText: "思考等级" }).locator("input").fill("low, high, max");
     await modelRow.getByRole("button", { name: "保存模型", exact: true }).click();
     await page.waitForFunction(
@@ -360,7 +363,7 @@ async function run() {
     await newModel.getByRole("button", { name: "添加", exact: true }).click();
     await page.waitForFunction(
       () =>
-        [...document.querySelectorAll(".provider-model-main code")].some(
+        [...document.querySelectorAll(".provider-model-toggle code")].some(
           (node) => node.textContent?.trim() === "probe-model-2",
         ),
       null,
@@ -369,7 +372,7 @@ async function run() {
     await page.getByRole("button", { name: "删除模型 probe-model-2" }).click();
     await page.waitForFunction(
       () =>
-        ![...document.querySelectorAll(".provider-model-main code")].some(
+        ![...document.querySelectorAll(".provider-model-toggle code")].some(
           (node) => node.textContent?.trim() === "probe-model-2",
         ),
       null,
@@ -413,7 +416,127 @@ async function run() {
     if (restoredProvider?.config?.api?.baseUrl !== MOCK_BASE) {
       throw new Error(`Base URL 未恢复：${JSON.stringify(restoredProvider?.config?.api)}`);
     }
-    log("PASS：Phase 11 Provider E2E 全部通过");
+
+    log("模板创建：只填 API Key，协议只读");
+    await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
+    await page.waitForSelector(".provider-create", { timeout: 10000 });
+    const createCard = page.locator(".provider-create");
+    if (await createCard.locator("details.provider-advanced").evaluate((node) => node.open)) {
+      throw new Error("模板高级设置不应默认展开");
+    }
+    await createCard.locator(".provider-template-select select").selectOption("deepseek");
+    const templateCard = await createCard.locator(".provider-template-summary").innerText();
+    if (!templateCard.includes("api.deepseek.com/anthropic")) {
+      throw new Error(`模板摘要缺少端点：${templateCard}`);
+    }
+    if (
+      await createCard
+        .locator('.provider-create-panel[data-mode="template"] label', { hasText: "显示名称" })
+        .isVisible()
+    ) {
+      throw new Error("模板模式不应在首屏暴露显示名称");
+    }
+    const createKeyInput = createCard.locator(".provider-key-label input");
+    await createKeyInput.fill("sk-template-e2e");
+    await createCard.locator(".secret-toggle").click();
+    if ((await createKeyInput.getAttribute("type")) !== "text") {
+      throw new Error("API Key 显示切换失败");
+    }
+    await createCard.locator(".provider-template-select select").selectOption("kimi-code-cn");
+    if ((await createKeyInput.inputValue()) !== "") {
+      throw new Error("切换模板后 API Key 未清空，可能串用厂商 Key");
+    }
+    if ((await createKeyInput.getAttribute("type")) !== "password") {
+      throw new Error("切换模板后 API Key 未恢复隐藏状态");
+    }
+    await createCard.locator(".provider-template-select select").selectOption("deepseek");
+    await createKeyInput.fill("sk-template-e2e");
+    await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector(".provider-create"), null, {
+      timeout: 30000,
+    });
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll(".provider-name")].some(
+          (node) => node.textContent?.trim() === "DeepSeek",
+        ),
+      null,
+      { timeout: 20000 },
+    );
+    await page.locator(".provider-summary", { hasText: "DeepSeek" }).click();
+    await page.waitForSelector(".provider-editor", { timeout: 10000 });
+    const templateEditor = await page.locator(".provider-editor").innerText();
+    if (!templateEditor.includes("协议 · Anthropic 协议")) {
+      throw new Error(`模板编辑器缺少只读协议说明：${templateEditor}`);
+    }
+    if (
+      await page
+        .locator(".provider-editor-basic label", { hasText: "API 协议" })
+        .locator("select")
+        .count()
+    ) {
+      throw new Error("模板 Provider 不应暴露协议选择");
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "template-provider-editor.png") });
+
+    log("模板 Provider：Key 更换 / 撤销清除 / 清除落盘");
+    const replacementKey = "sk-template-e2e-replaced";
+    await page.getByRole("button", { name: "更换 API Key", exact: true }).click();
+    const editorKeyInput = page.locator(".provider-key-field input");
+    await editorKeyInput.fill(replacementKey);
+    await page.getByRole("button", { name: "保存 Provider", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".provider-form-notice")?.textContent?.includes("已保存"),
+      null,
+      { timeout: 15000 },
+    );
+    await page.getByLabel("已保存的 API Key").waitFor({ state: "visible", timeout: 10000 });
+    const replacedConfig = findProvider(await readProviderConfig(), "DeepSeek");
+    if (replacedConfig?.config?.access?.apiKey !== replacementKey) {
+      throw new Error("更换后的 API Key 未正确落盘");
+    }
+    if (
+      await page.evaluate(
+        (secret) => [...document.querySelectorAll("input")].some((input) => input.value === secret),
+        replacementKey,
+      )
+    ) {
+      throw new Error("完整 API Key 仍留在 DOM 输入框中");
+    }
+
+    await page.getByRole("button", { name: "清除 API Key", exact: true }).click();
+    await page.getByRole("button", { name: "撤销", exact: true }).click();
+    await page.getByLabel("已保存的 API Key").waitFor({ state: "visible", timeout: 10000 });
+    const undoClearConfig = findProvider(await readProviderConfig(), "DeepSeek");
+    if (undoClearConfig?.config?.access?.apiKey !== replacementKey) {
+      throw new Error("撤销清除后 API Key 不应变化");
+    }
+
+    await page.getByRole("button", { name: "清除 API Key", exact: true }).click();
+    await page.getByRole("button", { name: "保存 Provider", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".provider-form-notice")?.textContent?.includes("已保存"),
+      null,
+      { timeout: 15000 },
+    );
+    const clearedConfig = findProvider(await readProviderConfig(), "DeepSeek");
+    if (clearedConfig?.config?.access?.apiKey !== undefined) {
+      throw new Error("清除后的 API Key 仍留在 provider_config.json");
+    }
+
+    await page.locator(".provider-editor-danger summary").click();
+    await page.getByRole("button", { name: "删除 Provider", exact: true }).click();
+    await page.getByRole("button", { name: "确认删除", exact: true }).click();
+    await page.waitForFunction(
+      () =>
+        ![...document.querySelectorAll(".provider-name")].some(
+          (node) => node.textContent?.trim() === "DeepSeek",
+        ),
+      null,
+      { timeout: 20000 },
+    );
+
+    log("PASS：Phase 12 Provider E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];
