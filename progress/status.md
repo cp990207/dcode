@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-05（Phase 12 已收口；桌面工程优化工程完成，待提交/独立验收）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口并整合进 `main`；最近收口版本 v0.12.0；当前分支 `chore/desktop-engineering-optimization`，桌面包体、构建一致性与测试可复现性优化工程完成，待提交/独立验收**
+> 更新时间：2026-12-05（Phase 12 已收口；桌面工程优化通过独立验收，待合并）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口并整合进 `main`；最近收口版本 v0.12.0；当前分支 `chore/desktop-engineering-optimization`，桌面包体、构建一致性与测试可复现性优化已通过独立验收，待合并 `main`**
 > Phase 12 计划：[plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)；审计：[docs/research/provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)
 > Phase 11 计划：[plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)；审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)
 > Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
@@ -51,7 +51,7 @@
   - 产物：`dcode-0.12.0-win-x64.zip` / NSIS / portable / `win-unpacked`。
   - 收口：已提交并合并 `main`；tag `p12-done` / `phase-12-done` / `v0.12.0`。
 
-## 桌面工程优化（2026-12-05，工程完成，待提交/独立验收）
+## 桌面工程优化（2026-12-05，通过独立验收，待合并）
 
 > 分支：`chore/desktop-engineering-optimization`；计划：[plans/desktop-engineering-optimization.md](../plans/desktop-engineering-optimization.md)；调研：[docs/research/desktop-engineering-optimization-2026-12.md](../docs/research/desktop-engineering-optimization-2026-12.md)。
 
@@ -64,7 +64,8 @@
   - 新增 8 条桌面工程契约测试与包体度量脚本。
 - 结果：staging 190,849,027 → 152,500,537 bytes；`zcode.cjs` 31,381,664 → 15,808,800 bytes；调试文件 18→0；sourcemap 31→0；locale 55→2；zip 207,720,464→188,703,802（-9.2%）；NSIS 160,791,485→147,180,807（-8.5%）；portable 143,960,985→131,584,801（-8.6%）。
 - 验证：工程契约测试 8/8；桌面四项常规环境与 `ELECTRON_RUN_AS_NODE=1` 污染环境均 4/4 PASS；UI 47 文件/339 测试 PASS；`e2e-smoke` PASS（500 轮 60fps）；核心边界 PASS；`doctor --deep` 19 OK / 1 WARN / 0 FAIL（WARN=未提交改动）。
-- 待完成：独立验证者复跑、提交/合并优化分支。
+- 独立验收：全新验证者复跑 9 条标准全部通过（`passed=true`），工作区验收前后干净。
+- 待完成：合并 `chore/desktop-engineering-optimization` 到 `main`，删除分支并在最终 `main` 构建上复核 doctor。
 
 ## Phase 11 收口（2026-12-04）
 
@@ -254,7 +255,7 @@
 4. Phase 10 已收口（tag `p10-done` / `phase-10-done` / `v0.10.0`），无剩余动作。
 5. Phase 11 已收口（tag `p11-done` / `phase-11-done` / `v0.11.0`），无剩余动作。
 6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
-7. 桌面工程优化工程完成：包体裁剪、构建新鲜度、staging 发行契约与测试可复现性已实现并回归通过；待独立验收后提交/合并 `chore/desktop-engineering-optimization`。
+7. 桌面工程优化已通过独立验收：待合并 `chore/desktop-engineering-optimization` 到 `main`，删除分支并在最终 `main` 构建上复核 doctor。
 
 ## 阻塞项
 

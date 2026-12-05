@@ -116,3 +116,4 @@ native 调试文件主要由 `node-pty` PDB（33,382,400 bytes）和 `ssh2` 的 
 
 - 验证：8 条工程契约测试通过；staging tree hash/native require 通过；桌面四项常规环境与 `ELECTRON_RUN_AS_NODE=1` 污染环境均 4/4 PASS；UI 47 文件/339 测试通过；`e2e-smoke` PASS（500 轮 60fps）；核心边界与 doctor deep PASS（19 OK / 1 WARN，WARN=开发中未提交）。
 - 证据：`artifacts/desktop-optimization/baseline.json`、`artifacts/desktop-optimization/after.json`（gitignored）。
+- 独立验收：全新验证者复跑 9 条标准，`passed=true`；工作区在验收前后保持干净。
