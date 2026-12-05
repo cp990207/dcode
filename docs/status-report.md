@@ -151,7 +151,7 @@
 1. **G4 时间门控**：连续 dogfooding 至 2026-12-17，随后 G4 收口（打 `phase-4-done`；`v0.9.0` 已补打）。
 2. **持续回归**：每次改动后跑 UI 单测、`bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh`；桌面改动追加 `bash scripts/test-desktop.sh`。
 3. **可选打磨（未承诺）**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证、桌面签名/自动更新。
-4. **桌面工程优化收口**：`chore/desktop-engineering-optimization` 已实现、回归并通过独立验收，待合并 `main`。
+4. **桌面工程优化收口**：`chore/desktop-engineering-optimization` 已实现、回归、独立验收并合并 `main`。
 
 ## 7. 验收方式
 

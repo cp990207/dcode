@@ -261,7 +261,7 @@ flowchart LR
 
 **Gate G12**：列表无账户/内置 Provider；模板创建只填 Key；自定义模型行折叠；编辑 Key 状态清晰；全量回归绿；核心零修改。✅ 已通过并收口（桌面 4/4）；tag `p12-done` / `phase-12-done` / `v0.12.0`。
 
-## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（通过独立验收，待合并）
+## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（已合并 `main`）
 
 > 计划：[desktop-engineering-optimization.md](desktop-engineering-optimization.md)；调研：[desktop-engineering-optimization-2026-12.md](../docs/research/desktop-engineering-optimization-2026-12.md)；分支 `chore/desktop-engineering-optimization`。
 
