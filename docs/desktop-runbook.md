@@ -1,4 +1,4 @@
-# dcode 桌面端运行手册（Phase 11）
+# dcode 桌面端运行手册（Phase 12）
 
 > 适用：Windows 10/11 x64。桌面端 = Electron 壳 + 自包含 ZCode Server + dcode UI。
 > 源码：`workbench/apps/dcode-desktop`；构建脚本：`scripts/build-desktop.sh`；打包配置：`electron-builder.config.cjs`。
@@ -19,9 +19,9 @@ bash scripts/build-desktop.sh dir
 ```
 workbench/.work/zcode/apps/dcode-desktop/release/
   win-unpacked/dcode.exe          # 免安装目录版
-  dcode-0.11.0-win-x64.zip         # 便携 zip
-  dcode-0.11.0-win-x64.exe         # NSIS 安装包
-  dcode-0.11.0-portable.exe        # 单文件便携版
+  dcode-0.12.0-win-x64.zip         # 便携 zip
+  dcode-0.12.0-win-x64.exe         # NSIS 安装包
+  dcode-0.12.0-portable.exe        # 单文件便携版
 ```
 
 国内网络构建 electron-builder 时可加镜像：
@@ -34,8 +34,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击 `release/win-unpacked/dcode.exe`。
-- 便携版：双击 `dcode-0.11.0-portable.exe`（首次自解压，略慢）。
-- 安装包：双击 `dcode-0.11.0-win-x64.exe`，可选安装目录。
+- 便携版：双击 `dcode-0.12.0-portable.exe`（首次自解压，略慢）。
+- 安装包：双击 `dcode-0.12.0-win-x64.exe`，可选安装目录。
 
 启动流程：Electron → 选空闲端口 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查 → 加载 `http://127.0.0.1:<port>` → 显示窗口。
 

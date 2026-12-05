@@ -20,7 +20,10 @@ const template = {
   templateId: "deepseek",
   templateNameMap: { "zh-CN": "DeepSeek", "en-US": "DeepSeek" },
   config: {
-    access: { type: "api-key" },
+    access: {
+      type: "api-key",
+      apiKeyManagementUrl: "https://platform.deepseek.com/api_keys",
+    },
     api: { type: "anthropic-messages", baseUrl: "https://api.deepseek.com/anthropic" },
     builtinModelIds: ["deepseek-v4-pro"],
   },
@@ -55,6 +58,15 @@ const provider = {
   ],
 };
 
+const templateProvider = {
+  ...provider,
+  providerId: "new-provider-deepseek",
+  providerName: "DeepSeek",
+  templateId: "deepseek",
+  personalConfig: { access: { type: "api-key", apiKey: "sk-test" } },
+  models: [{ ...provider.models[0], modelId: "deepseek-v4-pro", builtin: true }],
+};
+
 describe("ProviderCreateForm", () => {
   it("defaults to custom mode when templates are empty", () => {
     const html = renderToStaticMarkup(
@@ -66,15 +78,15 @@ describe("ProviderCreateForm", () => {
         onCreateCustom={callbacks.onCreateCustom}
       />,
     );
-    expect(html).toContain("自定义 Provider");
+    expect(html).toContain("自定义 API");
     expect(html).toContain("Base URL");
     expect(html).toContain("创建自定义 Provider");
     expect(html).toContain("未加载到内置模板");
     expect(html).toContain("API Key（可留空暂存）");
-    expect(html).toContain("核心目前要求非空 API Key");
+    expect(html).toContain("核心要求非空 API Key 才可对话");
   });
 
-  it("renders curated template cards when templates exist", () => {
+  it("renders a template select, summary and advanced-only override fields", () => {
     const html = renderToStaticMarkup(
       <ProviderCreateForm
         templates={[template]}
@@ -84,14 +96,17 @@ describe("ProviderCreateForm", () => {
         onCreateCustom={callbacks.onCreateCustom}
       />,
     );
-    expect(html).toContain("常用模板");
-    expect(html).toContain("DeepSeek");
-    expect(html).toContain("全部模板（1）");
+    expect(html).toContain("从模板添加");
+    expect(html).toContain("DeepSeek API");
+    expect(html).toContain("1 个模型");
+    expect(html).toContain("高级设置（显示名称、Base URL）");
+    expect(html).toContain("https://platform.deepseek.com/api_keys");
+    expect(html).toContain("获取 API Key");
   });
 });
 
 describe("ProviderEditor", () => {
-  it("renders provider fields, model summary and actions", () => {
+  it("renders the saved API key state, model summary and actions", () => {
     const html = renderToStaticMarkup(
       <ProviderEditor provider={provider} revision={3} {...callbacks} />,
     );
@@ -101,7 +116,18 @@ describe("ProviderEditor", () => {
     expect(html).toContain("low · high");
     expect(html).toContain("测试");
     expect(html).toContain("添加模型");
-    expect(html).toContain("已配置，留空保留");
+    expect(html).toContain("••••••••");
+    expect(html).toContain("更换 API Key");
+    expect(html).toContain("清除 API Key");
+  });
+
+  it("keeps a template provider's protocol read-only", () => {
+    const html = renderToStaticMarkup(
+      <ProviderEditor provider={templateProvider} revision={3} {...callbacks} />,
+    );
+    expect(html).toContain("高级设置（显示名称、Base URL）");
+    expect(html).toContain("由模板决定，不可修改");
+    expect(html).not.toContain('aria-label="API 协议"');
   });
 
   it("does not render a delete action for builtin models", () => {
@@ -115,10 +141,22 @@ describe("ProviderEditor", () => {
     expect(html).toContain("模板模型");
     expect(html).not.toContain("删除模型 probe-model");
   });
+
+  it("marks an unconfigured key", () => {
+    const html = renderToStaticMarkup(
+      <ProviderEditor
+        provider={{ ...provider, personalConfig: { access: { type: "api-key" } } }}
+        revision={3}
+        {...callbacks}
+      />,
+    );
+    expect(html).toContain("未配置");
+    expect(html).toContain("粘贴 API Key");
+  });
 });
 
 describe("ModelDraftFields", () => {
-  it("shows thinking controls when enabled", () => {
+  it("keeps thinking controls primary and the request map in advanced", () => {
     const html = renderToStaticMarkup(
       <ModelDraftFields
         value={{
@@ -135,6 +173,7 @@ describe("ModelDraftFields", () => {
     expect(html).toContain("思考等级");
     expect(html).toContain("请求映射");
     expect(html).toContain("Anthropic thinking + output effort");
+    expect(html).toContain("高级：上下文、输出上限与请求映射");
   });
 
   it("explains when thinking is disabled", () => {

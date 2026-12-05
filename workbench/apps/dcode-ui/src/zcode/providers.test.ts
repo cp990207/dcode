@@ -8,6 +8,7 @@ import {
   providerKind,
   providerModelNames,
   providerTemplateLabel,
+  visibleProviders,
 } from "./providers";
 
 const template = {
@@ -154,6 +155,36 @@ describe("provider overlay", () => {
       baseUrl: "https://old.example.com",
     });
   });
+
+  it("clears a saved key while keeping its access type and management URL", () => {
+    const config = buildProviderOverlay(
+      {
+        personalConfig: {
+          access: {
+            type: "zhipu-coding-plan-api-key",
+            apiKey: "old-key",
+            apiKeyManagementUrl: "https://z.ai/manage-apikey",
+          },
+        },
+      },
+      { clearApiKey: true },
+    );
+
+    expect(config.access).toEqual({
+      type: "zhipu-coding-plan-api-key",
+      apiKeyManagementUrl: "https://z.ai/manage-apikey",
+    });
+    expect(config.access.apiKey).toBeUndefined();
+  });
+
+  it("a newly typed key wins over a staged clear", () => {
+    const config = buildProviderOverlay(provider, {
+      apiKey: "sk-new",
+      clearApiKey: true,
+    });
+
+    expect(config.access.apiKey).toBe("sk-new");
+  });
 });
 
 describe("provider display helpers", () => {
@@ -189,5 +220,15 @@ describe("provider display helpers", () => {
     expect(providerKind({})).toBe("builtin");
     expect(accountStatusLabel({ availability: "available", entitled: true })).toBe("账户可用");
     expect(accountStatusLabel({ availability: "pending" })).toBe("待授权");
+  });
+
+  it("keeps only user-added providers in the settings list", () => {
+    const rows = [
+      { providerId: "account:zai", accountState: { availability: "available" } },
+      { providerId: "builtin", effectiveBuiltinConfig: { access: { type: "api-key" } } },
+      { providerId: "tpl", templateId: "deepseek", personalConfig: {} },
+      { providerId: "custom", personalConfig: {} },
+    ];
+    expect(visibleProviders(rows).map((row) => row.providerId)).toEqual(["tpl", "custom"]);
   });
 });

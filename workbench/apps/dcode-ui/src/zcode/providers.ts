@@ -7,6 +7,7 @@ export interface ProviderDraft {
 
 export interface ProviderUpdateDraft {
   apiKey?: string;
+  clearApiKey?: boolean;
   baseUrl?: string;
   protocol?: string;
 }
@@ -76,6 +77,16 @@ export function buildProviderOverlay(
       }),
       apiKey: nextKey,
     };
+  } else if (draft.clearApiKey) {
+    // Clearing is an explicit user action: keep the access type and its
+    // management URL, but remove the stored key so the Provider becomes a
+    // non-executable draft instead of silently keeping the old credential.
+    const cleared = { ...existingAccess };
+    delete cleared.apiKey;
+    base.access = {
+      ...cleared,
+      type: accessTypeOf({ config: { access: cleared.type ? cleared : effectiveAccess } }),
+    };
   } else if (!existingAccess.type) {
     // Saving an endpoint-only change on a template Provider must not replace
     // a Coding Plan access type with the generic api-key type.
@@ -130,6 +141,22 @@ export function accountStatusLabel(state: any): string | undefined {
   return "账户未知";
 }
 
+/**
+ * Settings only manages Providers the user added. ZCode's account Providers
+ * (`account:*`, access.type=zhipu-account) and pure built-in Providers are
+ * supplied by the core and have no key/model editing surface here.
+ */
+export function visibleProviders<T>(providers: readonly T[]): T[] {
+  return providers.filter((provider) => {
+    const kind = providerKind(provider);
+    return kind === "template" || kind === "custom";
+  });
+}
+
+export function providerModelTotal(provider: any): number {
+  return Array.isArray(provider?.models) ? provider.models.length : 0;
+}
+
 export function providerTemplateLabel(template: any, locale = "zh-CN"): string {
   const names = template?.templateNameMap ?? {};
   return String(
@@ -144,10 +171,6 @@ export function providerTemplateLabel(template: any, locale = "zh-CN"): string {
 export function providerModelNames(provider: any, limit = 6): string[] {
   const models = Array.isArray(provider?.models) ? provider.models : [];
   return models.slice(0, limit).map((model: any) => String(model.modelId));
-}
-
-export function providerModelTotal(provider: any): number {
-  return Array.isArray(provider?.models) ? provider.models.length : 0;
 }
 
 /** Searchable provider text: name, ids, template and model ids. */

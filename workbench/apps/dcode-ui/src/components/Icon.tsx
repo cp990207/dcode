@@ -33,7 +33,9 @@ export type IconName =
   | "unlock"
   | "gauge"
   | "database"
-  | "workspace";
+  | "workspace"
+  | "eye"
+  | "eye-off";
 
 const PATHS: Record<IconName, JSX.Element> = {
   plus: <path d="M8 3v10M3 8h10" />,
@@ -166,6 +168,19 @@ const PATHS: Record<IconName, JSX.Element> = {
     <>
       <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
       <path d="M2.5 6.5h11M6 6.5V13" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M1.5 8c1.4-2.75 3.75-4.5 6.5-4.5S13.1 5.25 14.5 8c-1.4 2.75-3.75 4.5-6.5 4.5S2.9 10.75 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
+    </>
+  ),
+  "eye-off": (
+    <>
+      <path d="M1.5 8c1.4-2.75 3.75-4.5 6.5-4.5S13.1 5.25 14.5 8c-1.4 2.75-3.75 4.5-6.5 4.5S2.9 10.75 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
+      <path d="m2.5 2.5 11 11" />
     </>
   ),
 };

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Icon } from "../components/Icon";
 import {
   CUSTOM_PROTOCOLS,
@@ -14,9 +14,25 @@ import {
   type CustomProviderDraft,
   type ThinkingPresetId,
 } from "../zcode/customProvider";
-import { buildNewProviderConfig, buildProviderOverlay, providerKeyConfigured, providerTemplateLabel } from "../zcode/providers";
-import { remainingProviderTemplates, resolveProviderPresets } from "../zcode/providerPresets";
-import { levelsForPreset, modelContextSummary, modelThinkingSummary, modelToDraft } from "./providerDraft";
+import {
+  buildNewProviderConfig,
+  buildProviderOverlay,
+  providerKeyConfigured,
+  providerTemplateLabel,
+} from "../zcode/providers";
+import {
+  providerPresetBadge,
+  providerProtocolLabel,
+  remainingProviderTemplates,
+  resolveProviderPresets,
+} from "../zcode/providerPresets";
+import {
+  levelsForPreset,
+  modelContextSummary,
+  modelDraftSummary,
+  modelThinkingSummary,
+  modelToDraft,
+} from "./providerDraft";
 
 export interface ProviderCreateInput {
   templateId?: string;
@@ -58,6 +74,68 @@ function errorText(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+/**
+ * Password field with a show/hide action. The draft never leaves the browser
+ * through this component; the parent decides when to persist it.
+ */
+function SecretInput({
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  invalid,
+  autoFocus,
+  inputRef,
+  ariaLabel = "API Key",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  autoFocus?: boolean;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  ariaLabel?: string;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    // 切换模板会清空草稿；隐藏状态必须一起复位，避免下一把 Key 直接明文显示。
+    if (!value) setRevealed(false);
+  }, [value]);
+  return (
+    <div className="secret-input">
+      <input
+        ref={inputRef}
+        type={revealed && value ? "text" : "password"}
+        autoComplete="new-password"
+        value={value}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        disabled={disabled}
+        autoFocus={autoFocus}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {value ? (
+        <button
+          type="button"
+          className="secret-toggle"
+          aria-label={revealed ? "隐藏密钥" : "显示密钥"}
+          aria-pressed={revealed}
+          disabled={disabled}
+          onClick={() => setRevealed((current) => !current)}
+        >
+          <Icon name={revealed ? "eye-off" : "eye"} size={14} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function secretPlaceholder(templateName?: string): string {
+  return templateName ? `粘贴 ${templateName} 的 API Key` : "粘贴 API Key";
+}
+
 export function ProviderCreateForm({
   templates,
   loading,
@@ -76,9 +154,7 @@ export function ProviderCreateForm({
       <div className="settings-card-head">
         <div>
           <h3>添加 Provider</h3>
-          <p>
-            常用模板适合已支持的厂商；自定义 Provider 可接任意 OpenAI / Anthropic 兼容端点。
-          </p>
+          <p>从内置模板填一个 API Key，或自定义任意 OpenAI / Anthropic 兼容端点。</p>
         </div>
         <button type="button" className="icon-button" aria-label="关闭添加表单" onClick={onClose}>
           <Icon name="close" />
@@ -93,7 +169,7 @@ export function ProviderCreateForm({
           className={mode === "template" ? "provider-mode active" : "provider-mode"}
           onClick={() => setMode("template")}
         >
-          常用模板
+          从模板添加
           <span>{templates.length}</span>
         </button>
         <button
@@ -103,25 +179,30 @@ export function ProviderCreateForm({
           className={mode === "custom" ? "provider-mode active" : "provider-mode"}
           onClick={() => setMode("custom")}
         >
-          自定义 Provider
+          自定义 API
         </button>
       </div>
 
-      {mode === "template" ? (
-        <TemplateProviderForm
-          templates={templates}
-          loading={loading}
-          onClose={onClose}
-          onCreate={callbacks.onCreate}
-        />
-      ) : (
-        <>
+      <div className="provider-create-panels">
+        <div
+          className="provider-create-panel"
+          data-mode="template"
+          hidden={mode !== "template"}
+        >
+          <TemplateProviderForm
+            templates={templates}
+            loading={loading}
+            onClose={onClose}
+            onCreate={callbacks.onCreate}
+          />
+        </div>
+        <div className="provider-create-panel" data-mode="custom" hidden={mode !== "custom"}>
           {!loading && templates.length === 0 ? (
             <p className="provider-form-hint">未加载到内置模板；可以直接填写自定义端点。</p>
           ) : null}
           <CustomProviderForm onClose={onClose} onCreateCustom={callbacks.onCreateCustom} />
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -143,7 +224,8 @@ function TemplateProviderForm({
   const [baseUrl, setBaseUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
+  const [keyError, setKeyError] = useState<string>();
+  const keyRef = useRef<HTMLInputElement>(null);
   const { groups, recommendedIds } = useMemo(
     () => resolveProviderPresets(templates),
     [templates],
@@ -152,37 +234,51 @@ function TemplateProviderForm({
     () => remainingProviderTemplates(templates, recommendedIds),
     [recommendedIds, templates],
   );
-  const selectedPreset = groups
-    .flatMap((group) => group.presets)
-    .find((preset) => preset.templateId === templateId);
+  const curated = useMemo(
+    () => groups.flatMap((group) => group.presets),
+    [groups],
+  );
+  const activeTemplateId = templateId || curated[0]?.templateId || templates[0]?.templateId || "";
+  const selectedPreset = curated.find((preset) => preset.templateId === activeTemplateId);
 
-  useEffect(() => {
-    if (templateId || templates.length === 0) return;
-    const preferred = groups[0]?.presets[0]?.templateId ?? templates[0].templateId;
-    setTemplateId(preferred);
-  }, [groups, templateId, templates]);
+  const template = templates.find((item: any) => item.templateId === activeTemplateId);
+  const apiType = template?.config?.api?.type;
+  const accessType = template?.config?.access?.type;
+  const modelIds: string[] = Array.isArray(template?.config?.builtinModelIds)
+    ? template.config.builtinModelIds.map((modelId: unknown) => String(modelId))
+    : [];
+  const flavor = selectedPreset?.flavor ?? (accessType === "zhipu-coding-plan-api-key" ? "plan" : "api");
+  const badge = selectedPreset?.badge ?? providerPresetBadge(flavor);
+  const title = selectedPreset?.title ?? (template ? providerTemplateLabel(template) : "选择模板");
+  const endpoint = selectedPreset?.baseUrl ?? String(template?.config?.api?.baseUrl ?? "");
+  const keyManagementUrl = String(template?.config?.access?.apiKeyManagementUrl ?? "");
 
-  const template = templates.find((item: any) => item.templateId === templateId);
   const selectTemplate = (nextId: string) => {
     setTemplateId(nextId);
+    // Key 与端点绑定，切模板必须清空，避免把 A 厂商的 Key 发给 B 厂商。
+    setApiKey("");
     setBaseUrl("");
+    setKeyError(undefined);
+    setError(undefined);
   };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
     setError(undefined);
-    setNotice(undefined);
+    setKeyError(undefined);
+    if (!apiKey.trim()) {
+      setKeyError("请输入 API Key");
+      keyRef.current?.focus();
+      return;
+    }
+    setBusy(true);
     try {
       const initialConfig = buildNewProviderConfig(template, { apiKey, baseUrl });
       await onCreate({
-        templateId,
+        templateId: activeTemplateId,
         ...(providerName.trim() ? { providerName: providerName.trim() } : {}),
         initialConfig,
       });
-      setApiKey("");
-      setBaseUrl("");
-      setProviderName("");
-      setNotice("已创建 Provider；模型下拉会自动刷新。");
       onClose();
     } catch (cause) {
       setError(errorText(cause));
@@ -198,117 +294,144 @@ function TemplateProviderForm({
       ) : null}
       {!loading && templates.length === 0 ? (
         <p className="provider-form-hint">
-          未加载到内置模板；可以直接切到“自定义 Provider”填写端点。
+          未加载到内置模板；可以直接切到“自定义 API”填写端点。
         </p>
       ) : null}
-      {groups.length > 0 ? (
-        <div className="provider-preset-groups" aria-label="常用模板">
+
+      <label className="provider-template-select">
+        <span>模板</span>
+        <select
+          value={activeTemplateId}
+          onChange={(event) => selectTemplate(event.target.value)}
+          disabled={templates.length === 0}
+        >
           {groups.map((group) => (
-            <section key={group.vendor} className="provider-preset-group">
-              <h4>{group.vendor}</h4>
-              <div className="provider-preset-grid">
-                {group.presets.map((preset) => (
-                  <button
-                    key={preset.templateId}
-                    type="button"
-                    className={
-                      preset.templateId === templateId
-                        ? "provider-preset-card active"
-                        : "provider-preset-card"
-                    }
-                    aria-pressed={preset.templateId === templateId}
-                    onClick={() => selectTemplate(preset.templateId)}
-                  >
-                    <span className={`provider-preset-badge ${preset.flavor}`}>
-                      {preset.badge}
-                    </span>
-                    <span className="provider-preset-title">{preset.title}</span>
-                    <span className="provider-preset-meta">
-                      {preset.protocolLabel} · {preset.modelCount} 个模型
-                    </span>
-                    <span className="provider-preset-desc">{preset.description}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
+            <optgroup key={group.vendor} label={group.vendor}>
+              {group.presets.map((preset) => (
+                <option key={preset.templateId} value={preset.templateId}>
+                  {preset.title} · {preset.badge} · {preset.modelCount} 个模型
+                </option>
+              ))}
+            </optgroup>
           ))}
+          {remaining.length > 0 ? (
+            <optgroup label={`全部模板（${remaining.length}）`}>
+              {remaining.map((item: any) => (
+                <option key={item.templateId} value={item.templateId}>
+                  {providerTemplateLabel(item)} ·{" "}
+                  {Array.isArray(item?.config?.builtinModelIds)
+                    ? item.config.builtinModelIds.length
+                    : 0}{" "}
+                  个模型
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
+        </select>
+      </label>
+
+      {template ? (
+        <div className="provider-template-summary" aria-label="所选模板">
+          <div className="provider-template-head">
+            <span className={`provider-preset-badge ${flavor}`}>{badge}</span>
+            <strong>{title}</strong>
+            <code>{activeTemplateId}</code>
+          </div>
+          <div className="provider-template-meta">
+            <span>{protocolLabel(apiType)}</span>
+            <span>{modelIds.length} 个模板模型</span>
+          </div>
+          <code className="provider-template-endpoint">{endpoint || "未提供默认端点"}</code>
+          {modelIds.length > 0 ? (
+            <div className="provider-template-models">
+              {modelIds.slice(0, 6).map((modelId) => (
+                <span key={modelId}>{modelId}</span>
+              ))}
+              {modelIds.length > 6 ? <span>…</span> : null}
+            </div>
+          ) : null}
+          {keyManagementUrl ? (
+            <a
+              className="provider-template-keylink"
+              href={keyManagementUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              获取 API Key ↗
+            </a>
+          ) : null}
         </div>
       ) : null}
-      {selectedPreset ? (
-        <div className="provider-preset-selected">
-          <span className={`provider-preset-badge ${selectedPreset.flavor}`}>
-            {selectedPreset.badge}
+
+      <label className="provider-key-label">
+        <span>
+          API Key <em>必填</em>
+        </span>
+        <SecretInput
+          value={apiKey}
+          onChange={(value) => {
+            setApiKey(value);
+            setKeyError(undefined);
+          }}
+          placeholder={secretPlaceholder(template ? title : undefined)}
+          invalid={Boolean(keyError)}
+          inputRef={keyRef}
+          disabled={busy || !activeTemplateId}
+          ariaLabel="API Key"
+        />
+        {keyError ? (
+          <span className="provider-form-field-error" role="alert">
+            {keyError}
           </span>
-          <strong>{selectedPreset.title}</strong>
-          <code>{selectedPreset.baseUrl || "自定义端点"}</code>
+        ) : (
+          <span className="provider-form-field-hint">
+            也可以稍后在 Provider 编辑里补填；未配置 Key 的 Provider 不可用于对话。
+          </span>
+        )}
+      </label>
+
+      <details className="provider-advanced">
+        <summary>高级设置（显示名称、Base URL）</summary>
+        <div className="provider-create-grid">
+          <label>
+            <span>显示名称（可选）</span>
+            <input
+              type="text"
+              value={providerName}
+              placeholder={title}
+              onChange={(event) => setProviderName(event.target.value)}
+            />
+          </label>
+          <label>
+            <span>Base URL 覆盖（可选）</span>
+            <input
+              type="text"
+              value={baseUrl}
+              placeholder={endpoint || "仅中转/代理需要覆盖"}
+              onChange={(event) => setBaseUrl(event.target.value)}
+            />
+          </label>
         </div>
-      ) : null}
-      <details className="provider-all-templates" open={groups.length === 0}>
-        <summary>全部模板（{templates.length}）</summary>
-        <label>
-          <span>模板</span>
-          <select
-            value={templateId}
-            onChange={(event) => selectTemplate(event.target.value)}
-            disabled={templates.length === 0}
-          >
-            {templates.map((item: any) => (
-              <option key={item.templateId} value={item.templateId}>
-                {providerTemplateLabel(item)} ({item.templateId})
-              </option>
-            ))}
-          </select>
-        </label>
+        <p className="provider-form-hint">
+          模型与请求协议由模板提供；只有中转或代理场景才需要改 Base URL。
+        </p>
       </details>
-      <div className="provider-create-grid">
-        <label>
-          <span>名称（可选）</span>
-          <input
-            type="text"
-            value={providerName}
-            onChange={(event) => setProviderName(event.target.value)}
-          />
-        </label>
-        <label>
-          <span>API Key</span>
-          <input
-            type="password"
-            autoComplete="off"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-        </label>
-        <label>
-          <span>Base URL（可选）</span>
-          <input
-            type="text"
-            value={baseUrl}
-            placeholder={template?.config?.api?.baseUrl ?? "覆盖模板 Base URL"}
-            onChange={(event) => setBaseUrl(event.target.value)}
-          />
-        </label>
-      </div>
+
       {error ? <div className="provider-form-error">{error}</div> : null}
-      {notice ? <div className="provider-form-notice">{notice}</div> : null}
       <div className="settings-card-actions">
         <button type="button" className="button" onClick={onClose} disabled={busy}>
           取消
         </button>
-        <button
-          type="submit"
-          className="button primary"
-          disabled={busy || !templateId || !apiKey.trim()}
-        >
-          {busy ? "创建中…" : "添加 Provider"}
+        <button type="submit" className="button primary" disabled={busy || !activeTemplateId}>
+          {busy ? "添加中…" : "添加 Provider"}
         </button>
       </div>
-      {remaining.length > 0 ? (
-        <p className="provider-form-hint">
-          还有 {remaining.length} 个模板可在上方“全部模板”中选择。
-        </p>
-      ) : null}
     </form>
   );
+}
+
+function protocolLabel(type: string | undefined): string {
+  return providerProtocolLabel(type);
 }
 
 function CustomProviderForm({
@@ -325,6 +448,7 @@ function CustomProviderForm({
   const [models, setModels] = useState<CustomModelDraft[]>([
     { ...emptyModelDraft(), thinkingPreset: defaultThinkingPreset("openai-chat-completions") },
   ]);
+  const [expandedModels, setExpandedModels] = useState<boolean[]>([true]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [modelErrors, setModelErrors] = useState<Array<{ modelId: string; error: string }>>([]);
@@ -343,6 +467,22 @@ function CustomProviderForm({
         model.thinkingPreset === oldDefault ? { ...model, thinkingPreset: nextDefault } : model,
       ),
     );
+  };
+  const toggleModel = (index: number) => {
+    setExpandedModels((current) =>
+      current.map((value, position) => (position === index ? !value : value)),
+    );
+  };
+  const addModel = () => {
+    setModels((current) => [
+      ...current,
+      { ...emptyModelDraft(), thinkingPreset: defaultThinkingPreset(protocol) },
+    ]);
+    setExpandedModels((current) => [...current, true]);
+  };
+  const removeModel = (index: number) => {
+    setModels((current) => current.filter((_, position) => position !== index));
+    setExpandedModels((current) => current.filter((_, position) => position !== index));
   };
   const changePreset = (index: number, preset: ThinkingPresetId) => {
     const current = models[index];
@@ -400,12 +540,11 @@ function CustomProviderForm({
   return (
     <form className="provider-form" onSubmit={(event) => void submit(event)}>
       <p className="provider-form-hint">
-        适用于中转站、自建网关与本地模型。模型会继承核心的上下文/工具默认值。
-        核心目前要求非空 API Key；留空仅能保存草稿，Provider 不可用于对话，可稍后补填。
+        连接中转站、自建网关或本地模型。协议决定请求格式；模型至少填写一个。
       </p>
       <div className="provider-create-grid">
         <label>
-          <span>名称（可选）</span>
+          <span>显示名称</span>
           <input
             type="text"
             value={name}
@@ -434,15 +573,17 @@ function CustomProviderForm({
         </label>
         <label>
           <span>API Key（可留空暂存）</span>
-          <input
-            type="password"
-            autoComplete="off"
+          <SecretInput
             value={apiKey}
+            onChange={setApiKey}
             placeholder="sk-..."
-            onChange={(event) => setApiKey(event.target.value)}
+            ariaLabel="API Key"
           />
         </label>
       </div>
+      <p className="provider-form-hint">
+        核心要求非空 API Key 才可对话；本地无鉴权端点可填任意占位值。留空会保存为不可执行的草稿。
+      </p>
 
       <div className="provider-model-list">
         <div className="provider-model-list-head">
@@ -451,32 +592,41 @@ function CustomProviderForm({
         </div>
         {models.map((model, index) => (
           <div className="provider-model-draft" key={index}>
-            <ModelDraftFields
-              value={model}
-              protocol={protocol}
-              onChange={(patch) => patchModel(index, patch)}
-            />
-            <button
-              type="button"
-              className="icon-button provider-model-remove"
-              aria-label={`移除模型 ${index + 1}`}
-              onClick={() => setModels((current) => current.filter((_, position) => position !== index))}
-              disabled={models.length <= 1}
-            >
-              <Icon name="trash" />
-            </button>
+            <div className="model-draft-summary">
+              <button
+                type="button"
+                className="model-draft-toggle"
+                aria-expanded={expandedModels[index] !== false}
+                onClick={() => toggleModel(index)}
+              >
+                <Icon
+                  name={expandedModels[index] !== false ? "chevron-down" : "chevron-right"}
+                  size={14}
+                />
+                <code>{model.id.trim() || "新模型"}</code>
+                <span className="model-draft-meta">{modelDraftSummary(model)}</span>
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`移除模型 ${index + 1}`}
+                onClick={() => removeModel(index)}
+                disabled={models.length <= 1}
+              >
+                <Icon name="trash" />
+              </button>
+            </div>
+            {expandedModels[index] !== false ? (
+              <ModelDraftFields
+                value={model}
+                protocol={protocol}
+                onChange={(patch) => patchModel(index, patch)}
+                onPresetChange={(preset) => changePreset(index, preset)}
+              />
+            ) : null}
           </div>
         ))}
-        <button
-          type="button"
-          className="button provider-model-add"
-          onClick={() =>
-            setModels((current) => [
-              ...current,
-              { ...emptyModelDraft(), thinkingPreset: defaultThinkingPreset(protocol) },
-            ])
-          }
-        >
+        <button type="button" className="button provider-model-add" onClick={addModel}>
           <Icon name="plus" size={14} />
           添加模型
         </button>
@@ -508,14 +658,29 @@ export function ModelDraftFields({
   value,
   protocol,
   onChange,
+  onPresetChange,
   idReadOnly = false,
 }: {
   value: CustomModelDraft;
   protocol: string;
   onChange: (patch: Partial<CustomModelDraft>) => void;
+  onPresetChange?: (preset: ThinkingPresetId) => void;
   idReadOnly?: boolean;
 }) {
   const preset = String(value.thinkingPreset || defaultThinkingPreset(protocol));
+  const changePreset = (next: ThinkingPresetId) => {
+    if (onPresetChange) {
+      onPresetChange(next);
+      return;
+    }
+    onChange({
+      thinkingPreset: next,
+      thinkingLevels: levelsForPreset(value.thinkingLevels, next),
+      ...(next === "custom" && !value.thinkingMap
+        ? { thinkingMap: thinkingPresetMap(defaultThinkingPreset(protocol)) }
+        : {}),
+    });
+  };
   return (
     <div className="model-draft-fields">
       <div className="model-draft-row">
@@ -539,7 +704,7 @@ export function ModelDraftFields({
         </label>
       </div>
       {value.thinking ? (
-        <div className="model-draft-row model-thinking-row">
+        <div className="model-draft-row">
           <label>
             <span>思考等级（逗号分隔，低 → 高）</span>
             <input
@@ -549,28 +714,9 @@ export function ModelDraftFields({
               onChange={(event) => onChange({ thinkingLevels: event.target.value })}
             />
           </label>
-          <label>
-            <span>请求映射</span>
-            <select
-              value={preset}
-              onChange={(event) => {
-                const next = event.target.value as ThinkingPresetId;
-                onChange({
-                  thinkingPreset: next,
-                  thinkingLevels: levelsForPreset(value.thinkingLevels, next),
-                  ...(next === "custom" && !value.thinkingMap
-                    ? { thinkingMap: thinkingPresetMap(defaultThinkingPreset(protocol)) }
-                    : {}),
-                });
-              }}
-            >
-              {THINKING_PRESETS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <p className="model-draft-note">
+            请求映射按协议自动匹配；需要改写时在下方“高级”里调整。
+          </p>
         </div>
       ) : (
         <p className="model-draft-note">不发送思考参数；模型下拉只显示“关闭”。</p>
@@ -599,19 +745,36 @@ export function ModelDraftFields({
             />
           </label>
         </div>
-        {value.thinking && preset === "custom" ? (
-          <label className="model-draft-map">
-            <span>思考参数映射（JSON 或 CEL，使用 reasoningLevel 变量）</span>
-            <textarea
-              rows={5}
-              value={value.thinkingMap}
-              onChange={(event) => onChange({ thinkingMap: event.target.value })}
-            />
-          </label>
-        ) : value.thinking ? (
-          <pre className="model-draft-map-preview">
-            {thinkingPresetMap(preset, value.thinkingMap)}
-          </pre>
+        {value.thinking ? (
+          <>
+            <label>
+              <span>请求映射</span>
+              <select
+                value={preset}
+                onChange={(event) => changePreset(event.target.value as ThinkingPresetId)}
+              >
+                {THINKING_PRESETS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {preset === "custom" ? (
+              <label className="model-draft-map">
+                <span>思考参数映射（JSON 或 CEL，使用 reasoningLevel 变量）</span>
+                <textarea
+                  rows={5}
+                  value={value.thinkingMap}
+                  onChange={(event) => onChange({ thinkingMap: event.target.value })}
+                />
+              </label>
+            ) : (
+              <pre className="model-draft-map-preview">
+                {thinkingPresetMap(preset, value.thinkingMap)}
+              </pre>
+            )}
+          </>
         ) : null}
       </details>
     </div>
@@ -636,10 +799,15 @@ export function ProviderEditor({
   "onSave" | "onAddModel" | "onSaveModel" | "onDeleteModel" | "onSetModelEnabled" | "onDeleteProvider" | "onTestModel"
 >) {
   const effectiveApi = provider?.effectiveConfig?.api ?? provider?.effectiveBuiltinConfig?.api ?? {};
+  const initialBaseUrl = String(effectiveApi?.baseUrl ?? "");
+  const initialProtocol = String(effectiveApi?.type ?? "anthropic-messages");
+  const isTemplate = Boolean(provider?.templateId);
   const [name, setName] = useState(String(provider?.providerName ?? ""));
-  const [protocol, setProtocol] = useState(String(effectiveApi?.type ?? "anthropic-messages"));
-  const [baseUrl, setBaseUrl] = useState(String(effectiveApi?.baseUrl ?? ""));
+  const [protocol, setProtocol] = useState(initialProtocol);
+  const [baseUrl, setBaseUrl] = useState(initialBaseUrl);
   const [apiKey, setApiKey] = useState("");
+  const [keyEditing, setKeyEditing] = useState(false);
+  const [clearKey, setClearKey] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -647,12 +815,37 @@ export function ProviderEditor({
   const [adding, setAdding] = useState(false);
   const [newModel, setNewModel] = useState<CustomModelDraft>(() => ({
     ...emptyModelDraft(),
-    thinkingPreset: defaultThinkingPreset(String(effectiveApi?.type ?? "anthropic-messages")),
+    thinkingPreset: defaultThinkingPreset(initialProtocol),
   }));
 
   const models = Array.isArray(provider?.models) ? provider.models : [];
   const hasModels = models.length > 0;
   const keyed = providerKeyConfigured(provider);
+  const showSavedKey = keyed && !keyEditing && !clearKey;
+
+  const beginReplaceKey = () => {
+    setKeyEditing(true);
+    setClearKey(false);
+    setApiKey("");
+    setError(undefined);
+    setNotice(undefined);
+  };
+
+  const stageClearKey = () => {
+    setKeyEditing(true);
+    setClearKey(true);
+    setApiKey("");
+    setError(undefined);
+    setNotice("保存后将清除已配置的 API Key。");
+  };
+
+  const cancelKeyChange = () => {
+    setKeyEditing(false);
+    setClearKey(false);
+    setApiKey("");
+    setError(undefined);
+    setNotice(undefined);
+  };
 
   const saveProvider = async (event: FormEvent) => {
     event.preventDefault();
@@ -660,13 +853,23 @@ export function ProviderEditor({
     setError(undefined);
     setNotice(undefined);
     try {
-      const config = buildProviderOverlay(provider, { apiKey, baseUrl, protocol });
+      const nextBaseUrl = baseUrl.trim();
+      const config = buildProviderOverlay(provider, {
+        ...(apiKey.trim() ? { apiKey } : {}),
+        ...(clearKey && !apiKey.trim() ? { clearApiKey: true } : {}),
+        ...(nextBaseUrl && nextBaseUrl !== initialBaseUrl ? { baseUrl: nextBaseUrl } : {}),
+        // A template decides its own wire protocol; only a custom Provider may
+        // change it without invalidating the template's model rules.
+        ...(!isTemplate && protocol !== initialProtocol ? { protocol } : {}),
+      });
       await onSave(provider.providerId, config, {
         providerName: name.trim() || provider.providerName,
         templateId: provider.templateId,
         enabled: provider.enabled,
       });
       setApiKey("");
+      setKeyEditing(false);
+      setClearKey(false);
       setNotice("已保存；模型下拉会自动刷新。");
     } catch (cause) {
       setError(errorText(cause));
@@ -694,84 +897,126 @@ export function ProviderEditor({
 
   return (
     <div className="provider-editor">
+      <div className="provider-editor-head">
+        <strong>{provider.providerName}</strong>
+        <code>{provider.providerId}</code>
+        {isTemplate ? <span className="provider-badge">模板 {provider.templateId}</span> : null}
+        {isTemplate ? (
+          <span className="provider-badge">协议 · {protocolLabel(protocol)}</span>
+        ) : null}
+        {!keyed ? <span className="provider-badge error">Key 未配置</span> : null}
+        {!hasModels ? <span className="provider-badge error">无模型</span> : null}
+      </div>
+
       <form className="provider-editor-basic" onSubmit={(event) => void saveProvider(event)}>
-        <div className="provider-editor-grid">
-          <label>
-            <span>名称</span>
-            <input type="text" value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label>
-            <span>API 协议</span>
-            <select value={protocol} onChange={(event) => setProtocol(event.target.value)}>
-              {CUSTOM_PROTOCOLS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Base URL</span>
-            <input
-              type="text"
-              value={baseUrl}
-              placeholder={effectiveApi?.baseUrl ?? protocolOption(protocol).baseUrlPlaceholder}
-              onChange={(event) => setBaseUrl(event.target.value)}
-            />
-          </label>
-          <label>
-            <span>{keyed ? "新 API Key（留空保留）" : "API Key（可留空）"}</span>
-            <input
-              type="password"
-              autoComplete="off"
+        <div className="provider-key-field">
+          <span className="provider-key-title">
+            API Key {keyed ? <em>已配置</em> : <em className="warn">未配置</em>}
+          </span>
+          {showSavedKey ? (
+            <div className="provider-key-saved">
+              <code aria-label="已保存的 API Key">••••••••</code>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="更换 API Key"
+                title="更换 API Key"
+                onClick={beginReplaceKey}
+              >
+                <Icon name="edit" size={14} />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="清除 API Key"
+                title="清除 API Key"
+                onClick={stageClearKey}
+              >
+                <Icon name="trash" size={14} />
+              </button>
+            </div>
+          ) : (
+            <SecretInput
               value={apiKey}
-              placeholder={keyed ? "已配置，留空保留" : "未配置"}
-              onChange={(event) => setApiKey(event.target.value)}
+              onChange={(value) => {
+                setApiKey(value);
+                if (value.trim()) setClearKey(false);
+              }}
+              placeholder={keyed ? "输入新的 API Key（留空保留原值）" : "粘贴 API Key"}
+              disabled={busy}
+              autoFocus={keyEditing}
             />
-          </label>
+          )}
+          {clearKey ? (
+            <p className="provider-form-notice">
+              保存后将清除 Key；Provider 会变为不可执行，直到重新填写。
+              <button type="button" className="text-action" onClick={cancelKeyChange}>
+                撤销
+              </button>
+            </p>
+          ) : keyEditing ? (
+            <button type="button" className="text-action" onClick={cancelKeyChange}>
+              取消更换
+            </button>
+          ) : null}
         </div>
-        <div className="provider-editor-meta">
-          <code>{provider.providerId}</code>
-          <span>{models.length} 个模型</span>
-          {!keyed ? <span className="provider-badge error">未配置 Key</span> : null}
-          {!hasModels ? <span className="provider-badge error">无模型</span> : null}
-        </div>
+
+        {isTemplate ? (
+          <details className="provider-editor-advanced">
+            <summary>高级设置（显示名称、Base URL）</summary>
+            <div className="provider-editor-grid">
+              <label>
+                <span>显示名称</span>
+                <input type="text" value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+              <label>
+                <span>Base URL 覆盖</span>
+                <input
+                  type="text"
+                  value={baseUrl}
+                  placeholder={initialBaseUrl || protocolOption(protocol).baseUrlPlaceholder}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                />
+              </label>
+            </div>
+            <p className="provider-form-hint">
+              协议：{protocolLabel(protocol)}（由模板决定，不可修改）
+            </p>
+          </details>
+        ) : (
+          <div className="provider-editor-grid">
+            <label>
+              <span>显示名称</span>
+              <input type="text" value={name} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label>
+              <span>API 协议</span>
+              <select value={protocol} onChange={(event) => setProtocol(event.target.value)}>
+                {CUSTOM_PROTOCOLS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Base URL</span>
+              <input
+                type="text"
+                value={baseUrl}
+                placeholder={initialBaseUrl || protocolOption(protocol).baseUrlPlaceholder}
+                onChange={(event) => setBaseUrl(event.target.value)}
+              />
+            </label>
+          </div>
+        )}
+
         {error ? <div className="provider-form-error">{error}</div> : null}
         {notice ? <div className="provider-form-notice">{notice}</div> : null}
         <div className="provider-editor-actions">
           <button type="submit" className="button primary" disabled={busy}>
             {busy ? "保存中…" : "保存 Provider"}
           </button>
-          {confirmDelete ? (
-            <button
-              type="button"
-              className="button danger"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                setError(undefined);
-                try {
-                  await onDeleteProvider(provider.providerId);
-                } catch (cause) {
-                  setError(errorText(cause));
-                  setConfirmDelete(false);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              确认删除
-            </button>
-          ) : (
-            <button type="button" className="button" onClick={() => setConfirmDelete(true)}>
-              删除 Provider
-            </button>
-          )}
-          {confirmDelete ? (
-            <button type="button" className="button" onClick={() => setConfirmDelete(false)}>
-              取消删除
-            </button>
-          ) : null}
         </div>
       </form>
 
@@ -827,6 +1072,45 @@ export function ProviderEditor({
           </button>
         )}
       </div>
+
+      <details className="provider-editor-danger">
+        <summary>删除 Provider</summary>
+        <p className="provider-form-hint">
+          只删除这个 Provider 的个人配置；内置模板仍可在“添加 Provider”里重新选择。
+        </p>
+        <div className="provider-editor-actions">
+          {confirmDelete ? (
+            <>
+              <button
+                type="button"
+                className="button danger"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(undefined);
+                  try {
+                    await onDeleteProvider(provider.providerId);
+                  } catch (cause) {
+                    setError(errorText(cause));
+                    setConfirmDelete(false);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                确认删除
+              </button>
+              <button type="button" className="button" onClick={() => setConfirmDelete(false)}>
+                取消删除
+              </button>
+            </>
+          ) : (
+            <button type="button" className="button danger" onClick={() => setConfirmDelete(true)}>
+              删除 Provider
+            </button>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -916,23 +1200,27 @@ function ProviderModelRow({
             );
           }}
         />
-        <div className="provider-model-main">
+        <button
+          type="button"
+          className="provider-model-toggle"
+          aria-expanded={expanded}
+          aria-label={`模型选项 ${model.modelId}`}
+          onClick={() => setExpanded((value) => !value)}
+        >
           <code>{model.modelId}</code>
           <span className="provider-model-meta">
             {summary}
             {model.builtin ? " · 模板模型" : " · 个人模型"}
           </span>
-        </div>
+          <Icon
+            name={expanded ? "chevron-down" : "chevron-right"}
+            size={14}
+            className="provider-model-chevron"
+          />
+        </button>
         {model.executable === false ? <span className="provider-badge error">不可用</span> : null}
         <button type="button" className="button tiny" onClick={() => void test()} disabled={testing}>
           {testing ? "测试中…" : "测试"}
-        </button>
-        <button
-          type="button"
-          className="button tiny"
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded ? "收起" : "编辑"}
         </button>
         {!model.builtin ? (
           <button
@@ -973,6 +1261,19 @@ function ProviderModelRow({
           <div className="provider-model-editor-actions">
             <button type="button" className="button primary" onClick={() => void save()} disabled={busy}>
               {busy ? "保存中…" : "保存模型"}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => {
+                setDraft(modelToDraft(model, protocol));
+                setError(undefined);
+                setNotice(undefined);
+                setExpanded(false);
+              }}
+            >
+              取消
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-03，2026-12-04 复核 + Phase 10/11）
+# dcode 状态报告（2026-12-05，Phase 12 收口）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -8,7 +8,7 @@
 - **G1（Phase 1 MVP）**：✅ 通过，tag `phase-1-done`。
 - **G2（Phase 2 能力对齐）**：✅ 通过，tag `phase-2-done`（真实模型、MCP、会话、Skills/Commands、检查点回滚、子 Agent、上下文、Provider 设置均可用；跨进程冒烟通过）。详细计划：[plans/phase-2-capabilities.md](../plans/phase-2-capabilities.md)。
 - **G3（Phase 3 UI/UX）**：✅ 通过，tag `phase-3-done`（Markdown/代码块/高亮、轮次/工具组、长会话性能、Diff 并排/大 diff、审批快捷键、面板、命令面板、布局记忆、视觉基线均完成）。计划：[plans/phase-3-polish.md](../plans/phase-3-polish.md)。
-- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。Phase 10 收口后产品版本为 0.10.0；G4 通过时打 `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
+- **G4（Phase 4 稳定）**：🟡 工程完成，时间门控（P4-0–P4-5 已完成：运维/备份恢复/韧性/升级演练/文档；连续两周 dogfooding 至 2026-12-17）。Phase 12 收口后产品版本为 0.12.0；G4 通过时打 `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打）。预验收见 [docs/phase-4-gate.md](phase-4-gate.md)。
 - **G5（Phase 5 UI/UX 质感）**：✅ 通过，tag `p5-done`（工作区树/当前会话归档/设置导航/视觉与交互；205 单测 + UX E2E；视觉 24 零差异）。计划见 [plans/phase-5-uiux.md](../plans/phase-5-uiux.md)。
 - **G6（Phase 6 细节打磨）**：✅ 通过，tag `p6-done`（目录选择器/中性表面/焦点几何；223 单测；视觉 24 零差异；回归 10/10）。计划见 [plans/phase-6-polish.md](../plans/phase-6-polish.md)。
 - **G7（Phase 7 输入与浮层）**：✅ 通过，tag `p7-done`（输入去高亮/上下文锚定浮层/模型两级菜单/关于 0.7.0；236 单测；视觉 32 张；回归 10/10）。计划见 [plans/phase-7-composer.md](../plans/phase-7-composer.md)，Gate 见 [docs/phase-7-gate.md](phase-7-gate.md)。
@@ -16,11 +16,12 @@
 - **G9（Phase 9 桌面端）**：✅ 通过，tag `p9-done` / `phase-9-done` / `v0.9.0`（Electron 壳/生命周期/原生目录桥/自包含 staging/zip+NSIS+portable；11/11 回归 PASS）。计划见 [plans/phase-9-desktop.md](../plans/phase-9-desktop.md)，运行手册 [docs/desktop-runbook.md](desktop-runbook.md)，Gate [docs/phase-9-gate.md](phase-9-gate.md)。
 - **G10（Phase 10 输入/模型/启动）**：✅ 通过，tag `p10-done` / `phase-10-done` / `v0.10.0`（`/` 命令面板/Provider 常用模板/连接降噪/IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)，Gate [docs/phase-10-gate.md](phase-10-gate.md)。
 - **G11（Phase 11 Provider/主题）**：✅ 通过，tag `p11-done` / `phase-11-done` / `v0.11.0`（无 Provider 首次启动、自定义协议/URL/Key/模型/思考、Provider 编辑/测试连接、桌面原生主题同步与持久化；331 单测；`e2e-provider` PASS；桌面 4/4；核心零修改）。计划见 [plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)，Gate [docs/phase-11-gate.md](phase-11-gate.md)。
+- **G12（Phase 12 Provider 交互）**：✅ 通过并收口，tag `p12-done` / `phase-12-done` / `v0.12.0`（账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)，Gate [docs/phase-12-gate.md](phase-12-gate.md)。
 
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → `win-unpacked/dcode.exe` / `dcode-0.11.0-win-x64.zip` / NSIS / portable。
+- 桌面：`bash scripts/build-desktop.sh` → `win-unpacked/dcode.exe` / `dcode-0.12.0-win-x64.zip` / NSIS / portable。
 
 ## 2. 完成矩阵
 
@@ -36,7 +37,7 @@
 | 单会话刷新恢复 | ✅ | 刷新后标题/历史恢复 |
 | 会话管理（列表/切换/重命名/归档/搜索） | ✅ | sessions-index + `renameSession` + task archive/unarchive |
 | 模型列表与切换 | ✅ | 两级菜单（模型/推理等级）+ `switchModelConfig`（含 CAS）；UX E2E 实测切换 |
-| Provider 设置页 | ✅ | 模板 + Key + BaseURL 创建/更新；隔离实例落盘校验 |
+| Provider 设置页 | ✅ | 仅用户模板/自定义 Provider；模板只填 Key；自定义端点/模型/思考；Key 更换/清除；模型折叠与测试连接 |
 | token/上下文用量 | ✅ | 环形触发器 + 锚定浮层（分段条/三行图例/缓存/累计）；compact 标记 |
 | 模式/计划/状态栏 | ✅ | 四档模式（完全访问勾选确认）、计划默认折叠、DSH 四段式状态栏 + 明细；UX E2E 覆盖 |
 | 桌面端壳 | ✅ | Electron 壳 + Server 生命周期 + 原生目录桥 + 自包含 staging；zip/NSIS/portable；11/11 回归 |
@@ -49,7 +50,7 @@
 | Skills/Commands 管理 | ✅ | 15 Skills / 8 Commands 可见；命令可填入输入框；4 个归一化单测 |
 | 检查点/回滚 UI | ✅ | 预览 safe/unsafe/ignored + 冲突禁用 + 显式确认；真实写入后回滚删除 |
 | 子 Agent 可视化 | ✅ | `subagent` 只读卡片 + 状态栏统计；真实 Explore 子 Agent 验证 |
-| 自动化 Playwright 套件 | ✅ | `scripts/e2e-smoke.sh`：连接/发送/工具审批/轮次分组/Diff/大 diff/命令面板/布局/性能；`e2e-ux.sh`、`e2e-resilience.sh`、`e2e-visual.sh`；43 文件 / 300 单测 |
+| 自动化 Playwright 套件 | ✅ | `scripts/e2e-smoke.sh`：连接/发送/工具审批/轮次分组/Diff/大 diff/命令面板/布局/性能；`e2e-ux.sh`、`e2e-resilience.sh`、`e2e-visual.sh`；47 文件 / 339 单测 |
 | Markdown / 代码块 / 高亮 | ✅ | 安全 Markdown 渲染；代码块 banner/复制/折叠；零依赖 TS/JS/JSON/CSS/HTML/Bash/Python 高亮 |
 | 轮次分组 / 工具卡 | ✅ | turn 分组、工具组折叠、历史轮默认折叠、当前轮展开；工具卡一行摘要/中文状态/耗时 |
 | 长内容性能 | ✅ | 长消息折叠；`content-visibility:auto`；500 轮基准 275ms / 19,919 节点 / 60fps |
@@ -96,7 +97,7 @@
 14. **子 Agent**：`subagent` 行渲染为只读卡片（类型/状态/摘要/耗时/后台/子会话）；状态栏显示运行与结束数量。
 15. **MCP 调用追溯**：能力页按 `mcp__server__tool` 聚合实际调用（次数/成功/失败/最后状态）；注明服务器清单不等于会话可用集合。
 16. **上下文与压缩**：状态栏“上下文 N%”打开明细（缓存/组成占比/累计）；`/compact` 生成“已压缩（手动/自动）”标记，显示压缩前后 token 与释放量。
-17. **Provider 设置**：设置页列出账户/模板/内置 Provider；可用模板 + Key（+ 可选 BaseURL）创建，或更新已有个人 Provider 的 Key/BaseURL；保存后刷新模型下拉。
+17. **Provider 设置**：设置页只列出用户添加的模板/自定义 Provider；模板创建只填 API Key，名称/URL 在高级区；自定义 Provider 配置协议/URL/Key/模型/思考；已保存 Key 支持更换/清除，模型行折叠，测试连接就地反馈。
 18. **跨进程冒烟**：`scripts/e2e-smoke.sh` 启动 mock LLM + 隔离 dcode Server + 本机 Edge，覆盖连接、发送/流式回复、Write 审批、轮次/工具组、Diff 切换、大 diff、命令面板、布局恢复与 500 轮性能基准。
 19. **消息呈现**：安全 Markdown（标题/列表/表格/引用/链接）；代码块 banner/复制/折叠；TS/JS/JSON/CSS/HTML/Bash/Python 轻量高亮；复制按钮真正可用。
 20. **轮次/工具**：turn 分组与整体折叠；连续 toolCall 收纳为工具组；历史轮默认折叠、当前轮展开；工具卡一行摘要，点击展开参数/结果。
@@ -129,7 +130,7 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：43 个文件 / 300 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/模式/计划折叠/状态栏/关于/斜杠面板/IME/输入框高度/Provider 卡片/回到底部；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 52 张视觉基线（像素比较 + ±2 AA 容差）；`test-desktop.sh` 覆盖 staging/生命周期/打包烟测。
+3. **测试**：47 个文件 / 339 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/模式/计划折叠/状态栏/关于/斜杠面板/IME/输入框高度/Provider 卡片/回到底部；`e2e-provider.sh` 覆盖模板/自定义 Provider、模型编辑、Key 更换/清除与测试连接；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 52 张视觉基线（像素比较 + ±2 AA 容差）；`test-desktop.sh` 覆盖 staging/生命周期/打包烟测。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 6. **数据**：会话恢复依赖 ZCode 数据目录；已有脚本级备份/恢复（含 Key，归档 gitignored），无 UI 导出/导入；空会话在 Server 重启后可能不可恢复（有历史消息的会话已验证）。
@@ -142,7 +143,7 @@
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
 14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；包体 138–199MB；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
 15. **桌面开发依赖**：打包使用工作副本根 `node_modules/electron`（44.7.0）作为 `electronDist`；`apps/dcode-desktop/package.json` 的开发依赖声明为 `^45.6.0`，仅影响 `pnpm start` 的开发启动，不影响打包产物。后续版本统一。
-16. **Phase 10 输入/模型**：`@` 文件/会话补全未实现（占位符已移除承诺）；命令目录不逐会话刷新；Provider 无连通性测试入口；斜杠面板与 Ctrl+K 命令面板仍是两套。
+16. **Phase 12 Provider 交互**：账户/内置 Provider 仅从设置页隐藏；模型发现、模型显示名、拖拽排序仍未实现；模板 Provider 协议只读；Key 仍写入 gitignored `provider_config.json`。
 
 ## 6. 建议的下一步（按优先级）
 
