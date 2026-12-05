@@ -10,6 +10,7 @@
  * Usage: node scripts/stage-desktop-resources.mjs [--out <dir>]
  */
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { builtinModules, createRequire } from "node:module";
 import {
   cpSync,
@@ -18,9 +19,10 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -38,6 +40,9 @@ const NODE_EXE =
   process.env.DCODE_NODE_EXE || join(ROOT, ".tools", "node-v24.23.0-win-x64", "node.exe");
 
 const SKIP_PACKAGES = new Set(["cpu-features"]);
+const PRUNED_EXTENSIONS = new Set([".map", ".pdb", ".obj", ".iobj", ".ipdb", ".tlog"]);
+const STAGE_TREE_ENTRIES = ["icon.png", "node", "server", "tools", "ui"];
+
 function skipPackage(name) {
   if (SKIP_PACKAGES.has(name)) return true;
   // Only the Windows x64 keyring binding can load on the target platform.
@@ -88,6 +93,109 @@ function versionOf(pkgPath) {
   }
 }
 
+function readJson(path) {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function gitValue(args) {
+  try {
+    return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
+
+export function isPrunedBuildArtifact(filePath) {
+  return PRUNED_EXTENSIONS.has(extname(filePath).toLowerCase());
+}
+
+export function computeStageTreeHash(root) {
+  const hash = createHash("sha256");
+  const visit = (absolute, relativePath) => {
+    const stat = statSync(absolute);
+    if (stat.isDirectory()) {
+      for (const entry of readdirSync(absolute).sort()) {
+        visit(join(absolute, entry), `${relativePath}/${entry}`);
+      }
+      return;
+    }
+    if (!stat.isFile()) return;
+    hash.update(relativePath.replace(/\\/g, "/"));
+    hash.update("\0");
+    hash.update(readFileSync(absolute));
+    hash.update("\0");
+  };
+  for (const entry of STAGE_TREE_ENTRIES) visit(join(root, entry), entry);
+  return hash.digest("hex");
+}
+
+export function assertDesktopAgentBundle(bundlePath) {
+  if (process.env.ZCODE_E2E_COVERAGE === "1") {
+    throw new Error("桌面包不能使用 ZCODE_E2E_COVERAGE=1 的调试 Agent 构建");
+  }
+  if (existsSync(`${bundlePath}.map`)) {
+    throw new Error(`Agent bundle 仍带 sourcemap：${bundlePath}.map；请运行 build:desktop-agent`);
+  }
+  const source = readFileSync(bundlePath, "utf8");
+  if (
+    /(?:^|\r?\n)\s*\/\/[#@]\s*sourceMappingURL=/.test(source) ||
+    /\/\*[#@]\s*sourceMappingURL=/.test(source)
+  ) {
+    throw new Error(`Agent bundle 仍含 sourceMappingURL：${bundlePath}；请运行 build:desktop-agent`);
+  }
+}
+
+export function assertNoPrunedArtifacts(root) {
+  const offenders = [];
+  const visit = (directory) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const absolute = join(directory, entry.name);
+      if (entry.isDirectory()) visit(absolute);
+      else if (entry.isFile() && isPrunedBuildArtifact(entry.name)) offenders.push(absolute);
+    }
+  };
+  visit(root);
+  if (offenders.length > 0) {
+    throw new Error(`staging 仍含调试/中间文件：${offenders.slice(0, 20).join(", ")}`);
+  }
+}
+
+export function assertRequiredRuntimeFiles(root) {
+  const required = [
+    "server/node_modules/node-pty/prebuilds/win32-x64/pty.node",
+    "server/node_modules/node-pty/prebuilds/win32-x64/conpty.node",
+    "server/node_modules/node-pty/prebuilds/win32-x64/conpty_console_list.node",
+    "server/node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.dll",
+    "server/node_modules/node-pty/prebuilds/win32-x64/winpty.dll",
+    "server/node_modules/ssh2/lib/protocol/crypto/build/Release/sshcrypto.node",
+    "server/node_modules/@napi-rs/keyring-win32-x64-msvc/keyring.win32-x64-msvc.node",
+  ];
+  for (const relativePath of required) {
+    const absolute = join(root, relativePath);
+    if (!existsSync(absolute)) throw new Error(`staging 缺少运行时 native 文件：${relativePath}`);
+  }
+}
+
+export function verifyStagedManifest(root) {
+  const manifest = readJson(join(root, "manifest.json"));
+  if (manifest.agentBuildMode !== "desktop-agent") {
+    throw new Error(`manifest agentBuildMode 不是 desktop-agent：${manifest.agentBuildMode}`);
+  }
+  const treeHash = computeStageTreeHash(root);
+  if (manifest.treeHash !== treeHash) {
+    throw new Error(`staging treeHash 不匹配：manifest=${manifest.treeHash} actual=${treeHash}`);
+  }
+  for (const [relativePath, expected] of Object.entries(manifest.files ?? {})) {
+    const absolute = join(root, relativePath);
+    if (!existsSync(absolute) || sha256(absolute) !== expected) {
+      throw new Error(`staging 文件哈希不匹配：${relativePath}`);
+    }
+  }
+  assertNoPrunedArtifacts(join(root, "server", "node_modules"));
+  assertRequiredRuntimeFiles(root);
+  return manifest;
+}
+
 // ── Package closure ─────────────────────────────────────────────────
 const requireFromServer = createRequire(
   pathToFileURL(join(WC, "packages", "server", "package.json")),
@@ -117,13 +225,29 @@ function resolvePackageDir(name) {
   throw new Error(`无法定位包目录：${name}`);
 }
 
-function packageFilter(name, packageDir, destinationRoot) {
+export function packageFilter(name, packageDir, destinationRoot) {
   return (source) => {
-    if (name !== "node-pty") return true;
+    // 只删除明确的调试/中间文件；native `.node/.dll/.exe/.wasm` 必须保留。
+    if (isPrunedBuildArtifact(source)) return false;
+    if (name !== "node-pty" && name !== "ssh2") return true;
     const rel = relative(packageDir, source).replace(/\\/g, "/");
     if (rel === "") return true;
-    if (rel.startsWith("prebuilds/") && !rel.startsWith("prebuilds/win32-x64")) return false;
-    const pruned = ["build", "deps", "src", "scripts", "third_party", "typings"];
+    if (name === "node-pty") {
+      if (rel.startsWith("prebuilds/") && !rel.startsWith("prebuilds/win32-x64")) return false;
+      const pruned = ["build", "deps", "src", "scripts", "third_party", "typings"];
+      if (pruned.some((dir) => rel === dir || rel.startsWith(`${dir}/`))) return false;
+      if (rel === "binding.gyp") return false;
+      return true;
+    }
+    // ssh2 的 Release 目录同时放运行时 `.node` 与 obj/pdb，不能整目录删除。
+    const pruned = [
+      "lib/protocol/crypto/build/Release/obj",
+      "lib/protocol/crypto/src",
+      "test",
+      "tests",
+      "examples",
+      ".github",
+    ];
     if (pruned.some((dir) => rel === dir || rel.startsWith(`${dir}/`))) return false;
     if (rel === "binding.gyp") return false;
     return true;
@@ -243,55 +367,81 @@ function makeIcon(file) {
 }
 
 // ── Main ────────────────────────────────────────────────────────────
-required(join(UI_DIST, "index.html"), "先运行 bash scripts/build-dcode-ui.sh");
-required(join(SERVER_DIST, "entry-http.js"), "先构建 ZCode Server");
-required(AGENT_BUNDLE, "缺少 ZCode CLI zcode.cjs");
-required(RUNTIME_HOST, "设置 ZCODE_RUNTIME_HOST_PATH");
-required(NODE_EXE, "缺少便携 Node（.tools/node-v24.23.0-win-x64/node.exe）");
+async function main() {
+  required(join(UI_DIST, "index.html"), "先运行 bash scripts/build-dcode-ui.sh");
+  required(join(SERVER_DIST, "entry-http.js"), "先构建 ZCode Server");
+  required(AGENT_BUNDLE, "缺少 ZCode CLI zcode.cjs");
+  required(RUNTIME_HOST, "设置 ZCODE_RUNTIME_HOST_PATH");
+  required(NODE_EXE, "缺少便携 Node（.tools/node-v24.23.0-win-x64/node.exe）");
+  assertDesktopAgentBundle(AGENT_BUNDLE);
 
-rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
 
-log(`ui -> ${join(OUT, "ui")}`);
-copyDir(UI_DIST, join(OUT, "ui"));
+  log(`ui -> ${join(OUT, "ui")}`);
+  copyDir(UI_DIST, join(OUT, "ui"));
 
-log(`server -> ${join(OUT, "server")}`);
-copyDir(SERVER_DIST, join(OUT, "server"));
-writeFileSync(join(OUT, "server", "package.json"), `${JSON.stringify({ type: "module" }, null, 2)}\n`);
-cpSync(AGENT_BUNDLE, join(OUT, "server", "zcode.cjs"));
-const scanned = scanExternalImports(join(OUT, "server"));
-log(`scanned external imports: ${scanned.join(", ")}`);
-const stagedPackages = stageNodeModules(join(OUT, "server"), [
-  ...new Set([...EXTERNAL_DEPENDENCIES, ...scanned]),
-]);
+  log(`server -> ${join(OUT, "server")}`);
+  copyDir(SERVER_DIST, join(OUT, "server"));
+  writeFileSync(join(OUT, "server", "package.json"), `${JSON.stringify({ type: "module" }, null, 2)}\n`);
+  cpSync(AGENT_BUNDLE, join(OUT, "server", "zcode.cjs"));
+  const scanned = scanExternalImports(join(OUT, "server"));
+  log(`scanned external imports: ${scanned.join(", ")}`);
+  const stagedPackages = stageNodeModules(join(OUT, "server"), [
+    ...new Set([...EXTERNAL_DEPENDENCIES, ...scanned]),
+  ]);
+  assertNoPrunedArtifacts(join(OUT, "server", "node_modules"));
 
-log(`node -> ${join(OUT, "node", "node.exe")}`);
-mkdirSync(join(OUT, "node"), { recursive: true });
-cpSync(NODE_EXE, join(OUT, "node", "node.exe"));
+  log(`node -> ${join(OUT, "node", "node.exe")}`);
+  mkdirSync(join(OUT, "node"), { recursive: true });
+  cpSync(NODE_EXE, join(OUT, "node", "node.exe"));
 
-log(`runtime host -> ${join(OUT, "tools", "runtime-host")}`);
-mkdirSync(join(OUT, "tools", "runtime-host"), { recursive: true });
-cpSync(RUNTIME_HOST, join(OUT, "tools", "runtime-host", "zcode-runtime-host.exe"));
+  log(`runtime host -> ${join(OUT, "tools", "runtime-host")}`);
+  mkdirSync(join(OUT, "tools", "runtime-host"), { recursive: true });
+  cpSync(RUNTIME_HOST, join(OUT, "tools", "runtime-host", "zcode-runtime-host.exe"));
 
-makeIcon(join(OUT, "icon.png"));
+  makeIcon(join(OUT, "icon.png"));
+  assertRequiredRuntimeFiles(OUT);
 
-const manifest = {
-  stagedAt: new Date().toISOString(),
-  ui: versionOf(join(WC, "apps", "dcode-ui", "package.json")),
-  core: versionOf(join(WC, "package.json")),
-  desktop: versionOf(join(APP, "package.json")),
-  files: {
-    "ui/index.html": sha256(join(OUT, "ui", "index.html")),
-    "server/entry-http.js": sha256(join(OUT, "server", "entry-http.js")),
-    "server/zcode.cjs": sha256(join(OUT, "server", "zcode.cjs")),
-    "node/node.exe": sha256(join(OUT, "node", "node.exe")),
-    "tools/runtime-host/zcode-runtime-host.exe": sha256(
-      join(OUT, "tools", "runtime-host", "zcode-runtime-host.exe"),
-    ),
-    "icon.png": sha256(join(OUT, "icon.png")),
-  },
-  packages: stagedPackages.sort(),
-};
-writeFileSync(join(OUT, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-log(`manifest: ${join(OUT, "manifest.json")}`);
-log(`done: ${OUT}`);
+  let coreSource = {};
+  try {
+    coreSource = readJson(join(WC, ".dcode-source.json"));
+  } catch {
+    // 工作副本没有来源清单时仍可构建，只是 manifest 中记录 unknown。
+  }
+  const manifest = {
+    stagedAt: new Date().toISOString(),
+    ui: versionOf(join(WC, "apps", "dcode-ui", "package.json")),
+    core: versionOf(join(WC, "package.json")),
+    desktop: versionOf(join(APP, "package.json")),
+    source: {
+      commit: gitValue(["rev-parse", "HEAD"]) || "unknown",
+      branch: gitValue(["rev-parse", "--abbrev-ref", "HEAD"]) || "unknown",
+      dirty: Boolean(gitValue(["status", "--porcelain"])),
+      coreCommit: coreSource.commit ?? "unknown",
+    },
+    agentBuildMode: "desktop-agent",
+    agentBytes: statSync(AGENT_BUNDLE).size,
+    prunedBuildArtifactExtensions: [...PRUNED_EXTENSIONS].sort(),
+    files: {
+      "ui/index.html": sha256(join(OUT, "ui", "index.html")),
+      "server/entry-http.js": sha256(join(OUT, "server", "entry-http.js")),
+      "server/zcode.cjs": sha256(join(OUT, "server", "zcode.cjs")),
+      "node/node.exe": sha256(join(OUT, "node", "node.exe")),
+      "tools/runtime-host/zcode-runtime-host.exe": sha256(
+        join(OUT, "tools", "runtime-host", "zcode-runtime-host.exe"),
+      ),
+      "icon.png": sha256(join(OUT, "icon.png")),
+    },
+    packages: stagedPackages.sort(),
+    treeHash: computeStageTreeHash(OUT),
+  };
+  writeFileSync(join(OUT, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  verifyStagedManifest(OUT);
+  log(`manifest: ${join(OUT, "manifest.json")}`);
+  log(`done: ${OUT}`);
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  await main();
+}

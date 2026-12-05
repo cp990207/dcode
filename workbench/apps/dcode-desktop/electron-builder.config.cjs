@@ -1,6 +1,8 @@
 const path = require("node:path");
+const { createRequire } = require("node:module");
 
-const electronRoot = path.resolve(__dirname, "../../node_modules/electron");
+const requireFromApp = createRequire(path.join(__dirname, "package.json"));
+const electronRoot = path.dirname(requireFromApp.resolve("electron/package.json"));
 const electronVersion = require(path.join(electronRoot, "package.json")).version;
 
 /** @type {import('electron-builder').Configuration} */
@@ -8,6 +10,7 @@ module.exports = {
   appId: "dev.dcode.desktop",
   electronVersion,
   electronDist: path.join(electronRoot, "dist"),
+  electronLanguages: ["en-US", "zh-CN"],
   npmRebuild: false,
   productName: "dcode",
   copyright: "dcode",
@@ -18,10 +21,11 @@ module.exports = {
     const fs = require("node:fs");
     const source = path.join(__dirname, "stage", "server", "node_modules");
     const destination = path.join(context.appOutDir, "resources", "server", "node_modules");
-    if (fs.existsSync(source)) {
-      fs.rmSync(destination, { recursive: true, force: true });
-      fs.cpSync(source, destination, { recursive: true, dereference: true });
+    if (!fs.existsSync(source)) {
+      throw new Error(`staging server/node_modules missing: ${source}`);
     }
+    fs.rmSync(destination, { recursive: true, force: true });
+    fs.cpSync(source, destination, { recursive: true, dereference: true });
   },
   directories: {
     output: "release",

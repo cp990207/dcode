@@ -46,14 +46,14 @@ dcode 目前是“ZCode Server 托管构建后的 Web UI”，通过 `scripts/st
   - 资源分层清晰，升级 Server/UI 只需替换对应目录；
   - 与 ZCode/DSH 桌面端架构一致，后续可借鉴托盘、更新、原生能力。
 - 负面：
-  - 安装包体积大（Electron + Node + 原生依赖，压缩后 138–199MB）；
+  - 安装包体积大（Electron + Node + 原生依赖，优化后压缩产物约 126–180 MiB）；
   - 需要维护 staging 脚本与原生模块 ABI/平台差异；
   - Windows 进程树清理、路径含空格/中文、杀软误报需要实测；
   - 无自动更新与签名，首版靠手动替换 zip。
 - 实现补记（2026-12-03）：
   - **Agent 未使用 Electron-as-Node**：ZCode 的 `sanitizeZCodeRuntimeEnv` 会从 agent 子进程剔除 `ELECTRON_RUN_AS_NODE`，以 electron.exe 作为 agent 命令会变成 GUI 进程并立即退出。实际用便携 `node.exe` 同时启动 Server 与 agent，代价是 +87MB。
   - `electron-builder` 的 `extraResources` 默认排除 `node_modules`，用 `afterPack` 补拷 `server/node_modules`。
-  - 使用本机 `node_modules/electron/dist`（44.7.0）作为 `electronDist`，避免联网下载；桌面 app 的开发依赖仍声明 `^45.6.0`，仅用于 `pnpm start`，不影响打包产物。
+  - Electron 统一固定为 44.7.0：桌面 app 的 `package.json`、pnpm lock、打包配置与 lifecycle 测试使用同一版本；配置通过 app 的 `createRequire` 解析 Electron，避免本地/hoisted 安装差异。
   - 当前 `signAndEditExecutable: false`：未做代码签名，exe 图标/版本元数据未写入。
 - 后续动作：
   - 自动更新（需发布基础设施与签名）另立 ADR；

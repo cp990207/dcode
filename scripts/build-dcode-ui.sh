@@ -13,10 +13,8 @@ fi
 bash "$ROOT/workbench/scripts/sync-app.sh"
 
 cd "$WC"
-if [ ! -d "$WC/apps/dcode-ui/node_modules/@zcode" ]; then
-  echo "[install] dcode-ui workspace deps"
-  pnpm install
-fi
+# 以 lockfile 为唯一事实源；package/lock 变化后不能复用旧 node_modules。
+pnpm install --frozen-lockfile
 
 pnpm --filter @dcode/ui build
 
@@ -32,7 +30,7 @@ const tryExec = (args) => {
   try {
     return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
   } catch {
-    return "";
+    return null;
   }
 };
 
@@ -44,6 +42,7 @@ try {
 } catch {
   source = {};
 }
+const gitStatus = tryExec(["status", "--porcelain"]);
 
 const info = {
   app: "dcode-ui",
@@ -51,7 +50,7 @@ const info = {
   phase: ui.dcode?.phase ?? "",
   gitCommit: tryExec(["rev-parse", "HEAD"]) || "unknown",
   gitBranch: tryExec(["rev-parse", "--abbrev-ref", "HEAD"]) || "unknown",
-  gitDirty: Boolean(tryExec(["status", "--porcelain"])),
+  gitDirty: gitStatus === null ? null : Boolean(gitStatus),
   builtAt: new Date().toISOString(),
   coreVersion: core.version ?? "unknown",
   coreCommit: source.commit ?? "unknown",

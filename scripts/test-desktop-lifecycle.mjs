@@ -4,16 +4,19 @@
  * wait for the local server, quit through the app's own before-quit path, then
  * prove the server port is closed.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createConnection } from "node:net";
+import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const APP = join(WC, "apps", "dcode-desktop");
-const ELECTRON = join(WC, "node_modules", "electron", "dist", "electron.exe");
+const requireFromApp = createRequire(pathToFileURL(join(APP, "package.json")));
+const ELECTRON = join(dirname(requireFromApp.resolve("electron/package.json")), "dist", "electron.exe");
 const RUN_DIR = join(ROOT, "workbench", ".work", `desktop-lifecycle-${Date.now()}`);
 const LOG = join(RUN_DIR, "logs", "desktop.log");
 
@@ -21,16 +24,30 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function killTree(child) {
+  if (!child || child.exitCode !== null) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+      windowsHide: true,
+      stdio: "ignore",
+    });
+  } else {
+    child.kill("SIGTERM");
+  }
+}
+
 function canConnect(port) {
   return new Promise((resolve) => {
     const socket = createConnection({ host: "127.0.0.1", port });
+    let timer;
     const done = (value) => {
+      clearTimeout(timer);
       socket.destroy();
       resolve(value);
     };
     socket.once("connect", () => done(true));
     socket.once("error", () => done(false));
-    setTimeout(() => done(false), 800);
+    timer = setTimeout(() => done(false), 800);
   });
 }
 
@@ -50,31 +67,41 @@ async function readPort() {
 
 async function main() {
   mkdirSync(RUN_DIR, { recursive: true });
-  const child = spawn(ELECTRON, [APP, "--no-sandbox", "--disable-gpu", "--auto-quit-ms=6000"], {
-    env: {
-      ...process.env,
-      DCODE_USER_DATA_DIR: RUN_DIR,
-      DCODE_DESKTOP_QUIET: "1",
-    },
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  let child;
   let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk.toString()));
-  child.stderr.on("data", (chunk) => (output += chunk.toString()));
+  try {
+    child = spawn(ELECTRON, [APP, "--no-sandbox", "--disable-gpu", "--auto-quit-ms=6000"], {
+      env: desktopTestEnv({
+        DCODE_USER_DATA_DIR: RUN_DIR,
+        DCODE_DESKTOP_QUIET: "1",
+      }),
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout.on("data", (chunk) => (output += chunk.toString()));
+    child.stderr.on("data", (chunk) => (output += chunk.toString()));
 
-  const port = await readPort();
-  const up = await canConnect(port);
-  if (!up) throw new Error(`server port ${port} is not listening`);
+    const port = await readPort();
+    const up = await canConnect(port);
+    if (!up) throw new Error(`server port ${port} is not listening`);
 
-  const exitCode = await new Promise((resolve) => child.once("exit", resolve));
-  await sleep(1500);
-  const still = await canConnect(port);
-  if (still) throw new Error(`server port ${port} still listening after quit`);
-  if (exitCode !== 0) throw new Error(`desktop exited with code ${exitCode}\n${output}`);
+    const exitCode = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`desktop exit timed out\n${output}`)), 20_000);
+      child.once("exit", (code) => {
+        clearTimeout(timer);
+        resolve(code);
+      });
+    });
+    await sleep(1500);
+    const still = await canConnect(port);
+    if (still) throw new Error(`server port ${port} still listening after quit`);
+    if (exitCode !== 0) throw new Error(`desktop exited with code ${exitCode}\n${output}`);
 
-  console.log(`PASS desktop lifecycle: port=${port} exited=0 no-residual`);
-  rmSync(RUN_DIR, { recursive: true, force: true });
+    console.log(`PASS desktop lifecycle: port=${port} exited=0 no-residual`);
+  } finally {
+    killTree(child);
+    rmSync(RUN_DIR, { recursive: true, force: true });
+  }
 }
 
 main().catch((error) => {

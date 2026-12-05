@@ -967,7 +967,7 @@
 - **根因**：UI 主题只是 `data-theme`，从未通知主进程；原生菜单/标题栏跟随 Windows 应用模式。桌面 Server 每次随机端口，origin 变化导致按 origin 隔离的 `localStorage["dcode-theme"]` 每次启动丢失。
 - **解决方案**：主进程启动前读取 `userData/theme.json` 并设置 `nativeTheme.themeSource`，创建窗口时用主题背景色；preload 通过 `additionalArguments` 注入首帧主题；渲染进程应用主题时经校验过的 `dcode:set-theme` IPC 回报主进程；烟测输出 `themeSource/shouldUseDarkColors/uiTheme`。
 - **预防措施**：桌面端持久化不要依赖页面 origin；首帧需要的主进程状态用 `additionalArguments` 注入，避免先亮后暗闪烁。
-- **状态**：已落地（单测 + 桌面烟测断言；待最终桌面回归）
+- **状态**：已落地（单测 + 桌面烟测断言；Phase 11 起桌面四项持续 PASS）
 - **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`preload.ts`、`themeState.ts`、`workbench/apps/dcode-ui/src/main.tsx`、`src/app/App.tsx`
 
 ## EXP-0062：Provider 表单的全局 input 规则会把复选框拉成大方块
@@ -1037,3 +1037,44 @@
 - **预防措施**：对 `content-visibility`/虚拟列表元素做文本断言时，等待布局后的 `innerText` 或显式检查 `boundingBox`；`textContent` 只能证明节点存在，不能证明可见。
 - **状态**：已落地（`e2e-smoke` 连续两次 PASS）
 - **关联**：`scripts/e2e-smoke.mjs`、`workbench/apps/dcode-ui/src/styles.css`
+
+## EXP-0068：桌面构建必须重建 Server/CLI，并显式使用 desktop-agent 模式
+
+- **日期**：2026-12-05
+- **场景**：优化桌面包体与构建一致性。
+- **现象**：`build-desktop.sh` 只重建 UI/壳，Server/CLI 直接复用旧 dist；CLI 已有 `build:desktop-agent`，但桌包包仍使用 29.9 MiB 普通调试 bundle，并带 `sourceMappingURL`。
+- **根因**：构建入口没有把“被打包的运行时 dist”纳入依赖链；staging 只检查文件存在，没有检查构建模式。
+- **解决方案**：桌面入口清理并重建 Server、CLI 依赖闭包，再执行 `build:desktop-agent`；staging 拒绝 map 文件与独立 `sourceMappingURL` 注释，manifest 记录 `agentBuildMode=desktop-agent`。
+- **预防措施**：发行构建不要只验证“dist 存在”；要么重建，要么使用可审计的构建标识/hash。coverage 环境变量不能泄漏到发布构建。
+- **状态**：已落地（desktop-agent bundle 15.1 MiB；桌面四项与 Web smoke PASS）
+- **关联**：`scripts/build-desktop.sh`、`scripts/stage-desktop-resources.mjs`
+
+## EXP-0069：staging 裁剪只删明确非运行时文件，不能整目录删 build/src/test
+
+- **日期**：2026-12-05
+- **现象**：native 调试/中间文件约 35.7 MiB、sourcemap 约 1.4 MiB 进入包；但 `ssh2` 的 `build/Release` 同时放运行时 `.node`，`node-pty` 需要 win32-x64 prebuild。
+- **根因**：旧 filter 只处理 node-pty，其他依赖全量复制；按目录名粗暴裁剪会误删运行文件。
+- **解决方案**：全局只删 `.map/.pdb/.obj/.iobj/.ipdb/.tlog`；node-pty 继续按平台/目录裁剪；ssh2 只删 obj/src/test/examples 等明确源目录；测试实际 `require(node-pty/ssh2/keyring)`。
+- **预防措施**：裁剪规则按“扩展名 + 包级精确路径”实现，并保留 native 白名单断言。
+- **状态**：已落地（8 条工程契约测试通过；staging native require 与桌面四项 PASS）
+- **关联**：`scripts/stage-desktop-resources.mjs`、`scripts/test-desktop-build-contract.test.mjs`
+
+## EXP-0070：Electron 测试环境与超时定时器必须显式清理
+
+- **日期**：2026-12-05
+- **现象**：继承 `ELECTRON_RUN_AS_NODE=1` 时 Electron 退化为 Node，lifecycle 找不到 server port；package 的 120 秒 `Promise.race` 定时器未清理，PASS 后进程仍停留。
+- **根因**：测试直接展开 `process.env`，超时 timer 在 race 结束后仍存活；portable 缺失时跳过却打印 PASS。
+- **解决方案**：共享 helper 大小写不敏感移除 `ELECTRON_RUN_AS_NODE`；超时 timer 在 `finally` 清理；失败路径清理子进程与临时目录；portable 缺失直接失败。
+- **预防措施**：任何 `Promise.race` 超时都要清理 timer； Electron 子进程环境不能无条件继承宿主。
+- **状态**：已落地（环境 helper 单测通过；桌面四项在 `ELECTRON_RUN_AS_NODE=1` 下仍 4/4 PASS）
+- **关联**：`scripts/lib/desktop-test-env.mjs`、`scripts/test-desktop-lifecycle.mjs`、`scripts/test-desktop-package.mjs`、`scripts/test-desktop.sh`
+
+## EXP-0071：Electron 版本要通过 app 依赖解析，不能写死根 node_modules
+
+- **日期**：2026-12-05
+- **现象**：打包使用根 Electron 44.7.0，桌面 app 声明/安装 45.6.0；开发启动、测试与包体不是同一运行时。
+- **根因**：配置写死 `../../node_modules/electron`，与 app 自己的依赖解析脱节；pnpm hoisting 又可能让 app 本地目录不存在。
+- **解决方案**：桌面 app 固定 44.7.0，配置与 lifecycle 测试用 `createRequire(app/package.json).resolve("electron/package.json")` 解析实际安装位置。
+- **预防措施**：依赖版本统一写进 app manifest；运行时路径通过 Node 模块解析，不假设本地或 hoisted 布局。
+- **状态**：已落地（app 与打包均解析到 44.7.0；桌面四项 PASS）
+- **关联**：`workbench/apps/dcode-desktop/electron-builder.config.cjs`、`scripts/test-desktop-lifecycle.mjs`

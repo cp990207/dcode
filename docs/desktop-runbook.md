@@ -6,7 +6,7 @@
 ## 1. 构建与产物
 
 ```bash
-# 完整构建（UI → 桌面主进程 → staging → zip/nsis/portable）
+# 完整构建（UI → Server/CLI desktop-agent → 桌面主进程 → staging → zip/nsis/portable）
 bash scripts/build-desktop.sh
 
 # 只构建某个目标
@@ -81,16 +81,16 @@ stage/
   ui/                 dcode UI dist
   server/
     entry-http.js     ZCode Server
-    zcode.cjs         agent bundle
+    zcode.cjs         desktop-agent 压缩 bundle（无 sourcemap）
     package.json      {"type":"module"}
-    node_modules/     44 个外置依赖（含 node-pty win32-x64、keyring win32-x64）
+    node_modules/     外置依赖（仅运行时文件；含 node-pty win32-x64、keyring win32-x64）
   tools/runtime-host/zcode-runtime-host.exe
   node/node.exe       便携 Node 24.23
   icon.png            256x256
-  manifest.json       UI/core/desktop 版本 + 关键文件哈希
+  manifest.json       版本 + Agent 模式 + 关键文件哈希 + 运行树哈希
 ```
 
-生成：`node scripts/stage-desktop-resources.mjs`。它会扫描 server dist 的 bare import，自动补齐 tsup 外置依赖。
+生成：`node scripts/stage-desktop-resources.mjs`。它会扫描 server dist 的 bare import，自动补齐 tsup 外置依赖；拒绝普通 CLI 调试 bundle，并裁剪 `.map/.pdb/.obj/.iobj/.ipdb/.tlog`。
 
 ## 6. 测试
 
@@ -103,11 +103,15 @@ bash scripts/test-desktop-resources.sh
 bash scripts/test-desktop-lifecycle.sh
 bash scripts/test-desktop-package.sh
 DCODE_DESKTOP_EXE=<portable.exe> bash scripts/test-desktop-package.sh
+
+# 包体与 staging 度量（JSON 证据）
+node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after.json
 ```
 
-- `test-desktop-resources` 会把 stage 复制到工作副本之外，避免父级 `node_modules` 掩盖缺依赖。
-- `test-desktop-lifecycle` 使用 `--auto-quit-ms` 走 `before-quit` 正常退出，验证端口释放。
-- `test-desktop-package` 使用 `--smoke`；portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
+- `test-desktop-resources` 会把 stage 复制到工作副本之外，避免父级 `node_modules` 掩盖缺依赖；重算 manifest tree hash，并实际 `require(node-pty/ssh2/keyring)`。
+- `test-desktop-lifecycle` 使用 `--auto-quit-ms` 走 `before-quit` 正常退出，验证端口释放；测试环境会移除 `ELECTRON_RUN_AS_NODE`。
+- `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
+- portable 不存在时 `test-desktop.sh` 直接失败，不再跳过却打印 PASS。
 
 ## 7. 故障排查
 
@@ -124,10 +128,9 @@ DCODE_DESKTOP_EXE=<portable.exe> bash scripts/test-desktop-package.sh
 ## 8. 升级
 
 1. 更新工作副本/references（按 `docs/upgrade-runbook.md`）。
-2. `bash scripts/build-dcode-ui.sh` 重新构建 UI + `version.json`。
-3. `bash scripts/build-desktop.sh` 重新 staging 与打包。
-4. 用 `bash scripts/test-desktop.sh` 验证。
-5. 用新 `win-unpacked` 覆盖旧安装目录，或分发新 zip/安装包。
+2. `bash scripts/build-desktop.sh` 重新构建 UI、Server、CLI desktop-agent、staging 与安装包。
+3. 用 `bash scripts/test-desktop.sh` 验证。
+4. 用新 `win-unpacked` 覆盖旧安装目录，或分发新 zip/安装包。
 
 桌面数据目录与 Web 模式隔离；升级不迁移数据。
 
@@ -135,6 +138,6 @@ DCODE_DESKTOP_EXE=<portable.exe> bash scripts/test-desktop-package.sh
 
 - 仅 Windows x64 验证；未做 macOS/Linux。
 - 未签名、未写 exe 图标/版本元数据、无自动更新。
-- 包体较大（Electron + Node + 原生依赖，压缩后 138–199MB）。
+- 包体较大（Electron + Node + 原生依赖，优化后压缩产物约 126–180 MiB）。
 - 便携版自解压启动略慢；数据仍写入 `%APPDATA%\dcode`，不写安装目录。
 - 单实例、单 Server；不支多窗口/多实例并行。

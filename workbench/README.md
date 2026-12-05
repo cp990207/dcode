@@ -30,7 +30,7 @@ bash workbench/scripts/sync-app.sh
 bash scripts/build-dcode-ui.sh
 bash scripts/start-dcode.sh
 
-# 桌面：UI → 壳 → staging → zip/nsis/portable
+# 桌面：UI → Server/CLI desktop-agent → 壳 → staging → zip/nsis/portable
 bash scripts/build-desktop.sh
 bash scripts/test-desktop.sh
 

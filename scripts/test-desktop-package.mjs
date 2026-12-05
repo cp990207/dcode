@@ -5,9 +5,11 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
+import { verifyStagedManifest } from "./stage-desktop-resources.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -113,12 +115,11 @@ function providerConfig(baseUrl) {
 async function runSmokeProcess(exe, dir) {
   const child = spawn(exe, ["--smoke"], {
     cwd: dir,
-    env: {
-      ...process.env,
+    env: desktopTestEnv({
       DCODE_USER_DATA_DIR: dir,
       DCODE_WORKSPACE: join(dir, "workspace"),
       DCODE_DESKTOP_QUIET: "1",
-    },
+    }),
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -126,34 +127,63 @@ async function runSmokeProcess(exe, dir) {
   child.stdout.on("data", (chunk) => (output += chunk.toString()));
   child.stderr.on("data", (chunk) => (output += chunk.toString()));
 
-  const exitCode = await Promise.race([
-    new Promise((resolve) => child.once("exit", resolve)),
-    sleep(120_000).then(() => "timeout"),
-  ]);
-  if (exitCode === "timeout") {
-    killTree(child);
-    throw new Error(`packaged smoke timed out (${dir})\n${output}`);
-  }
-  const line = output.split(/\r?\n/).find((entry) => entry.startsWith("DCODE_SMOKE_OK "));
-  let result;
-  if (line) {
-    result = JSON.parse(line.slice("DCODE_SMOKE_OK ".length));
-  } else {
-    // The portable stub does not forward the child's stdout; the app writes
-    // the same result to userData/logs/smoke.json before exiting.
-    const smokeFile = join(dir, "logs", "smoke.json");
-    if (!existsSync(smokeFile)) {
-      throw new Error(`packaged smoke failed (exit=${exitCode})\n${output}`);
+  let timeout;
+  try {
+    const exitCode = await Promise.race([
+      new Promise((resolve) => child.once("exit", resolve)),
+      new Promise((resolve) => {
+        timeout = setTimeout(() => resolve("timeout"), 120_000);
+      }),
+    ]);
+    if (exitCode === "timeout") {
+      killTree(child);
+      throw new Error(`packaged smoke timed out (${dir})\n${output}`);
     }
-    result = JSON.parse(readFileSync(smokeFile, "utf8"));
-    if (result.error) throw new Error(`packaged smoke error: ${result.error}\n${output}`);
+    const line = output.split(/\r?\n/).find((entry) => entry.startsWith("DCODE_SMOKE_OK "));
+    let result;
+    if (line) {
+      result = JSON.parse(line.slice("DCODE_SMOKE_OK ".length));
+    } else {
+      // The portable stub does not forward the child's stdout; the app writes
+      // the same result to userData/logs/smoke.json before exiting.
+      const smokeFile = join(dir, "logs", "smoke.json");
+      if (!existsSync(smokeFile)) {
+        throw new Error(`packaged smoke failed (exit=${exitCode})\n${output}`);
+      }
+      result = JSON.parse(readFileSync(smokeFile, "utf8"));
+      if (result.error) throw new Error(`packaged smoke error: ${result.error}\n${output}`);
+    }
+    return { result, output, exitCode };
+  } finally {
+    clearTimeout(timeout);
   }
-  return { result, output, exitCode };
 }
 
 async function main() {
   if (!existsSync(EXE)) throw new Error(`缺少打包产物：${EXE}（先运行 bash scripts/build-desktop.sh）`);
-  const runDir = join(ROOT, "workbench", ".work", `desktop-package-${Date.now()}`);
+  const uiVersion = JSON.parse(readFileSync(UI_PKG, "utf8")).version;
+  const desktopVersion = JSON.parse(
+    readFileSync(join(ROOT, "workbench", "apps", "dcode-desktop", "package.json"), "utf8"),
+  ).version;
+  if (basename(EXE).toLowerCase() === "dcode.exe") {
+    const packageRoot = dirname(EXE);
+    const resources = join(packageRoot, "resources");
+    const manifest = verifyStagedManifest(resources);
+    if (manifest.ui !== uiVersion || manifest.desktop !== desktopVersion) {
+      throw new Error(`packaged manifest version mismatch: ${JSON.stringify(manifest)}`);
+    }
+    const locales = readdirSync(join(packageRoot, "locales"))
+      .filter((name) => name.endsWith(".pak"))
+      .sort();
+    if (locales.join(",") !== "en-US.pak,zh-CN.pak") {
+      throw new Error(`packaged locales mismatch: ${locales.join(", ")}`);
+    }
+  }
+  let runDir;
+  let emptyDir;
+  let mock;
+  try {
+    runDir = join(ROOT, "workbench", ".work", `desktop-package-${Date.now()}`);
   const dataDir = join(runDir, "zcode-data", ".zcode", "v2");
   mkdirSync(dataDir, { recursive: true });
   mkdirSync(join(runDir, "workspace"), { recursive: true });
@@ -162,7 +192,7 @@ async function main() {
   writeFileSync(join(runDir, "theme.json"), `${JSON.stringify({ theme: "dark" }, null, 2)}\n`);
 
   const mockPort = await freePort();
-  const mock = spawn(
+    mock = spawn(
     process.execPath,
     [TSX, MOCK_BIN, "--port", String(mockPort), "--api-key", "mock-key", "--sequence", "success", "--repeat-last", "--success-text", "Packaged smoke reply."],
     { cwd: ROOT, env: process.env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
@@ -187,8 +217,10 @@ async function main() {
   if (!result.serverReady || !result.windowLoaded || !result.connected) {
     throw new Error(`packaged smoke result incomplete: ${JSON.stringify(result)}`);
   }
-  const uiVersion = JSON.parse(readFileSync(UI_PKG, "utf8")).version;
   if (!result.packaged) throw new Error("packaged smoke did not report app.isPackaged");
+  if (result.appVersion !== desktopVersion) {
+    throw new Error(`app version mismatch: packaged=${result.appVersion} source=${desktopVersion}`);
+  }
   if (result.version !== uiVersion) {
     throw new Error(`UI version mismatch: packaged=${result.version} source=${uiVersion}`);
   }
@@ -207,7 +239,7 @@ async function main() {
 
   // Phase 11 regression: a fresh profile without any Provider must still reach
   // "connected" (previously createSession failure drove a permanent reconnect).
-  const emptyDir = join(ROOT, "workbench", ".work", `desktop-package-empty-${Date.now()}`);
+  emptyDir = join(ROOT, "workbench", ".work", `desktop-package-empty-${Date.now()}`);
   mkdirSync(join(emptyDir, "workspace"), { recursive: true });
   const empty = await runSmokeProcess(EXE, emptyDir);
   if (!empty.result.connected) {
@@ -229,6 +261,11 @@ async function main() {
   console.log(
     `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} empty-profile=connected`,
   );
+  } finally {
+    killTree(mock);
+    if (runDir) rmSync(runDir, { recursive: true, force: true });
+    if (emptyDir) rmSync(emptyDir, { recursive: true, force: true });
+  }
 }
 
 main().catch((error) => {

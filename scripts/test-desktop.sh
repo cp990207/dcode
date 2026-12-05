@@ -24,7 +24,9 @@ if [ -f "$PORTABLE" ]; then
   echo "== 4/4 便携版烟测（$(basename "$PORTABLE")）"
   DCODE_DESKTOP_EXE="$PORTABLE" bash "$ROOT/scripts/test-desktop-package.sh"
 else
-  echo "== 4/4 便携版不存在，跳过（先运行 bash scripts/build-desktop.sh）"
+  echo "== 4/4 便携版不存在：$PORTABLE" >&2
+  echo "请先运行 bash scripts/build-desktop.sh portable" >&2
+  exit 1
 fi
 
 echo "desktop regression PASS"

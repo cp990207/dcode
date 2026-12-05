@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-05（Phase 12 已收口：模型与 Provider 交互复刻）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口并整合进 `main`；最近收口版本 v0.12.0；下一步：桌面包体、构建一致性与测试可复现性优化**
+> 更新时间：2026-12-05（Phase 12 已收口；桌面工程优化工程完成，待提交/独立验收）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口并整合进 `main`；最近收口版本 v0.12.0；当前分支 `chore/desktop-engineering-optimization`，桌面包体、构建一致性与测试可复现性优化工程完成，待提交/独立验收**
 > Phase 12 计划：[plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)；审计：[docs/research/provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)
 > Phase 11 计划：[plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)；审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)
 > Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
@@ -47,9 +47,24 @@
   - P12-2 完成：模板模式分组下拉 + 摘要（协议/端点/模型/获取 Key）+ 仅 API Key；名称/URL 进高级；自定义模式模型行折叠、首行/新增行默认展开。
   - P12-3 完成：已保存 Key 8 点掩码 + 更换/清除/撤销；模板协议只读；模型行折叠/保存/取消；删除 Provider 移入危险区；`buildProviderOverlay` 支持 `clearApiKey`。
   - P12-4 完成：模板摘要/Key 掩码/折叠行/高级区样式；复选框复位；模板与自定义面板保持挂载，切换不丢草稿。
-  - 验证：**47 文件 / 339 单测 PASS**；`e2e-provider` PASS（模板只填 Key/协议只读、自定义模型展开、测试连接成功/失败、模型增删、Key 掩码）；`e2e-ux` PASS（导航「模型」、34 模板、摘要端点/获取 Key、列表仅 1 个用户 Provider、无账户/内置行、0.12.0/Phase 12）；`e2e-smoke` 连续两次 PASS；视觉 52 张 PASS；韧性、启动 5 组、数据 5 组、核心边界、`doctor --deep` PASS；桌面 4/4 PASS（staging/lifecycle/win-unpacked/portable，ui 0.12.0）。
+  - 验证：**47 文件 / 339 单测 PASS**；`e2e-provider` PASS（模板只填 Key/协议只读、自定义模型展开、测试连接成功/失败、模型增删、Key 掩码/更换/清除/撤销）；`e2e-ux` PASS（导航「模型」、34 模板、摘要端点/获取 Key、列表仅 1 个用户 Provider、无账户/内置行、0.12.0/Phase 12）；`e2e-smoke` 连续两次 PASS；视觉 52 张 PASS；韧性、启动 5 组、数据 5 组、核心边界、`doctor --deep` PASS；桌面 4/4 PASS（staging/lifecycle/win-unpacked/portable，ui 0.12.0）。
   - 产物：`dcode-0.12.0-win-x64.zip` / NSIS / portable / `win-unpacked`。
   - 收口：已提交并合并 `main`；tag `p12-done` / `phase-12-done` / `v0.12.0`。
+
+## 桌面工程优化（2026-12-05，工程完成，待提交/独立验收）
+
+> 分支：`chore/desktop-engineering-optimization`；计划：[plans/desktop-engineering-optimization.md](../plans/desktop-engineering-optimization.md)；调研：[docs/research/desktop-engineering-optimization-2026-12.md](../docs/research/desktop-engineering-optimization-2026-12.md)。
+
+- 基线：staging 190,849,027 bytes；native 调试/中间文件 37,397,198 bytes；node_modules sourcemap 1,475,051 bytes；Electron locale 55 个 / 50,643,495 bytes；`zcode.cjs` 31,381,664 bytes。
+- 已落地：
+  - 桌面入口改为重建 UI、Server、CLI 依赖闭包与 `build:desktop-agent`，并显式关闭 coverage 构建；
+  - staging 增加 Agent bundle 断言、调试文件裁剪、native 保留、manifest tree hash 与版本追溯；
+  - Electron 统一固定 44.7.0，语言包配置为 `en-US` / `zh-CN`；
+  - 桌面测试净化 `ELECTRON_RUN_AS_NODE`，清理超时定时器，portable 缺失直接失败；
+  - 新增 8 条桌面工程契约测试与包体度量脚本。
+- 结果：staging 190,849,027 → 152,500,537 bytes；`zcode.cjs` 31,381,664 → 15,808,800 bytes；调试文件 18→0；sourcemap 31→0；locale 55→2；zip 207,720,464→188,703,802（-9.2%）；NSIS 160,791,485→147,180,807（-8.5%）；portable 143,960,985→131,584,801（-8.6%）。
+- 验证：工程契约测试 8/8；桌面四项常规环境与 `ELECTRON_RUN_AS_NODE=1` 污染环境均 4/4 PASS；UI 47 文件/339 测试 PASS；`e2e-smoke` PASS（500 轮 60fps）；核心边界 PASS；`doctor --deep` 19 OK / 1 WARN / 0 FAIL（WARN=未提交改动）。
+- 待完成：独立验证者复跑、提交/合并优化分支。
 
 ## Phase 11 收口（2026-12-04）
 
@@ -239,7 +254,7 @@
 4. Phase 10 已收口（tag `p10-done` / `phase-10-done` / `v0.10.0`），无剩余动作。
 5. Phase 11 已收口（tag `p11-done` / `phase-11-done` / `v0.11.0`），无剩余动作。
 6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
-7. 下一步：从干净 `main` 切工程优化分支，完成桌面包体裁剪、UI/Server/CLI 构建新鲜度与桌面测试可复现性改造。
+7. 桌面工程优化工程完成：包体裁剪、构建新鲜度、staging 发行契约与测试可复现性已实现并回归通过；待独立验收后提交/合并 `chore/desktop-engineering-optimization`。
 
 ## 阻塞项
 
@@ -292,6 +307,7 @@
 - 2026-12-04：Phase 10 工程完成并收口：`/` 命令面板、10 个 Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS；合并 `main`，tag `p10-done` / `phase-10-done` / `v0.10.0`。
 - 2026-12-04：Phase 11 工程完成并收口：空 Provider 首启解耦、模板/自定义 Provider（协议/URL/Key/模型/思考）、Provider 编辑/测试连接、桌面 `nativeTheme` 主题持久化；331 单测；`e2e-provider`/smoke/UX/韧性/视觉 52/桌面 4/4/启动/数据/边界 PASS；`doctor --deep` 20 OK；合并 `main`，tag `p11-done` / `phase-11-done` / `v0.11.0`。
 - 2026-12-05：Phase 12 工程完成并收口：账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4/启动/数据/边界/韧性 PASS；合并 `main`，tag `p12-done` / `phase-12-done` / `v0.12.0`。
+- 2026-12-05：桌面工程优化工程完成：确定性的 UI/Server/CLI desktop-agent 构建、staging 调试文件与 sourcemap 清零、Electron locale 55→2、测试环境/定时器/失败清理加固；staging -38.3MB，zip/NSIS/portable -9.2%/-8.5%/-8.6%；桌面四项常规与污染环境均 4/4 PASS。
 
 ## Phase 5 收口（2026-12-03）
 

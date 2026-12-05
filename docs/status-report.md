@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-05，Phase 12 收口）
+# dcode 状态报告（2026-12-05，Phase 12 收口 + 桌面工程优化）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -63,6 +63,7 @@
 | 斜杠命令面板 | ✅ | `/` 触发命令/技能/智能体三组；键盘/IME；`workspace-config` + `readWorkspacePresentation`；UX E2E 覆盖 |
 | Provider 常用模板 | ✅ | 10 张卡片（Kimi/MiniMax/GLM/DeepSeek，套餐 vs API）；access 类型继承；UX E2E 端点断言 |
 | 桌面打包 | ✅ | `scripts/build-desktop.sh`：win-unpacked / zip / NSIS / portable；staging/生命周期/打包烟测与 11/11 回归 PASS |
+| 桌面工程优化 | ✅ | 重建 UI/Server/CLI desktop-agent；staging 调试文件/sourcemap 清零；Electron locale 55→2；桌面四项常规与污染环境均 4/4 PASS；包体减少 8.5–9.2% |
 | 运行版本清单 | ✅ | 构建生成 `dist/version.json`（UI/阶段/核心 commit/Node）；设置页“关于”；e2e 断言 |
 | 核心边界（工作副本） | ✅ | `scripts/verify-core-boundary.sh`：17,522 文件哈希；仅 workspace/lock 两处允许差异；自测 5 用例 |
 | 环境体检 | ✅ | `scripts/doctor.sh`：18 项检查、`--json`/`--deep`、自测与负例 |
@@ -141,15 +142,16 @@
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
-14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；包体 138–199MB；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
-15. **桌面开发依赖**：打包使用工作副本根 `node_modules/electron`（44.7.0）作为 `electronDist`；`apps/dcode-desktop/package.json` 的开发依赖声明为 `^45.6.0`，仅影响 `pnpm start` 的开发启动，不影响打包产物。后续版本统一。
+14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；优化后包体约 126–180 MiB；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
+15. **桌面 Electron 版本**：已统一固定 44.7.0；打包配置与 lifecycle 测试从桌面 app 的依赖解析，不再混用根目录 44.7.0 与 app 45.6.0。
 16. **Phase 12 Provider 交互**：账户/内置 Provider 仅从设置页隐藏；模型发现、模型显示名、拖拽排序仍未实现；模板 Provider 协议只读；Key 仍写入 gitignored `provider_config.json`。
 
 ## 6. 建议的下一步（按优先级）
 
 1. **G4 时间门控**：连续 dogfooding 至 2026-12-17，随后 G4 收口（打 `phase-4-done`；`v0.9.0` 已补打）。
 2. **持续回归**：每次改动后跑 UI 单测、`bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh`；桌面改动追加 `bash scripts/test-desktop.sh`。
-3. **可选打磨（Phase 10 候选，未承诺）**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证、桌面签名/自动更新/Electron 版本统一。
+3. **可选打磨（未承诺）**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证、桌面签名/自动更新。
+4. **桌面工程优化收口**：`chore/desktop-engineering-optimization` 已实现并通过回归，待独立验收后提交/合并。
 
 ## 7. 验收方式
 

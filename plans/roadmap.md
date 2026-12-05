@@ -261,6 +261,17 @@ flowchart LR
 
 **Gate G12**：列表无账户/内置 Provider；模板创建只填 Key；自定义模型行折叠；编辑 Key 状态清晰；全量回归绿；核心零修改。✅ 已通过并收口（桌面 4/4）；tag `p12-done` / `phase-12-done` / `v0.12.0`。
 
+## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（工程完成，待提交/独立验收）
+
+> 计划：[desktop-engineering-optimization.md](desktop-engineering-optimization.md)；调研：[desktop-engineering-optimization-2026-12.md](../docs/research/desktop-engineering-optimization-2026-12.md)；分支 `chore/desktop-engineering-optimization`。
+
+- 构建新鲜度：桌面入口重建 UI、Server、CLI 依赖闭包与 `build:desktop-agent`，不再复用旧 dist。
+- 包体裁剪：staging 删除调试/中间文件与 sourcemap，Electron 只保留 `en-US` / `zh-CN`。
+- 发行契约：manifest 记录 Agent 模式与运行树哈希，测试重算哈希并校验 native 文件。
+- 测试可复现性：净化 Electron 环境、清理超时定时器、失败路径清理进程、portable 缺失直接失败。
+- 结果：staging -38.3MB；Agent bundle -15.6MB；locale 55→2；zip/NSIS/portable 分别减少 9.2% / 8.5% / 8.6%；桌面四项常规与污染环境均 4/4 PASS。
+- 非目标：不修改 ZCode 核心、不升级 Electron、不做签名/自动更新。
+
 ## 横向工作流
 
 | 工作流 | 内容 |

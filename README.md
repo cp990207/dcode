@@ -21,7 +21,7 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 ## 运行 dcode（桌面端）
 
 ```bash
-bash scripts/build-desktop.sh    # UI → 桌面壳 → staging → zip/nsis/portable
+bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳 → staging → zip/nsis/portable
 # 产物：workbench/.work/zcode/apps/dcode-desktop/release/
 #   win-unpacked/dcode.exe / dcode-0.12.0-portable.exe / dcode-0.12.0-win-x64.exe
 ```
