@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.22（2026-12-06）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12 已收口；Phase 13 已实施启动提速、过程提示、workspace 持久化与元数据隔离（目标 v0.13.0，收口中）；产品 v0.12.0 为最近已打 tag 版本；G4 待 2026-12-17
+> 状态：v0.22（2026-12-06）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13 已收口；Phase 13 启动提速、过程提示、workspace 持久化与元数据隔离已合并 `main`，产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -264,7 +264,7 @@ flowchart LR
 
 **Gate G12**：列表无账户/内置 Provider；模板创建只填 Key；自定义模型行折叠；编辑 Key 状态清晰；全量回归绿；核心零修改。✅ 已通过并收口（桌面 4/4）；tag `p12-done` / `phase-12-done` / `v0.12.0`。
 
-## Phase 13：桌面启动、工作区与元数据隔离 🟡（已实施，收口中）
+## Phase 13：桌面启动、工作区与元数据隔离 ✅（已收口）
 
 > 计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；调研：[desktop-startup-workspace-isolation-2026-12.md](../docs/research/desktop-startup-workspace-isolation-2026-12.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)；分支 `fix/desktop-startup-workspace-isolation`。
 
@@ -273,10 +273,10 @@ flowchart LR
 - 启动：portable NSIS splash + ZIP 直接展开；Electron 独立 splash；Server/splash 并行；健康检查 100ms；传输就绪即 connected，会话后台引导。
 - 持久化：主进程 `userData/ui-storage.json` 原子保存 workspace、会话/client ID、布局、模式、设置分区与诊断；浏览器回退 localStorage。
 - 隔离：显式锚定 ZCode 数据根、CLI 存储/会话库/日志、Provider、凭据与遥测 home；桌面专属 HOME 仅保留 Git/SSH 等安全白名单，不链接真实 `.zcode`。
-- 实测（最终干净构建）：portable 解压 50.008s → 8.550s，双击到可用 59.4s → 11.555s；win-unpacked splash 262ms、UI connected 1291ms、总计 1322ms；portable 体积约 125.5 → 184.8 MiB。
-- 回归：UI 49 文件/348 测试；桌面 7/7；smoke/provider/UX/resilience/视觉 52/启动 5/数据 5/类型检查/Lint/核心边界通过；独立验收与合并收口中。
+- 实测（独立验收最终复跑）：portable 解压 50.008s → 6.820s，双击到可用 59.4s → 10.344s；win-unpacked splash 269ms、UI connected 1397ms、总计 1423ms；portable 体积约 125.5 → 184.8 MiB。
+- 回归：UI 49 文件/348 测试；桌面 7/7；smoke/provider/UX/resilience/视觉 52/启动 5/数据 5/类型检查/Lint/核心边界/doctor 通过；独立验收 `passed=true`。
 
-**Gate G13**：splash 先于 Server 就绪且 UI 8 秒内 connected；workspace 双启动保留且不依赖 origin；dcode 会话/用量库位于 userData 且 ZCode 哨兵不变；最终提交产物通过独立验收。🟡 待独立验收与 `v0.13.0` 收口。
+**Gate G13**：splash 先于 Server 就绪且 UI 8 秒内 connected；workspace 双启动保留且不依赖 origin；dcode 会话/用量库位于 userData 且 ZCode 哨兵不变；最终提交产物通过独立验收。✅ 已通过并收口（tag `v0.13.0`）。
 
 ## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（已合并 `main`）
 
@@ -314,10 +314,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–12 已整合；当前收口 tag `phase-12-done` / `v0.12.0`；Phase 13 在 `fix/desktop-startup-workspace-isolation` 收口中。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–13 已整合；当前收口 tag `v0.13.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 目标 `v0.13.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

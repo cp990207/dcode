@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-06（Phase 13 已实施，最终回归/独立验收/合并收口中）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口并整合进 `main`；Phase 13 启动提速、过程提示、workspace 持久化与元数据隔离已实施，目标 v0.13.0；最近已打 tag 版本 v0.12.0**
+> 更新时间：2026-12-06（Phase 13 已收口，独立验收 passed=true，v0.13.0）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13 已收口并整合进 `main`；最近收口版本 v0.13.0**
 > Phase 12 计划：[plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)；审计：[docs/research/provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)
 > Phase 13 计划：[plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)；调研：[docs/research/desktop-startup-workspace-isolation-2026-12.md](../docs/research/desktop-startup-workspace-isolation-2026-12.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
 > Phase 11 计划：[plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)；审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)
@@ -35,20 +35,20 @@
 | Phase 10 输入/模型/启动 | ✅ 已收口 | tag `p10-done` / `phase-10-done` / `v0.10.0`；`/` 命令面板、Provider 常用模板、连接降噪、IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4 PASS |
 | Phase 11 Provider/主题 | ✅ 已收口 | tag `p11-done` / `phase-11-done` / `v0.11.0`；空 Provider 首启、模板/自定义 Provider、协议/URL/Key/模型/思考、Provider 编辑与测试连接、桌面 `nativeTheme` 主题持久化；331 单测；桌面 4/4 |
 | Phase 12 Provider 交互 | ✅ 已收口 | 分支 `phase/12-provider-ux` 已合并 `main`；tag `p12-start` / `p12-done` / `phase-12-done` / `v0.12.0`；账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/韧性/启动/数据/边界/doctor/桌面 4/4 PASS |
-| Phase 13 启动/工作区/隔离 | 🟡 收口中 | 分支 `fix/desktop-startup-workspace-isolation`；双阶段启动 splash、portable ZIP 展开、稳定 UI 存储、ZCode 元数据隔离；348 单测、桌面 7/7、视觉 52/启动 5/数据 5/类型检查/Lint PASS；待最终构建、独立验收、合并与 `v0.13.0` |
+| Phase 13 启动/工作区/隔离 | ✅ 已收口 | 分支 `fix/desktop-startup-workspace-isolation` 已合并 `main`；双阶段启动 splash、portable ZIP 展开、稳定 UI 存储、ZCode 元数据隔离；348 单测、桌面 7/7、视觉 52/启动 5/数据 5/类型检查/Lint/doctor PASS；独立验收 `passed=true`；tag `v0.13.0` |
 
-## Phase 13 收口（2026-12-06，进行中）
+## Phase 13 收口（2026-12-06，已完成）
 
 > 分支 `fix/desktop-startup-workspace-isolation`（基于 `main` @ `3a31015`）；计划：[plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)；调研：[docs/research/desktop-startup-workspace-isolation-2026-12.md](../docs/research/desktop-startup-workspace-isolation-2026-12.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)。
 
 - 用户反馈：双击后长时间静默；workspace 重启丢失；dcode 的 MiniMax 用量进入 ZCode 统计。
 - 启动：portable 增加 NSIS 解压 splash 并启用 ZIP 直接展开，避免 7z 临时目录 + CopyFiles 双写；Electron 独立五阶段 splash 与 Server 并行；健康检查 100ms；传输/项目/订阅就绪即 connected，会话后台引导。
-- 实测（最终干净构建）：portable 解压 **50.008s → 8.550s**；双击到可用 **59.4s → 11.555s**；win-unpacked splash **262ms**、Server **937ms**、UI connected **1291ms**、总计 **1322ms**。同版本多次 portable 解压 8.041–10.610s，存在磁盘/缓存波动。
-- 包体取舍：portable **131,593,845 → 193,801,187 bytes**（约 125.5 → 184.8 MiB）；zip/NSIS 基本持平。
+- 实测（独立验收最终复跑）：portable 解压 **50.008s → 6.820s**；双击到可用 **59.4s → 10.344s**；win-unpacked splash **269ms**、Server **1026ms**、UI connected **1397ms**、总计 **1423ms**。同版本多次 portable 解压 6.820–10.610s、双击到可用 10.344–13.651s，存在磁盘/缓存波动。
+- 包体取舍：portable **131,593,845 → 193,801,193 bytes**（约 125.5 → 184.8 MiB）；zip/NSIS 基本持平。
 - 持久化：主进程 `userData/ui-storage.json` 原子保存 workspace、会话/client ID、布局、模式、设置分区与诊断；同一 userData 双启动恢复 workspace 与 activePath，不依赖 origin。旧随机端口数据首次升级可能需重新添加 workspace。
 - 隔离：Provider、凭据、CLI 会话/用量库与日志全部锚定 `userData/zcode-data`；桌面专属 HOME 仅保留安全白名单，不链接真实 `.zcode`；哨兵 ZCode DB/Provider/凭据哈希不变。
 - 已完成验证：UI **49 文件 / 348 测试**；工程/环境契约 **13/13**；类型检查与 Lint PASS；smoke/provider/UX/resilience PASS；视觉 **52 张** PASS；启动 **5 组**、数据 **5 组** PASS；桌面 **7/7** PASS。
-- 待完成：最终代码全量重建、doctor/核心边界复核、全新独立验收、合并 `main`、annotated tag `v0.13.0`。
+- 收口：最终代码全量重建完成；doctor **20 OK / 0 WARN / 0 FAIL**；核心边界通过；全新独立验收 `passed=true`；合并 `main` 并打 annotated tag `v0.13.0`。
 
 ## Phase 12 收口（2026-12-05）
 

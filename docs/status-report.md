@@ -17,7 +17,7 @@
 - **G10（Phase 10 输入/模型/启动）**：✅ 通过，tag `p10-done` / `phase-10-done` / `v0.10.0`（`/` 命令面板/Provider 常用模板/连接降噪/IME/输入框/滚动；300 单测；UX E2E/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)，Gate [docs/phase-10-gate.md](phase-10-gate.md)。
 - **G11（Phase 11 Provider/主题）**：✅ 通过，tag `p11-done` / `phase-11-done` / `v0.11.0`（无 Provider 首次启动、自定义协议/URL/Key/模型/思考、Provider 编辑/测试连接、桌面原生主题同步与持久化；331 单测；`e2e-provider` PASS；桌面 4/4；核心零修改）。计划见 [plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)，Gate [docs/phase-11-gate.md](phase-11-gate.md)。
 - **G12（Phase 12 Provider 交互）**：✅ 通过并收口，tag `p12-done` / `phase-12-done` / `v0.12.0`（账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)，Gate [docs/phase-12-gate.md](phase-12-gate.md)。
-- **G13（Phase 13 启动/工作区/元数据隔离）**：🟡 已实施、收口中（portable 解压 50.0s → 8.55s；双击到可用 59.4s → 11.56s；workspace 双启动保留；ZCode 哨兵数据库/Provider/凭据不变；UI 348 测试、桌面 7/7、视觉 52 张通过；待独立验收与 `v0.13.0`）。计划见 [plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)，决策 [ADR-006](adr/ADR-006-desktop-startup-storage-isolation.md)。
+- **G13（Phase 13 启动/工作区/元数据隔离）**：✅ 已通过并收口（portable 解压 50.0s → 6.82s；双击到可用 59.4s → 10.34s；workspace 双启动保留；ZCode 哨兵数据库/Provider/凭据不变；UI 348 测试、桌面 7/7、视觉 52 张、doctor 20/20 通过；独立验收 `passed=true`；tag `v0.13.0`）。计划见 [plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)，决策 [ADR-006](adr/ADR-006-desktop-startup-storage-isolation.md)。
 
 **可运行产物**：
 
@@ -65,7 +65,7 @@
 | Provider 常用模板 | ✅ | 10 张卡片（Kimi/MiniMax/GLM/DeepSeek，套餐 vs API）；access 类型继承；UX E2E 端点断言 |
 | 桌面打包 | ✅ | `scripts/build-desktop.sh`：win-unpacked / zip / NSIS / portable；staging/生命周期/打包烟测与 11/11 回归 PASS |
 | 桌面工程优化 | ✅ | 重建 UI/Server/CLI desktop-agent；staging 调试文件/sourcemap 清零；Electron locale 55→2；桌面四项常规与污染环境均 4/4 PASS；包体减少 8.5–9.2% |
-| 桌面启动反馈与提速 | ✅ | NSIS portable splash + ZIP 直接展开；Electron 五阶段 splash；Server/splash 并行；win-unpacked splash 262ms、UI connected 1291ms、总计 1322ms；portable 解压 8.55s、双击到可用 11.56s |
+| 桌面启动反馈与提速 | ✅ | NSIS portable splash + ZIP 直接展开；Electron 五阶段 splash；Server/splash 并行；win-unpacked splash 269ms、UI connected 1397ms、总计 1423ms；portable 解压 6.82s、双击到可用 10.34s |
 | workspace / UI 偏好持久化 | ✅ | 主进程 `ui-storage.json` 原子存储；workspace、会话/client ID、布局、模式、设置分区与诊断统一迁移；双启动恢复 activePath，不依赖 origin |
 | ZCode 元数据隔离 | ✅ | Provider/凭据/CLI 会话与用量库/日志全部锚定 dcode userData；桌面专属 HOME 安全白名单；哨兵 DB/Provider/凭据哈希不变 |
 | 连接/会话状态分离 | ✅ | 传输/项目/订阅就绪即 connected；会话恢复/创建后台去重；UI 显示“正在启动会话…”；E2E 等待 `data-session-state=ready` |
@@ -147,7 +147,7 @@
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
-14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.13.0 portable 为 193,801,187 bytes（约 184.8 MiB），zip/NSIS 基本持平；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
+14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.13.0 portable 为 193,801,193 bytes（约 184.8 MiB），zip/NSIS 基本持平；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
 15. **桌面 Electron 版本**：已统一固定 44.7.0；打包配置与 lifecycle 测试从桌面 app 的依赖解析，不再混用根目录 44.7.0 与 app 45.6.0。
 16. **Phase 12 Provider 交互**：账户/内置 Provider 仅从设置页隐藏；模型发现、模型显示名、拖拽排序仍未实现；模板 Provider 协议只读；Key 仍写入 gitignored `provider_config.json`。
 17. **Phase 13 升级兼容**：旧随机端口 origin 中的 workspace 无法自动发现，首次升级可能需重新添加一次；不迁移、不删除 ZCode 历史会话/用量。portable 为消除 7z 双写而改用 ZIP 展开，体积较 0.12.0 增加约 59.3 MiB。
@@ -159,7 +159,7 @@
 2. **持续回归**：每次改动后跑 UI 单测、`bash scripts/e2e-smoke.sh`、`bash scripts/e2e-visual.sh`；桌面改动追加 `bash scripts/test-desktop.sh`。
 3. **可选打磨（未承诺）**：模型列表搜索、CSS 整合、上下文精确分组 token、移动端手势、真实其他 Provider 验证、桌面签名/自动更新。
 4. **桌面工程优化收口**：`chore/desktop-engineering-optimization` 已实现、回归、独立验收并合并 `main`。
-5. **Phase 13 收口**：完成最终构建、独立验收、合并 `main` 与 `v0.13.0` tag；随后继续 G4 dogfooding。
+5. **Phase 13 收口**：已完成最终构建、独立验收、合并 `main` 与 `v0.13.0` tag；继续 G4 dogfooding。
 
 ## 7. 验收方式
 

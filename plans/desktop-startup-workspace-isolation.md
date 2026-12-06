@@ -1,6 +1,6 @@
 # 桌面启动、工作区持久化与元数据隔离优化
 
-> 状态：进行中（2026-12-06）
+> 状态：已完成（2026-12-06，独立验收 passed=true）
 > 分支：`fix/desktop-startup-workspace-isolation`（基于 `main` @ `3a31015`）
 > 目标版本：`0.13.0`
 
@@ -64,25 +64,26 @@
 
 ### P5：收口
 
-- [ ] 独立验证者真实命令复跑并返回 `passed=true`。
-- [ ] 合并 `main`，构建最终产物并打 `v0.13.0`。
+- [x] 独立验证者真实命令复跑并返回 `passed=true`。
+- [x] 合并 `main`，构建最终产物并打 `v0.13.0`。
 
 ## 实施结果（2026-12-06）
 
-- 启动：portable NSIS 显示 150×57 解压 splash，并启用 `portable.useZip`；Electron 独立 splash 在进程内约 **262 ms**（portable 解压后约 **1869 ms**）出现。Server 与 splash 并行启动，健康检查改为 100ms 轮询 + 1s 超时。
-- 可用性（最终干净构建）：win-unpacked 实测 splash **262 ms** / Server **937 ms** / UI connected **1291 ms** / 总计 **1322 ms**；portable 实测解压 **8550 ms** / 内部总计 **3005 ms** / 双击到可用 **11555 ms**。此前同版本 portable 解压 8.041–10.610s、内部 3.041–3.593s，存在磁盘/缓存波动。
-- 对比：portable 解压 **50.008s → 8.041–10.610s**；双击到可用 **59.4s → 11.6–13.7s**。portable 体积 **131,593,845 → 193,801,187 bytes**（约 125.5 → 184.8 MiB），是 ZIP 直接展开避免双写的明确取舍。
+- 启动：portable NSIS 显示 150×57 解压 splash，并启用 `portable.useZip`；Electron 独立 splash 在进程内约 **269 ms**（portable 解压后约 **1938 ms**）出现。Server 与 splash 并行启动，健康检查改为 100ms 轮询 + 1s 超时。
+- 可用性（独立验收最终复跑）：win-unpacked 实测 splash **269 ms** / Server **1026 ms** / UI connected **1397 ms** / 总计 **1423 ms**；portable 实测解压 **6820 ms** / 内部总计 **3524 ms** / 双击到可用 **10344 ms**。同版本多次 portable 解压 6.820–10.610s、双击到可用 10.344–13.651s，存在磁盘/缓存波动。
+- 对比：portable 解压 **50.008s → 6.820–10.610s**；双击到可用 **59.4s → 10.344–13.651s**。portable 体积 **131,593,845 → 193,801,193 bytes**（约 125.5 → 184.8 MiB），是 ZIP 直接展开避免双写的明确取舍。
 - 持久化：主进程 `ui-storage.json` 原子存储覆盖 workspace、会话/client ID、布局、模式、设置分区与诊断；双启动测试在 origin 变化时仍恢复 workspace 与 activePath。
 - 隔离：Provider、凭据、CLI 存储、会话/用量库、日志与 mailbox 全部锚定 `userData/zcode-data`；桌面专属 HOME 仅保留安全白名单。哨兵 ZCode 数据库、Provider、凭据哈希均不变。
 - 审查修复：启动中途退出会 abort 健康检查并等待 Server 子进程清理；Web 数据根改用 `DCODE_DATA_DIR`，shell wrapper 显式 `unset` 继承别名；会话 bootstrap 与 open 使用 transport epoch + 捕获 agent 防止旧任务跨代际写回；UI 存储落盘失败会记录诊断并保留浏览器回退，诊断上报有重入保护。
-- 回归：UI **49 文件 / 348 测试**；工程/环境契约 **13/13**；smoke/provider/UX/resilience PASS；视觉 **52 张** PASS；启动 5 组、数据 5 组、桌面 **7/7** PASS；核心边界与 doctor 待最终提交后复核。
+- 回归：UI **49 文件 / 348 测试**；工程/环境契约 **13/13**；smoke/provider/UX/resilience PASS；视觉 **52 张** PASS；启动 5 组、数据 5 组、桌面 **7/7** PASS；核心边界与 doctor **20 OK / 0 WARN / 0 FAIL**。
+- 独立验收：全新 `goal-verify` 代理真实复跑上述命令并返回 `passed=true`；启动中退出探针 `orphanServerPids=[]`，workspace 双启动 `persisted`，元数据哨兵 `unchanged`。
 
 ## 验收标准
 
 1. 启动测试记录完整阶段时序，splash 先于 Server 就绪出现，UI 在 8 秒内进入 connected。
 2. 同一 userData 两次启动即使 origin 不同，第二次仍保留用户 workspace 与 activePath；事实源必须是 `ui-storage.json`，不能依赖端口恰好复用。
 3. dcode 的 Provider、凭据、CLI 存储、会话/用量库均位于 `DCODE_USER_DATA_DIR` 下；伪造的 ZCode home 哨兵数据库与配置文件哈希不变。
-4. UI 单测、相关 E2E、桌面构建/四项测试、类型检查、Lint、核心边界与 doctor 全部通过。
+4. UI 单测、相关 E2E、桌面构建/七项测试、类型检查、Lint、核心边界与 doctor 全部通过。
 5. 独立验收通过，产物来自最终提交且工作区干净。
 
 ## 非目标

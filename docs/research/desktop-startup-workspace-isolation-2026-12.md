@@ -73,14 +73,14 @@
 
 | 指标 | 0.12.0 基线 | 0.13.0 实测 |
 | --- | --- | --- |
-| portable NSIS 解压 | 50.008s | 8.550s（最终干净构建；同版本 8.041–10.610s） |
-| portable 双击到 UI 可用 | 59.4s | 11.555s（最终干净构建；同版本 11.6–13.7s） |
-| win-unpacked splash | 无 | 262ms |
-| win-unpacked Server ready | 约 1.3s | 937ms |
-| win-unpacked UI connected | 总计 6.122s | 1291ms |
-| win-unpacked 总计 | 6122ms | 1322ms |
+| portable NSIS 解压 | 50.008s | 6.820s（独立验收最终复跑；同版本 6.820–10.610s） |
+| portable 双击到 UI 可用 | 59.4s | 10.344s（独立验收最终复跑；同版本 10.344–13.651s） |
+| win-unpacked splash | 无 | 269ms |
+| win-unpacked Server ready | 约 1.3s | 1026ms |
+| win-unpacked UI connected | 总计 6.122s | 1397ms |
+| win-unpacked 总计 | 6122ms | 1423ms |
 
-证据：`artifacts/desktop-startup/report.json` 与桌面烟测 JSON。NSIS 改用 ZIP 直接展开，避免 `7z-out → CopyFiles` 双写；portable 体积从 131,593,845 增至 193,801,187 bytes（约 125.5 → 184.8 MiB），zip/NSIS 基本持平。splash 覆盖解压与 Server/UI 两段，UI 在传输/项目/订阅就绪后即 connected，会话引导独立显示“正在启动会话…”。
+证据：`artifacts/desktop-startup/report.json` 与桌面烟测 JSON。NSIS 改用 ZIP 直接展开，避免 `7z-out → CopyFiles` 双写；portable 体积从 131,593,845 增至 193,801,193 bytes（约 125.5 → 184.8 MiB），zip/NSIS 基本持平。splash 覆盖解压与 Server/UI 两段，UI 在传输/项目/订阅就绪后即 connected，会话引导独立显示“正在启动会话…”。
 
 ### workspace 与 UI 偏好
 
@@ -101,4 +101,14 @@
 - E2E：smoke、provider、UX、resilience PASS；视觉 52 张 PASS（±2 AA 容差，≤0.1% 像素）。
 - 工具：启动 5 组、数据 5 组 PASS。
 - 桌面：7/7 PASS（工程契约、staging、生命周期、win-unpacked、portable、双启动 workspace、元数据隔离）。
-- 核心边界、类型检查、Lint、doctor 与独立验收在最终提交后复核。
+- 核心边界通过；doctor **20 OK / 0 WARN / 0 FAIL**；类型检查与 Lint 通过（549 条存量 warning、0 error）。
+
+### 独立验收
+
+全新 `goal-verify` 代理在提交 `34d7a24db5f492c5c2ea40bfaa1713d2eb838d92` 上真实复跑，返回：
+
+```json
+{"passed":true,"reason":"全部验收命令通过：HEAD 与工作区正确，UI 348/348、契约 13/13、桌面 7/7 均通过，产物版本匹配且最新报告 connected=true。"}
+```
+
+其最终桌面复跑证据：win-unpacked `totalMs=1423`、`startupAbort.orphanServerPids=[]`；portable `extractionMs=6820`、`totalMs=3524`；workspace `persisted`；metadata `sentinel=unchanged`。

@@ -29,4 +29,5 @@ dcode 桌面端存在三个相互独立但都影响日常使用的问题：启�
 - `scripts/test-desktop-startup.mjs`
 - `scripts/test-desktop-package.mjs` 双启动 workspace 断言
 - `scripts/test-desktop-metadata-isolation.mjs` 哨兵库与 Provider/凭据隔离断言
-- UI 单测、相关 E2E、桌面四项、类型检查、Lint、核心边界与 doctor
+- UI 49 文件 / 348 测试、相关 E2E、桌面七项、类型检查、Lint、核心边界与 doctor 20/20
+- 全新独立验收代理真实复跑并返回 `passed=true`；最终 portable 解压 6.820s、双击到可用 10.344s，workspace 双启动保留，ZCode 哨兵不变
