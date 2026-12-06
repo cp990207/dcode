@@ -105,3 +105,13 @@ test("desktop build entrypoint rebuilds Server and the compressed desktop agent"
   assert.match(script, /--publish never/);
   assert.doesNotMatch(script, /\|\| true/);
 });
+
+test("portable target shows an extraction splash and avoids the 7z double write", () => {
+  const config = readFileSync(
+    new URL("../workbench/apps/dcode-desktop/electron-builder.config.cjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(config, /splashImage:\s*"assets\/portable-splash\.bmp"/);
+  assert.match(config, /useZip:\s*true/);
+  assert.match(config, /src\/startup\.html/);
+});

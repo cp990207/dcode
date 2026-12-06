@@ -75,7 +75,7 @@ tar -tzf "artifacts/upgrade/$TS/backup/zcode-data.tgz" >/dev/null && echo "backu
 - 运行中直接复制 SQLite / 会话数据可能得到不一致快照，**必须先停服务**。
 - 备份包含 `provider_config.json`，里面可能有 API Key；`artifacts/` 已 gitignore，
   但仍不要把备份内容贴到文档、Issue 或聊天记录里。
-- 数据目录默认是 `workbench/.work/zcode-data`；若用 `ZCODE_DATA_BASE_DIR` 自定义，
+- 数据目录默认是 `workbench/.work/zcode-data`；若用 `DCODE_DATA_DIR` 自定义，
   备份对应目录。
 
 ### 2.4 记录升级前证据

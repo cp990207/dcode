@@ -96,9 +96,9 @@ bash scripts/stop-dcode.sh --force            # 清单与端口 PID 不一致时
 
 dcode 沿用 ZCode 的 Provider 配置：
 
-`$ZCODE_DATA_BASE_DIR/.zcode/v2/provider_config.json`
+`$DCODE_DATA_DIR/.zcode/v2/provider_config.json`
 
-默认数据目录：`workbench/.work/zcode-data`。本地 mock 示例：
+默认数据目录：`workbench/.work/zcode-data`。启动脚本会把 `DCODE_DATA_DIR` 显式映射为 ZCode 的 `ZCODE_DATA_BASE_DIR`，并清理继承的 ZCode 路径别名。本地 mock 示例：
 
 ```json
 {

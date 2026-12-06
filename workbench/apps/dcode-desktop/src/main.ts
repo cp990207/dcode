@@ -10,10 +10,18 @@ import {
   Tray,
 } from "electron";
 import { existsSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { resolvePaths, resolveResources, type DesktopPaths, type DesktopResources } from "./paths";
+import {
+  resolveMetadataPaths,
+  resolvePaths,
+  resolveResources,
+  type DesktopPaths,
+  type DesktopResources,
+} from "./paths";
 import { createLogger, type DesktopLogger } from "./logger";
 import { startServer, type ServerHandle } from "./serverProcess";
+import { createUiStorage, type DesktopUiStorage } from "./uiStorage";
 import { loadWindowState, saveWindowState, type WindowState } from "./windowState";
 import {
   backgroundForTheme,
@@ -29,14 +37,43 @@ if (process.env.DCODE_USER_DATA_DIR) {
 
 const isSmoke = process.argv.includes("--smoke");
 let mainWindow: BrowserWindow | null = null;
+let startupWindow: BrowserWindow | null = null;
 let server: ServerHandle | null = null;
+let serverOutcome: Promise<{ value: ServerHandle } | { error: unknown }> | null = null;
+let shutdownPromise: Promise<void> | null = null;
+const startupAbort = new AbortController();
 let tray: Tray | null = null;
 let quitting = false;
 let logger: DesktopLogger;
 let paths: DesktopPaths;
 let resources: DesktopResources;
 let windowState: WindowState;
+let uiStorage: DesktopUiStorage;
 let appTheme: DesktopTheme = "light";
+const processStartedAt = Date.now();
+const realHome = homedir();
+const startupTimings: Record<string, number | null> = {
+  electronReadyMs: null,
+  splashShownMs: null,
+  serverReadyMs: null,
+  windowLoadedMs: null,
+  uiConnectedMs: null,
+  totalMs: null,
+};
+interface StartupSnapshot {
+  step: number;
+  label: string;
+  detail: string;
+  progress: number;
+  error?: boolean;
+}
+
+let startupSnapshot: StartupSnapshot = {
+  step: 1,
+  label: "正在初始化 dcode…",
+  detail: "首次启动需要准备本地运行环境",
+  progress: 4,
+};
 
 function applyNativeTheme(theme: DesktopTheme, persist = true): void {
   appTheme = theme;
@@ -51,14 +88,30 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function updateStartupProgress(update: StartupSnapshot): void {
+  startupSnapshot = update;
+  if (!startupWindow || startupWindow.isDestroyed()) return;
+  startupWindow.webContents.send("dcode:startup-progress", update);
+}
+
 async function shutdown(): Promise<void> {
-  tray?.destroy();
-  tray = null;
-  if (server) {
-    const active = server;
-    server = null;
-    await active.stop().catch((cause) => logger?.error("server stop failed", { cause: String(cause) }));
-  }
+  if (shutdownPromise) return shutdownPromise;
+  shutdownPromise = (async () => {
+    startupAbort.abort();
+    if (startupWindow && !startupWindow.isDestroyed()) startupWindow.destroy();
+    startupWindow = null;
+    tray?.destroy();
+    tray = null;
+    // The child process exists before startServer() resolves. Abort the health
+    // wait and await the startup outcome so shutdown cannot miss that child.
+    if (serverOutcome) await serverOutcome.catch(() => undefined);
+    if (server) {
+      const active = server;
+      server = null;
+      await active.stop().catch((cause) => logger?.error("server stop failed", { cause: String(cause) }));
+    }
+  })();
+  return shutdownPromise;
 }
 
 function buildMenu(): void {
@@ -119,7 +172,9 @@ function buildMenu(): void {
               detail: [
                 `Electron ${process.versions.electron}`,
                 `Node ${process.versions.node}`,
-                `数据目录：${paths.userData}`,
+                `用户目录：${paths.userData}`,
+                `ZCode 元数据：${resolveMetadataPaths(paths.dataDir).storageDir}`,
+                `真实用户目录：${realHome}`,
                 `日志目录：${paths.logDir}`,
               ].join("\n"),
             });
@@ -149,6 +204,46 @@ function createTray(): void {
   } catch (cause) {
     logger?.error("tray creation failed", { cause: String(cause) });
   }
+}
+
+function createSplashWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 560,
+    height: 430,
+    show: false,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    closable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    backgroundColor: backgroundForTheme(appTheme),
+    title: "dcode · 正在启动",
+    webPreferences: {
+      preload: join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      additionalArguments: [`--dcode-theme=${appTheme}`],
+    },
+  });
+  const logSplashEvent = (event: string) => {
+    logger?.info(`splash ${event}`, { elapsedMs: Date.now() - processStartedAt });
+  };
+  win.webContents.on("did-start-loading", () => logSplashEvent("did-start-loading"));
+  win.webContents.on("dom-ready", () => logSplashEvent("dom-ready"));
+  win.webContents.on("did-finish-load", () => logSplashEvent("did-finish-load"));
+  win.webContents.on("console-message", (_event, level, message) => {
+    logger?.info("splash console", { level, message, elapsedMs: Date.now() - processStartedAt });
+  });
+  win.once("ready-to-show", () => {
+    if (!isSmoke) win.show();
+    startupTimings.splashShownMs = Date.now() - processStartedAt;
+    logger?.info("splash shown", { elapsedMs: startupTimings.splashShownMs });
+    updateStartupProgress(startupSnapshot);
+  });
+  return win;
 }
 
 function createWindow(): BrowserWindow {
@@ -195,9 +290,6 @@ function createWindow(): BrowserWindow {
   win.on("resize", schedule);
   win.on("move", schedule);
   win.on("close", persist);
-  win.once("ready-to-show", () => {
-    if (!isSmoke) win.show();
-  });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) void shell.openExternal(url);
@@ -228,13 +320,36 @@ async function waitForUiConnection(win: BrowserWindow, timeoutMs = 30_000): Prom
       .executeJavaScript("Boolean(document.querySelector('.conn-state.connected'))", true)
       .catch(() => false);
     if (connected) return true;
-    await sleep(400);
+    await sleep(100);
   }
   return false;
 }
 
-async function runSmoke(win: BrowserWindow, active: ServerHandle): Promise<void> {
-  const connected = await waitForUiConnection(win);
+async function waitForUiSession(win: BrowserWindow, timeoutMs = 30_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (win.isDestroyed() || win.webContents.isDestroyed()) return false;
+    const ready = await win.webContents
+      .executeJavaScript(
+        "document.querySelector('.app')?.dataset.sessionState === 'ready'",
+        true,
+      )
+      .catch(() => false);
+    if (ready) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
+async function runSmoke(
+  win: BrowserWindow,
+  active: ServerHandle,
+  connected: boolean,
+): Promise<void> {
+  const sessionReady =
+    process.env.DCODE_SMOKE_WAIT_SESSION === "1" && connected
+      ? await waitForUiSession(win)
+      : null;
   const title = await win.webContents.executeJavaScript("document.title", true).catch(() => "");
   const modeLabel = await win.webContents
     .executeJavaScript("document.querySelector('.mode-trigger-label')?.textContent ?? ''", true)
@@ -242,6 +357,42 @@ async function runSmoke(win: BrowserWindow, active: ServerHandle): Promise<void>
   const statusbar = await win.webContents
     .executeJavaScript("Boolean(document.querySelector('.statusbar'))", true)
     .catch(() => false);
+  const activeWorkspacePath = await win.webContents
+    .executeJavaScript("document.querySelector('.workspace-row.active')?.getAttribute('title') ?? ''", true)
+    .catch(() => "");
+  const workspaceCount = await win.webContents
+    .executeJavaScript("document.querySelectorAll('.workspace-row').length", true)
+    .catch(() => 0);
+  const storageBackend = await win.webContents
+    .executeJavaScript("Boolean(window.dcodeDesktop?.getStorageItem)", true)
+    .catch(() => false);
+  const smokeWorkspace = process.env.DCODE_SMOKE_ADD_WORKSPACE?.trim();
+  if (smokeWorkspace) {
+    await win.webContents
+      .executeJavaScript(
+        `(() => {
+          const key = "dcode-workspaces:v1";
+          const path = ${JSON.stringify(smokeWorkspace)};
+          let registry = { entries: [] };
+          try {
+            const raw = window.dcodeDesktop?.getStorageItem?.(key);
+            if (raw) registry = JSON.parse(raw);
+          } catch {}
+          if (!Array.isArray(registry.entries)) registry.entries = [];
+          const normalize = (value) => String(value || "").replace(/\\\\/g, "/").replace(/\\/+$/, "").toLowerCase();
+          if (!registry.entries.some((entry) => normalize(entry.path) === normalize(path))) {
+            registry.entries.push({ path, label: path.split(/[\\\\/]/).filter(Boolean).at(-1) || "workspace", builtin: false });
+          }
+          registry.activePath = path;
+          return window.dcodeDesktop?.setStorageItem?.(key, JSON.stringify(registry)) === true;
+        })()`,
+        true,
+      )
+      .catch(() => false);
+  }
+  const storedWorkspaceRegistry = await win.webContents
+    .executeJavaScript("window.dcodeDesktop?.getStorageItem?.('dcode-workspaces:v1') ?? null", true)
+    .catch(() => null);
   const version = await fetch(`${active.origin}/version.json`, { cache: "no-store" })
     .then((response) => (response.ok ? response.json() : undefined))
     .catch(() => undefined);
@@ -252,14 +403,22 @@ async function runSmoke(win: BrowserWindow, active: ServerHandle): Promise<void>
     serverReady: true,
     windowLoaded: true,
     connected,
+    sessionReady,
     title,
     modeLabel,
     statusbar,
+    activeWorkspacePath,
+    workspaceCount,
+    storageBackend,
+    workspaceStateRoundTrip: typeof storedWorkspaceRegistry === "string",
     version: version?.version ?? null,
     appVersion: app.getVersion(),
     packaged: app.isPackaged,
     origin: active.origin,
     userData: paths.userData,
+    realHome,
+    metadataPaths: resolveMetadataPaths(paths.dataDir),
+    startup: { processStartedAt, ...startupTimings, totalMs: Date.now() - processStartedAt },
     logFile: logger?.file ?? "",
     themeSource: nativeTheme.themeSource,
     shouldUseDarkColors: nativeTheme.shouldUseDarkColors,
@@ -272,68 +431,106 @@ async function runSmoke(win: BrowserWindow, active: ServerHandle): Promise<void>
   }
   process.stdout.write(`DCODE_SMOKE_OK ${JSON.stringify(result)}\n`);
   if (!connected) throw new Error("UI did not reach connected state");
+  if (sessionReady === false) throw new Error("UI session did not become ready");
 }
 
 async function bootstrap(): Promise<void> {
-  await app.whenReady();
   paths = resolvePaths();
   resources = resolveResources();
   appTheme = readTheme(paths.userData);
-  nativeTheme.themeSource = appTheme;
+  uiStorage = createUiStorage(paths.uiStorageFile);
   logger = createLogger(paths.logDir, "desktop.log");
-  nativeTheme.on("updated", () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.setBackgroundColor(
-      backgroundForTheme(nativeTheme.shouldUseDarkColors ? "dark" : "light"),
-    );
-  });
   logger.info("starting desktop", {
     version: app.getVersion(),
     packaged: app.isPackaged,
     resources: resources.root,
     userData: paths.userData,
     workspace: paths.workspaceDir,
+    realHome,
+    metadata: resolveMetadataPaths(paths.dataDir),
   });
 
   try {
+    const startupHtml = join(__dirname, "..", "src", "startup.html");
     for (const required of [
       resources.serverEntry,
       resources.agentBundle,
       resources.runtimeHost,
       resources.nodeExe,
+      startupHtml,
     ]) {
       if (!existsSync(required)) throw new Error(`缺少桌面资源：${required}`);
     }
-    server = await startServer({
+
+    await app.whenReady();
+    if (quitting) return;
+    startupTimings.electronReadyMs = Date.now() - processStartedAt;
+    const quitDuringStartupMs = Number(process.env.DCODE_SMOKE_QUIT_DURING_STARTUP_MS);
+    if (isSmoke && Number.isFinite(quitDuringStartupMs) && quitDuringStartupMs > 0) {
+      setTimeout(() => app.quit(), quitDuringStartupMs);
+    }
+    nativeTheme.themeSource = appTheme;
+    nativeTheme.on("updated", () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.setBackgroundColor(
+        backgroundForTheme(nativeTheme.shouldUseDarkColors ? "dark" : "light"),
+      );
+    });
+
+    mainWindow = createWindow();
+    logger.info("main window created", { elapsedMs: Date.now() - processStartedAt });
+    startupWindow = createSplashWindow();
+    logger.info("splash window created", { elapsedMs: Date.now() - processStartedAt });
+    const splashReady = startupWindow.loadFile(startupHtml);
+    logger.info("splash load started", { elapsedMs: Date.now() - processStartedAt });
+    if (quitting) return;
+    const outcomePromise = startServer({
       resources,
       dataDir: paths.dataDir,
       workspaceDir: paths.workspaceDir,
       logDir: paths.logDir,
+      signal: startupAbort.signal,
+      onProgress: (stage, detail) => {
+        logger.info("server startup progress", { stage, elapsedMs: Date.now() - processStartedAt });
+        updateStartupProgress({
+          step: 2,
+          label: stage === "ready" ? "本地服务已就绪" : "正在启动本地服务…",
+          detail,
+          progress: stage === "ready" ? 35 : 20,
+        });
+      },
+    }).then(
+      (value) => {
+        // Publish the handle immediately; shutdown may run while the splash is
+        // still loading and must be able to stop this child.
+        server = value;
+        return { value };
+      },
+      (error) => ({ error }),
+    );
+    serverOutcome = outcomePromise;
+
+    await splashReady;
+    if (quitting) return;
+    logger.info("splash load complete", { elapsedMs: Date.now() - processStartedAt });
+    updateStartupProgress({
+      step: 2,
+      label: "正在启动本地服务…",
+      detail: "准备独立数据目录并启动 ZCode Server",
+      progress: 20,
     });
-    logger.info("server ready", { port: server.port, log: server.logFile });
-
-    mainWindow = createWindow();
-    await mainWindow.loadURL(`${server.origin}/?token=${encodeURIComponent(server.token)}`);
-    await mainWindow.webContents
-      .executeJavaScript("history.replaceState({}, '', '/')", true)
-      .catch(() => undefined);
-    if (isSmoke) {
-      await runSmoke(mainWindow, server);
-      await shutdown();
-      app.exit(0);
-      return;
-    }
-
-    mainWindow.show();
-    buildMenu();
-    createTray();
-    const autoQuitArg = process.argv.find((arg) => arg.startsWith("--auto-quit-ms="));
-    if (autoQuitArg) {
-      const delay = Number(autoQuitArg.split("=")[1]);
-      if (Number.isFinite(delay) && delay > 0) setTimeout(() => app.quit(), delay);
-    }
+    const outcome = await outcomePromise;
+    if (quitting) return;
+    if ("error" in outcome) throw outcome.error;
+    server = outcome.value;
+    startupTimings.serverReadyMs = Date.now() - processStartedAt;
+    logger.info("server ready", {
+      port: server.port,
+      log: server.logFile,
+      elapsedMs: startupTimings.serverReadyMs,
+    });
     server.onExit((code) => {
-      if (quitting) return;
+      if (quitting || isSmoke) return;
       logger.error("server exited unexpectedly", { code });
       const choice = dialog.showMessageBoxSync({
         type: "error",
@@ -347,8 +544,66 @@ async function bootstrap(): Promise<void> {
       if (choice === 0) void shell.openPath(paths.logDir);
       else app.quit();
     });
+
+    updateStartupProgress({
+      step: 3,
+      label: "正在加载工作区与界面…",
+      detail: "本地服务已就绪，正在打开 dcode 工作台",
+      progress: 55,
+    });
+    await mainWindow.loadURL(`${server.origin}/?token=${encodeURIComponent(server.token)}`);
+    startupTimings.windowLoadedMs = Date.now() - processStartedAt;
+    await mainWindow.webContents
+      .executeJavaScript("history.replaceState({}, '', '/')", true)
+      .catch(() => undefined);
+
+    updateStartupProgress({
+      step: 4,
+      label: "正在连接模型与会话…",
+      detail: "界面已加载，正在恢复工作区状态",
+      progress: 80,
+    });
+    const connected = await waitForUiConnection(mainWindow, 30_000);
+    startupTimings.uiConnectedMs = Date.now() - processStartedAt;
+    if (!connected) logger.info("ui connection timeout", { elapsedMs: startupTimings.uiConnectedMs });
+
+    if (isSmoke) {
+      await runSmoke(mainWindow, server, connected);
+      quitting = true;
+      await shutdown();
+      app.exit(0);
+      return;
+    }
+
+    updateStartupProgress({
+      step: 5,
+      label: connected ? "启动完成" : "连接超时，正在打开界面排查…",
+      detail: connected ? "dcode 已就绪" : "可查看连接状态或打开日志目录",
+      progress: 100,
+      error: !connected,
+    });
+    if (startupWindow && !startupWindow.isDestroyed()) startupWindow.destroy();
+    startupWindow = null;
+    mainWindow.show();
+    buildMenu();
+    createTray();
+    const autoQuitArg = process.argv.find((arg) => arg.startsWith("--auto-quit-ms="));
+    if (autoQuitArg) {
+      const delay = Number(autoQuitArg.split("=")[1]);
+      if (Number.isFinite(delay) && delay > 0) setTimeout(() => app.quit(), delay);
+    }
+    startupTimings.totalMs = Date.now() - processStartedAt;
+    logger.info("startup complete", { processStartedAt, ...startupTimings, connected });
   } catch (cause) {
+    if (quitting) return;
     const message = cause instanceof Error ? cause.message : String(cause);
+    updateStartupProgress({
+      step: startupSnapshot.step,
+      label: "启动失败",
+      detail: message,
+      progress: 100,
+      error: true,
+    });
     logger.error("startup failed", { message });
     if (isSmoke) {
       try {
@@ -357,11 +612,13 @@ async function bootstrap(): Promise<void> {
         /* ignore */
       }
       process.stdout.write(`DCODE_SMOKE_FAIL ${JSON.stringify({ error: message })}\n`);
+      quitting = true;
       await shutdown();
       app.exit(1);
       return;
     }
     dialog.showErrorBox("dcode 启动失败", `${message}\n\n日志目录：${paths.logDir}`);
+    quitting = true;
     await shutdown();
     app.exit(1);
   }
@@ -372,10 +629,11 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
+    const target = startupWindow && !startupWindow.isDestroyed() ? startupWindow : mainWindow;
+    if (!target || target.isDestroyed()) return;
+    if (target.isMinimized()) target.restore();
+    target.show();
+    target.focus();
   });
 
   app.on("before-quit", (event) => {
@@ -405,15 +663,49 @@ if (!gotLock) {
     electron: process.versions.electron,
     node: process.versions.node,
     userData: paths?.userData ?? "",
+    realHome,
     logDir: paths?.logDir ?? "",
     serverPort: server?.port,
   }));
 
+  ipcMain.on("dcode:startup-get", (event) => {
+    const allowed =
+      (startupWindow && event.sender === startupWindow.webContents) ||
+      (mainWindow && event.sender === mainWindow.webContents);
+    if (!allowed) return;
+    event.returnValue = startupSnapshot;
+  });
+
+  ipcMain.on("dcode:storage-get", (event, key: unknown) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return;
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) return;
+    event.returnValue = typeof key === "string" ? uiStorage?.getItem(key) ?? null : null;
+  });
+
+  ipcMain.on("dcode:storage-set", (event, key: unknown, value: unknown) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return;
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) return;
+    event.returnValue =
+      typeof key === "string" && typeof value === "string"
+        ? uiStorage?.setItem(key, value) === true
+        : false;
+  });
+
+  ipcMain.on("dcode:storage-remove", (event, key: unknown) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return;
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) return;
+    event.returnValue = typeof key === "string" ? uiStorage?.removeItem(key) === true : false;
+  });
+
   ipcMain.on("dcode:get-theme", (event) => {
     // Read-only and used from preload before the frame is fully committed;
-    // sender identity is the security boundary here.
-    if (!mainWindow || event.sender !== mainWindow.webContents) return;
-    event.returnValue = appTheme;
+    // sender identity is the security boundary here. The splash has its own
+    // webContents and must receive a reply too, otherwise sendSync waits for the
+    // IPC timeout before the first painted frame.
+    const allowed =
+      (mainWindow && event.sender === mainWindow.webContents) ||
+      (startupWindow && event.sender === startupWindow.webContents);
+    event.returnValue = allowed ? appTheme : undefined;
   });
 
   ipcMain.on("dcode:set-theme", (event, source: unknown) => {

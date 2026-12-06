@@ -12,10 +12,24 @@ interface DcodeDesktopBridge {
     electron: string;
     node: string;
     userData: string;
+    realHome: string;
     logDir: string;
     serverPort?: number;
   }>;
   setThemeSource?: (source: "light" | "dark") => void;
+  getStorageItem?: (key: string) => string | null;
+  setStorageItem?: (key: string, value: string) => boolean;
+  removeStorageItem?: (key: string) => boolean;
+  getStartupProgress?: () => {
+    step: number;
+    label: string;
+    detail: string;
+    progress: number;
+    error?: boolean;
+  };
+  onStartupProgress?: (
+    listener: (update: { step: number; label: string; detail: string; progress: number; error?: boolean }) => void,
+  ) => () => void;
 }
 
 interface Window {

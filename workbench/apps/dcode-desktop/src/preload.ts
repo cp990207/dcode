@@ -5,8 +5,17 @@ export interface DesktopInfo {
   electron: string;
   node: string;
   userData: string;
+  realHome: string;
   logDir: string;
   serverPort?: number;
+}
+
+export interface StartupProgress {
+  step: number;
+  label: string;
+  detail: string;
+  progress: number;
+  error?: boolean;
 }
 
 const themeArg = process.argv.find((arg) => arg.startsWith("--dcode-theme="));
@@ -33,5 +42,15 @@ contextBridge.exposeInMainWorld("dcodeDesktop", {
   getInfo: (): Promise<DesktopInfo> => ipcRenderer.invoke("dcode:info"),
   setThemeSource: (source: "light" | "dark"): void => {
     if (source === "light" || source === "dark") ipcRenderer.send("dcode:set-theme", source);
+  },
+  getStorageItem: (key: string): string | null => ipcRenderer.sendSync("dcode:storage-get", key),
+  setStorageItem: (key: string, value: string): boolean =>
+    ipcRenderer.sendSync("dcode:storage-set", key, value),
+  removeStorageItem: (key: string): boolean => ipcRenderer.sendSync("dcode:storage-remove", key),
+  getStartupProgress: (): StartupProgress => ipcRenderer.sendSync("dcode:startup-get"),
+  onStartupProgress: (listener: (update: StartupProgress) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, update: StartupProgress) => listener(update);
+    ipcRenderer.on("dcode:startup-progress", handler);
+    return () => ipcRenderer.removeListener("dcode:startup-progress", handler);
   },
 });

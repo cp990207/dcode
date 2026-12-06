@@ -1078,3 +1078,84 @@
 - **预防措施**：依赖版本统一写进 app manifest；运行时路径通过 Node 模块解析，不假设本地或 hoisted 布局。
 - **状态**：已落地（app 与打包均解析到 44.7.0；桌面四项 PASS）
 - **关联**：`workbench/apps/dcode-desktop/electron-builder.config.cjs`、`scripts/test-desktop-lifecycle.mjs`
+
+## EXP-0072：随机端口会让桌面 UI 的 localStorage 偏好整体失效
+
+- **日期**：2026-12-06
+- **场景**：用户添加并切换 workspace 后重启 dcode，工作区注册表丢失。
+- **根因**：桌面 Server 每次选择随机端口，UI origin 变化；`dcode-workspaces:v1`、会话 ID、client ID、布局、模式、设置分区都按 origin 存入 localStorage。主题此前已因同一问题改为主进程 `theme.json`。
+- **解决方案**：主进程独占 `userData/ui-storage.json`，提供 `dcode-*` 键的同步原子存储；preload 白名单暴露，UI 桌面优先、浏览器回退 localStorage。workspace、会话、布局等统一迁移。
+- **预防措施**：桌面端任何“重启后保留”的状态都不能以随机 origin 的 localStorage 为事实源；新增持久化键必须进入主进程存储契约。
+- **状态**：已落地（同一 userData 双启动恢复 workspace 与 activePath，origin 无关）
+- **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`src/preload.ts`、`workbench/apps/dcode-ui/src/zcode/storage.ts`
+
+## EXP-0073：ZCODE_DATA_BASE_DIR 不覆盖 CLI 会话与用量数据库
+
+- **日期**：2026-12-06
+- **场景**：dcode 使用 MiniMax 的用量出现在 ZCode 用量统计中。
+- **根因**：服务层读取 `ZCODE_DATA_BASE_DIR`，但 CLI `storage.dir` 与 `storage.sessionDbPath` 分别由 `ZCODE_STORAGE_DIR`、`ZCODE_SESSION_DB_PATH` 控制；未设置时会话库默认落到真实 `~/.zcode/cli/db/db.sqlite`，用量表随之共用。
+- **解决方案**：桌面 Server 环境显式锚定 `ZCODE_STORAGE_DIR`、`ZCODE_SESSION_DB_PATH`、`ZCODE_LOG_DIR`，并固定凭据、Provider、遥测 home；清除继承的 Server root、builtin Provider 路径与会话库别名。MCP/skills/commands/plugin 只认 HOME，因此桌面 Server/Agent 改用 dcode 专属 HOME/USERPROFILE，并在其中保留 `.ssh`、`.gitconfig`、shell 配置等安全白名单，绝不链接真实 `.zcode`。
+- **预防措施**：验证元数据隔离必须检查最终 SQLite 文件落点与 ZCode 哨兵哈希，不能只看 `ZCODE_DATA_BASE_DIR` 或配置文件是否存在。
+- **状态**：已落地（dcode 用量表存在；哨兵 DB/Provider/凭据哈希不变，无 WAL/SHM）
+- **关联**：`workbench/apps/dcode-desktop/src/serverProcess.ts`、`workbench/.work/zcode/apps/zcode-cli/packages/adapters/src/config/env-config.adapter.ts`
+
+## EXP-0074：传输就绪不应等待模型会话冷启动
+
+- **日期**：2026-12-06
+- **场景**：Server 已就绪、UI 已加载，但界面仍长时间处于连接中。
+- **根因**：`ZCodeSessionClient.open()` await `bootstrapSession()` 后才让 `attemptConnect()` 发出 `connected`，把 Agent/Provider 冷启动错误地纳入传输可用性。
+- **解决方案**：传输、项目与订阅就绪即 connected；会话恢复/创建后台执行并去重，UI 显示“正在启动会话…”，失败进入可重试错误态。桌面增加独立 splash 覆盖 Server 启动阶段。
+- **预防措施**：连接状态只表达传输/协议可用性；模型、会话、目录等业务对象就绪必须有独立状态，不能互相阻塞。
+- **状态**：已落地（win-unpacked UI connected 1580ms；E2E 统一等待 session ready）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/connection.ts`、`src/app/useZCodeSession.ts`、`workbench/apps/dcode-desktop/src/main.ts`
+
+## EXP-0075：GNU tar 默认转义中文路径会破坏恢复脚本的安全校验
+
+- **日期**：2026-12-06
+- **场景**：数据备份/恢复工具回归，归档内含中文文件名。
+- **现象**：`tar -tzf` 输出 `./nested/deep/\350\257\204...` 之类的八进制转义路径；恢复脚本把转义文本当作真实路径，触发 unsafe path 或恢复失败。
+- **根因**：GNU tar 在非交互/管道输出中默认使用转义记法，`-t` 的文本不再是原始 UTF-8 文件名。
+- **解决方案**：tar 列表命令增加 `--quoting-style=literal`，保证清单与 manifest 使用原始文件名；回归覆盖嵌套中文路径。
+- **预防措施**：凡是用机器解析的 tar 输出，都必须固定 quoting style；不要假设终端看到的转义文本等于文件系统路径。
+- **状态**：已落地（`test-data-tools.sh` 5/5 PASS）
+- **关联**：`scripts/restore-data.mjs`、`scripts/test-data-tools.sh`
+
+## EXP-0076：启动中退出必须取消并等待尚未赋值的 Server 启动任务
+
+- **日期**：2026-12-06
+- **现象**：Server 已 spawn、仍在健康检查时退出应用，`shutdown()` 因全局 `server` 尚未赋值而看不到子进程，可能留下孤儿 Node/Agent。
+- **根因**：资源生命周期所有者（`startServer()` 局部 child）与退出清理依赖的全局 handle 发布时间不一致。
+- **解决方案**：`startServer()` 接受 `AbortSignal`，在端口选择、健康检查和成功返回前检查取消；主进程启动时创建 controller，Server 一就绪立即发布 handle，`shutdown()` 先 abort 再 await 启动 outcome，最后停止 child；shutdown 自身幂等。
+- **预防措施**：凡“先启动、后赋值”的异步资源，都要把取消与等待纳入统一清理路径；退出测试必须覆盖健康检查中的窗口期。
+- **状态**：已落地（win-unpacked 启动中途退出探针 + 孤儿进程快照）
+- **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`src/serverProcess.ts`、`scripts/test-desktop-startup.mjs`
+
+## EXP-0077：清洗环境变量时必须同时处理“删除”和“重设”
+
+- **日期**：2026-12-06
+- **现象**：Web 启动脚本虽为 ZCode 路径变量导出安全值，但继承的 `ZCODE_SESSION_DB`、`ZCODE_SERVER_ROOT`、`ZCODE_MAILBOX_ROOT` 等别名仍留在 shell 中，可能绕过隔离。
+- **根因**：`buildDcodeRuntimeEnv()` 只修改返回对象；`eval "$(...)"` 不会自动删除未重新导出的键。Windows 环境键还大小写不敏感。
+- **解决方案**：dcode 数据根改用专用 `DCODE_DATA_DIR`；共享 helper 导出完整托管键清单，shell wrapper 对原始环境的所有大小写变体先 `unset`，再导出安全路径；mailbox 也显式锚定。
+- **预防措施**：环境隔离验收要检查最终 shell 环境，不只看 helper 返回对象；测试需注入真实别名并验证 `unset`。
+- **状态**：已落地（runtime-env 4/4，Git Bash eval 探针通过）
+- **关联**：`scripts/start-dcode.sh`、`scripts/dcode-runtime-env.mjs`、`workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs`
+
+## EXP-0078：后台会话引导需要把 epoch 贯穿到每次 await 之后
+
+- **日期**：2026-12-06
+- **现象**：旧 transport 的 restore/create 在断线后仍可能删除已保存 session ID，或在新 transport 上订阅并持久化旧 session。
+- **根因**：只在 bootstrap 外层检查 epoch，内部 `subscribeSession()`、ACK 处理和存储读写仍访问共享的 `this.agent` / `this.sessionId`。
+- **解决方案**：bootstrap、restore、create、subscribe、openSession 均捕获 `epoch + agent`，每次 await 后校验；旧任务只抛出 `StaleTransportError`，不修改存储或新连接状态。后台订阅、模型列表、workspace presentation 与 frame 回调也加代际守卫；open 在 fetch/WebSocket/hello/project 后同样校验。
+- **预防措施**：跨 transport 的异步任务不能只在一层检查代际；每个共享状态写回前都要证明自己仍属于当前连接。
+- **状态**：已落地（3 个竞态单测 + 断线恢复 E2E）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/connection.ts`、`src/zcode/connectionBootstrap.test.ts`
+
+## EXP-0079：诊断写入失败时不能通过同一存储递归上报
+
+- **日期**：2026-12-06
+- **现象**：桌面持久化持续失败时，存储适配器上报诊断，诊断又通过同一适配器写回，形成递归同步 IPC。
+- **根因**：失败监听器与诊断持久化共享 `uiStorage`，缺少重入保护。
+- **解决方案**：`reportFailure()` 增加同步重入 guard；诊断监听器仍保留浏览器回退，但不会再次触发桌面写尝试。
+- **预防措施**：错误上报链路本身也可能失败；凡“失败 → 记录 → 持久化”的路径都要做重入与降级测试。
+- **状态**：已落地（真实 `recordEvent` 递归回归测试）
+- **关联**：`workbench/apps/dcode-ui/src/zcode/storage.ts`、`src/zcode/storage.test.ts`

@@ -3,6 +3,7 @@ import { ZCodeSessionClient, type ConnectionStatus } from "../zcode/connection";
 import type { ReconnectState } from "../zcode/reconnect";
 import { emptyView, type Row, type SessionView } from "../zcode/rows";
 import { recordEvent } from "./diagnostics";
+import { onUiStorageFailure, uiStorage } from "../zcode/storage";
 import type { McpServerItem } from "../zcode/mcp";
 import type { ArchivedSession } from "../zcode/sessions";
 import type { AgentItem, CommandItem, SkillItem, WorkspaceSlashCommandItem } from "../zcode/capabilities";
@@ -113,6 +114,7 @@ export interface ZCodeSessionState {
     metadata?: { providerName?: string; templateId?: string; enabled?: boolean },
   ) => Promise<void>;
   sessionError?: string;
+  sessionBootstrapping: boolean;
   retrySession: () => Promise<boolean>;
 }
 
@@ -141,6 +143,7 @@ export function useZCodeSession(): ZCodeSessionState {
   const [providerSettingsLoading, setProviderSettingsLoading] = useState(false);
   const [providerSettingsError, setProviderSettingsError] = useState<string>();
   const [sessionError, setSessionError] = useState<string>();
+  const [sessionBootstrapping, setSessionBootstrapping] = useState(false);
   const [registry, setRegistry] = useState<WorkspaceRegistry>({ entries: [] });
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
@@ -158,13 +161,25 @@ export function useZCodeSession(): ZCodeSessionState {
         info = undefined;
       }
       if (cancelled) return;
-      setRegistry(loadWorkspaceRegistry(localStorage, defaultWorkspaceEntry(info)));
+      setRegistry(loadWorkspaceRegistry(uiStorage, defaultWorkspaceEntry(info)));
       setWorkspaceReady(true);
     })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(
+    () =>
+      onUiStorageFailure(({ operation, key }) => {
+        recordEvent({
+          kind: "error",
+          message: "UI 状态保存失败",
+          detail: `${operation} ${key}；当前会话使用浏览器回退存储`,
+        });
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!workspaceReady) return;
@@ -201,6 +216,10 @@ export function useZCodeSession(): ZCodeSessionState {
         if (!active) return;
         setSessionError(message);
       },
+      onSessionBootstrapState: (state) => {
+        if (!active) return;
+        setSessionBootstrapping(state === "loading");
+      },
     });
     clientRef.current = client;
     setView(emptyView());
@@ -208,6 +227,7 @@ export function useZCodeSession(): ZCodeSessionState {
     setError(undefined);
     setReconnect(undefined);
     setSessionError(undefined);
+    setSessionBootstrapping(false);
     setWorkspaceSlashCommands([]);
     composerCatalogKey.current = "";
     void client.connect().catch(() => undefined);
@@ -220,7 +240,7 @@ export function useZCodeSession(): ZCodeSessionState {
 
   useEffect(() => {
     if (!workspaceReady) return;
-    saveWorkspaceRegistry(localStorage, registry);
+    saveWorkspaceRegistry(uiStorage, registry);
   }, [registry, workspaceReady]);
 
   const send = useCallback(async (text: string) => {
@@ -233,7 +253,10 @@ export function useZCodeSession(): ZCodeSessionState {
 
   const newSession = useCallback(async () => {
     try {
-      await clientRef.current?.createSession();
+      const client = clientRef.current;
+      if (!client) return false;
+      await client.ensureSession();
+      await client.createSession();
       return true;
     } catch {
       return false;
@@ -279,6 +302,11 @@ export function useZCodeSession(): ZCodeSessionState {
   );
 
   const getSystemInfo = useCallback(async (): Promise<{ homedir: string; platform: string }> => {
+    const desktop = window.dcodeDesktop;
+    if (desktop?.getInfo) {
+      const info = await desktop.getInfo();
+      if (info.realHome) return { homedir: info.realHome, platform: desktop.platform };
+    }
     const client = clientRef.current;
     if (!client) throw new Error("连接未就绪，无法读取系统信息");
     return client.getSystemInfo();
@@ -613,6 +641,7 @@ export function useZCodeSession(): ZCodeSessionState {
     testProviderModel,
     saveProvider,
     sessionError,
+    sessionBootstrapping,
     retrySession,
   };
 }

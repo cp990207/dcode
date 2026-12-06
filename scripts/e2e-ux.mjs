@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -239,10 +240,9 @@ async function run() {
     server = startProcess("server", process.execPath, [join(WC, "packages", "server", "dist", "entry-http.js")], {
       cwd: WC,
       env: {
-        ...process.env,
+        ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
         PORT: String(SERVER_PORT),
         ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
-        ZCODE_DATA_BASE_DIR: DATA_DIR,
         ZCODE_WEB_STATIC_ROOT: DIST,
         ZCODE_RUNTIME_HOST_PATH:
           process.env.ZCODE_RUNTIME_HOST_PATH ??
@@ -256,6 +256,7 @@ async function run() {
     page.setDefaultTimeout(10000);
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
     const connectedState = await page.evaluate(() => ({
       topbar: document.querySelector(".subtitle")?.textContent ?? "",
       state: document.querySelector(".conn-state")?.textContent ?? "",
@@ -589,8 +590,8 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.12.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 12")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("v0.13.0")) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes("Phase 13")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
 
     log("Provider 模板选择与摘要");
     await page.locator(".settings-nav-item", { hasText: "模型" }).click();

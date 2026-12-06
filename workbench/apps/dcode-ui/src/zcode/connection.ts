@@ -29,14 +29,23 @@ import {
 } from "./reconnect";
 import { isStaleAck, staleWatermark, type CasWatermark } from "./cas";
 import type { ProviderSettingsView } from "@zcode/services";
+import { uiStorage } from "./storage";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
+
+class StaleTransportError extends Error {
+  constructor() {
+    super("连接已变化，请重试");
+    this.name = "StaleTransportError";
+  }
+}
 
 export interface ZCodeSessionOptions {
   onView: (view: SessionView) => void;
   onStatus: (status: ConnectionStatus, error?: string, reconnect?: ReconnectState) => void;
   onWorkspaceSlashCommands?: (commands: WorkspaceSlashCommandItem[]) => void;
   onSessionError?: (error: string | undefined) => void;
+  onSessionBootstrapState?: (state: "loading" | "ready" | "error") => void;
   workspacePath?: string;
   wsUrl?: string;
   reconnectPolicy?: Partial<ReconnectPolicy>;
@@ -46,10 +55,10 @@ const CLIENT_ID_KEY = "dcode-v4-client-id:v1";
 
 function getClientId(): string {
   try {
-    const existing = localStorage.getItem(CLIENT_ID_KEY);
+    const existing = uiStorage.getItem(CLIENT_ID_KEY);
     if (existing) return existing;
     const created = `dcode-${crypto.randomUUID()}`;
-    localStorage.setItem(CLIENT_ID_KEY, created);
+    uiStorage.setItem(CLIENT_ID_KEY, created);
     return created;
   } catch {
     return `dcode-${crypto.randomUUID()}`;
@@ -89,11 +98,25 @@ export class ZCodeSessionClient {
   private serverInfo?: any;
   private systemInfoCache?: { homedir: string; platform: string };
   private sessionBootstrapError?: string;
+  private sessionBootstrapPromise?: Promise<boolean>;
+  private transportEpoch = 0;
 
   constructor(options: ZCodeSessionOptions) {
     this.options = options;
     this.workspacePath = options.workspacePath?.trim() || undefined;
     this.reconnectPolicy = { ...DEFAULT_RECONNECT_POLICY, ...(options.reconnectPolicy ?? {}) };
+  }
+
+  private isCurrentTransport(epoch: number, agent: any): boolean {
+    return !this.closed && epoch === this.transportEpoch && Boolean(agent) && agent === this.agent;
+  }
+
+  private assertCurrentTransport(epoch: number, agent: any): void {
+    if (!this.isCurrentTransport(epoch, agent)) throw new StaleTransportError();
+  }
+
+  private assertOpenEpoch(epoch: number): void {
+    if (this.closed || epoch !== this.transportEpoch) throw new StaleTransportError();
   }
 
   async connect(): Promise<void> {
@@ -118,14 +141,15 @@ export class ZCodeSessionClient {
         : undefined,
     );
     try {
-      await this.open();
+      const epoch = await this.open();
+      this.assertOpenEpoch(epoch);
       this.connecting = false;
       this.connectedOnce = true;
       this.reconnectAttempt = 0;
       this.options.onStatus("connected");
     } catch (error) {
       this.connecting = false;
-      if (this.closed) return;
+      if (this.closed || error instanceof StaleTransportError) return;
       const message = error instanceof Error ? error.message : String(error);
       if (!isReconnect) this.options.onStatus("error", message);
       if (allowReconnect) {
@@ -137,11 +161,13 @@ export class ZCodeSessionClient {
     }
   }
 
-  private async open(): Promise<void> {
+  private async open(): Promise<number> {
     this.teardownTransport();
+    const epoch = this.transportEpoch;
     const serverInfo = await fetch("/api/server-info", { cache: "no-store" }).then((response) =>
       response.ok ? response.json() : Promise.reject(new Error(`server-info ${response.status}`)),
     );
+    this.assertOpenEpoch(epoch);
     this.serverInfo = serverInfo;
     const workspacePath =
       this.workspacePath ?? serverInfo?.workspaces?.[0]?.path;
@@ -151,15 +177,28 @@ export class ZCodeSessionClient {
     const wsUrl =
       this.options.wsUrl ??
       `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
-    this.services = await connectViaWebSocket(wsUrl, {
-      onClose: (event) => this.onTransportClose(event),
+    const services = await connectViaWebSocket(wsUrl, {
+      onClose: (event) => {
+        if (epoch === this.transportEpoch) this.onTransportClose(event);
+      },
       onOpenSocket: (socket) => {
+        if (this.closed || epoch !== this.transportEpoch) {
+          try {
+            socket.close();
+          } catch {
+            /* stale socket */
+          }
+          return;
+        }
         this.socket = socket;
       },
     });
-    this.agent = this.services.zcodeAgentService;
+    this.assertOpenEpoch(epoch);
+    this.services = services;
+    this.agent = services.zcodeAgentService;
 
     const hello = await this.agent.helloConversationV4();
+    this.assertOpenEpoch(epoch);
     const clientHello: ClientHello = {
       kind: "clientHello",
       protocolVersion: V4_WIRE_PROTOCOL_VERSION,
@@ -169,50 +208,81 @@ export class ZCodeSessionClient {
       capabilities: {},
     };
     await this.agent.initializeConversationV4(clientHello);
+    this.assertOpenEpoch(epoch);
     void hello;
 
     const project = await this.ensureProject(workspacePath);
+    this.assertOpenEpoch(epoch);
     this.projectRoot = project.roots?.[0]?.rootPath ?? workspacePath;
     this.projectId = project.id;
 
     const dispose = this.agent.onDynamicConversationFrame({
       workspacePath: this.projectRoot,
-    })((frame: any) => this.onFrame(frame));
+    })((frame: any) => {
+      if (epoch === this.transportEpoch) this.onFrame(frame);
+    });
     this.disposers.push(() => dispose?.dispose?.());
 
     const disposeConfig = this.agent.onDynamicWorkspaceConfigFrame({
       workspacePath: this.projectRoot,
-    })((frame: any) => this.onWorkspaceConfigFrame(frame));
+    })((frame: any) => {
+      if (epoch === this.transportEpoch) this.onWorkspaceConfigFrame(frame);
+    });
     this.disposers.push(() => disposeConfig?.dispose?.());
 
     const disposeIndex = this.agent.onDynamicSessionsIndexFrame({
       workspacePath: this.projectRoot,
-    })((frame: any) => this.onSessionsFrame(frame));
+    })((frame: any) => {
+      if (epoch === this.transportEpoch) this.onSessionsFrame(frame);
+    });
     this.disposers.push(() => disposeIndex?.dispose?.());
-    await this.subscribeSessionsIndex();
+    // The sessions index is a background projection. Awaiting it here delays
+    // transport readiness by the Agent cold start even though the conversation
+    // itself does not depend on the index.
+    void this.subscribeSessionsIndex();
 
     // A session that cannot be created (for example when no Provider is
     // configured yet) must not turn the whole connection into a reconnect
-    // loop: settings and capabilities stay usable without a session.
-    await this.bootstrapSession();
+    // loop: settings and capabilities stay usable without a session. Start it
+    // in the background so transport readiness is not blocked by Agent cold
+    // startup; ensureSession() deduplicates callers while this promise is live.
+    void this.bootstrapSession();
 
     // Auxiliary catalogs must not delay the "connected" signal: the session is
     // usable now, and the model/command menus fill in as their RPCs settle.
     void this.loadModels();
     void this.subscribeWorkspaceConfig();
     void this.loadWorkspacePresentationCommands();
+    return epoch;
   }
 
-  private async bootstrapSession(): Promise<boolean> {
+  private bootstrapSession(): Promise<boolean> {
+    if (this.sessionBootstrapPromise) return this.sessionBootstrapPromise;
+    const epoch = this.transportEpoch;
+    this.options.onSessionBootstrapState?.("loading");
+    const promise = this.runSessionBootstrap(epoch).finally(() => {
+      if (this.transportEpoch === epoch) this.sessionBootstrapPromise = undefined;
+    });
+    this.sessionBootstrapPromise = promise;
+    return promise;
+  }
+
+  private async runSessionBootstrap(epoch: number): Promise<boolean> {
     try {
-      if (!(await this.restoreSession())) {
-        await this.createSession();
+      if (this.closed || epoch !== this.transportEpoch) return false;
+      if (!(await this.restoreSession(epoch))) {
+        if (this.closed || epoch !== this.transportEpoch) return false;
+        await this.createSession(epoch);
       }
+      if (this.closed || epoch !== this.transportEpoch) return false;
       this.setSessionBootstrapError(undefined);
+      this.options.onSessionBootstrapState?.("ready");
       return true;
     } catch (error) {
+      if (this.closed || epoch !== this.transportEpoch) return false;
       this.rollbackSession();
       this.setSessionBootstrapError(error instanceof Error ? error.message : String(error));
+      this.options.onSessionBootstrapState?.("error");
       return false;
     }
   }
@@ -246,6 +316,8 @@ export class ZCodeSessionClient {
   }
 
   private teardownTransport(): void {
+    this.transportEpoch += 1;
+    this.sessionBootstrapPromise = undefined;
     for (const dispose of this.disposers.splice(0)) {
       try {
         dispose();
@@ -380,65 +452,88 @@ export class ZCodeSessionClient {
     return this.serverInfo;
   }
 
-  async createSession(): Promise<void> {
+  async createSession(epoch = this.transportEpoch): Promise<void> {
+    const agent = this.agent;
+    this.assertCurrentTransport(epoch, agent);
+    const projectRoot = this.projectRoot;
+    const projectId = this.projectId;
     try {
       if (this.subscriptionId) {
-        await this.agent
+        const subscriptionId = this.subscriptionId;
+        await agent
           .unsubscribeConversationV4({
-            workspacePath: this.projectRoot,
-            subscriptionId: this.subscriptionId,
+            workspacePath: projectRoot,
+            subscriptionId,
           })
           .catch(() => undefined);
-        this.subscriptionId = "";
+        this.assertCurrentTransport(epoch, agent);
+        if (this.subscriptionId === subscriptionId) this.subscriptionId = "";
       }
 
+      this.assertCurrentTransport(epoch, agent);
       this.removeStoredSessionId();
-      this.sessionId = `sess_${crypto.randomUUID()}`;
+      const sessionId = `sess_${crypto.randomUUID()}`;
+      this.sessionId = sessionId;
       this.view = {
         ...emptyView(),
         sessions: this.view.sessions,
         providers: this.view.providers,
-        sessionId: this.sessionId,
+        sessionId,
       };
       this.options.onView(this.view);
 
-      const createAck = await this.agent.sendConversationCommandV4({
-        workspacePath: this.projectRoot,
-        projectId: this.projectId,
+      const createAck = await agent.sendConversationCommandV4({
+        workspacePath: projectRoot,
+        projectId,
         envelope: this.envelope("createSession", null, {
-          workspaceId: this.projectRoot,
-          sessionId: this.sessionId,
+          workspaceId: projectRoot,
+          sessionId,
         }),
       });
+      this.assertCurrentTransport(epoch, agent);
       if (createAck?.status !== "accepted") {
         throw new Error(`createSession 失败：${createAck?.status ?? "unknown"}`);
       }
-      const createdId = createAck?.result?.sessionId;
-      if (createdId) this.sessionId = createdId;
+      const nextSessionId = createAck?.result?.sessionId || sessionId;
+      this.sessionId = nextSessionId;
+      this.view = { ...this.view, sessionId: nextSessionId };
+      this.options.onView(this.view);
 
-      await this.subscribeSession();
-      this.storeSessionId(this.sessionId);
+      await this.subscribeSession(epoch, agent, nextSessionId);
+      this.assertCurrentTransport(epoch, agent);
+      this.storeSessionId(nextSessionId);
       this.setSessionBootstrapError(undefined);
     } catch (error) {
+      if (!this.isCurrentTransport(epoch, agent)) throw new StaleTransportError();
       this.rollbackSession();
       this.setSessionBootstrapError(error instanceof Error ? error.message : String(error));
       throw error;
     }
   }
 
-  private async subscribeSession(): Promise<void> {
-    const subscribeAck = await this.agent.subscribeConversationV4({
+  private async subscribeSession(
+    epoch = this.transportEpoch,
+    agent = this.agent,
+    sessionId = this.sessionId,
+  ): Promise<void> {
+    this.assertCurrentTransport(epoch, agent);
+    const subscribeAck = await agent.subscribeConversationV4({
       workspacePath: this.projectRoot,
-      sessionId: this.sessionId,
+      sessionId,
     });
+    this.assertCurrentTransport(epoch, agent);
     this.subscriptionId = subscribeAck?.ack?.subscriptionId ?? "";
   }
 
   private async subscribeSessionsIndex(): Promise<void> {
+    const epoch = this.transportEpoch;
+    const agent = this.agent;
+    if (!agent) return;
     try {
-      const ack = await this.agent.subscribeSessionsIndexV4({
+      const ack = await agent.subscribeSessionsIndexV4({
         workspacePath: this.projectRoot,
       });
+      if (!this.isCurrentTransport(epoch, agent)) return;
       this.sessionsSubscriptionId = ack?.ack?.subscriptionId ?? "";
     } catch {
       /* 列表订阅失败不阻塞会话。 */
@@ -451,10 +546,14 @@ export class ZCodeSessionClient {
    * never blocks the session.
    */
   private async subscribeWorkspaceConfig(): Promise<void> {
+    const epoch = this.transportEpoch;
+    const agent = this.agent;
+    if (!agent) return;
     try {
-      const ack = await this.agent.subscribeWorkspaceConfigV4({
+      const ack = await agent.subscribeWorkspaceConfigV4({
         workspacePath: this.projectRoot,
       });
+      if (!this.isCurrentTransport(epoch, agent)) return;
       this.workspaceConfigSubscriptionId = ack?.ack?.subscriptionId ?? "";
     } catch {
       /* 命令目录订阅失败不阻塞会话。 */
@@ -462,8 +561,12 @@ export class ZCodeSessionClient {
   }
 
   private async loadModels(): Promise<void> {
+    const epoch = this.transportEpoch;
+    const services = this.services;
+    if (!services?.modelSelectionService) return;
     try {
-      const view = await this.services.modelSelectionService.getView({ selection: null });
+      const view = await services.modelSelectionService.getView({ selection: null });
+      if (this.closed || epoch !== this.transportEpoch || services !== this.services) return;
       this.view = { ...this.view, providers: view?.providers ?? [] };
       this.options.onView(this.view);
     } catch {
@@ -511,10 +614,14 @@ export class ZCodeSessionClient {
    * best-effort live update.
    */
   private async loadWorkspacePresentationCommands(): Promise<void> {
+    const epoch = this.transportEpoch;
+    const agent = this.agent;
+    if (!agent?.readWorkspacePresentation) return;
     try {
-      const presentation = await this.agent?.readWorkspacePresentation?.({
+      const presentation = await agent.readWorkspacePresentation({
         workspacePath: this.projectRoot,
       });
+      if (!this.isCurrentTransport(epoch, agent)) return;
       const commands = normalizeWorkspaceSlashCommands({
         slashCommands: presentation?.slashCommands,
       });
@@ -846,15 +953,23 @@ export class ZCodeSessionClient {
 
   async openSession(sessionId: string): Promise<void> {
     if (!sessionId || sessionId === this.sessionId) return;
+    const epoch = this.transportEpoch;
+    const agent = this.agent;
+    this.assertCurrentTransport(epoch, agent);
+    if (this.sessionBootstrapPromise) await this.sessionBootstrapPromise;
+    this.assertCurrentTransport(epoch, agent);
     if (this.subscriptionId) {
-      await this.agent
+      const subscriptionId = this.subscriptionId;
+      await agent
         .unsubscribeConversationV4({
           workspacePath: this.projectRoot,
-          subscriptionId: this.subscriptionId,
+          subscriptionId,
         })
         .catch(() => undefined);
-      this.subscriptionId = "";
+      this.assertCurrentTransport(epoch, agent);
+      if (this.subscriptionId === subscriptionId) this.subscriptionId = "";
     }
+    this.assertCurrentTransport(epoch, agent);
     this.sessionId = sessionId;
     this.view = {
       ...emptyView(),
@@ -863,11 +978,14 @@ export class ZCodeSessionClient {
       sessionId,
     };
     this.options.onView(this.view);
-    await this.subscribeSession();
+    await this.subscribeSession(epoch, agent, sessionId);
+    this.assertCurrentTransport(epoch, agent);
     this.storeSessionId(sessionId);
   }
 
-  private async restoreSession(): Promise<boolean> {
+  private async restoreSession(epoch = this.transportEpoch): Promise<boolean> {
+    const agent = this.agent;
+    this.assertCurrentTransport(epoch, agent);
     const saved = this.readStoredSessionId();
     if (!saved) return false;
     this.sessionId = saved;
@@ -879,9 +997,10 @@ export class ZCodeSessionClient {
     };
     this.options.onView(this.view);
     try {
-      await this.subscribeSession();
+      await this.subscribeSession(epoch, agent, saved);
       return true;
     } catch {
+      if (!this.isCurrentTransport(epoch, agent)) throw new StaleTransportError();
       this.sessionId = "";
       this.subscriptionId = "";
       this.removeStoredSessionId();
@@ -895,7 +1014,7 @@ export class ZCodeSessionClient {
 
   private readStoredSessionId(): string | undefined {
     try {
-      return localStorage.getItem(this.sessionStorageKey()) ?? undefined;
+      return uiStorage.getItem(this.sessionStorageKey()) ?? undefined;
     } catch {
       return undefined;
     }
@@ -903,7 +1022,7 @@ export class ZCodeSessionClient {
 
   private storeSessionId(sessionId: string): void {
     try {
-      localStorage.setItem(this.sessionStorageKey(), sessionId);
+      uiStorage.setItem(this.sessionStorageKey(), sessionId);
     } catch {
       /* localStorage 不可用时仅失去恢复能力。 */
     }
@@ -911,7 +1030,7 @@ export class ZCodeSessionClient {
 
   private removeStoredSessionId(): void {
     try {
-      localStorage.removeItem(this.sessionStorageKey());
+      uiStorage.removeItem(this.sessionStorageKey());
     } catch {
       /* ignore */
     }
@@ -959,6 +1078,8 @@ export class ZCodeSessionClient {
 
   close(): void {
     this.closed = true;
+    this.transportEpoch += 1;
+    this.sessionBootstrapPromise = undefined;
     this.connecting = false;
     this.connectedOnce = false;
     if (this.reconnectTimer) {

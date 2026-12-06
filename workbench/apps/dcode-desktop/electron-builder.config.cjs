@@ -30,7 +30,7 @@ module.exports = {
   directories: {
     output: "release",
   },
-  files: ["dist/**/*", "package.json"],
+  files: ["dist/**/*", "src/startup.html", "package.json"],
   asar: true,
   electronFuses: {
     runAsNode: true,
@@ -62,6 +62,11 @@ module.exports = {
   },
   portable: {
     artifactName: "${productName}-${version}-portable.${ext}",
+    splashImage: "assets/portable-splash.bmp",
+    // The stock 7z portable path extracts to a temp directory and then copies
+    // the tree again. ZIP expands directly into the final directory and avoids
+    // that double write on every launch.
+    useZip: true,
   },
   artifactName: "${productName}-${version}-win-${arch}.${ext}",
 };

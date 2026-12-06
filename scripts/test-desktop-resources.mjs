@@ -10,6 +10,7 @@ import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyStagedManifest } from "./stage-desktop-resources.mjs";
+import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const APP = join(ROOT, "workbench", ".work", "zcode", "apps", "dcode-desktop");
@@ -77,13 +78,16 @@ async function main() {
     ], {
       cwd: join(isolated, "server"),
       env: {
-        ...process.env,
+        ...buildDcodeRuntimeEnv({
+          dataDir: join(RUN_DIR, "data"),
+          env: process.env,
+          realHome: join(RUN_DIR, "data"),
+        }).env,
         PORT: String(port),
         ZCODE_SERVER_HOST: "127.0.0.1",
         ZCODE_SERVER_AUTH_TOKEN: TOKEN,
         ZCODE_WEB_STATIC_ROOT: join(isolated, "ui"),
         ZCODE_SERVER_WORKSPACE: join(RUN_DIR, "workspace"),
-        ZCODE_DATA_BASE_DIR: join(RUN_DIR, "data"),
         ZCODE_RUNTIME_HOST_PATH: join(isolated, "tools", "runtime-host", "zcode-runtime-host.exe"),
       },
       windowsHide: true,

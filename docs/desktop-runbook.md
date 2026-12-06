@@ -1,4 +1,4 @@
-# dcode 桌面端运行手册（Phase 12）
+# dcode 桌面端运行手册（Phase 13）
 
 > 适用：Windows 10/11 x64。桌面端 = Electron 壳 + 自包含 ZCode Server + dcode UI。
 > 源码：`workbench/apps/dcode-desktop`；构建脚本：`scripts/build-desktop.sh`；打包配置：`electron-builder.config.cjs`。
@@ -19,9 +19,9 @@ bash scripts/build-desktop.sh dir
 ```
 workbench/.work/zcode/apps/dcode-desktop/release/
   win-unpacked/dcode.exe          # 免安装目录版
-  dcode-0.12.0-win-x64.zip         # 便携 zip
-  dcode-0.12.0-win-x64.exe         # NSIS 安装包
-  dcode-0.12.0-portable.exe        # 单文件便携版
+  dcode-0.13.0-win-x64.zip         # 便携 zip
+  dcode-0.13.0-win-x64.exe         # NSIS 安装包
+  dcode-0.13.0-portable.exe        # 单文件便携版
 ```
 
 国内网络构建 electron-builder 时可加镜像：
@@ -34,17 +34,25 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击 `release/win-unpacked/dcode.exe`。
-- 便携版：双击 `dcode-0.12.0-portable.exe`（首次自解压，略慢）。
-- 安装包：双击 `dcode-0.12.0-win-x64.exe`，可选安装目录。
+- 便携版：双击 `dcode-0.13.0-portable.exe`。NSIS 先显示解压进度，内部 Electron 再显示阶段启动页。
+- 安装包：双击 `dcode-0.13.0-win-x64.exe`，可选安装目录。
 
-启动流程：Electron → 选空闲端口 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查 → 加载 `http://127.0.0.1:<port>` → 显示窗口。
+启动流程：NSIS 解压 splash（仅 portable）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
+
+桌面日志记录 `splashShownMs/serverReadyMs/windowLoadedMs/uiConnectedMs/totalMs`，烟测 JSON 同时输出这些阶段，便于确认启动是否卡在解压、Server 或会话引导。
 
 ## 3. 数据与日志
 
 | 内容 | 默认路径 |
 | --- | --- |
 | 用户数据（窗口状态、缓存） | `%APPDATA%\dcode` |
-| ZCode 数据 / Provider 配置 | `%APPDATA%\dcode\zcode-data\.zcode\v2` |
+| 稳定 UI 存储（workspace、会话 ID、布局等） | `%APPDATA%\dcode\ui-storage.json` |
+| ZCode 数据根 | `%APPDATA%\dcode\zcode-data` |
+| Provider / 凭据 | `%APPDATA%\dcode\zcode-data\.zcode\v2` |
+| CLI 会话 / 用量数据库 | `%APPDATA%\dcode\zcode-data\.zcode\cli\db\db.sqlite` |
+| CLI 日志 | `%APPDATA%\dcode\zcode-data\.zcode\cli\log` |
+| 消息 mailbox | `%APPDATA%\dcode\zcode-data\.zcode\mailbox` |
+| 桌面专属 HOME（MCP/skills/commands/plugin） | `%APPDATA%\dcode\zcode-data\.zcode` |
 | 默认工作区 | `%APPDATA%\dcode\workspace` |
 | 桌面日志 | `%APPDATA%\dcode\logs\desktop.log` |
 | Server 日志 | `%APPDATA%\dcode\logs\server.log` |
@@ -53,11 +61,16 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 
 日志按 5MB 轮转为 `*.log.1`。菜单“文件 → 打开日志目录”可直接打开。
 
+`ui-storage.json` 由 Electron 主进程独占写入，采用临时文件 + rename 原子替换；UI 只通过 preload 白名单访问 `dcode-*` 键。普通浏览器模式仍回退到 `localStorage`。
+
+桌面 Server/Agent 不读取真实 `~/.zcode`：显式环境变量把 Provider、凭据、CLI 存储、会话/用量库、日志与 mailbox 全部锚定到 dcode 数据根，并把 `HOME/USERPROFILE` 指向 dcode 专属 home。专属 home 只选择性链接/复制 `.ssh`、`.gnupg`、`.aws`、`.kube`、`.docker`、`.gitconfig` 与 shell rc 等安全白名单，绝不链接真实 `.zcode`。Web 启动脚本保留真实 HOME，仅锚定 ZCode 数据路径；`scripts/dcode-runtime-env.mjs --shell` 会先 `unset` 所有继承的 ZCode 路径别名（包括大小写变体），再导出安全路径，避免 `ZCODE_SESSION_DB`、`ZCODE_SERVER_ROOT` 等旁路。
+
 ## 4. 环境变量（开发/排障）
 
 | 变量 | 作用 |
 | --- | --- |
 | `DCODE_USER_DATA_DIR` | 覆盖 `userData`（测试隔离用） |
+| `DCODE_DATA_DIR` | 覆盖 Web/dcode ZCode 元数据根；不再读取继承的 `ZCODE_DATA_BASE_DIR` 作为 dcode 数据根 |
 | `DCODE_WORKSPACE` | 覆盖默认工作区 |
 | `DCODE_RESOURCE_ROOT` | 开发态 staging 目录（默认 app 目录下 `stage`） |
 | `DCODE_NODE_EXE` | staging 使用的便携 Node 路径 |
@@ -95,14 +108,17 @@ stage/
 ## 6. 测试
 
 ```bash
-# 桌面四项：staging 隔离启动 / 生命周期 / win-unpacked / portable
+# 桌面七项：工程契约 / staging / 生命周期 / win-unpacked / portable / 双启动 workspace / 元数据隔离
 bash scripts/test-desktop.sh
 
 # 单项
+node scripts/test-desktop-build-contract.test.mjs
 bash scripts/test-desktop-resources.sh
 bash scripts/test-desktop-lifecycle.sh
 bash scripts/test-desktop-package.sh
-DCODE_DESKTOP_EXE=<portable.exe> bash scripts/test-desktop-package.sh
+node scripts/test-desktop-startup.mjs
+DCODE_DESKTOP_EXE=<portable.exe> node scripts/test-desktop-startup.mjs
+node scripts/test-desktop-metadata-isolation.mjs
 
 # 包体与 staging 度量（JSON 证据）
 node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after.json
@@ -111,6 +127,9 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 - `test-desktop-resources` 会把 stage 复制到工作副本之外，避免父级 `node_modules` 掩盖缺依赖；重算 manifest tree hash，并实际 `require(node-pty/ssh2/keyring)`。
 - `test-desktop-lifecycle` 使用 `--auto-quit-ms` 走 `before-quit` 正常退出，验证端口释放；测试环境会移除 `ELECTRON_RUN_AS_NODE`。
 - `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
+- `test-desktop-package` 还会在同一 userData 连续启动两次，第二次验证 workspace 注册表与 activePath 保留，且事实源为 `ui-storage.json`，不依赖两次 origin 相同。
+- `test-desktop-startup` 断言 splash 先于 Server 就绪、阶段时序正确、UI 在 8 秒内 connected；win-unpacked 还会在启动中途退出并快照进程，确认不遗留 Server 子进程。结果写 `artifacts/desktop-startup/report.json`。
+- `test-desktop-metadata-isolation` 使用 mock Provider 与伪造 ZCode home 哨兵库，验证 dcode 会话/用量表存在，真实 home 的数据库、Provider、凭据哈希不变。
 - portable 不存在时 `test-desktop.sh` 直接失败，不再跳过却打印 PASS。
 
 ## 7. 故障排查
@@ -120,7 +139,9 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 | 双击无窗口/秒退 | 看 `logs/desktop.log` 是否有 `startup failed`；确认 `resources/server`、`node`、`tools/runtime-host` 存在 |
 | `ERR_MODULE_NOT_FOUND` | staging 缺外置依赖；重跑 `stage-desktop-resources.mjs`，确认扫描列表含该包 |
 | `Server exited before ready` | 看 `logs/server.log` 尾部；常见为缺 `node.exe`、缺 runtime host、端口冲突 |
-| UI 一直“连接中” | 确认 `ZCODE_SERVER_AUTH_TOKEN` 流程与 `?token=` 加载；看 server.log 是否 401 |
+| UI 一直“连接中” | 确认 `ZCODE_SERVER_AUTH_TOKEN` 流程与 `?token=` 加载；看 server.log 是否 401；若传输已连接，检查 splash/日志中的会话引导状态 |
+| 重启后 workspace 丢失 | 检查 `%APPDATA%\dcode\ui-storage.json` 是否可写且含 `dcode-workspaces:v1`；从旧随机端口 origin 升级的数据需重新添加一次 |
+| dcode 用量出现在 ZCode | 检查 smoke.json 的 `metadataPaths` 是否全部位于 dcode userData；确认真实 `~/.zcode/cli/db/db.sqlite` 未被打开，且 Shell 未注入 `ZCODE_SESSION_DB` 等别名 |
 | 关闭后端口仍占用 | `taskkill /PID <pid> /T /F`；确认没有手动启动的 `node entry-http.js` |
 | 安装包/便携版启动失败但 win-unpacked 正常 | 检查 `afterPack` 是否把 `server/node_modules` 拷进 `resources/server` |
 | exe 图标/版本是默认 Electron | 已知限制：`signAndEditExecutable: false`；需要签名/图标元数据时另立任务 |
@@ -132,12 +153,13 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 3. 用 `bash scripts/test-desktop.sh` 验证。
 4. 用新 `win-unpacked` 覆盖旧安装目录，或分发新 zip/安装包。
 
-桌面数据目录与 Web 模式隔离；升级不迁移数据。
+桌面数据目录与 Web 模式隔离；升级不迁移 ZCode 历史数据，也不删除真实 `~/.zcode`。0.13.0 之前写入旧随机端口 origin 的 workspace 无法自动定位，首次升级需在侧栏重新添加一次；此后 workspace 与 UI 偏好由 `ui-storage.json` 稳定保留。若旧端口仍空闲，启动器会优先复用 `server.log` 中的最后端口，并尝试迁移当前 origin 的旧 localStorage。
 
 ## 9. 已知限制
 
 - 仅 Windows x64 验证；未做 macOS/Linux。
 - 未签名、未写 exe 图标/版本元数据、无自动更新。
-- 包体较大（Electron + Node + 原生依赖，优化后压缩产物约 126–180 MiB）。
-- 便携版自解压启动略慢；数据仍写入 `%APPDATA%\dcode`，不写安装目录。
+- 包体较大（Electron + Node + 原生依赖；0.13.0 portable 为 193,801,193 bytes，约 184.8 MiB）。
+- portable 改用 ZIP 直接展开以避免 7z 临时目录 + CopyFiles 双写，独立验收最终复跑实测解压从约 50.0 秒降到 6.82 秒（同版本多次为 6.82–10.61 秒）；代价是 portable 从 0.12.0 的约 125.5 MiB 增至约 184.8 MiB。zip/NSIS 基本持平。
+- 数据仍写入 `%APPDATA%\dcode`，不写安装目录。
 - 单实例、单 Server；不支多窗口/多实例并行。

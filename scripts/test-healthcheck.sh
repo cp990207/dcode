@@ -69,7 +69,7 @@ echo "== 未启动时 =="
 expect_fail "未运行时健康检查失败"
 
 echo "== 启动隔离 Server =="
-PORT="$PORT" ZCODE_DATA_BASE_DIR="$DATA" ZCODE_SERVER_WORKSPACE="$WORKSPACE" \
+PORT="$PORT" DCODE_DATA_DIR="$DATA" ZCODE_SERVER_WORKSPACE="$WORKSPACE" \
   bash "$ROOT/scripts/start-dcode.sh" > "$LOG" 2>&1 &
 server_pid=$!
 

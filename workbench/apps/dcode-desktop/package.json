@@ -1,13 +1,13 @@
 {
   "name": "@dcode/desktop",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "description": "dcode desktop shell (Electron)",
   "author": "caope",
   "main": "dist/main.cjs",
   "dcode": {
-    "phase": "Phase 12 · 模型与 Provider 交互复刻"
+    "phase": "Phase 13 · 启动、工作区与元数据隔离"
   },
   "scripts": {
     "build": "tsup",

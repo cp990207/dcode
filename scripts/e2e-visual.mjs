@@ -13,6 +13,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -37,7 +38,7 @@ const VIEWPORTS = [
 ];
 const THEMES = ["light", "dark"];
 const TARGETS = [
-  { name: "chat", path: "/?visual=1", selector: ".conversation" },
+  { name: "chat", path: "/?visual=1", selector: ".conversation", readyText: "请检查 README", scrollTop: 0 },
   { name: "panels", path: "/?panels=1", selector: ".main" },
   { name: "diff-unified", path: "/?diff=1", selector: ".diff", mode: "unified" },
   { name: "diff-split", path: "/?diff=1", selector: ".diff", mode: "split" },
@@ -218,6 +219,16 @@ async function capture(page, target, theme, viewport, directory) {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
+  if (target.scrollTop === 0) {
+    await page.addStyleTag({ content: ".jump-to-bottom{display:none!important}" });
+    await page.evaluate(() => {
+      const conversation = document.querySelector(".conversation");
+      if (conversation) conversation.scrollTop = 0;
+    });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+  }
   const buffer = await page.locator(target.selector).screenshot({
     animations: "disabled",
     caret: "hide",
@@ -300,10 +311,9 @@ async function run() {
       {
         cwd: WC,
         env: {
-          ...process.env,
+          ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
           PORT: String(SERVER_PORT),
           ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
-          ZCODE_DATA_BASE_DIR: DATA_DIR,
           ZCODE_WEB_STATIC_ROOT: DIST,
           ZCODE_RUNTIME_HOST_PATH:
             process.env.ZCODE_RUNTIME_HOST_PATH ??
@@ -322,6 +332,7 @@ async function run() {
       await page.goto(`${SERVER_BASE}${target.path}`, { waitUntil: "domcontentloaded" });
       if (target.palette || target.connected) {
         await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+        await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
       }
       if (target.palette) {
         await page.keyboard.press("Control+K");
@@ -332,6 +343,13 @@ async function run() {
         await page.waitForTimeout(800);
       } else {
         await page.waitForSelector(target.selector, { timeout: 30000 });
+      }
+      if (target.readyText) {
+        await page.waitForFunction(
+          (text) => document.body.innerText.includes(text),
+          target.readyText,
+          { timeout: 30000 },
+        );
       }
       if (target.mode === "split") {
         await page.locator(".diff-mode button", { hasText: "并排" }).click();

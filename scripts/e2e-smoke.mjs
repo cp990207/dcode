@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 // 环境变量仅用于升级演练等隔离场景；未设置时保持原有路径与端口。
@@ -266,10 +267,9 @@ async function run() {
     server = startProcess("server", process.execPath, [join(WC, "packages", "server", "dist", "entry-http.js")], {
       cwd: WC,
       env: {
-        ...process.env,
+        ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
         PORT: String(SERVER_PORT),
         ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
-        ZCODE_DATA_BASE_DIR: DATA_DIR,
         ZCODE_WEB_STATIC_ROOT: DIST,
         ZCODE_RUNTIME_HOST_PATH:
           process.env.ZCODE_RUNTIME_HOST_PATH ??
@@ -287,7 +287,8 @@ async function run() {
     log("打开页面并等待连接");
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
-    log("连接成功");
+    await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
+    log("连接成功，会话已就绪");
 
     log("发送消息并等待 mock 回复");
     await page.locator(".composer textarea").fill("你好，E2E");

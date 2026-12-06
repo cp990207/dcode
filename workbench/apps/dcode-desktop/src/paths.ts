@@ -1,5 +1,6 @@
 import { app } from "electron";
 import { join } from "node:path";
+import { resolveDcodeRuntimePaths } from "./dcode-runtime-env.mjs";
 
 export interface DesktopResources {
   root: string;
@@ -39,6 +40,18 @@ export interface DesktopPaths {
   workspaceDir: string;
   logDir: string;
   windowStateFile: string;
+  uiStorageFile: string;
+}
+
+export type DesktopMetadataPaths = ReturnType<typeof resolveDcodeRuntimePaths>;
+
+/**
+ * ZCode has several independent path switches. ZCODE_DATA_BASE_DIR only covers
+ * the services layer; the CLI session/usage database still defaults to the real
+ * home unless storage.dir and sessionDbPath are explicitly anchored.
+ */
+export function resolveMetadataPaths(dataDir: string): DesktopMetadataPaths {
+  return resolveDcodeRuntimePaths(dataDir);
 }
 
 export function resolvePaths(): DesktopPaths {
@@ -50,5 +63,6 @@ export function resolvePaths(): DesktopPaths {
     workspaceDir,
     logDir: join(userData, "logs"),
     windowStateFile: join(userData, "window-state.json"),
+    uiStorageFile: join(userData, "ui-storage.json"),
   };
 }

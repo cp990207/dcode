@@ -6,7 +6,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 import { verifyStagedManifest } from "./stage-desktop-resources.mjs";
@@ -31,6 +31,12 @@ const MOCK_BIN = join(
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function assertInside(root, candidate, label) {
+  const rel = relative(root, candidate);
+  if (rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`))) return;
+  throw new Error(`${label} escaped dcode userData: ${candidate}`);
 }
 
 async function freePort() {
@@ -112,13 +118,14 @@ function providerConfig(baseUrl) {
   };
 }
 
-async function runSmokeProcess(exe, dir) {
+async function runSmokeProcess(exe, dir, extraEnv = {}) {
   const child = spawn(exe, ["--smoke"], {
     cwd: dir,
     env: desktopTestEnv({
       DCODE_USER_DATA_DIR: dir,
       DCODE_WORKSPACE: join(dir, "workspace"),
       DCODE_DESKTOP_QUIET: "1",
+      ...extraEnv,
     }),
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -235,13 +242,21 @@ async function main() {
   if (result.shouldUseDarkColors !== true) {
     throw new Error("nativeTheme.shouldUseDarkColors did not follow the persisted theme");
   }
+  if (!result.storageBackend) throw new Error("desktop UI storage bridge is unavailable");
+  for (const [label, value] of Object.entries(result.metadataPaths ?? {})) {
+    assertInside(runDir, value, `metadata.${label}`);
+  }
   if (exitCode !== 0) throw new Error(`packaged app exited code=${exitCode}\n${output}`);
 
   // Phase 11 regression: a fresh profile without any Provider must still reach
   // "connected" (previously createSession failure drove a permanent reconnect).
   emptyDir = join(ROOT, "workbench", ".work", `desktop-package-empty-${Date.now()}`);
   mkdirSync(join(emptyDir, "workspace"), { recursive: true });
-  const empty = await runSmokeProcess(EXE, emptyDir);
+  const persistedWorkspace = join(emptyDir, "persisted-workspace");
+  mkdirSync(persistedWorkspace, { recursive: true });
+  const empty = await runSmokeProcess(EXE, emptyDir, {
+    DCODE_SMOKE_ADD_WORKSPACE: persistedWorkspace,
+  });
   if (!empty.result.connected) {
     throw new Error(
       `empty-Provider smoke did not connect: ${JSON.stringify(empty.result)}\n${empty.output}`,
@@ -252,14 +267,41 @@ async function main() {
       `empty-Provider default theme mismatch: native=${empty.result.themeSource} ui=${empty.result.uiTheme}`,
     );
   }
+  if (!empty.result.workspaceStateRoundTrip) {
+    throw new Error("workspace registry was not written through desktop storage");
+  }
   if (empty.exitCode !== 0) {
     throw new Error(`empty-Provider smoke exited code=${empty.exitCode}\n${empty.output}`);
+  }
+
+  const restarted = await runSmokeProcess(EXE, emptyDir);
+  const normalize = (value) => String(value || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  if (normalize(restarted.result.activeWorkspacePath) !== normalize(persistedWorkspace)) {
+    throw new Error(
+      `workspace did not survive restart: expected=${persistedWorkspace} actual=${restarted.result.activeWorkspacePath}`,
+    );
+  }
+  if ((restarted.result.workspaceCount ?? 0) < 2) {
+    throw new Error(`workspace list was not restored: ${JSON.stringify(restarted.result)}`);
+  }
+  if (!restarted.result.storageBackend || !restarted.result.workspaceStateRoundTrip) {
+    throw new Error(`restarted desktop storage bridge invalid: ${JSON.stringify(restarted.result)}`);
+  }
+  const storageFile = join(emptyDir, "ui-storage.json");
+  if (!existsSync(storageFile)) throw new Error("desktop ui-storage.json was not created");
+  const durable = JSON.parse(readFileSync(storageFile, "utf8"));
+  const storedRegistry = JSON.parse(durable["dcode-workspaces:v1"] ?? "null");
+  if (normalize(storedRegistry?.activePath) !== normalize(persistedWorkspace)) {
+    throw new Error("main-process workspace storage has the wrong activePath");
+  }
+  if (restarted.exitCode !== 0) {
+    throw new Error(`restarted smoke exited code=${restarted.exitCode}\n${restarted.output}`);
   }
   rmSync(emptyDir, { recursive: true, force: true });
 
   rmSync(runDir, { recursive: true, force: true });
   console.log(
-    `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} empty-profile=connected`,
+    `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} empty-profile=connected workspace-restart=persisted`,
   );
   } finally {
     killTree(mock);
