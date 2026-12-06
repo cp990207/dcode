@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
+import { uiStorage } from "./zcode/storage";
 import "./styles.css";
 import "./styles-picker.css";
 import "./styles-menus.css";
@@ -16,7 +17,7 @@ function initialTheme(): "light" | "dark" {
   const desktop = window.dcodeDesktop?.initialTheme;
   if (desktop === "light" || desktop === "dark") return desktop;
   try {
-    return localStorage.getItem("dcode-theme") === "dark" ? "dark" : "light";
+    return uiStorage.getItem("dcode-theme") === "dark" ? "dark" : "light";
   } catch {
     return "light";
   }
@@ -28,7 +29,7 @@ try {
   // The desktop server uses an ephemeral port, so its origin-scoped
   // localStorage is not stable across launches. Seed it from the main process
   // value to keep React's initial state in agreement.
-  localStorage.setItem("dcode-theme", theme);
+  uiStorage.setItem("dcode-theme", theme);
 } catch {
   /* localStorage may be unavailable; data-theme is already applied. */
 }

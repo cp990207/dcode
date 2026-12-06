@@ -1,0 +1,5 @@
+{
+  // Generated runtime bundles are validated by the desktop build/resource tests,
+  // not linted as source. Keep stage/release/dist out of workspace-wide oxlint.
+  "ignorePatterns": ["stage/**", "release/**", "dist/**"]
+}

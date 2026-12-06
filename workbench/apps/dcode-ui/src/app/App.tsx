@@ -93,6 +93,7 @@ import { connectionStatusView } from "../zcode/connectionStatus";
 import { useDelayedFlag } from "./useDelayedFlag";
 import { FOLLOW_THRESHOLD, isNearBottom, scrollMetrics, shouldOfferJump } from "./scrollFollow";
 import { workspaceKey } from "../zcode/workspaces";
+import { uiStorage } from "../zcode/storage";
 
 type View = LayoutView;
 
@@ -151,6 +152,7 @@ export function App() {
     testProviderModel,
     saveProvider,
     sessionError,
+    sessionBootstrapping,
     retrySession,
     workspaces,
     workspacePath,
@@ -162,8 +164,8 @@ export function App() {
     renameWorkspace,
     switchWorkspace,
   } = useZCodeSession();
-  const [tab, setTab] = useState<View>(() => loadLayout(localStorage).tab);
-  const [collapsed, setCollapsed] = useState(() => loadLayout(localStorage).collapsed);
+  const [tab, setTab] = useState<View>(() => loadLayout(uiStorage).tab);
+  const [collapsed, setCollapsed] = useState(() => loadLayout(uiStorage).collapsed);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string>();
@@ -235,7 +237,7 @@ export function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [dark, setDark] = useState(() => {
     try {
-      return localStorage.getItem("dcode-theme") === "dark";
+      return uiStorage.getItem("dcode-theme") === "dark";
     } catch {
       return false;
     }
@@ -279,7 +281,7 @@ export function App() {
   const changeAccessMode = useCallback(
     async (next: AccessMode) => {
       await switchMode(next);
-      savePreferredAccessMode(localStorage, workspacePath, next);
+      savePreferredAccessMode(uiStorage, workspacePath, next);
     },
     [switchMode, workspacePath],
   );
@@ -292,7 +294,7 @@ export function App() {
   const startNewSession = useCallback(async () => {
     const created = await newSession();
     if (!created) return;
-    const preferred = readPreferredAccessMode(localStorage, workspacePath);
+    const preferred = readPreferredAccessMode(uiStorage, workspacePath);
     if (!preferred || preferred === "build") return;
     try {
       await switchMode(preferred);
@@ -313,7 +315,7 @@ export function App() {
     root.dataset.theme = dark ? "dark" : "light";
     window.dcodeDesktop?.setThemeSource?.(dark ? "dark" : "light");
     try {
-      localStorage.setItem("dcode-theme", dark ? "dark" : "light");
+      uiStorage.setItem("dcode-theme", dark ? "dark" : "light");
     } catch {
       /* ignore */
     }
@@ -441,7 +443,7 @@ export function App() {
 
   useEffect(() => {
     if (perfRows || diffDemo || panelsDemo || visualRows) return;
-    saveLayout(localStorage, { collapsed, tab });
+    saveLayout(uiStorage, { collapsed, tab });
   }, [collapsed, tab, perfRows, diffDemo, panelsDemo, visualRows]);
 
   useEffect(() => {
@@ -831,7 +833,10 @@ export function App() {
   }
 
   return (
-    <div className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}>
+    <div
+      className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}
+      data-session-state={sessionBootstrapping ? "loading" : sessionError ? "error" : view.sessionId ? "ready" : "idle"}
+    >
       <Sidebar
         workspaces={workspaces}
         activeWorkspacePath={workspacePath}
@@ -994,26 +999,38 @@ export function App() {
           <div className="session-cta" role="status">
             <div className="session-cta-text">
               <strong>
-                {(view.providers?.length ?? 0) === 0
-                  ? "还没有可用的模型 Provider"
-                  : "会话尚未就绪"}
+                {sessionBootstrapping
+                  ? "正在启动会话…"
+                  : (view.providers?.length ?? 0) === 0
+                    ? "还没有可用的模型 Provider"
+                    : "会话尚未就绪"}
               </strong>
               <p>
-                {sessionError ??
-                  ((view.providers?.length ?? 0) === 0
-                    ? "配置一个 Provider 和至少一个模型后，即可创建会话并开始对话。"
-                    : "已有可用的模型，但创建会话失败；可重试，或检查 Provider 配置。")}
+                {sessionBootstrapping
+                  ? "本地服务已连接，正在恢复模型与工作区状态。"
+                  : sessionError ??
+                    ((view.providers?.length ?? 0) === 0
+                      ? "配置一个 Provider 和至少一个模型后，即可创建会话并开始对话。"
+                      : "已有可用的模型，但创建会话失败；可重试，或检查 Provider 配置。")}
               </p>
             </div>
             <div className="session-cta-actions">
-              <button type="button" className="button primary" onClick={() => setTab("settings")}>
-                配置 Provider
-              </button>
-              {(view.providers?.length ?? 0) > 0 ? (
-                <button type="button" className="button" onClick={() => void retrySession()}>
-                  重试创建会话
+              {sessionBootstrapping ? (
+                <button type="button" className="button" disabled>
+                  正在启动…
                 </button>
-              ) : null}
+              ) : (
+                <>
+                  <button type="button" className="button primary" onClick={() => setTab("settings")}>
+                    配置 Provider
+                  </button>
+                  {(view.providers?.length ?? 0) > 0 ? (
+                    <button type="button" className="button" onClick={() => void retrySession()}>
+                      重试创建会话
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
         ) : null}

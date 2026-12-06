@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.21（2026-12-05）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12 已收口；Phase 4–12 已整合进 `main`；产品 v0.12.0 为最近收口版本；下一步为桌面包体、构建一致性与测试可复现性优化；G4 待 2026-12-17
+> 状态：v0.22（2026-12-06）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12 已收口；Phase 13 已实施启动提速、过程提示、workspace 持久化与元数据隔离（目标 v0.13.0，收口中）；产品 v0.12.0 为最近已打 tag 版本；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -14,6 +14,7 @@
 > Phase 10 详细计划：[phase-10-ergonomics.md](phase-10-ergonomics.md)
 > Phase 11 详细计划：[phase-11-provider-config.md](phase-11-provider-config.md)
 > Phase 12 详细计划：[phase-12-provider-ux.md](phase-12-provider-ux.md)
+> Phase 13 详细计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -33,6 +34,7 @@
 | Phase 10 | 输入、模型与启动体验 | `/` 命令面板、Provider 常用模板、连接降噪、人体工学增量 | G10 |
 | Phase 11 | Provider 自由配置与桌面主题 | 无 Provider 首次启动、自定义 Provider/模型/思考、Provider 编辑、原生菜单主题 | G11 |
 | Phase 12 | 模型与 Provider 交互复刻 | 账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑 | G12 |
+| Phase 13 | 桌面启动、工作区与元数据隔离 | 双阶段启动提示、portable 解压提速、稳定 UI 存储、ZCode 会话/用量库隔离 | G13 |
 
 ```mermaid
 flowchart LR
@@ -52,6 +54,7 @@ flowchart LR
   P9 --> P10[Phase 10 输入/模型/启动]
   P10 --> P11[Phase 11 Provider/主题]
   P11 --> P12[Phase 12 Provider 交互复刻]
+  P12 --> P13[Phase 13 启动/工作区/隔离]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -261,6 +264,20 @@ flowchart LR
 
 **Gate G12**：列表无账户/内置 Provider；模板创建只填 Key；自定义模型行折叠；编辑 Key 状态清晰；全量回归绿；核心零修改。✅ 已通过并收口（桌面 4/4）；tag `p12-done` / `phase-12-done` / `v0.12.0`。
 
+## Phase 13：桌面启动、工作区与元数据隔离 🟡（已实施，收口中）
+
+> 计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；调研：[desktop-startup-workspace-isolation-2026-12.md](../docs/research/desktop-startup-workspace-isolation-2026-12.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)；分支 `fix/desktop-startup-workspace-isolation`。
+
+目标：解决双击长时间静默、workspace 重启丢失、dcode 与 ZCode 用量/元数据串库三个用户反馈。
+
+- 启动：portable NSIS splash + ZIP 直接展开；Electron 独立 splash；Server/splash 并行；健康检查 100ms；传输就绪即 connected，会话后台引导。
+- 持久化：主进程 `userData/ui-storage.json` 原子保存 workspace、会话/client ID、布局、模式、设置分区与诊断；浏览器回退 localStorage。
+- 隔离：显式锚定 ZCode 数据根、CLI 存储/会话库/日志、Provider、凭据与遥测 home；桌面专属 HOME 仅保留 Git/SSH 等安全白名单，不链接真实 `.zcode`。
+- 实测（最终干净构建）：portable 解压 50.008s → 8.550s，双击到可用 59.4s → 11.555s；win-unpacked splash 262ms、UI connected 1291ms、总计 1322ms；portable 体积约 125.5 → 184.8 MiB。
+- 回归：UI 49 文件/348 测试；桌面 7/7；smoke/provider/UX/resilience/视觉 52/启动 5/数据 5/类型检查/Lint/核心边界通过；独立验收与合并收口中。
+
+**Gate G13**：splash 先于 Server 就绪且 UI 8 秒内 connected；workspace 双启动保留且不依赖 origin；dcode 会话/用量库位于 userData 且 ZCode 哨兵不变；最终提交产物通过独立验收。🟡 待独立验收与 `v0.13.0` 收口。
+
 ## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（已合并 `main`）
 
 > 计划：[desktop-engineering-optimization.md](desktop-engineering-optimization.md)；调研：[desktop-engineering-optimization-2026-12.md](../docs/research/desktop-engineering-optimization-2026-12.md)；分支 `chore/desktop-engineering-optimization`。
@@ -297,10 +314,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–12 已整合；当前收口 tag `phase-12-done` / `v0.12.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–12 已整合；当前收口 tag `phase-12-done` / `v0.12.0`；Phase 13 在 `fix/desktop-startup-workspace-isolation` 收口中。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 目标 `v0.13.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

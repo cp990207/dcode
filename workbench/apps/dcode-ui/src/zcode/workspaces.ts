@@ -169,7 +169,9 @@ export function parseWorkspaceRegistry(
   const entries: WorkspaceEntry[] = [];
   for (const candidate of Array.isArray(parsed?.entries) ? parsed.entries : []) {
     if (!isWorkspaceEntry(candidate)) continue;
-    const entry = makeEntry(candidate.path, candidate.label, candidate.builtin === true);
+    // The Server-advertised default is authoritative. Persisted `builtin`
+    // flags can be stale after a workspace override or upgrade.
+    const entry = makeEntry(candidate.path, candidate.label, false);
     if (!entry) continue;
     const key = workspaceKey(entry.path);
     if (seen.has(key)) continue;

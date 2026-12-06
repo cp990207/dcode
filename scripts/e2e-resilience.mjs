@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -113,9 +114,8 @@ async function writeProviderConfig() {
 
 function serverEnv() {
   return {
-    ...process.env,
+    ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
     PORT: String(PORT),
-    ZCODE_DATA_BASE_DIR: DATA_DIR,
     ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
     ZCODE_WEB_STATIC_ROOT: DIST,
     ZCODE_RUNTIME_HOST_PATH: RUNTIME_HOST,
@@ -270,7 +270,8 @@ try {
     { timeout: 30000 },
   );
   await page.waitForSelector(".composer", { timeout: 10000 });
-  log("已连接");
+  await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
+  log("已连接，会话已就绪");
 
   log("发送一条消息，确认会话有历史");
   await page.locator(".composer textarea").fill("resilience check");
@@ -301,6 +302,7 @@ try {
     null,
     { timeout: 40000 },
   );
+  await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
   if ((await page.locator(".reconnect-banner").count()) > 0) {
     throw new Error("重连成功后仍显示重连横幅");
   }
@@ -320,6 +322,14 @@ try {
   await page.locator(".footer-button", { hasText: "设置" }).click();
   await page.locator(".settings-nav-item", { hasText: "诊断" }).click();
   await page.waitForSelector(".diagnostics-actions", { timeout: 10000 });
+  await page.waitForFunction(
+    () => {
+      const text = document.querySelector(".settings-content")?.textContent ?? "";
+      return text.includes("诊断") && !text.includes("0 条连接/错误事件");
+    },
+    null,
+    { timeout: 10000 },
+  );
   const diagnosticsText = await page.locator(".settings-content").innerText();
   if (!diagnosticsText.includes("诊断") || diagnosticsText.includes("0 条连接/错误事件")) {
     throw new Error(`诊断面板未记录事件：${diagnosticsText.replace(/\s+/g, " ")}`);

@@ -13,6 +13,7 @@ import {
   visibleProviders,
 } from "../zcode/providers";
 import { ProviderCreateForm, ProviderEditor, type ProviderFormCallbacks } from "./ProviderForms";
+import { uiStorage } from "../zcode/storage";
 
 type SettingsSection = "providers" | "about" | "diagnostics";
 
@@ -40,7 +41,7 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const [section, setSection] = useState<SettingsSection>(() => {
     try {
-      const stored = localStorage.getItem(SECTION_KEY);
+      const stored = uiStorage.getItem(SECTION_KEY);
       return SECTIONS.some((item) => item.id === stored) ? (stored as SettingsSection) : "providers";
     } catch {
       return "providers";
@@ -68,7 +69,7 @@ export function SettingsPanel({
 
   useEffect(() => {
     try {
-      localStorage.setItem(SECTION_KEY, section);
+      uiStorage.setItem(SECTION_KEY, section);
     } catch {
       /* 设置分区记忆不是关键路径。 */
     }

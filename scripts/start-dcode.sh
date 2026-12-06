@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WC="$ROOT/workbench/.work/zcode"
 DIST="$WC/apps/dcode-ui/dist"
 WORKSPACE="${ZCODE_SERVER_WORKSPACE:-$ROOT/workbench/.work/workspace}"
-DATA_DIR="${ZCODE_DATA_BASE_DIR:-$ROOT/workbench/.work/zcode-data}"
+DATA_DIR="${DCODE_DATA_DIR:-$ROOT/workbench/.work/zcode-data}"
 RUN_FILE="${DCODE_RUN_FILE:-$ROOT/workbench/.work/run/dcode.json}"
 LOG_DIR="${DCODE_LOG_DIR:-$ROOT/workbench/.work/logs}"
 LOG_FILE="$LOG_DIR/dcode.log"
@@ -113,8 +113,11 @@ rotate_log() {
 
 rotate_log
 
+# Keep ZCode metadata (sessions, usage, MCP, skills, plugins, logs) under dcode's
+# own data root. The helper also preserves safe Git/SSH tool links without
+# linking the real .zcode directory.
+eval "$(node "$ROOT/scripts/dcode-runtime-env.mjs" --data-dir "$DATA_DIR" --keep-home --shell)"
 export ZCODE_SERVER_WORKSPACE="$WORKSPACE"
-export ZCODE_DATA_BASE_DIR="$DATA_DIR"
 export ZCODE_WEB_STATIC_ROOT="$DIST"
 export PORT
 export ZCODE_RUNTIME_HOST_PATH="$RUNTIME_HOST"

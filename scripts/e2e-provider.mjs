@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -163,10 +164,9 @@ async function run() {
     server = startProcess("server", process.execPath, [join(WC, "packages", "server", "dist", "entry-http.js")], {
       cwd: WC,
       env: {
-        ...process.env,
+        ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
         PORT: String(SERVER_PORT),
         ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
-        ZCODE_DATA_BASE_DIR: DATA_DIR,
         ZCODE_WEB_STATIC_ROOT: DIST,
         ZCODE_RUNTIME_HOST_PATH:
           process.env.ZCODE_RUNTIME_HOST_PATH ??
@@ -269,9 +269,7 @@ async function run() {
     );
     log("Provider 已创建，回到对话并等待会话就绪");
     await page.getByRole("button", { name: "返回对话", exact: true }).click();
-    await page.waitForFunction(() => !document.querySelector(".session-cta"), null, {
-      timeout: 20000,
-    });
+    await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
 
     log("发送消息，验证自定义端点真实可用");
     await page.locator(".composer textarea").fill("你好，Provider E2E");

@@ -1,4 +1,5 @@
 import type { BuildInfo, ServerVersionInfo } from "./version";
+import { hasUiStorage, uiStorage } from "../zcode/storage";
 
 export const DIAGNOSTICS_KEY = "dcode-diagnostics:v1";
 export const MAX_DIAGNOSTIC_EVENTS = 50;
@@ -46,11 +47,7 @@ export interface CollectDiagnosticsInput {
 }
 
 function defaultStorage(): StorageLike | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
+  return hasUiStorage() ? uiStorage : undefined;
 }
 
 export function redactSecrets(value: string): string {

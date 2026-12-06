@@ -300,7 +300,9 @@ async function main() {
   }
 
   // 解压前先检查 tar 条目，拒绝绝对路径、盘符与 .. 穿越。
-  const listResult = runTar(["-tzf", archiveName], archiveDir);
+  // GNU tar escapes non-ASCII bytes by default when stdout is a pipe. Ask for
+  // literal names so the safety check sees the same UTF-8 paths as the manifest.
+  const listResult = runTar(["--quoting-style=literal", "-tzf", archiveName], archiveDir);
   if (listResult.error) throw new Error(`无法执行系统 tar：${listResult.error.message}`);
   if (listResult.status !== 0) {
     throw new Error(`无法读取归档条目：${tailText(listResult.stderr) || `退出码 ${listResult.status}`}`);

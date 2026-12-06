@@ -11,7 +11,7 @@ function eventTime(event: DiagnosticEvent): string {
 }
 
 export function DiagnosticsPanel() {
-  const [events, setEvents] = useState<DiagnosticEvent[]>([]);
+  const [events, setEvents] = useState<DiagnosticEvent[]>(() => readEvents());
   const [notice, setNotice] = useState<string>();
 
   const refresh = () => setEvents(readEvents());
@@ -74,7 +74,7 @@ export function DiagnosticsPanel() {
       <div className="settings-card">
         <p className="settings-hint">
           诊断信息包含版本、浏览器、连接历史与最近错误；消息正文与 Key 不会写入。事件保存在本机
-          localStorage。
+          稳定存储（桌面端为 dcode 用户目录）。
         </p>
         <div className="diagnostics-actions">
           <button type="button" className="button" onClick={() => void copy()}>

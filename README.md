@@ -4,9 +4,9 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口（Phase 12：模型与 Provider 设置交互复刻；tag `p12-done`/`phase-12-done`/`v0.12.0`）；UI v0.12.0；Web 与桌面均可运行**
-> 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)）。
-> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；Phase 10：[plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)；Phase 11：[plans/phase-11-provider-config.md](plans/phase-11-provider-config.md)；Phase 12：[plans/phase-12-provider-ux.md](plans/phase-12-provider-ux.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12 已收口；Phase 13 已实施启动提速、过程提示、workspace 持久化与 ZCode 元数据隔离（目标 `v0.13.0`）；UI/桌面 v0.13.0；Web 与桌面均可运行**
+> 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)、[ADR-006](docs/adr/ADR-006-desktop-startup-storage-isolation.md)）。
+> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；Phase 10：[plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)；Phase 11：[plans/phase-11-provider-config.md](plans/phase-11-provider-config.md)；Phase 12：[plans/phase-12-provider-ux.md](plans/phase-12-provider-ux.md)；Phase 13：[plans/desktop-startup-workspace-isolation.md](plans/desktop-startup-workspace-isolation.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
 ## 运行 dcode（Web）
 
@@ -23,10 +23,10 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 ```bash
 bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳 → staging → zip/nsis/portable
 # 产物：workbench/.work/zcode/apps/dcode-desktop/release/
-#   win-unpacked/dcode.exe / dcode-0.12.0-portable.exe / dcode-0.12.0-win-x64.exe
+#   win-unpacked/dcode.exe / dcode-0.13.0-portable.exe / dcode-0.13.0-win-x64.exe / dcode-0.13.0-win-x64.zip
 ```
 
-桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。详见 [桌面运行手册](docs/desktop-runbook.md)。
+桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.13.0 增加 NSIS/Electron 双阶段启动提示，portable 解压约 50s → 8–11s；workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
 
 ## 目录导航
 
@@ -58,7 +58,7 @@ bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server
 bash scripts/e2e-ux.sh              # UX E2E：目录选择/归档/工作区/设置/输入/上下文/模型
 bash scripts/e2e-provider.sh        # Provider E2E：空数据首启/自定义端点/思考/测试连接/编辑
 bash scripts/e2e-visual.sh          # 视觉基线：52 张确定性截图（像素比较 + AA 容差）
-bash scripts/test-desktop.sh       # 桌面专项：staging/生命周期/win-unpacked/portable
+bash scripts/test-desktop.sh       # 桌面专项：工程契约/staging/生命周期/win-unpacked/portable/workspace 持久化/元数据隔离
 bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 ```
 
@@ -89,7 +89,8 @@ bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 - 核心边界：[docs/core-boundary.md](docs/core-boundary.md)
 - 视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)
 - 主执行计划：[plans/master-execution-plan.md](plans/master-execution-plan.md)
-- 架构决策：[ADR-001](docs/adr/ADR-001-integration-architecture.md)
+- 架构决策：[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-006 桌面启动/存储/隔离](docs/adr/ADR-006-desktop-startup-storage-isolation.md)
+- Phase 13 计划：[plans/desktop-startup-workspace-isolation.md](plans/desktop-startup-workspace-isolation.md)
 - 路线图：[plans/roadmap.md](plans/roadmap.md)
 - Phase 0 计划：[plans/phase-0-research.md](plans/phase-0-research.md)
 - Phase 1 计划：[plans/phase-1-mvp.md](plans/phase-1-mvp.md)
