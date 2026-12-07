@@ -4,7 +4,7 @@
 > 分支：`fix/desktop-shell-scroll-splash`
 > 计划：[phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)
 > 调研：[desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)
-> 状态：✅ 独立验收 `passed=true`，待合并
+> 状态：✅ 独立验收 `passed=true`，已合并 `main`，tag `phase-16-done`
 
 ## 目标
 
@@ -43,3 +43,7 @@
 - 产品版本保持 `0.13.0`；ZCode 核心、协议与 references 未修改。
 - 既有 Vite >500kB chunk 警告、Node 24.18.0 / CLI 声明 24.14.0 差异、未签名 exe 为非阻断环境项。
 - 当前会话未安装 `bash`，`doctor --deep` 的 shell 包装无法执行；已用 Node 逐文件 SHA-256 对 19,356 个核心文件做等价边界复核，结果无意外差异。
+
+## 收口
+
+独立验收 `passed=true` 后以 `--no-ff` 合并 `main`，annotated tag `phase-16-done`，修复分支删除；产品版本保持 `0.13.0`，核心零修改。最终 portable / ZIP / NSIS 在合并后重新构建并复跑桌面烟测。
