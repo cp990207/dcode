@@ -1,0 +1,128 @@
+.reasoning {
+  max-width: 76ch;
+  margin: 4px 0 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border-strong);
+}
+
+.reasoning[data-state="streaming"] {
+  border-left-color: color-mix(in srgb, var(--accent) 58%, var(--border-strong));
+}
+
+.reasoning-head {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.reasoning-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 4px 0;
+  text-align: left;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  transition: color var(--motion-fast) var(--ease);
+}
+
+.reasoning-toggle:hover {
+  color: var(--text);
+}
+
+.reasoning-caret {
+  display: inline-flex;
+  flex: none;
+  transition: transform var(--motion-fast) var(--ease);
+}
+
+.reasoning.is-open .reasoning-caret {
+  transform: rotate(90deg);
+}
+
+.reasoning-title {
+  flex: none;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.reasoning-preview {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.82;
+}
+
+.reasoning-spacer {
+  flex: 1 1 auto;
+}
+
+.reasoning-status {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.reasoning[data-state="streaming"] .reasoning-status {
+  color: var(--accent);
+}
+
+.reasoning[data-state="interrupted"] .reasoning-status {
+  color: var(--warning);
+}
+
+.reasoning-body {
+  max-height: min(38vh, 280px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 6px 12px 8px 0;
+}
+
+.reasoning-text {
+  color: var(--muted);
+  font-family: var(--font-reasoning);
+  font-size: 13px;
+  line-height: 1.8;
+  letter-spacing: 0.01em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reasoning-stream-caret {
+  margin-left: 2px;
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .reasoning {
+    padding-left: 10px;
+  }
+
+  .reasoning-preview {
+    display: none;
+  }
+
+  .reasoning-body {
+    max-height: min(34vh, 240px);
+    padding-right: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reasoning-caret,
+  .reasoning-toggle {
+    transition: none;
+  }
+
+  .reasoning .caret {
+    animation: none;
+  }
+}

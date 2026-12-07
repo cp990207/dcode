@@ -43,6 +43,23 @@ describe("conversation projection", () => {
     expect(view.usage.cumulative.outputTokens).toBe(5);
   });
 
+  it("accumulates reasoning deltas before the row settles", () => {
+    let view = emptyView();
+    view = applyDeltas(view, [
+      { op: "row.appended", row: { rowId: 1, kind: "reasoning", state: "streaming", text: "" } },
+      { op: "row.delta", rowId: 1, path: "text", append: "First " },
+      { op: "row.delta", rowId: 1, path: "text", append: "thought" },
+    ]);
+
+    expect(view.rows[0]).toMatchObject({ kind: "reasoning", state: "streaming", text: "First thought" });
+
+    view = applyDeltas(view, [
+      { op: "row.upserted", row: { rowId: 1, kind: "reasoning", state: "complete", text: "First thought" } },
+    ]);
+
+    expect(view.rows[0]).toMatchObject({ state: "complete", text: "First thought" });
+  });
+
   it("replaces rows on upsert and accumulates tool input", () => {
     let view = applyDeltas(emptyView(), [
       { op: "row.appended", row: { rowId: 1, kind: "toolCall", inputText: "{\"a\":" } },

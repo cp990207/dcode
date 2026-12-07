@@ -1169,3 +1169,13 @@
 - **预防措施**：折叠控制必须按内容层级命名并只操作对应层级；E2E 要同时断言“工具正文隐藏”和“最终结论可见”，不能只检查折叠容器数量。默认展开状态应在挂载时固化，避免运行结束触发状态跳变。
 - **状态**：已落地（50 文件 / 364 单测；真实工具链 smoke、UX、视觉 60 张、核心边界通过；独立验收 `passed=true`）
 - **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`src/app/ToolCall.tsx`、`src/zcode/turns.ts`、`src/zcode/toolDisplay.ts`、`scripts/e2e-smoke.mjs`、`docs/research/tool-timeline-ux-2026-12-07.md`
+
+## EXP-0081：reasoning 的“整段出现”要区分传输合并与展示默认收起
+
+- **日期**：2026-12-07
+- **场景**：用户反馈思考过程直接整段出现，希望有流式缓冲并用不同字体区分。
+- **根因**：V4 `reasoning_delta` 已按文本块增量下发，dcode `rows.ts` 也正确追加；普通 `/ws` 的 `web-remote-replayable` 150ms flush 会把窗口内 delta 合并，`reasoning_end` 的整行 upsert 还可能吞掉 earlier delta。展示层又是默认收起的 `<details><pre>`，用户首次展开只能看到当时已累积的全部文本。
+- **解决方案**：不改核心或协议，新增 UI-only `ReasoningMessage`：运行态自动展开、限高内部滚动、贴底跟随、用户上滚暂停、流式光标、结算后 reveal 完成再自动收起；轻量 rAF reveal 队列平滑真实到达帧，大积压加速，reduced motion 直接显示终态；正文使用衬线字体 token，头部保持无衬线次级层级。E2E 用带延迟的 Anthropic thinking mock 验证真实链路，视觉基线新增 reasoning 目标。
+- **预防措施**：先证明数据链路是否已增量，再判断“卡顿/突然出现”是传输帧合并还是渲染策略；UI 平滑不能伪造已被 coalesce 丢弃的 token，也不能让动画无限落后于模型。折叠与自动状态必须服从用户交互，长文本使用纯文本限高而不是每个 chunk 重跑 Markdown。
+- **状态**：已落地并收口（52 文件 / 378 单测；smoke、UX、视觉 64 张、核心边界、独立验收 `passed=true`；已合并 `main`，tag `phase-15-done`）
+- **关联**：`workbench/apps/dcode-ui/src/app/ReasoningMessage.tsx`、`src/app/useReasoningReveal.ts`、`src/app/reasoningDisplay.ts`、`src/styles-reasoning.css`、`scripts/e2e-ux.mjs`、`docs/research/reasoning-stream-ux-2026-12-07.md`

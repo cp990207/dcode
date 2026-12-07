@@ -110,6 +110,42 @@ export function makeToolErrorRows(): Row[] {
   ];
 }
 
+export function makeReasoningRows(): Row[] {
+  return [
+    {
+      rowId: 1,
+      kind: "turnHeader",
+      state: "completed",
+      activeMs: 8_420,
+      outputTokens: 680,
+      modelDurationMs: 7_600,
+      toolDurationMs: 820,
+    } as Row,
+    {
+      rowId: 2,
+      kind: "userInput",
+      text: "为什么思考过程会突然出现？",
+    } as Row,
+    {
+      rowId: 3,
+      kind: "reasoning",
+      state: "complete",
+      text: [
+        "先核对会话投影：reasoning 已经按文本块增量到达，问题不在核心协议。",
+        "再看渲染层：默认收起的正文只在首次展开时绘制，所以看起来像整段跳出。",
+        "",
+        "最后把运行态展开、轻量缓冲和衬线排版拆开，既保留逐步出现的节奏，也不挤压工具与结论。",
+      ].join("\n"),
+    } as Row,
+    {
+      rowId: 4,
+      kind: "assistantText",
+      state: "completed",
+      text: "原因是展示层默认收起，加上短思考被传输帧合并。运行态自动展开并平滑显示已到达的增量即可。",
+    } as Row,
+  ];
+}
+
 export function makeLeadingToolRows(): Row[] {
   return [
     {

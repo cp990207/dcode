@@ -10,6 +10,7 @@ import "./styles-composer-menu.css";
 import "./styles-provider-presets.css";
 import "./styles-provider-config.css";
 import "./styles-tools.css";
+import "./styles-reasoning.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("root element missing");

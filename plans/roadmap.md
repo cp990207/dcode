@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.23（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14 已收口；Phase 14 工具调用过程与折叠语义修复已合并 `main`，tag `phase-14-done`；产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.24（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口；Phase 15 思考过程流式展示已合并 `main`，tag `phase-15-done`；产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -16,6 +16,7 @@
 > Phase 12 详细计划：[phase-12-provider-ux.md](phase-12-provider-ux.md)
 > Phase 13 详细计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
 > Phase 14 详细计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)
+> Phase 15 详细计划：[phase-15-reasoning-stream.md](phase-15-reasoning-stream.md)；调研：[reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -37,6 +38,7 @@
 | Phase 12 | 模型与 Provider 交互复刻 | 账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑 | G12 |
 | Phase 13 | 桌面启动、工作区与元数据隔离 | 双阶段启动提示、portable 解压提速、稳定 UI 存储、ZCode 会话/用量库隔离 | G13 |
 | Phase 14 | 工具调用过程与折叠语义 | 全局工具折叠保留结论、多工具组独立、状态摘要、错误可见性与窄屏布局 | G14 |
+| Phase 15 | 思考过程流式展示与排版 | 运行态展开、轻量缓冲、衬线区分、自动收起、内部滚动与 reduced motion | G15 |
 
 ```mermaid
 flowchart LR
@@ -58,6 +60,7 @@ flowchart LR
   P11 --> P12[Phase 12 Provider 交互复刻]
   P12 --> P13[Phase 13 启动/工作区/隔离]
   P13 --> P14[Phase 14 工具过程/折叠语义]
+  P14 --> P15[Phase 15 思考过程/流式排版]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -295,6 +298,21 @@ flowchart LR
 - 非目标：不改 ZCode 核心、协议、Server API、桌面壳；不实现工具调用树或持久化折叠偏好。
 
 **Gate G14**：收起工具后结论可见；展开工具恢复全部组；单轮折叠仍可用；运行/历史/错误/空态/窄屏覆盖；全量回归绿；核心零修改；独立验收通过。✅ 已通过并收口（独立验收 `passed=true`，已合并 `main`，tag `phase-14-done`）。
+
+## Phase 15：思考过程流式展示与排版 ✅（已收口）
+
+> 计划：[phase-15-reasoning-stream.md](phase-15-reasoning-stream.md)；调研：[reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)；Gate：[phase-15-gate.md](../docs/phase-15-gate.md)；分支：`fix/reasoning-stream-ux`。
+
+目标：让 thinking 随真实增量逐步出现，用次级衬线排版区分正文，并避免长时间挤压工具与结论。
+
+- 运行态自动展开、限高内部滚动、贴底跟随；用户上滚后暂停跟随。
+- UI-only rAF reveal 平滑真实到达帧，大积压加速；reduced motion 直接显示完整文本。
+- 结算后 reveal 完成再自动收起；用户手动展开/收起优先。
+- `streaming / complete / interrupted` 与空态分开处理；reasoning 正文使用衬线 token，头部保持无衬线。
+- 验证：52 文件 / 378 单测、构建、smoke、UX、视觉 64 张、核心边界通过；500 轮 60fps。
+- 非目标：不改 V4 flush/coalesce、ZCode 核心、Server API 或桌面壳；不引入 Markdown/动效库。
+
+**Gate G15**：真实分段 reasoning 可见逐步增长；字体区分；自动展开/收起与手动控制正确；空态/中断/窄屏/滚动跟随覆盖；工具折叠与结论可见性不回归；核心零修改；独立验收通过。✅ 已通过并收口（独立验收 `passed=true`，已合并 `main`，tag `phase-15-done`）。
 
 ## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（已合并 `main`）
 

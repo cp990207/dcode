@@ -41,6 +41,7 @@ const TARGETS = [
   { name: "chat", path: "/?visual=1", selector: ".conversation", readyText: "请检查 README", scrollTop: 0 },
   { name: "tool-process", path: "/?visual=tools", selector: ".conversation", readyText: "测试正在运行", scrollTop: 0 },
   { name: "tool-error", path: "/?visual=tool-error", selector: ".conversation", readyText: "写入失败", scrollTop: 0, expandTools: true },
+  { name: "reasoning", path: "/?visual=reasoning", selector: ".conversation", readyText: "为什么思考过程会突然出现", scrollTop: 0, expandReasoning: true },
   { name: "panels", path: "/?panels=1", selector: ".main" },
   { name: "diff-unified", path: "/?diff=1", selector: ".diff", mode: "unified" },
   { name: "diff-split", path: "/?diff=1", selector: ".diff", mode: "split" },
@@ -360,6 +361,11 @@ async function run() {
       if (target.expandTools) {
         await page.locator(".tool-group-head").first().click();
         await page.waitForSelector(".tool-group-body", { timeout: 5000 });
+      }
+      if (target.expandReasoning) {
+        const toggle = page.locator(".reasoning-toggle").first();
+        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        await page.waitForSelector(".reasoning-body", { timeout: 5000 });
       }
       await page.addStyleTag({
         content:
