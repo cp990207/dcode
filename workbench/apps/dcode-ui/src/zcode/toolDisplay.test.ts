@@ -3,6 +3,8 @@ import type { Row } from "./rows";
 import {
   toolArgsText,
   toolDurationMs,
+  toolEmptyMessage,
+  toolPhase,
   toolResultText,
   toolStatusLabel,
   toolSummary,
@@ -21,6 +23,43 @@ describe("toolSummary", () => {
     expect(toolSummary(row({ input: { command: "pnpm test" } }))).toBe("pnpm test");
   });
 
+  it("prefers a shell description over a long command", () => {
+    expect(
+      toolSummary(
+        row({
+          toolName: "Bash",
+          input: { description: "run unit tests", command: "pnpm --filter @dcode/ui test" },
+        }),
+      ),
+    ).toBe("run unit tests");
+  });
+
+  it("joins search queries into one readable summary", () => {
+    expect(
+      toolSummary(
+        row({
+          toolName: "web_search",
+          input: { queries: ["dcode ui", "tool timeline"] },
+        }),
+      ),
+    ).toBe("dcode ui, tool timeline");
+  });
+
+  it("keeps the tail of a long path visible", () => {
+    const path = `very/long/workspace/path/${"segment/".repeat(12)}important-file.ts`;
+    const summary = toolSummary(row({ input: { file_path: path } }));
+    expect(summary.length).toBe(90);
+    expect(summary.startsWith("very/long/workspace")).toBe(true);
+    expect(summary.endsWith("important-file.ts")).toBe(true);
+    expect(summary).toContain("…");
+  });
+
+  it("does not expose partial JSON while arguments are streaming", () => {
+    expect(
+      toolSummary(row({ status: "inputStreaming", inputText: '{"path":"READ' })),
+    ).toBe("正在输入参数…");
+  });
+
   it("parses partial inputText JSON", () => {
     expect(toolSummary(row({ inputText: '{"path":"README.md"}' }))).toBe("README.md");
   });
@@ -32,7 +71,8 @@ describe("toolSummary", () => {
   it("flattens and truncates long values", () => {
     const summary = toolSummary(row({ input: { command: `echo ${"x".repeat(120)}` } }));
     expect(summary.length).toBe(90);
-    expect(summary.endsWith("…")).toBe(true);
+    expect(summary).toContain("…");
+    expect(summary.endsWith("x".repeat(20))).toBe(true);
     expect(summary).not.toContain("\n");
   });
 
@@ -97,5 +137,23 @@ describe("tool status and duration", () => {
     expect(toolDurationMs(row({ startedAt: 100, endedAt: 450 }))).toBe(350);
     expect(toolDurationMs(row({ startedAt: 100 }))).toBeUndefined();
     expect(toolDurationMs(row({ durationMs: Number.NaN }))).toBeUndefined();
+  });
+
+  it("maps statuses to lifecycle phases", () => {
+    expect(toolPhase("inputStreaming")).toBe("running");
+    expect(toolPhase("resultPending")).toBe("running");
+    expect(toolPhase("success")).toBe("success");
+    expect(toolPhase("failed")).toBe("error");
+    expect(toolPhase("cancelled")).toBe("cancelled");
+    expect(toolPhase("pendingApproval")).toBe("pending");
+    expect(toolPhase(undefined)).toBe("pending");
+  });
+
+  it("describes empty output according to the real state", () => {
+    expect(toolEmptyMessage("running")).toBe("等待工具返回结果…");
+    expect(toolEmptyMessage("pendingApproval")).toBe("等待审批后执行…");
+    expect(toolEmptyMessage("cancelled")).toBe("工具已取消，未返回输出。");
+    expect(toolEmptyMessage("success")).toBe("工具未返回文本输出。");
+    expect(toolEmptyMessage("error")).toBe("工具未返回错误详情。");
   });
 });

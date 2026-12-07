@@ -345,6 +345,10 @@ async function run() {
     if ((await page.locator(".tool-group-body").count()) !== 0) {
       throw new Error("历史轮工具组未默认折叠");
     }
+    const historicalConclusion = page.locator(".message.assistant").filter({ hasText: MOCK_TEXT });
+    if (!(await historicalConclusion.isVisible())) {
+      throw new Error("历史轮工具组收起后最终结论不可见");
+    }
 
     const toolGroupHead = page.locator(".tool-group-head").first();
     await toolGroupHead.click();
@@ -388,7 +392,7 @@ async function run() {
       path: join(ARTIFACT_DIR, "tool-group-collapsed.png"),
     });
 
-    log("检查轮次折叠与展开全部");
+    log("检查单轮折叠与恢复");
     const turnToggle = page.locator(".turn-toggle").first();
     await turnToggle.click();
     await page.waitForSelector(".turn-collapsed", { timeout: 5000 });
@@ -399,19 +403,55 @@ async function run() {
     await turnToggle.click();
     await page.waitForSelector(".turn-body", { timeout: 5000 });
 
-    await page.getByRole("button", { name: "收起全部", exact: true }).click();
+    log("检查全局工具折叠与最终结论保留");
+    const finalConclusion = page.locator(".message.assistant").filter({ hasText: MOCK_TEXT });
+    await page.getByRole("button", { name: "收起全部工具", exact: true }).click();
     await page.waitForFunction(
-      () => document.querySelectorAll(".turn.is-collapsed").length > 0,
+      () => {
+        const heads = [...document.querySelectorAll(".tool-group-head")];
+        return heads.length > 0 && heads.every((head) => head.getAttribute("aria-expanded") === "false");
+      },
       null,
       { timeout: 5000 },
     );
-    await page.getByRole("button", { name: "展开全部", exact: true }).click();
+    if ((await page.locator(".turn.is-collapsed").count()) !== 0) {
+      throw new Error("收起全部工具错误地折叠了轮次正文");
+    }
+    if ((await page.locator(".tool-group-body").count()) !== 0) {
+      throw new Error("收起全部工具后仍有工具正文");
+    }
+    if (!(await finalConclusion.isVisible())) {
+      throw new Error("收起全部工具后最终结论不可见");
+    }
+
+    await page.getByRole("button", { name: "展开全部工具", exact: true }).click();
+    await page.waitForFunction(
+      () => {
+        const heads = [...document.querySelectorAll(".tool-group-head")];
+        return heads.length > 0 && heads.every((head) => head.getAttribute("aria-expanded") === "true");
+      },
+      null,
+      { timeout: 5000 },
+    );
+    const groupCount = await page.locator(".tool-group").count();
+    if ((await page.locator(".tool-group-body").count()) !== groupCount) {
+      throw new Error("展开全部工具后工具正文数量不匹配");
+    }
+    if (!(await finalConclusion.isVisible())) {
+      throw new Error("展开全部工具后最终结论不可见");
+    }
+    await turnToggle.click();
+    await page.waitForSelector(".turn-collapsed", { timeout: 5000 });
+    await page.getByRole("button", { name: "展开全部工具", exact: true }).click();
     await page.waitForFunction(
       () => document.querySelectorAll(".turn.is-collapsed").length === 0,
       null,
       { timeout: 5000 },
     );
-    log("轮次分组 / 工具组 / 折叠恢复通过");
+    if (!(await finalConclusion.isVisible())) {
+      throw new Error("展开全部工具未能打开被手动折叠的轮次");
+    }
+    log("全局工具折叠保留消息与最终结论通过");
 
     log("检查 Markdown 渲染、代码块折叠与复制");
     await page.waitForSelector(".markdown strong", { timeout: 10000 });
@@ -584,6 +624,93 @@ async function run() {
     }
 
     await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
+
+    log("检查多工具组独立折叠与消息保留");
+    await page.goto(`${SERVER_BASE}/?visual=tools`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(
+      () => document.querySelectorAll(".tool-group").length === 2,
+      null,
+      { timeout: 10000 },
+    );
+    const processGroups = page.locator(".tool-group-head");
+    if ((await processGroups.count()) !== 2) throw new Error("多工具组夹具未完整渲染");
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.waitForTimeout(100);
+    const narrowOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    if (narrowOverflow > 1) throw new Error(`600px 工具布局横向溢出 ${narrowOverflow}px`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await processGroups.nth(0).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".tool-group-body").length === 1,
+      null,
+      { timeout: 5000 },
+    );
+    if ((await processGroups.nth(1).getAttribute("aria-expanded")) !== "true") {
+      throw new Error("收起第一个工具组联动影响了第二个工具组");
+    }
+    const processMessages = page.locator(".message.assistant");
+    if ((await processMessages.count()) < 2) throw new Error("工具过程中的助手消息缺失");
+    for (let index = 0; index < (await processMessages.count()); index += 1) {
+      if (!(await processMessages.nth(index).isVisible())) {
+        throw new Error("工具组收起后助手消息不可见");
+      }
+    }
+    await page.getByRole("button", { name: "收起全部工具", exact: true }).click();
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll(".tool-group-head")].every(
+          (head) => head.getAttribute("aria-expanded") === "false",
+        ),
+      null,
+      { timeout: 5000 },
+    );
+    if ((await page.locator(".turn.is-collapsed").count()) !== 0) {
+      throw new Error("多工具组场景错误地折叠了轮次");
+    }
+    await page.getByRole("button", { name: "展开全部工具", exact: true }).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".tool-group-body").length === 2,
+      null,
+      { timeout: 5000 },
+    );
+    log("多工具组独立折叠通过");
+
+    log("检查错误工具卡与结论保留");
+    await page.goto(`${SERVER_BASE}/?visual=tool-error`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".tool-group-head", { timeout: 10000 });
+    await page.locator(".tool-group-head").click();
+    await page.waitForSelector(".tool-card[data-status=\"error\"] .tool-body", { timeout: 5000 });
+    if ((await page.locator(".tool-card[data-status=\"error\"] .tool-head").getAttribute("aria-expanded")) !== "true") {
+      throw new Error("错误工具卡未自动展开");
+    }
+    if (!(await page.locator(".tool-result.is-error").innerText()).includes("permission denied")) {
+      throw new Error("错误工具卡未显示失败原因");
+    }
+    await page.getByRole("button", { name: "收起全部工具", exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector(".tool-group-body"), null, {
+      timeout: 5000,
+    });
+    if (!(await page.locator(".message.assistant").isVisible())) {
+      throw new Error("错误态收起工具后最终说明不可见");
+    }
+    log("错误工具卡与结论保留通过");
+
+    log("检查无轮次头工具组");
+    await page.goto(`${SERVER_BASE}/?visual=leading-tools`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".tool-group-head", { timeout: 10000 });
+    if ((await page.locator(".turn").count()) !== 0) throw new Error("尾部夹具意外生成轮次");
+    await page.getByRole("button", { name: "收起全部工具", exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector(".tool-group-body"), null, {
+      timeout: 5000,
+    });
+    if (!(await page.locator(".message.assistant").isVisible())) {
+      throw new Error("无轮次头工具组收起后结论不可见");
+    }
+    await page.getByRole("button", { name: "展开全部工具", exact: true }).click();
+    await page.waitForSelector(".tool-group-body", { timeout: 5000 });
+    log("无轮次头工具组控制通过");
 
     log("检查 Diff 统一/并排切换");
     await page.goto(`${SERVER_BASE}/?diff=1`, { waitUntil: "domcontentloaded" });

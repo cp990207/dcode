@@ -66,19 +66,68 @@ describe("groupTurnBody", () => {
     expect(items.map((item) => item.type)).toEqual(["tools", "row", "tools"]);
   });
 
+  it("keeps a final assistant conclusion outside the tool group", () => {
+    const rows = [
+      row(1, "toolCall", { toolName: "Read" }),
+      row(2, "toolCall", { toolName: "Write" }),
+      row(3, "assistantText", { text: "最终结论" }),
+    ];
+
+    const items = groupTurnBody(rows);
+    expect(items.map((item) => item.type)).toEqual(["tools", "row"]);
+    expect(items[0].type === "tools" ? items[0].rows.map((item) => item.rowId) : []).toEqual([1, 2]);
+    expect(items[1].type === "row" ? items[1].row.text : "").toBe("最终结论");
+  });
+
+  it("keeps multiple tool groups independent across assistant text", () => {
+    const rows = [
+      row(1, "toolCall"),
+      row(2, "assistantText", { text: "中间说明" }),
+      row(3, "toolCall"),
+      row(4, "assistantText", { text: "最终结论" }),
+    ];
+
+    const items = groupTurnBody(rows);
+    expect(items.map((item) => item.type)).toEqual(["tools", "row", "tools", "row"]);
+    expect(items[0].type === "tools" ? items[0].rows.map((item) => item.rowId) : []).toEqual([1]);
+    expect(items[2].type === "tools" ? items[2].rows.map((item) => item.rowId) : []).toEqual([3]);
+  });
+
   it("returns an empty list for an empty turn", () => {
     expect(groupTurnBody([])).toEqual([]);
   });
 });
 
 describe("summarizeToolRun", () => {
-  it("counts running and failed tools", () => {
+  it("counts every lifecycle state", () => {
     const rows = [
       row(1, "toolCall", { status: "success" }),
       row(2, "toolCall", { status: "running" }),
       row(3, "toolCall", { status: "inputStreaming" }),
-      row(4, "toolCall", { status: "error" }),
+      row(4, "toolCall", { status: "resultPending" }),
+      row(5, "toolCall", { status: "error" }),
+      row(6, "toolCall", { status: "failed" }),
+      row(7, "toolCall", { status: "cancelled" }),
+      row(8, "toolCall", { status: "pendingApproval" }),
     ];
-    expect(summarizeToolRun(rows)).toEqual({ total: 4, running: 2, failed: 1 });
+    expect(summarizeToolRun(rows)).toEqual({
+      total: 8,
+      running: 3,
+      succeeded: 1,
+      failed: 2,
+      cancelled: 1,
+      pending: 1,
+    });
+  });
+
+  it("returns zero counts for an empty run", () => {
+    expect(summarizeToolRun([])).toEqual({
+      total: 0,
+      running: 0,
+      succeeded: 0,
+      failed: 0,
+      cancelled: 0,
+      pending: 0,
+    });
   });
 });
