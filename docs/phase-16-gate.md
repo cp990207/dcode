@@ -4,7 +4,7 @@
 > 分支：`fix/desktop-shell-scroll-splash`
 > 计划：[phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)
 > 调研：[desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)
-> 状态：🟡 桌面回归通过，独立验收待执行
+> 状态：✅ 独立验收 `passed=true`，待合并
 
 ## 目标
 
@@ -35,7 +35,7 @@
 | 长任务截图 | ✅ `artifacts/phase16-shell-scroll-fixed.png`：右侧无 document 滚动条，对话区仍保留内部滚动能力 |
 | 独立验收（首轮） | ❌ 产品断言均通过；验收命令使用相对 `DCODE_DESKTOP_EXE`，脚本切到临时 cwd 后 `spawn ENOENT` |
 | 测试入口修复 | ✅ `test-desktop-package.mjs` 与 `test-desktop-startup.mjs` 用 `resolve()` 将 exe 路径锚定到仓库根目录 |
-| 独立验收（复验） | 🟡 待执行 |
+| 独立验收（复验） | ✅ 全新验证者复跑 10 条标准与反证检查，全部退出 0，`passed=true`；工作区干净、HEAD 正确、断言未删弱 |
 
 ## 风险与边界
 

@@ -49,7 +49,7 @@
 
 ### P16-4 独立验收与收口
 
-- [ ] 全新验证者复跑关键命令并返回 JSON。
+- [x] 全新验证者复跑关键命令并返回 JSON；`passed=true`。
 - [ ] `passed=true` 后 `--no-ff` 合并 `main`，打 annotated tag `phase-16-done`，删除修复分支。
 - [ ] 重建并呈现 portable / ZIP / NSIS 产物。
 

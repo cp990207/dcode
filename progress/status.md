@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-07（Phase 16 桌面回归通过，独立验收待执行）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口并整合进 `main`；Phase 16 待独立验收与合并；最近发布版本仍为 v0.13.0**
+> 更新时间：2026-12-07（Phase 16 独立验收 passed=true，待合并）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口并整合进 `main`；Phase 16 待合并与最终打包；最近发布版本仍为 v0.13.0**
 > Phase 16 计划：[plans/phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)；调研：[docs/research/desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；Gate：[docs/phase-16-gate.md](../docs/phase-16-gate.md)
 > Phase 15 计划：[plans/phase-15-reasoning-stream.md](../plans/phase-15-reasoning-stream.md)；调研：[docs/research/reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)；Gate：[docs/phase-15-gate.md](../docs/phase-15-gate.md)
 > Phase 14 计划：[plans/phase-14-tool-timeline.md](../plans/phase-14-tool-timeline.md)；调研：[docs/research/tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)；Gate：[docs/phase-14-gate.md](../docs/phase-14-gate.md)
@@ -41,7 +41,7 @@
 | Phase 13 启动/工作区/隔离 | ✅ 已收口 | 分支 `fix/desktop-startup-workspace-isolation` 已合并 `main`；双阶段启动 splash、portable ZIP 展开、稳定 UI 存储、ZCode 元数据隔离；348 单测、桌面 7/7、视觉 52/启动 5/数据 5/类型检查/Lint/doctor PASS；独立验收 `passed=true`；tag `v0.13.0` |
 | Phase 14 工具过程/折叠语义 | ✅ 已收口 | 分支 `fix/tool-timeline-collapse` 已合并 `main`；全局工具折叠不再隐藏结论；多工具组独立、状态摘要、错误自动展开、IO 复制与窄屏布局；50 文件 / 364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；tag `phase-14-done` |
 | Phase 15 思考过程/流式排版 | ✅ 已收口 | 分支 `fix/reasoning-stream-ux` 已合并 `main`；运行态自动展开、rAF 平滑、衬线排版、自动收起与内部滚动；52 文件 / 378 单测、smoke、UX、视觉 64、核心边界、独立验收 PASS；tag `phase-15-done` |
-| Phase 16 桌面外壳/启动遮罩 | 🟡 待独立验收 | 分支 `fix/desktop-shell-scroll-splash`；锁定 document 滚动、对话区单一滚动所有者、portable 单 Electron splash、高优先级置顶；UI/契约/smoke/UX/视觉/核心边界/桌面 7×7 已通过 |
+| Phase 16 桌面外壳/启动遮罩 | 🟡 待合并 | 分支 `fix/desktop-shell-scroll-splash`；锁定 document 滚动、对话区单一滚动所有者、portable 单 Electron splash、高优先级置顶；UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过 |
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -65,7 +65,8 @@
 - 已验证：UI **52 文件 / 378 单测 PASS**；桌面契约 **9/9 PASS**；构建 PASS；smoke 500 轮 **60fps**；UX 新增外壳不可滚动/对话区可滚动/滚轮不传递断言并通过；视觉 **64 张 PASS**；核心边界 **19,356 文件哈希无意外差异**。
 - 桌面回归：staging、生命周期、win-unpacked、workspace 重启、元数据隔离、portable 启动与 portable 烟测 **7/7 PASS**；win-unpacked `splash=299ms/ui=1621ms/total=1659ms`，portable `extraction=7924ms/splash=2041ms/ui=3542ms/total=3624ms`。
 - 产物：ZIP 完整性通过（2,134 entries），打包 UI 与最新 dist 哈希一致；portable/ZIP/NSIS 均已重建。
-- 进行中：独立复核、合并与最终桌面包呈现。
+- 独立验收：全新验证者复跑 10 条标准与反证检查，全部退出 0，`passed=true`；首轮仅发现验收脚本相对 exe 路径问题，已用 `resolve()` 修复并复验通过。
+- 进行中：`--no-ff` 合并、annotated tag 与最终桌面包呈现。
 
 ## Phase 15 思考过程流式展示与排版（2026-12-07，已收口）
 

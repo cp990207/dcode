@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.25（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口；Phase 16 桌面回归通过、待独立验收；产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.25（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口；Phase 16 独立验收 `passed=true`、待合并；产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -327,15 +327,15 @@ flowchart LR
 - 结果：staging -38.3MB；Agent bundle -15.6MB；locale 55→2；zip/NSIS/portable 分别减少 9.2% / 8.5% / 8.6%；桌面四项常规与污染环境均 4/4 PASS。
 - 非目标：不修改 ZCode 核心、不升级 Electron、不做签名/自动更新。
 
-## Phase 16：桌面外壳滚动与启动遮罩（待独立验收）
+## Phase 16：桌面外壳滚动与启动遮罩（待合并）
 
 > 计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；调研：[desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；分支 `fix/desktop-shell-scroll-splash`。
 
 - 锁定 `html/body/#root` 与 `.app` 滚动，长会话只在 `.conversation/.trace` 内滚动；边界不传递滚轮。
 - portable 移除 NSIS `BgImage` 解压提示，只保留 Electron 阶段 splash；`useZip:true` 保留解压提速。
 - Electron splash 提升到 `screen-saver` always-on-top 层级，显示时重新置顶、聚焦；smoke 输出 `splashAlwaysOnTop`。
-- 已通过：UI 52 文件 / 378 单测、契约 9/9、smoke 60fps、UX 滚动回归、视觉 64 张、核心边界、桌面七项与 portable 验收。
-- 待办：独立复核、`--no-ff` 合并、annotated tag `phase-16-done` 与最终桌面包呈现。
+- 已通过：UI 52 文件 / 378 单测、契约 9/9、smoke 60fps、UX 滚动回归、视觉 64 张、核心边界、桌面七项与 portable 验收、独立验收 `passed=true`。
+- 待办：`--no-ff` 合并、annotated tag `phase-16-done` 与最终桌面包呈现。
 
 ## 横向工作流
 
