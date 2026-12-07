@@ -7,7 +7,6 @@
     <style>
       :root {
         color-scheme: light;
-        --bg: #f6f5f2;
         --surface: #fffefd;
         --text: #242826;
         --muted: #68706c;
@@ -18,7 +17,6 @@
       }
       :root[data-theme="dark"] {
         color-scheme: dark;
-        --bg: #141517;
         --surface: #1c1f20;
         --text: #f1f2ee;
         --muted: #a3aaa6;
@@ -28,12 +26,12 @@
         --error: #ef8b83;
       }
       * { box-sizing: border-box; }
-      html, body { width: 100%; height: 100%; margin: 0; }
+      html, body { width: 100%; height: 100%; margin: 0; background: transparent; }
       body {
         display: grid;
         place-items: center;
         overflow: hidden;
-        background: var(--bg);
+        background: transparent;
         color: var(--text);
         font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
         user-select: none;

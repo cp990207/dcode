@@ -39,7 +39,7 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 
 启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 
-Electron splash 使用高优先级 always-on-top，并在显示时重新置顶、聚焦。桌面日志记录 `splashShownMs/serverReadyMs/windowLoadedMs/uiConnectedMs/totalMs`，烟测 JSON 同时输出这些阶段与 `splashAlwaysOnTop=true`，便于确认启动是否卡在解压、Server 或会话引导。
+Electron splash 使用高优先级 always-on-top，并在显示时重新置顶、聚焦。原生窗口与 HTML 根/body 均透明，只保留一张不透明初始化卡片，避免 frameless 窗口底色形成第二个外框。桌面日志记录 `splashShownMs/serverReadyMs/windowLoadedMs/uiConnectedMs/totalMs`，烟测 JSON 同时输出这些阶段、`splashAlwaysOnTop=true` 与 `splashSurface` 计算样式，便于确认启动是否卡在解压、Server 或会话引导，并验证页面没有外层不透明表面。
 
 ## 3. 数据与日志
 
@@ -126,7 +126,7 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 
 - `test-desktop-resources` 会把 stage 复制到工作副本之外，避免父级 `node_modules` 掩盖缺依赖；重算 manifest tree hash，并实际 `require(node-pty/ssh2/keyring)`。
 - `test-desktop-lifecycle` 使用 `--auto-quit-ms` 走 `before-quit` 正常退出，验证端口释放；测试环境会移除 `ELECTRON_RUN_AS_NODE`。
-- `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
+- `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；断言 splash 仍置顶，页面根/body 透明且卡片不透明，避免重新出现双层外框；portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
 - `test-desktop-package` 还会在同一 userData 连续启动两次，第二次验证 workspace 注册表与 activePath 保留，且事实源为 `ui-storage.json`，不依赖两次 origin 相同。
 - `test-desktop-startup` 断言 splash 先于 Server 就绪、阶段时序正确、UI 在 8 秒内 connected；win-unpacked 还会在启动中途退出并快照进程，确认不遗留 Server 子进程。结果写 `artifacts/desktop-startup/report.json`。
 - `test-desktop-metadata-isolation` 使用 mock Provider 与伪造 ZCode home 哨兵库，验证 dcode 会话/用量表存在，真实 home 的数据库、Provider、凭据哈希不变。

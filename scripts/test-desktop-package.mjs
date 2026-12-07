@@ -228,6 +228,13 @@ async function main() {
   if (result.splashAlwaysOnTop !== true) {
     throw new Error(`startup splash was not always on top: ${JSON.stringify(result)}`);
   }
+  const transparent = "rgba(0, 0, 0, 0)";
+  if (result.splashSurface?.rootBackground !== transparent || result.splashSurface?.bodyBackground !== transparent) {
+    throw new Error(`startup splash page retained an outer surface: ${JSON.stringify(result)}`);
+  }
+  if (!result.splashSurface?.cardBackground || result.splashSurface.cardBackground === transparent) {
+    throw new Error(`startup splash card was not a visible surface: ${JSON.stringify(result)}`);
+  }
   if (!result.packaged) throw new Error("packaged smoke did not report app.isPackaged");
   if (result.appVersion !== desktopVersion) {
     throw new Error(`app version mismatch: packaged=${result.appVersion} source=${desktopVersion}`);
