@@ -59,6 +59,7 @@ import {
   type TurnGroup,
 } from "../zcode/turns";
 import { ToolCard, ToolGroup, type ToolControl } from "./ToolCall";
+import { ReasoningMessage } from "./ReasoningMessage";
 import { approvalRisk, approvalShortcut } from "../zcode/approvals";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
@@ -422,9 +423,9 @@ export function App() {
       setModeDemo(true);
     }
     const visualMode = params.get("visual");
-    if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools") {
+    if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools" || visualMode === "reasoning") {
       void import("./visualFixture").then(
-        ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, DEMO_VISUAL_USAGE }) => {
+        ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, makeReasoningRows, DEMO_VISUAL_USAGE }) => {
           if (cancelled) return;
           setVisualRows(
             visualMode === "tools"
@@ -433,7 +434,9 @@ export function App() {
                 ? makeToolErrorRows()
                 : visualMode === "leading-tools"
                   ? makeLeadingToolRows()
-                  : makeVisualRows(),
+                  : visualMode === "reasoning"
+                    ? makeReasoningRows()
+                    : makeVisualRows(),
           );
           setVisualUsage(DEMO_VISUAL_USAGE);
         },
@@ -1455,12 +1458,7 @@ function RowView({
     case "subagent":
       return <SubagentCard row={row} />;
     case "reasoning":
-      return (
-        <details className="reasoning">
-          <summary>思考过程</summary>
-          <pre>{row.text}</pre>
-        </details>
-      );
+      return <ReasoningMessage row={row} />;
     case "timelineMarker": {
       const compact = normalizeCompactMarker(row);
       return compact ? <CompactMarkerCard marker={compact} /> : null;

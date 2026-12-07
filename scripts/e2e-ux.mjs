@@ -6,6 +6,7 @@
  * Run: bash scripts/e2e-ux.sh
  */
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
@@ -27,17 +28,13 @@ const MOCK_PORT = 18040;
 const SERVER_PORT = 18041;
 const MOCK_BASE = `http://127.0.0.1:${MOCK_PORT}`;
 const SERVER_BASE = `http://127.0.0.1:${SERVER_PORT}`;
-const TSX_CLI = join(WC, "node_modules", "tsx", "dist", "cli.mjs");
-const MOCK_BIN = join(
-  ROOT,
-  "references",
-  "dsh",
-  "packages",
-  "test-support",
-  "llm-mock-server",
-  "src",
-  "bin.ts",
-);
+const REASONING_TEXT = [
+  "先核对会话投影，确认 reasoning 行已经收到逐段增量，问题不在核心协议。",
+  "再检查渲染层，区分传输帧合并与首次展开造成的整段出现。",
+  "然后确认运行态自动展开、内部滚动和用户上滚后的跟随边界。",
+  "接着把流式状态、衬线排版和自动收起拆开，避免动画挤压工具与结论。",
+  "最后检查中断、空态和 reduced motion，确保终态不会无限等待动画。",
+].join("\n\n");
 
 const logs = [];
 function log(line) {
@@ -195,11 +192,91 @@ async function launchBrowser() {
   throw new Error("找不到可用的 Edge/Chrome");
 }
 
+function pause(milliseconds, response) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      response.off("close", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, milliseconds);
+    response.once("close", finish);
+  });
+}
+
+async function startReasoningMock() {
+  const server = createServer(async (request, response) => {
+    if (request.method !== "POST") {
+      response.writeHead(405).end();
+      return;
+    }
+    request.resume();
+    response.writeHead(200, {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-cache",
+      connection: "keep-alive",
+    });
+    response.flushHeaders();
+    const send = (payload) => {
+      if (!response.destroyed) {
+        response.write(`event: ${payload.type}\ndata: ${JSON.stringify(payload)}\n\n`);
+      }
+    };
+    const streamText = async (text, index, type, delayMs) => {
+      const points = Array.from(text);
+      for (let offset = 0; offset < points.length; offset += 2) {
+        if (response.destroyed) return;
+        send({
+          type: "content_block_delta",
+          index,
+          delta: type === "thinking" ? { type: "thinking_delta", thinking: points.slice(offset, offset + 2).join("") } : { type: "text_delta", text: points.slice(offset, offset + 2).join("") },
+        });
+        await pause(delayMs, response);
+      }
+    };
+
+    try {
+      send({
+        type: "message_start",
+        message: {
+          id: "ux-reasoning-message",
+          type: "message",
+          role: "assistant",
+          model: "mock-model",
+          content: [],
+          usage: { input_tokens: 3, output_tokens: 0 },
+        },
+      });
+      send({ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } });
+      await streamText(REASONING_TEXT, 0, "thinking", 24);
+      send({ type: "content_block_stop", index: 0 });
+      send({ type: "content_block_start", index: 1, content_block: { type: "text", text: "" } });
+      await streamText("UX mock reply.", 1, "text", 8);
+      send({ type: "content_block_stop", index: 1 });
+      send({
+        type: "message_delta",
+        delta: { stop_reason: "end_turn", stop_sequence: null },
+        usage: { output_tokens: Array.from(REASONING_TEXT).length + Array.from("UX mock reply.").length },
+      });
+      send({ type: "message_stop" });
+      response.end();
+    } catch {
+      response.destroy();
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(MOCK_PORT, "127.0.0.1", resolve);
+  });
+  return server;
+}
+
 async function run() {
   required(join(DIST, "index.html"), "先运行 bash scripts/build-dcode-ui.sh");
   required(join(WC, "packages", "server", "dist", "entry-http.js"), "先构建 ZCode Server");
-  required(TSX_CLI, "ZCode 工作副本缺少 tsx");
-  required(MOCK_BIN, "references/dsh 未就绪");
 
   await rm(RUN_DIR, { recursive: true, force: true });
   await rm(ARTIFACT_DIR, { recursive: true, force: true });
@@ -218,24 +295,8 @@ async function run() {
   let server;
   let browser;
   try {
-    mock = startProcess(
-      "mock",
-      process.execPath,
-      [
-        TSX_CLI,
-        MOCK_BIN,
-        "--port",
-        String(MOCK_PORT),
-        "--api-key",
-        "mock-key",
-        "--sequence",
-        "success",
-        "--repeat-last",
-        "--success-text",
-        "UX mock reply.",
-      ],
-      { cwd: ROOT, env: process.env },
-    );
+    mock = await startReasoningMock();
+    log(`reasoning mock 就绪：${MOCK_BASE}`);
 
     server = startProcess("server", process.execPath, [join(WC, "packages", "server", "dist", "entry-http.js")], {
       cwd: WC,
@@ -275,11 +336,137 @@ async function run() {
     log("发送一条消息，得到有历史的会话");
     await page.locator(".composer textarea").fill("你好，UX E2E");
     await page.locator("button.send-button").click();
+
+    log("检查思考过程流式展开、缓冲与排版");
+    const reasoning = page.locator(".reasoning").first();
+    await reasoning.waitFor({ state: "visible", timeout: 10000 });
+    await page.waitForFunction(
+      () => document.querySelector(".reasoning")?.getAttribute("data-state") === "streaming",
+      null,
+      { timeout: 10000 },
+    );
+    if ((await reasoning.getAttribute("data-expanded")) !== "true") {
+      throw new Error("运行态思考过程未自动展开");
+    }
+    if ((await reasoning.getAttribute("aria-busy")) !== "true") {
+      throw new Error("运行态思考过程缺少 aria-busy");
+    }
+    const initialReasoningLength = await reasoning
+      .locator(".reasoning-text")
+      .evaluate((element) => element.textContent?.length ?? 0);
+    await page.waitForFunction(
+      (length) => (document.querySelector(".reasoning-text")?.textContent?.length ?? 0) > length + 4,
+      initialReasoningLength,
+      { timeout: 5000 },
+    );
+    await page.waitForFunction(
+      () => {
+        const root = document.querySelector(".reasoning");
+        const visible = document.querySelector(".reasoning-text")?.textContent?.length ?? 0;
+        const canonical = Number(root?.getAttribute("data-text-length") ?? 0);
+        return root?.getAttribute("data-revealing") === "true" && visible > 0 && visible < canonical;
+      },
+      null,
+      { timeout: 5000 },
+    );
+    if ((await reasoning.locator(".reasoning-stream-caret").count()) !== 1) {
+      throw new Error("运行态思考过程缺少流式光标");
+    }
+    const reasoningFont = await reasoning
+      .locator(".reasoning-text")
+      .evaluate((element) => getComputedStyle(element).fontFamily);
+    await page.waitForFunction(
+      () => document.querySelector(".reasoning")?.getAttribute("data-state") === "complete",
+      null,
+      { timeout: 10000 },
+    );
+    await page.waitForFunction(
+      () => document.querySelector(".reasoning")?.getAttribute("data-expanded") === "false",
+      null,
+      { timeout: 10000 },
+    );
+    if ((await reasoning.locator(".reasoning-stream-caret").count()) !== 0) {
+      throw new Error("思考完成后仍保留流式光标");
+    }
+    if ((await reasoning.getAttribute("data-revealing")) !== "false") {
+      throw new Error("思考完成后 reveal 未追上");
+    }
+    const canonicalReasoningLength = Number(await reasoning.getAttribute("data-text-length"));
+    await reasoning.locator(".reasoning-toggle").click();
+    await page.waitForSelector(".reasoning-body", { timeout: 5000 });
+    const expandedReasoning = await reasoning.locator(".reasoning-text").innerText();
+    if (!expandedReasoning.includes("会话投影") || !expandedReasoning.includes("自动收起")) {
+      throw new Error("展开后的思考内容不完整");
+    }
+    if (expandedReasoning.length !== canonicalReasoningLength) {
+      throw new Error(`展开后的思考长度不一致：${expandedReasoning.length}/${canonicalReasoningLength}`);
+    }
+    await reasoning.locator(".reasoning-toggle").click();
+
     await page.waitForFunction(
       (text) => document.body.innerText.includes(text),
       "UX mock reply.",
       { timeout: 30000 },
     );
+    const assistantFont = await page
+      .locator(".assistant-text")
+      .first()
+      .evaluate((element) => getComputedStyle(element).fontFamily);
+    if (reasoningFont === assistantFont) {
+      throw new Error(`思考与正文字体未区分：${reasoningFont}`);
+    }
+    log(`思考过程流式与字体区分通过：${reasoningFont}`);
+
+    log("检查思考过程用户交互优先");
+    await page.locator(".composer textarea").fill("再验证一次思考交互");
+    await page.locator("button.send-button").click();
+    const secondReasoning = page.locator(".reasoning").last();
+    await page.waitForFunction(
+      () => {
+        const rows = document.querySelectorAll(".reasoning");
+        return rows.length >= 2 && rows[rows.length - 1]?.getAttribute("data-state") === "streaming";
+      },
+      null,
+      { timeout: 10000 },
+    );
+    await secondReasoning.locator(".reasoning-toggle").click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".reasoning")[1]?.getAttribute("data-expanded") === "false",
+      null,
+      { timeout: 5000 },
+    );
+    await page.waitForTimeout(250);
+    if ((await secondReasoning.getAttribute("data-expanded")) !== "false") {
+      throw new Error("流式手动收起后被自动规则强制展开");
+    }
+    await secondReasoning.locator(".reasoning-toggle").click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".reasoning")[1]?.getAttribute("data-expanded") === "true",
+      null,
+      { timeout: 5000 },
+    );
+    await page.waitForFunction(
+      () => {
+        const row = document.querySelectorAll(".reasoning")[1];
+        return row?.getAttribute("data-state") === "complete" && row.getAttribute("data-revealing") === "false";
+      },
+      null,
+      { timeout: 10000 },
+    );
+    if ((await secondReasoning.getAttribute("data-expanded")) !== "true") {
+      throw new Error("完成前手动展开后被自动规则强制收起");
+    }
+    await secondReasoning.locator(".reasoning-toggle").click();
+    await page.waitForFunction(
+      () => {
+        const messages = document.querySelectorAll(".message.assistant");
+        return messages.length >= 2 && messages[messages.length - 1]?.textContent?.includes("UX mock reply.");
+      },
+      null,
+      { timeout: 30000 },
+    );
+    log("思考过程手动收起/展开优先通过");
+
     await page.waitForFunction(
       () => document.querySelector(".workspace-sessions .session.active .session-title")?.textContent !== "新会话",
       null,
@@ -910,7 +1097,7 @@ async function run() {
   } finally {
     if (browser) await browser.close().catch(() => undefined);
     killTree(server);
-    killTree(mock);
+    if (mock) await new Promise((resolve) => mock.close(resolve)).catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 1500));
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {

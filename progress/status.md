@@ -1,7 +1,8 @@
 # 当前进度
 
-> 更新时间：2026-12-07（Phase 14 已收口，独立验收 passed=true，已合并 main）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14 已收口并整合进 `main`；最近发布版本仍为 v0.13.0**
+> 更新时间：2026-12-07（Phase 15 已收口，独立验收 passed=true，已合并 main）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口并整合进 `main`；最近发布版本仍为 v0.13.0**
+> Phase 15 计划：[plans/phase-15-reasoning-stream.md](../plans/phase-15-reasoning-stream.md)；调研：[docs/research/reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)；Gate：[docs/phase-15-gate.md](../docs/phase-15-gate.md)
 > Phase 14 计划：[plans/phase-14-tool-timeline.md](../plans/phase-14-tool-timeline.md)；调研：[docs/research/tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)；Gate：[docs/phase-14-gate.md](../docs/phase-14-gate.md)
 > Phase 12 计划：[plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)；审计：[docs/research/provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)
 > Phase 13 计划：[plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)；调研：[docs/research/desktop-startup-workspace-isolation-2026-12.md](../docs/research/desktop-startup-workspace-isolation-2026-12.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
@@ -38,6 +39,7 @@
 | Phase 12 Provider 交互 | ✅ 已收口 | 分支 `phase/12-provider-ux` 已合并 `main`；tag `p12-start` / `p12-done` / `phase-12-done` / `v0.12.0`；账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/韧性/启动/数据/边界/doctor/桌面 4/4 PASS |
 | Phase 13 启动/工作区/隔离 | ✅ 已收口 | 分支 `fix/desktop-startup-workspace-isolation` 已合并 `main`；双阶段启动 splash、portable ZIP 展开、稳定 UI 存储、ZCode 元数据隔离；348 单测、桌面 7/7、视觉 52/启动 5/数据 5/类型检查/Lint/doctor PASS；独立验收 `passed=true`；tag `v0.13.0` |
 | Phase 14 工具过程/折叠语义 | ✅ 已收口 | 分支 `fix/tool-timeline-collapse` 已合并 `main`；全局工具折叠不再隐藏结论；多工具组独立、状态摘要、错误自动展开、IO 复制与窄屏布局；50 文件 / 364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；tag `phase-14-done` |
+| Phase 15 思考过程/流式排版 | ✅ 已收口 | 分支 `fix/reasoning-stream-ux` 已合并 `main`；运行态自动展开、rAF 平滑、衬线排版、自动收起与内部滚动；52 文件 / 378 单测、smoke、UX、视觉 64、核心边界、独立验收 PASS；tag `phase-15-done` |
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -50,6 +52,18 @@
 - 验证：UI **50 文件 / 364 单测 PASS**；构建、`e2e-smoke`（真实 Write 工具链 + 多工具组 + 错误态）、`e2e-ux`、视觉 **60 张**、核心边界 PASS；500 轮基准 195ms / 21,590 节点 / 60fps。
 - 独立验收：全新验证者复跑单测、完整构建、smoke、UX、视觉 60、核心边界与 `git diff --check`，8 组命令全部 exit 0，`passed=true`。
 - 收口：独立验收 `passed=true`，已合并 `main` 并打 annotated tag `phase-14-done`；产品版本保持 `0.13.0`，本轮未改桌面壳或核心。
+
+## Phase 15 思考过程流式展示与排版（2026-12-07，已收口）
+
+> 分支 `fix/reasoning-stream-ux`（基于 `main` @ `1824539`）；计划：[plans/phase-15-reasoning-stream.md](../plans/phase-15-reasoning-stream.md)；调研：[docs/research/reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)。
+
+- 用户反馈：思考过程整段突然出现，缺少缓冲，希望流式输出并用不同字体区分。
+- 根因：V4 reasoning 增量与 dcode `rows.ts` 追加均正常；普通 `/ws` 150ms flush 会合并短 reasoning，展示层默认收起的 `<details><pre>` 又让首次展开只能看到完整累积文本。
+- 实现：新增 `ReasoningMessage` 与 UI-only rAF reveal 队列；运行态自动展开、限高内部滚动、贴底跟随、用户上滚暂停、流式光标、结算后 reveal 完成再自动收起；用户手动操作优先。reasoning 正文使用衬线字体 token，头部保持无衬线次级层级。
+- 状态：支持 `streaming / complete / interrupted`，空 reasoning 不占行；reduced motion 直接显示完整文本；大积压加速追上，不无限补播旧内容。
+- 验证：UI **52 文件 / 378 单测 PASS**；构建、smoke（500 轮 60fps）、UX（真实分段 thinking mock + reveal 落后 canonical + 手动优先）、视觉 **64 张**、核心边界 PASS；`git diff --check` 通过。
+- 独立验收：全新验证者复跑 8 组主命令与反证检查，全部 exit 0，`passed=true`。
+- 收口：已合并 `main` 并打 annotated tag `phase-15-done`；产品版本保持 `0.13.0`，核心零修改。
 
 ## Phase 13 收口（2026-12-06，已完成）
 

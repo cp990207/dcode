@@ -38,6 +38,7 @@
   /* Type */
   --font: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-display: Georgia, "Times New Roman", "Songti SC", serif;
+  --font-reasoning: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "STSong", "SimSun", serif;
   --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
   --text-xs: 11px;
   --text-sm: 12px;
@@ -2336,19 +2337,6 @@ a {
   to {
     visibility: hidden;
   }
-}
-
-.reasoning {
-  max-width: 76ch;
-  margin-bottom: 14px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.reasoning pre {
-  overflow: auto;
-  white-space: pre-wrap;
-  font-family: var(--mono);
 }
 
 .unreadable-row {
