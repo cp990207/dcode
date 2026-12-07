@@ -20,6 +20,116 @@ export const DEMO_VISUAL_USAGE = {
  * live session state are allowed here; changing this fixture requires a
  * baseline update.
  */
+export function makeToolProcessRows(): Row[] {
+  return [
+    {
+      rowId: 1,
+      kind: "turnHeader",
+      state: "running",
+      activeMs: 2_480,
+      outputTokens: 420,
+      modelDurationMs: 1_860,
+      toolDurationMs: 620,
+    } as Row,
+    {
+      rowId: 2,
+      kind: "userInput",
+      text: "检查工具调用展示，并修复发现的问题。",
+    } as Row,
+    {
+      rowId: 3,
+      kind: "toolCall",
+      toolName: "Read",
+      status: "success",
+      input: { file_path: "src/app/App.tsx" },
+      outputPreview: { text: JSON.stringify({ text: "import { ToolGroup } from './ToolCall'" }) },
+      durationMs: 38,
+    } as Row,
+    {
+      rowId: 4,
+      kind: "toolCall",
+      toolName: "Edit",
+      status: "success",
+      input: { file_path: "src/app/App.tsx", description: "separate tool controls from turn state" },
+      outputPreview: { text: JSON.stringify({ text: "Updated src/app/App.tsx" }) },
+      durationMs: 126,
+    } as Row,
+    {
+      rowId: 5,
+      kind: "assistantText",
+      state: "completed",
+      text: "已拆分工具与轮次状态，继续运行测试确认。",
+    } as Row,
+    {
+      rowId: 6,
+      kind: "toolCall",
+      toolName: "Bash",
+      status: "running",
+      input: { description: "run UI tests", command: "pnpm --filter @dcode/ui test" },
+    } as Row,
+    {
+      rowId: 7,
+      kind: "assistantText",
+      state: "streaming",
+      text: "测试正在运行，等待结果…",
+    } as Row,
+  ];
+}
+
+export function makeToolErrorRows(): Row[] {
+  return [
+    {
+      rowId: 1,
+      kind: "turnHeader",
+      state: "completed",
+      activeMs: 860,
+      outputTokens: 180,
+      modelDurationMs: 520,
+      toolDurationMs: 340,
+    } as Row,
+    {
+      rowId: 2,
+      kind: "userInput",
+      text: "修复这个文件的写入问题。",
+    } as Row,
+    {
+      rowId: 3,
+      kind: "toolCall",
+      toolName: "Write",
+      status: "error",
+      input: { file_path: "src/protected.ts", content: "export const ready = true;" },
+      error: { message: "EACCES: permission denied, open 'src/protected.ts'" },
+      durationMs: 340,
+    } as Row,
+    {
+      rowId: 4,
+      kind: "assistantText",
+      state: "completed",
+      text: "写入失败：当前目录没有权限。请检查文件权限后重试。",
+    } as Row,
+  ];
+}
+
+export function makeLeadingToolRows(): Row[] {
+  return [
+    {
+      rowId: 1,
+      kind: "toolCall",
+      toolName: "Read",
+      status: "success",
+      input: { file_path: "README.md" },
+      outputPreview: { text: JSON.stringify({ text: "# dcode" }) },
+      durationMs: 42,
+    } as Row,
+    {
+      rowId: 2,
+      kind: "assistantText",
+      state: "completed",
+      text: "已读取 README，这是快照尾部没有轮次头时的结论。",
+    } as Row,
+  ];
+}
+
 export function makeVisualRows(): Row[] {
   return [
     {

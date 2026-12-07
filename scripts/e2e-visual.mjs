@@ -39,6 +39,8 @@ const VIEWPORTS = [
 const THEMES = ["light", "dark"];
 const TARGETS = [
   { name: "chat", path: "/?visual=1", selector: ".conversation", readyText: "请检查 README", scrollTop: 0 },
+  { name: "tool-process", path: "/?visual=tools", selector: ".conversation", readyText: "测试正在运行", scrollTop: 0 },
+  { name: "tool-error", path: "/?visual=tool-error", selector: ".conversation", readyText: "写入失败", scrollTop: 0, expandTools: true },
   { name: "panels", path: "/?panels=1", selector: ".main" },
   { name: "diff-unified", path: "/?diff=1", selector: ".diff", mode: "unified" },
   { name: "diff-split", path: "/?diff=1", selector: ".diff", mode: "split" },
@@ -354,6 +356,10 @@ async function run() {
       if (target.mode === "split") {
         await page.locator(".diff-mode button", { hasText: "并排" }).click();
         await page.waitForSelector(".diff-split-row", { timeout: 5000 });
+      }
+      if (target.expandTools) {
+        await page.locator(".tool-group-head").first().click();
+        await page.waitForSelector(".tool-group-body", { timeout: 5000 });
       }
       await page.addStyleTag({
         content:

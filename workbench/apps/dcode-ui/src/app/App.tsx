@@ -56,16 +56,9 @@ import { filterSessions, type ArchivedSession } from "../zcode/sessions";
 import {
   groupTurnBody,
   splitTurns,
-  summarizeToolRun,
   type TurnGroup,
 } from "../zcode/turns";
-import {
-  toolArgsText,
-  toolDurationMs,
-  toolResultText,
-  toolStatusLabel,
-  toolSummary,
-} from "../zcode/toolDisplay";
+import { ToolCard, ToolGroup, type ToolControl } from "./ToolCall";
 import { approvalRisk, approvalShortcut } from "../zcode/approvals";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
@@ -428,13 +421,23 @@ export function App() {
     if (params.get("popover") === "mode") {
       setModeDemo(true);
     }
-    if (params.get("visual") === "1") {
-      void import("./visualFixture").then(({ makeVisualRows, DEMO_VISUAL_USAGE }) => {
-        if (!cancelled) {
-          setVisualRows(makeVisualRows());
+    const visualMode = params.get("visual");
+    if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools") {
+      void import("./visualFixture").then(
+        ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, DEMO_VISUAL_USAGE }) => {
+          if (cancelled) return;
+          setVisualRows(
+            visualMode === "tools"
+              ? makeToolProcessRows()
+              : visualMode === "tool-error"
+                ? makeToolErrorRows()
+                : visualMode === "leading-tools"
+                  ? makeLeadingToolRows()
+                  : makeVisualRows(),
+          );
           setVisualUsage(DEMO_VISUAL_USAGE);
-        }
-      });
+        },
+      );
     }
     return () => {
       cancelled = true;
@@ -1056,6 +1059,7 @@ export function App() {
 
         {tab === "chat" ? (
           <ChatView
+            key={view.sessionId}
             rows={rows}
             availability={view.availability}
             onRewind={(row) => void openRewind(row)}
@@ -1200,7 +1204,11 @@ export function App() {
   );
 }
 
-type TurnControl = { action: "expand" | "collapse"; nonce: number };
+function toolRowsActive(rows: Row[]): boolean {
+  return rows.some((row) =>
+    ["running", "inputStreaming", "resultPending"].includes(row.status),
+  );
+}
 
 /**
  * Pin a scroll container to its floor. `content-visibility: auto` estimates
@@ -1237,11 +1245,47 @@ function ChatView({
   sessionId?: string;
   followRequest?: number;
 }) {
-  const [turnControl, setTurnControl] = useState<TurnControl>({ action: "expand", nonce: 0 });
+  const [toolControl, setToolControl] = useState<ToolControl>({
+    action: "expand",
+    nonce: 0,
+    targetIds: [],
+  });
   const conversationRef = useRef<HTMLElement>(null);
   const [following, setFollowing] = useState(true);
   const [offerJump, setOfferJump] = useState(false);
   const { leading, turns } = splitTurns(rows);
+  const leadingItems = groupTurnBody(leading);
+  const leadingToolGroupIds = leadingItems.flatMap((item) =>
+    item.type === "tools" ? [item.rows[0].rowId] : [],
+  );
+  const leadingToolGroupKey = leadingToolGroupIds.join(",");
+  const [leadingToolGroupOpen, setLeadingToolGroupOpen] = useState<Record<number, boolean>>({});
+  const toolGroupCount =
+    leadingToolGroupIds.length +
+    turns.reduce(
+      (count, turn) =>
+        count + groupTurnBody(turn.body).filter((item) => item.type === "tools").length,
+      0,
+    );
+
+  useEffect(() => {
+    if (toolControl.nonce === 0) return;
+    const targets = new Set(toolControl.targetIds);
+    const targeted = leadingToolGroupIds.filter((id) => targets.has(id));
+    if (targeted.length === 0) return;
+    const expand = toolControl.action === "expand";
+    setLeadingToolGroupOpen((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const id of targeted) {
+        if (next[id] !== expand) {
+          next[id] = expand;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [toolControl, leadingToolGroupKey]);
 
   const jumpToBottom = () => {
     const element = conversationRef.current;
@@ -1297,8 +1341,16 @@ function ChatView({
     );
   }
 
-  const controlTurns = (action: TurnControl["action"]) => {
-    setTurnControl((current) => ({ action, nonce: current.nonce + 1 }));
+  const controlTools = (action: ToolControl["action"]) => {
+    const targetIds = [
+      ...leadingToolGroupIds,
+      ...turns.flatMap((turn) =>
+        groupTurnBody(turn.body).flatMap((item) =>
+          item.type === "tools" ? [item.rows[0].rowId] : [],
+        ),
+      ),
+    ];
+    setToolControl((current) => ({ action, nonce: current.nonce + 1, targetIds }));
   };
 
   return (
@@ -1308,33 +1360,65 @@ function ChatView({
       ref={conversationRef}
       onScroll={handleConversationScroll}
     >
-      {turns.length > 0 ? (
+      {turns.length > 0 || leadingToolGroupIds.length > 0 ? (
         <div className="conversation-toolbar">
           <span>{turns.length} 轮</span>
           <span className="conversation-toolbar-spacer" />
-          <button type="button" onClick={() => controlTurns("expand")}>
-            展开全部
+          <button
+            type="button"
+            disabled={toolGroupCount === 0}
+            title="仅展开工具调用，不改变消息内容"
+            onClick={() => controlTools("expand")}
+          >
+            展开全部工具
           </button>
-          <button type="button" onClick={() => controlTurns("collapse")}>
-            收起全部
+          <button
+            type="button"
+            disabled={toolGroupCount === 0}
+            title="仅收起工具调用，保留消息与最终结论"
+            onClick={() => controlTools("collapse")}
+          >
+            收起全部工具
           </button>
         </div>
       ) : null}
-      {leading.map((row) => (
-        <RowView
-          key={`${row.kind}-${row.rowId}`}
-          row={row}
-          availability={availability}
-          onRewind={onRewind}
-        />
-      ))}
+      {leadingItems.map((item) =>
+        item.type === "tools" ? (
+          <ToolGroup
+            key={`leading-tools-${item.rows[0].rowId}`}
+            rows={item.rows}
+            open={
+              leadingToolGroupOpen[item.rows[0].rowId] ?? toolRowsActive(item.rows)
+            }
+            onToggle={() =>
+              setLeadingToolGroupOpen((current) => {
+                const id = item.rows[0].rowId;
+                const next = {
+                  ...current,
+                  [id]: !(
+                    current[id] ?? toolRowsActive(item.rows)
+                  ),
+                };
+                return next;
+              })
+            }
+          />
+        ) : (
+          <RowView
+            key={`${item.row.kind}-${item.row.rowId}`}
+            row={item.row}
+            availability={availability}
+            onRewind={onRewind}
+          />
+        ),
+      )}
       {turns.map((turn, index) => (
         <TurnBlock
           key={`turn-${turn.header.rowId}`}
           turn={turn}
           availability={availability}
           onRewind={onRewind}
-          control={turnControl}
+          control={toolControl}
           latest={index === turns.length - 1}
         />
       ))}
@@ -1428,21 +1512,38 @@ function TurnBlock({
   turn: TurnGroup;
   availability: Record<string, any>;
   onRewind: (row: Row) => void;
-  control: TurnControl;
+  control: ToolControl;
   latest?: boolean;
 }) {
   const [open, setOpen] = useState(true);
-  const [toolsOpen, setToolsOpen] = useState(turn.header.state === "running");
+  const [defaultToolsOpen] = useState(turn.header.state === "running");
+  const [toolGroupOpen, setToolGroupOpen] = useState<Record<number, boolean>>({});
+  const items = groupTurnBody(turn.body);
+  const toolGroupIds = items.flatMap((item) =>
+    item.type === "tools" ? [item.rows[0].rowId] : [],
+  );
+  const toolGroupKey = toolGroupIds.join(",");
+  const toolCount = turn.body.filter((row) => row.kind === "toolCall").length;
 
   useEffect(() => {
     if (control.nonce === 0) return;
+    const targets = new Set(control.targetIds);
+    const targeted = toolGroupIds.filter((id) => targets.has(id));
+    if (targeted.length === 0) return;
+    if (control.action === "expand") setOpen(true);
     const expand = control.action === "expand";
-    setOpen(expand);
-    setToolsOpen(expand);
-  }, [control]);
-
-  const items = groupTurnBody(turn.body);
-  const toolCount = turn.body.filter((row) => row.kind === "toolCall").length;
+    setToolGroupOpen((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const id of targeted) {
+        if (next[id] !== expand) {
+          next[id] = expand;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [control, toolGroupKey]);
 
   return (
     <section className={`turn${open ? "" : " is-collapsed"}${latest ? " latest" : ""}`}>
@@ -1460,8 +1561,13 @@ function TurnBlock({
               <ToolGroup
                 key={`tools-${item.rows[0].rowId}`}
                 rows={item.rows}
-                open={toolsOpen}
-                onToggle={() => setToolsOpen((value) => !value)}
+                open={toolGroupOpen[item.rows[0].rowId] ?? defaultToolsOpen}
+                onToggle={() =>
+                  setToolGroupOpen((current) => ({
+                    ...current,
+                    [item.rows[0].rowId]: !(current[item.rows[0].rowId] ?? defaultToolsOpen),
+                  }))
+                }
               />
             ) : (
               <RowView
@@ -1480,45 +1586,6 @@ function TurnBlock({
         </div>
       )}
     </section>
-  );
-}
-
-function ToolGroup({
-  rows,
-  open,
-  onToggle,
-}: {
-  rows: Row[];
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const summary = summarizeToolRun(rows);
-  const names = Array.from(
-    new Set(rows.map((row) => row.toolName).filter((name): name is string => Boolean(name))),
-  ).slice(0, 3);
-
-  return (
-    <div className={`tool-group${open ? " is-open" : ""}`}>
-      <button type="button" className="tool-group-head" aria-expanded={open} onClick={onToggle}>
-        <span className="tool-group-caret"><Icon name={open ? "chevron-down" : "chevron-right"} size={12} /></span>
-        <span className="tool-group-title">本轮 {summary.total} 个工具调用</span>
-        {names.length > 0 ? <span className="tool-group-names">{names.join(" · ")}</span> : null}
-        <span className="tool-group-spacer" />
-        {summary.running > 0 ? (
-          <span className="tool-group-running">{summary.running} 运行中</span>
-        ) : null}
-        {summary.failed > 0 ? (
-          <span className="tool-group-failed">{summary.failed} 失败</span>
-        ) : null}
-      </button>
-      {open ? (
-        <div className="tool-group-body">
-          {rows.map((row) => (
-            <ToolCard key={`${row.kind}-${row.rowId}`} row={row} />
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -1559,7 +1626,7 @@ function TurnDivider({
         type="button"
         className="turn-toggle"
         aria-expanded={open}
-        title={open ? "折叠本轮" : "展开本轮"}
+        title={open ? "折叠本轮（含最终回答）" : "展开本轮"}
         onClick={onToggle}
       >
         <span className="turn-caret"><Icon name={open ? "chevron-down" : "chevron-right"} size={12} /></span>
@@ -1786,60 +1853,6 @@ function CompactMarkerCard({ marker }: { marker: CompactMarker }) {
   );
 }
 
-
-function ToolCard({ row }: { row: Row }) {
-  const status = row.status === "unknown" || row.status === undefined ? "pending" : row.status;
-  const [open, setOpen] = useState(status === "error");
-  const name = row.toolName ?? "tool";
-  const summary = toolSummary(row);
-  const args = toolArgsText(row);
-  const result = toolResultText(row);
-  const duration = toolDurationMs(row);
-  const diff =
-    row.output?.display?.kind === "file_diff" ? row.output.display : undefined;
-
-  return (
-    <article className="tool-card" aria-label={`工具调用 ${name}`}>
-      <button
-        className="tool-head"
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="tool-icon">⌘</span>
-        <span className="tool-name">{name}</span>
-        {summary ? (
-          <span className="tool-args" title={summary}>
-            {summary}
-          </span>
-        ) : (
-          <span className="tool-args" />
-        )}
-        <span className={`tool-state ${status}`}>{toolStatusLabel(status)}</span>
-        {duration !== undefined ? (
-          <span className="tool-duration">{formatDuration(duration)}</span>
-        ) : null}
-        <span className="tool-chevron"><Icon name={open ? "chevron-down" : "chevron-right"} size={12} /></span>
-      </button>
-      {open ? (
-        <div className="tool-body">
-          <div className="tool-label">参数</div>
-          <pre className="tool-args-body">{args}</pre>
-          {diff ? (
-            <DiffView display={diff} />
-          ) : result ? (
-            <>
-              <div className="tool-label">结果</div>
-              <pre className="tool-result">{result}</pre>
-            </>
-          ) : (
-            <div className="tool-label">运行中…</div>
-          )}
-        </div>
-      ) : null}
-    </article>
-  );
-}
 
 function TraceView({ rows }: { rows: Row[] }) {
   const [query, setQuery] = useState("");

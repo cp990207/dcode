@@ -1,4 +1,4 @@
-# 视觉基线（Phase 3 → Phase 10）
+# 视觉基线（Phase 3 → Phase 14）
 
 > 基线清单：[visual-baseline.json](visual-baseline.json)（入库）
 > 截图产物：`artifacts/visual/baseline/`、`artifacts/visual/current/`（gitignored）
@@ -13,6 +13,8 @@
 | 目标 | URL/夹具 | 截图元素 | 主题 | 视口 |
 | --- | --- | --- | --- | --- |
 | 对话 | `/?visual=1` | `.conversation` | light/dark | 1280×800、768×900 |
+| 工具过程 | `/?visual=tools` | `.conversation` | light/dark | 1280×800、768×900 |
+| 工具错误态 | `/?visual=tool-error` + 展开工具组 | `.conversation` | light/dark | 1280×800、768×900 |
 | 计划 + 上下文浮层预览 | `/?panels=1` | `.main` | light/dark | 1280×800、768×900 |
 | Diff 统一 | `/?diff=1` | `.diff` | light/dark | 1280×800、768×900 |
 | Diff 并排 | `/?diff=1` + 点击“并排” | `.diff` | light/dark | 1280×800、768×900 |
@@ -26,7 +28,7 @@
 | 计划（展开） | `/?panels=1&expanded=1` | `.plan-panel` | light/dark | 1280×800、768×900 |
 | 状态栏读数 | `/?visual=1` | `.statusbar` | light/dark | 1280×800、768×900 |
 
-共 52 张（13 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数 4 个目标；Phase 9 只增加桌面壳，未改变 UI 视觉；Phase 10 新增斜杠命令面板 `slash-menu`（1 个目标 × 4 张）。夹具内容固定，不含时间戳、随机数据或真实模型输出。
+共 60 张（15 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数 4 个目标；Phase 9 只增加桌面壳，未改变 UI 视觉；Phase 10 新增斜杠命令面板 `slash-menu`；Phase 14 新增工具过程 `tool-process` 与错误态 `tool-error`。夹具内容固定，不含时间戳、随机数据或真实模型输出。
 
 ## 3. 命令
 

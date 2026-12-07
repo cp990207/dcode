@@ -1,20 +1,5 @@
 import type { Row } from "./rows";
 
-const SUMMARY_KEYS = [
-  "file_path",
-  "filePath",
-  "path",
-  "command",
-  "cmd",
-  "pattern",
-  "query",
-  "url",
-  "prompt",
-  "description",
-  "skill",
-  "name",
-];
-
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -23,7 +8,36 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 
 function truncate(text: string, max = 90): string {
   const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+  if (flat.length <= max) return flat;
+  if (max <= 1) return flat.slice(0, max);
+  const available = max - 1;
+  const head = Math.ceil(available * 0.62);
+  const tail = available - head;
+  return `${flat.slice(0, head)}…${tail > 0 ? flat.slice(-tail) : ""}`;
+}
+
+function summaryKeys(toolName: string | undefined): string[] {
+  const name = toolName?.toLowerCase() ?? "";
+  if (/(bash|pwsh|powershell|shell|terminal)/.test(name)) {
+    return ["description", "command", "cmd", "pattern", "query", "url", "prompt", "name"];
+  }
+  if (/(search|grep|glob|fetch)/.test(name)) {
+    return ["query", "pattern", "url", "description", "prompt", "name"];
+  }
+  return [
+    "file_path",
+    "filePath",
+    "path",
+    "command",
+    "cmd",
+    "pattern",
+    "query",
+    "url",
+    "prompt",
+    "description",
+    "skill",
+    "name",
+  ];
 }
 
 function parseJson(value: unknown): unknown {
@@ -35,19 +49,25 @@ function parseJson(value: unknown): unknown {
   }
 }
 
-export function toolSummary(row: Row): string {
+export function toolSummary(row: Row, max = 90): string {
   const input = asRecord(row.input) ?? asRecord(parseJson(row.inputText));
 
   if (input) {
-    for (const key of SUMMARY_KEYS) {
-      const value = input[key];
-      if (typeof value === "string" && value.trim()) return truncate(value);
+    const queries = input.queries;
+    if (Array.isArray(queries)) {
+      const text = queries.filter((value): value is string => typeof value === "string").join(", ");
+      if (text) return truncate(text, max);
     }
-    return truncate(JSON.stringify(input));
+    for (const key of summaryKeys(row.toolName)) {
+      const value = input[key];
+      if (typeof value === "string" && value.trim()) return truncate(value, max);
+    }
+    return truncate(JSON.stringify(input), max);
   }
 
   if (typeof row.inputText === "string" && row.inputText.trim()) {
-    return truncate(row.inputText);
+    if (row.status === "inputStreaming") return truncate("正在输入参数…", max);
+    return truncate(row.inputText, max);
   }
   return "";
 }
@@ -113,6 +133,38 @@ export function toolStatusLabel(status: string): string {
     default:
       return "未知";
   }
+}
+
+export type ToolPhase = "running" | "pending" | "success" | "error" | "cancelled";
+
+export function toolPhase(status: string | undefined): ToolPhase {
+  switch (status) {
+    case "running":
+    case "inputStreaming":
+    case "resultPending":
+      return "running";
+    case "success":
+      return "success";
+    case "error":
+    case "failed":
+      return "error";
+    case "cancelled":
+      return "cancelled";
+    default:
+      return "pending";
+  }
+}
+
+export function toolEmptyMessage(status: string | undefined): string {
+  const phase = toolPhase(status);
+  if (phase === "running") return "等待工具返回结果…";
+  if (phase === "error") return "工具未返回错误详情。";
+  if (phase === "cancelled") return "工具已取消，未返回输出。";
+  if (status === "pendingApproval" || status === "blocked" || status === "requested") {
+    return "等待审批后执行…";
+  }
+  if (phase === "pending") return "等待执行…";
+  return "工具未返回文本输出。";
 }
 
 export function toolDurationMs(row: Row): number | undefined {

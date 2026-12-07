@@ -35,7 +35,10 @@ export type IconName =
   | "database"
   | "workspace"
   | "eye"
-  | "eye-off";
+  | "eye-off"
+  | "file"
+  | "terminal"
+  | "tool";
 
 const PATHS: Record<IconName, JSX.Element> = {
   plus: <path d="M8 3v10M3 8h10" />,
@@ -183,6 +186,19 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="m2.5 2.5 11 11" />
     </>
   ),
+  file: (
+    <>
+      <path d="M3.5 2.5h6l3 3v8h-9z" />
+      <path d="M9.5 2.5v3h3M5.5 8h5M5.5 10.5h5" />
+    </>
+  ),
+  terminal: (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <path d="m4.5 6 2 2-2 2M8 10h3.5" />
+    </>
+  ),
+  tool: <path d="M9.4 2.6a2.8 2.8 0 0 0-3.2 3.7L2.8 9.7a1.8 1.8 0 0 0 2.5 2.5l3.4-3.4a2.8 2.8 0 0 0 3.7-3.2l-1.7 1.7-2.1-2.1z" />,
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {

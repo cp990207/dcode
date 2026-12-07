@@ -1159,3 +1159,13 @@
 - **预防措施**：错误上报链路本身也可能失败；凡“失败 → 记录 → 持久化”的路径都要做重入与降级测试。
 - **状态**：已落地（真实 `recordEvent` 递归回归测试）
 - **关联**：`workbench/apps/dcode-ui/src/zcode/storage.ts`、`src/zcode/storage.test.ts`
+
+## EXP-0080：全局过程折叠不能复用整轮折叠状态
+
+- **日期**：2026-12-07
+- **场景**：用户完成任务后点击“收起全部”，最终结论随工具调用一起消失。
+- **根因**：全局 `TurnControl` 同时驱动 `TurnBlock.open` 与 `toolsOpen`；`open=false` 会卸载整个 `.turn-body`，而最终 `assistantText` 本来就在工具组之外。旧 E2E 只断言“存在折叠轮次”，因此错误行为也能通过。
+- **解决方案**：全局按钮改为“展开全部工具 / 收起全部工具”，只更新点击时已存在的工具组；单轮 divider 继续显式折叠整轮。工具组按首行 rowId 独立维护状态，运行轮首次挂载默认展开并固化，历史轮默认收起；`ChatView` 按会话 key 重置，旧命令不继承到新会话。工具组补状态总数、当前运行目标与 `+N`，工具卡补类型图标、错误自动展开、准确空态与 IO 复制。
+- **预防措施**：折叠控制必须按内容层级命名并只操作对应层级；E2E 要同时断言“工具正文隐藏”和“最终结论可见”，不能只检查折叠容器数量。默认展开状态应在挂载时固化，避免运行结束触发状态跳变。
+- **状态**：已落地（50 文件 / 364 单测；真实工具链 smoke、UX、视觉 60 张、核心边界通过；独立验收 `passed=true`）
+- **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`src/app/ToolCall.tsx`、`src/zcode/turns.ts`、`src/zcode/toolDisplay.ts`、`scripts/e2e-smoke.mjs`、`docs/research/tool-timeline-ux-2026-12-07.md`

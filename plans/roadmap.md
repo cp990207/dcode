@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.22（2026-12-06）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13 已收口；Phase 13 启动提速、过程提示、workspace 持久化与元数据隔离已合并 `main`，产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.23（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13 已收口；Phase 14 工具调用过程与折叠语义修复通过独立验收、待合并；产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -15,6 +15,7 @@
 > Phase 11 详细计划：[phase-11-provider-config.md](phase-11-provider-config.md)
 > Phase 12 详细计划：[phase-12-provider-ux.md](phase-12-provider-ux.md)
 > Phase 13 详细计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
+> Phase 14 详细计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -35,6 +36,7 @@
 | Phase 11 | Provider 自由配置与桌面主题 | 无 Provider 首次启动、自定义 Provider/模型/思考、Provider 编辑、原生菜单主题 | G11 |
 | Phase 12 | 模型与 Provider 交互复刻 | 账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑 | G12 |
 | Phase 13 | 桌面启动、工作区与元数据隔离 | 双阶段启动提示、portable 解压提速、稳定 UI 存储、ZCode 会话/用量库隔离 | G13 |
+| Phase 14 | 工具调用过程与折叠语义 | 全局工具折叠保留结论、多工具组独立、状态摘要、错误可见性与窄屏布局 | G14 |
 
 ```mermaid
 flowchart LR
@@ -55,6 +57,7 @@ flowchart LR
   P10 --> P11[Phase 11 Provider/主题]
   P11 --> P12[Phase 12 Provider 交互复刻]
   P12 --> P13[Phase 13 启动/工作区/隔离]
+  P13 --> P14[Phase 14 工具过程/折叠语义]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -277,6 +280,21 @@ flowchart LR
 - 回归：UI 49 文件/348 测试；桌面 7/7；smoke/provider/UX/resilience/视觉 52/启动 5/数据 5/类型检查/Lint/核心边界/doctor 通过；独立验收 `passed=true`。
 
 **Gate G13**：splash 先于 Server 就绪且 UI 8 秒内 connected；workspace 双启动保留且不依赖 origin；dcode 会话/用量库位于 userData 且 ZCode 哨兵不变；最终提交产物通过独立验收。✅ 已通过并收口（tag `v0.13.0`）。
+
+## Phase 14：工具调用过程与折叠语义 🟡（独立验收通过，待合并）
+
+> 计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)；Gate：[phase-14-gate.md](../docs/phase-14-gate.md)；分支：`fix/tool-timeline-collapse`。
+
+目标：修复“收起全部”误收起最终结论，并提升工具调用过程的可扫读性与排障效率。
+
+- 全局“展开全部工具 / 收起全部工具”只控制点击时已存在的工具组；单轮 divider 保留显式整轮折叠。
+- 多工具组独立状态；运行轮首次挂载默认展开，历史轮默认收起；命令不跨会话或向新增组继承。
+- 工具组补成功/失败/取消/等待、进度与当前目标；工具卡补类型图标、错误自动展开、准确空态与 IO 复制。
+- 桌面一行摘要、窄屏换行；明暗主题与键盘/读屏可达。
+- 验证：50 文件 / 364 单测、构建、smoke、UX、视觉 60 张、核心边界通过；500 轮 60fps。
+- 非目标：不改 ZCode 核心、协议、Server API、桌面壳；不实现工具调用树或持久化折叠偏好。
+
+**Gate G14**：收起工具后结论可见；展开工具恢复全部组；单轮折叠仍可用；运行/历史/错误/空态/窄屏覆盖；全量回归绿；核心零修改；独立验收通过。✅ 独立验收 `passed=true`；⏳ 待合并。
 
 ## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（已合并 `main`）
 
