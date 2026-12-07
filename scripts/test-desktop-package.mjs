@@ -6,7 +6,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 import { verifyStagedManifest } from "./stage-desktop-resources.mjs";
@@ -14,8 +14,9 @@ import { verifyStagedManifest } from "./stage-desktop-resources.mjs";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const APP = join(WC, "apps", "dcode-desktop");
-const EXE =
-  process.env.DCODE_DESKTOP_EXE || join(APP, "release", "win-unpacked", "dcode.exe");
+const EXE = resolve(
+  process.env.DCODE_DESKTOP_EXE || join(APP, "release", "win-unpacked", "dcode.exe"),
+);
 const UI_PKG = join(ROOT, "workbench", "apps", "dcode-ui", "package.json");
 const TSX = join(WC, "node_modules", "tsx", "dist", "cli.mjs");
 const MOCK_BIN = join(

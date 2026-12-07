@@ -32,10 +32,14 @@
 | 桌面七项与 portable | ✅ 7/7 通过；staging、生命周期、win-unpacked、workspace 重启、元数据隔离、portable 启动与 portable 烟测均 PASS |
 | 桌面启动时序 | ✅ win-unpacked `splash=299ms/server=1206ms/ui=1621ms/total=1659ms`；portable `extraction=7924ms/splash=2041ms/ui=3542ms/total=3624ms` |
 | 产物一致性 | ✅ ZIP `testzip=null`（2,134 entries）；打包 UI CSS 与最新 dist SHA-256 一致；portable/ZIP/NSIS 烟测 `connected=true` |
-| 独立验收 | 🟡 待执行 |
+| 长任务截图 | ✅ `artifacts/phase16-shell-scroll-fixed.png`：右侧无 document 滚动条，对话区仍保留内部滚动能力 |
+| 独立验收（首轮） | ❌ 产品断言均通过；验收命令使用相对 `DCODE_DESKTOP_EXE`，脚本切到临时 cwd 后 `spawn ENOENT` |
+| 测试入口修复 | ✅ `test-desktop-package.mjs` 与 `test-desktop-startup.mjs` 用 `resolve()` 将 exe 路径锚定到仓库根目录 |
+| 独立验收（复验） | 🟡 待执行 |
 
 ## 风险与边界
 
 - portable 解压阶段不再显示 NSIS 小图，首次解压的 7–10 秒为安静期；Electron ready 后立即显示统一启动页。
 - 产品版本保持 `0.13.0`；ZCode 核心、协议与 references 未修改。
 - 既有 Vite >500kB chunk 警告、Node 24.18.0 / CLI 声明 24.14.0 差异、未签名 exe 为非阻断环境项。
+- 当前会话未安装 `bash`，`doctor --deep` 的 shell 包装无法执行；已用 Node 逐文件 SHA-256 对 19,356 个核心文件做等价边界复核，结果无意外差异。

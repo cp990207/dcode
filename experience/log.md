@@ -1186,6 +1186,6 @@
 - **场景**：任务运行时窗口右侧出现双滚动条；portable 启动像有两个初始化页面，且初始化框不能稳定置顶。
 - **根因**：`html/body/#root` 只有 `height:100%`，没有锁定滚动；`.conversation` 是内部滚动区，但任何子像素舍入、临时运行态高度或焦点滚动都可能再触发 document 滚动层。portable 另有 NSIS `BgImage` 解压提示与 Electron 阶段 splash 两个表面，前者模板未设置 `HWND_TOPMOST`。
 - **解决方案**：`html/body/#root` 与 `.app` 锁定 `overflow:hidden`，`.conversation/.trace` 保留 `overflow:auto` 并增加 `overscroll-behavior:contain`；移除 portable `splashImage`，只保留 Electron splash，并提升到 `screen-saver` always-on-top 层级，显示时重新置顶、聚焦。smoke 输出 `splashAlwaysOnTop` 作为验收事实。
-- **预防措施**：桌面式 Web 外壳要明确唯一滚动所有者，根层不可滚动与内容区可滚动必须同时断言；启动提示要区分“解压反馈”和“应用初始化”，不要用两个风格不同的窗口拼装流程，也不要把置顶希望寄托在未验证的插件默认行为上。
+- **预防措施**：桌面式 Web 外壳要明确唯一滚动所有者，根层不可滚动与内容区可滚动必须同时断言；启动提示要区分“解压反馈”和“应用初始化”，不要用两个风格不同的窗口拼装流程，也不要把置顶希望寄托在未验证的插件默认行为上。验收脚本接收可执行路径时应在启动子进程前 `resolve()` 到仓库根目录，避免切换临时 cwd 后相对路径失效。
 - **状态**：已落地（UI 52 文件 / 378 单测、契约 9/9、smoke 60fps、UX 滚动回归、视觉 64 张、核心边界、桌面 7/7 与 portable 验收通过；独立验收待执行）
 - **关联**：`workbench/apps/dcode-ui/src/styles.css`、`workbench/apps/dcode-desktop/src/main.ts`、`workbench/apps/dcode-desktop/electron-builder.config.cjs`、`scripts/e2e-ux.mjs`、`scripts/test-desktop-build-contract.test.mjs`、`docs/research/desktop-shell-scroll-splash-2026-12-07.md`
