@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.25（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16 已收口；Phase 16 已合并 `main`，tag `phase-16-done`；产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.26（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16 已收口；Phase 17 独立验收 `passed=true`、待合并；产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -17,6 +17,7 @@
 > Phase 13 详细计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
 > Phase 14 详细计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)
 > Phase 15 详细计划：[phase-15-reasoning-stream.md](phase-15-reasoning-stream.md)；调研：[reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)
+> Phase 16 详细计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；Phase 17 详细计划：[phase-17-startup-splash-single-surface.md](phase-17-startup-splash-single-surface.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -40,6 +41,7 @@
 | Phase 14 | 工具调用过程与折叠语义 | 全局工具折叠保留结论、多工具组独立、状态摘要、错误可见性与窄屏布局 | G14 |
 | Phase 15 | 思考过程流式展示与排版 | 运行态展开、轻量缓冲、衬线区分、自动收起、内部滚动与 reduced motion | G15 |
 | Phase 16 | 桌面外壳滚动与启动遮罩 | 锁定 document 滚动、对话区单一滚动所有者、 portable 单 splash、高优先级置顶 | G16 |
+| Phase 17 | 启动界面单一视觉表面 | 透明 splash 窗口、透明页面外层、单卡片表面、计算样式与截图回归 | G17 |
 
 ```mermaid
 flowchart LR
@@ -63,6 +65,7 @@ flowchart LR
   P13 --> P14[Phase 14 工具过程/折叠语义]
   P14 --> P15[Phase 15 思考过程/流式排版]
   P15 --> P16[Phase 16 桌面外壳/启动遮罩]
+  P16 --> P17[Phase 17 启动界面单一表面]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅

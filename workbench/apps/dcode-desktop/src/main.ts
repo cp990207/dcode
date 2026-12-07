@@ -226,7 +226,10 @@ function createSplashWindow(): BrowserWindow {
     closable: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    backgroundColor: backgroundForTheme(appTheme),
+    // The HTML card is the only visible startup surface. An opaque native
+    // background here forms a second rectangular frame around the rounded card.
+    transparent: true,
+    backgroundColor: "#00000000",
     title: "dcode · 正在启动",
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
@@ -413,6 +416,24 @@ async function runSmoke(
   const uiTheme = await win.webContents
     .executeJavaScript("document.documentElement.dataset.theme ?? ''", true)
     .catch(() => "");
+  const splashSurface =
+    startupWindow && !startupWindow.isDestroyed()
+      ? await startupWindow.webContents
+          .executeJavaScript(
+            `(() => {
+              const root = getComputedStyle(document.documentElement);
+              const body = getComputedStyle(document.body);
+              const card = getComputedStyle(document.querySelector(".card"));
+              return {
+                rootBackground: root.backgroundColor,
+                bodyBackground: body.backgroundColor,
+                cardBackground: card.backgroundColor,
+              };
+            })()`,
+            true,
+          )
+          .catch(() => null)
+      : null;
   const result = {
     serverReady: true,
     windowLoaded: true,
@@ -438,6 +459,7 @@ async function runSmoke(
     shouldUseDarkColors: nativeTheme.shouldUseDarkColors,
     uiTheme,
     splashAlwaysOnTop: startupWindow?.isAlwaysOnTop() ?? false,
+    splashSurface,
   };
   try {
     writeFileSync(join(paths.logDir, "smoke.json"), `${JSON.stringify(result)}\n`);

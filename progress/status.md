@@ -1,7 +1,8 @@
 # 当前进度
 
-> 更新时间：2026-12-07（Phase 16 已收口，独立验收 passed=true，已合并 main）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16 已收口并整合进 `main`；最近发布版本仍为 v0.13.0**
+> 更新时间：2026-12-07（Phase 17 独立验收 passed=true，待合并 main）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16 已收口并整合进 `main`；Phase 17 待合并；最近发布版本仍为 v0.13.0**
+> Phase 17 计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
 > Phase 16 计划：[plans/phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)；调研：[docs/research/desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；Gate：[docs/phase-16-gate.md](../docs/phase-16-gate.md)
 > Phase 15 计划：[plans/phase-15-reasoning-stream.md](../plans/phase-15-reasoning-stream.md)；调研：[docs/research/reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)；Gate：[docs/phase-15-gate.md](../docs/phase-15-gate.md)
 > Phase 14 计划：[plans/phase-14-tool-timeline.md](../plans/phase-14-tool-timeline.md)；调研：[docs/research/tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)；Gate：[docs/phase-14-gate.md](../docs/phase-14-gate.md)
@@ -42,6 +43,7 @@
 | Phase 14 工具过程/折叠语义 | ✅ 已收口 | 分支 `fix/tool-timeline-collapse` 已合并 `main`；全局工具折叠不再隐藏结论；多工具组独立、状态摘要、错误自动展开、IO 复制与窄屏布局；50 文件 / 364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；tag `phase-14-done` |
 | Phase 15 思考过程/流式排版 | ✅ 已收口 | 分支 `fix/reasoning-stream-ux` 已合并 `main`；运行态自动展开、rAF 平滑、衬线排版、自动收起与内部滚动；52 文件 / 378 单测、smoke、UX、视觉 64、核心边界、独立验收 PASS；tag `phase-15-done` |
 | Phase 16 桌面外壳/启动遮罩 | ✅ 已收口 | 分支 `fix/desktop-shell-scroll-splash` 已合并 `main`；锁定 document 滚动、对话区单一滚动所有者、portable 单 Electron splash、高优先级置顶；UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-16-done` |
+| Phase 17 启动界面单一表面 | 🟡 待合并 | 分支 `fix/startup-splash-single-surface`；透明窗口/透明页面外层/单卡片已实现，UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过 |
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -54,6 +56,20 @@
 - 验证：UI **50 文件 / 364 单测 PASS**；构建、`e2e-smoke`（真实 Write 工具链 + 多工具组 + 错误态）、`e2e-ux`、视觉 **60 张**、核心边界 PASS；500 轮基准 195ms / 21,590 节点 / 60fps。
 - 独立验收：全新验证者复跑单测、完整构建、smoke、UX、视觉 60、核心边界与 `git diff --check`，8 组命令全部 exit 0，`passed=true`。
 - 收口：独立验收 `passed=true`，已合并 `main` 并打 annotated tag `phase-14-done`；产品版本保持 `0.13.0`，本轮未改桌面壳或核心。
+
+## Phase 17 启动界面单一视觉表面（2026-12-07，待合并）
+
+> 分支 `fix/startup-splash-single-surface`（基于 `main` @ `a866dff`）；计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)。
+
+- 用户反馈：Phase 16 后启动初始化框仍像两个框。
+- 根因：只剩一个 Electron splash 窗口，但 `560×430` 原生窗口与 HTML body 都不透明，内部又绘制 `520px` 卡片；截图像素证明两侧约 41px 边距正好对应 20 CSS px@2x，用户看到的是原生外框与 HTML 内框。
+- 实现：splash 改为 `transparent:true` + `backgroundColor:"#00000000"`，HTML 根/body 透明，只保留 `.card` 不透明表面；always-on-top 与生命周期不变。
+- 回归：构建契约断言 frameless/透明窗口/零alpha背景/透明页面；smoke 输出 `splashSurface`，打包烟测断言根/body 透明、卡片不透明且仍置顶。
+- 视觉证据：真实 Electron 窗口在桌面上分别验证暗色/亮色主题，只出现一张卡片，无外层矩形。
+- 已验证：UI **52 文件 / 378 单测**；桌面契约 **10/10**；类型检查通过，Lint 0 error / 549 个既有 warning；smoke 500 轮通过（独立验收实测 60fps）；UX 通过；视觉 **64 张通过**；核心边界 **19,356 文件无意外差异**；桌面七项与 portable 烟测均通过。
+- 产物：ZIP 完整性通过（2,134 entries）；打包 asar 中 `startup.html` 无 `--bg`，主进程含 `transparent:true`/零alpha背景/`splashSurface`；portable/ZIP/NSIS 已重建。
+- 独立验收：全新验证者复跑 10 组标准与反证检查，`passed=true`；portable 首次并行验收出现一次 120s 超时，隔离重跑及随后连续两次顺序运行均通过，无残留进程。
+- 状态：独立验收通过，待 `--no-ff` 合并 `main` 并打 annotated tag `phase-17-done`。
 
 ## Phase 16 桌面外壳滚动与启动遮罩（2026-12-07，验收中）
 

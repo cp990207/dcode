@@ -116,6 +116,30 @@ test("portable target keeps one Electron splash and avoids the 7z double write",
   assert.match(config, /src\/startup\.html/);
 });
 
+test("startup splash exposes one transparent visual surface around the card", () => {
+  const main = readFileSync(
+    new URL("../workbench/apps/dcode-desktop/src/main.ts", import.meta.url),
+    "utf8",
+  );
+  const splash = main.slice(
+    main.indexOf("function createSplashWindow"),
+    main.indexOf("function createWindow"),
+  );
+  assert.match(splash, /frame:\s*false/);
+  assert.match(splash, /alwaysOnTop:\s*true/);
+  assert.match(splash, /transparent:\s*true/);
+  assert.match(splash, /backgroundColor:\s*["']#00000000["']/);
+
+  const html = readFileSync(
+    new URL("../workbench/apps/dcode-desktop/src/startup.html", import.meta.url),
+    "utf8",
+  );
+  assert.match(html, /html,\s*body\s*\{[^}]*background:\s*transparent/s);
+  assert.match(html, /body\s*\{[^}]*background:\s*transparent/s);
+  assert.doesNotMatch(html, /--bg\s*:/);
+  assert.match(html, /\.card\s*\{[^}]*background:\s*var\(--surface\)/s);
+});
+
 test("app shell locks document scrolling and contains conversation overscroll", () => {
   const css = readFileSync(
     new URL("../workbench/apps/dcode-ui/src/styles.css", import.meta.url),

@@ -4,7 +4,7 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13 已收口；Phase 13 启动提速、过程提示、workspace 持久化与 ZCode 元数据隔离已合并 `main`（`v0.13.0`）；UI/桌面 v0.13.0；Web 与桌面均可运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16 已收口；Phase 17 启动界面单卡片修复独立验收 `passed=true`、待合并；UI/桌面 v0.13.0；Web 与桌面均可运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)、[ADR-006](docs/adr/ADR-006-desktop-startup-storage-isolation.md)）。
 > Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；Phase 10：[plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)；Phase 11：[plans/phase-11-provider-config.md](plans/phase-11-provider-config.md)；Phase 12：[plans/phase-12-provider-ux.md](plans/phase-12-provider-ux.md)；Phase 13：[plans/desktop-startup-workspace-isolation.md](plans/desktop-startup-workspace-isolation.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
@@ -26,7 +26,7 @@ bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳
 #   win-unpacked/dcode.exe / dcode-0.13.0-portable.exe / dcode-0.13.0-win-x64.exe / dcode-0.13.0-win-x64.zip
 ```
 
-桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.13.0 使用 ZIP 直接展开将 portable 解压约 50s → 8–11s，并保留单个高优先级 Electron 启动提示；workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
+桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.13.0 使用 ZIP 直接展开将 portable 解压约 50s → 8–11s，并保留单个高优先级 Electron 启动提示；splash 原生窗口与页面外层透明，只显示一张初始化卡片，不再出现双层外框。workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
 
 ## 目录导航
 
