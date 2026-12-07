@@ -224,6 +224,9 @@ async function main() {
   if (!result.serverReady || !result.windowLoaded || !result.connected) {
     throw new Error(`packaged smoke result incomplete: ${JSON.stringify(result)}`);
   }
+  if (result.splashAlwaysOnTop !== true) {
+    throw new Error(`startup splash was not always on top: ${JSON.stringify(result)}`);
+  }
   if (!result.packaged) throw new Error("packaged smoke did not report app.isPackaged");
   if (result.appVersion !== desktopVersion) {
     throw new Error(`app version mismatch: packaged=${result.appVersion} source=${desktopVersion}`);

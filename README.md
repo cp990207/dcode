@@ -26,7 +26,7 @@ bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳
 #   win-unpacked/dcode.exe / dcode-0.13.0-portable.exe / dcode-0.13.0-win-x64.exe / dcode-0.13.0-win-x64.zip
 ```
 
-桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.13.0 增加 NSIS/Electron 双阶段启动提示，portable 解压约 50s → 8–11s；workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
+桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.13.0 使用 ZIP 直接展开将 portable 解压约 50s → 8–11s，并保留单个高优先级 Electron 启动提示；workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
 
 ## 目录导航
 
