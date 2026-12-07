@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.23（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13 已收口；Phase 14 工具调用过程与折叠语义修复通过独立验收、待合并；产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.23（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14 已收口；Phase 14 工具调用过程与折叠语义修复已合并 `main`，tag `phase-14-done`；产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -281,7 +281,7 @@ flowchart LR
 
 **Gate G13**：splash 先于 Server 就绪且 UI 8 秒内 connected；workspace 双启动保留且不依赖 origin；dcode 会话/用量库位于 userData 且 ZCode 哨兵不变；最终提交产物通过独立验收。✅ 已通过并收口（tag `v0.13.0`）。
 
-## Phase 14：工具调用过程与折叠语义 🟡（独立验收通过，待合并）
+## Phase 14：工具调用过程与折叠语义 ✅（已收口）
 
 > 计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)；Gate：[phase-14-gate.md](../docs/phase-14-gate.md)；分支：`fix/tool-timeline-collapse`。
 
@@ -294,7 +294,7 @@ flowchart LR
 - 验证：50 文件 / 364 单测、构建、smoke、UX、视觉 60 张、核心边界通过；500 轮 60fps。
 - 非目标：不改 ZCode 核心、协议、Server API、桌面壳；不实现工具调用树或持久化折叠偏好。
 
-**Gate G14**：收起工具后结论可见；展开工具恢复全部组；单轮折叠仍可用；运行/历史/错误/空态/窄屏覆盖；全量回归绿；核心零修改；独立验收通过。✅ 独立验收 `passed=true`；⏳ 待合并。
+**Gate G14**：收起工具后结论可见；展开工具恢复全部组；单轮折叠仍可用；运行/历史/错误/空态/窄屏覆盖；全量回归绿；核心零修改；独立验收通过。✅ 已通过并收口（独立验收 `passed=true`，已合并 `main`，tag `phase-14-done`）。
 
 ## 横向工程优化：桌面包体、构建一致性与测试可复现性 ✅（已合并 `main`）
 

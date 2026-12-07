@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-07（Phase 14 独立验收 passed=true，待合并）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13 已收口并整合进 `main`；Phase 14 工具调用过程与折叠语义修复通过独立验收、待合并，最近发布版本仍为 v0.13.0**
+> 更新时间：2026-12-07（Phase 14 已收口，独立验收 passed=true，已合并 main）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14 已收口并整合进 `main`；最近发布版本仍为 v0.13.0**
 > Phase 14 计划：[plans/phase-14-tool-timeline.md](../plans/phase-14-tool-timeline.md)；调研：[docs/research/tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)；Gate：[docs/phase-14-gate.md](../docs/phase-14-gate.md)
 > Phase 12 计划：[plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)；审计：[docs/research/provider-settings-ux-2026-12.md](../docs/research/provider-settings-ux-2026-12.md)；Gate：[docs/phase-12-gate.md](../docs/phase-12-gate.md)
 > Phase 13 计划：[plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)；调研：[docs/research/desktop-startup-workspace-isolation-2026-12.md](../docs/research/desktop-startup-workspace-isolation-2026-12.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
@@ -37,9 +37,9 @@
 | Phase 11 Provider/主题 | ✅ 已收口 | tag `p11-done` / `phase-11-done` / `v0.11.0`；空 Provider 首启、模板/自定义 Provider、协议/URL/Key/模型/思考、Provider 编辑与测试连接、桌面 `nativeTheme` 主题持久化；331 单测；桌面 4/4 |
 | Phase 12 Provider 交互 | ✅ 已收口 | 分支 `phase/12-provider-ux` 已合并 `main`；tag `p12-start` / `p12-done` / `phase-12-done` / `v0.12.0`；账户项下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/韧性/启动/数据/边界/doctor/桌面 4/4 PASS |
 | Phase 13 启动/工作区/隔离 | ✅ 已收口 | 分支 `fix/desktop-startup-workspace-isolation` 已合并 `main`；双阶段启动 splash、portable ZIP 展开、稳定 UI 存储、ZCode 元数据隔离；348 单测、桌面 7/7、视觉 52/启动 5/数据 5/类型检查/Lint/doctor PASS；独立验收 `passed=true`；tag `v0.13.0` |
-| Phase 14 工具过程/折叠语义 | 🟡 独立验收通过，待合并 | 分支 `fix/tool-timeline-collapse`；全局工具折叠不再隐藏结论；多工具组独立、状态摘要、错误自动展开、IO 复制与窄屏布局；50 文件 / 364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS |
+| Phase 14 工具过程/折叠语义 | ✅ 已收口 | 分支 `fix/tool-timeline-collapse` 已合并 `main`；全局工具折叠不再隐藏结论；多工具组独立、状态摘要、错误自动展开、IO 复制与窄屏布局；50 文件 / 364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；tag `phase-14-done` |
 
-## Phase 14 工具调用过程与折叠语义（2026-12-07，独立验收通过）
+## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
 > 分支：`fix/tool-timeline-collapse`（基于 `main` @ `9c838e9`）；计划：[plans/phase-14-tool-timeline.md](../plans/phase-14-tool-timeline.md)；调研：[docs/research/tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)。
 
@@ -49,7 +49,7 @@
 - 工具过程：每个连续工具组独立状态；运行轮首次挂载默认展开并固化，历史轮默认收起；组头显示成功/失败/取消/等待、进度与当前运行目标；工具卡增加类型图标、错误自动展开、准确空态、IO 复制；窄屏摘要换行。
 - 验证：UI **50 文件 / 364 单测 PASS**；构建、`e2e-smoke`（真实 Write 工具链 + 多工具组 + 错误态）、`e2e-ux`、视觉 **60 张**、核心边界 PASS；500 轮基准 195ms / 21,590 节点 / 60fps。
 - 独立验收：全新验证者复跑单测、完整构建、smoke、UX、视觉 60、核心边界与 `git diff --check`，8 组命令全部 exit 0，`passed=true`。
-- 待收口：合并 `main`；产品版本保持 `0.13.0`，本轮未改桌面壳或核心。
+- 收口：独立验收 `passed=true`，已合并 `main` 并打 annotated tag `phase-14-done`；产品版本保持 `0.13.0`，本轮未改桌面壳或核心。
 
 ## Phase 13 收口（2026-12-06，已完成）
 
@@ -218,7 +218,7 @@
 
 ## 最近完成
 
-- 2026-12-07：**Phase 14 独立验收通过**：全局工具折叠保留最终结论；多工具组独立、状态摘要、当前目标、错误自动展开、IO 复制、无轮次头工具组与 600px 窄屏覆盖；364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；待合并。
+- 2026-12-07：**Phase 14 已收口**：全局工具折叠保留最终结论；多工具组独立、状态摘要、当前目标、错误自动展开、IO 复制、无轮次头工具组与 600px 窄屏覆盖；364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；已合并 `main`，tag `phase-14-done`。
 
 - 2026-12-03：**Phase 9 工程完成并收口**：Electron 壳、Server 生命周期、原生目录桥、自包含 staging、Windows `zip`/`nsis`/`portable`；258 单测；11/11 回归 PASS；桌面四项全 PASS；tag `p9-done` / `phase-9-done`。
 - 2026-12-03：**Phase 9 工程主体完成**：Electron 壳、Server 生命周期、原生目录桥、自包含 staging（便携 Node + 44 个外部依赖 + runtime host + UI）、Windows `zip`/`nsis`/`portable` 产物；staging 隔离/生命周期/打包烟测均跑通；剩余 0.9.0 最终回归、Gate 与合并。

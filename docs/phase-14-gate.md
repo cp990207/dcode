@@ -1,6 +1,6 @@
 # Phase 14 Gate G14：工具调用过程与折叠语义（2026-12-07）
 
-> 结论：**工程验收与独立验收均通过，待合并**。分支 `fix/tool-timeline-collapse` 基于 `main` @ `9c838e9`；产品版本保持 `0.13.0`。独立验收者复跑 8 组命令全部 exit 0，返回 `passed=true`。
+> 结论：**工程验收与独立验收均通过，已合并 `main` 并收口**。分支 `fix/tool-timeline-collapse` 基于 `main` @ `9c838e9`；产品版本保持 `0.13.0`。独立验收者复跑 8 组命令全部 exit 0，返回 `passed=true`；annotated tag `phase-14-done`。
 > 计划：[plans/phase-14-tool-timeline.md](../plans/phase-14-tool-timeline.md)；调研：[docs/research/tool-timeline-ux-2026-12-07.md](research/tool-timeline-ux-2026-12-07.md)。
 > 证据：`artifacts/e2e/`、`artifacts/visual/`、`artifacts/p5/ux-e2e/`（gitignored）。
 
@@ -13,7 +13,7 @@
 | P14-2 | 工具过程展示 | ✅ | `ToolCall.tsx`；状态汇总、当前目标、类型图标、错误自动展开、准确空态、IO 复制 |
 | P14-3 | 样式与响应式 | ✅ | `styles-tools.css`；桌面一行/窄屏两行；明暗与 reduced-motion |
 | P14-4 | 测试与视觉 | ✅ | 364 单测；真实工具链 smoke；多组/错误态 E2E；视觉 60 张 |
-| P14-5 | 回归与文档 | ✅ | 构建、UX、核心边界、文档同步；独立验收 `passed=true`；待合并 |
+| P14-5 | 回归与文档 | ✅ | 构建、UX、核心边界、文档同步；独立验收 `passed=true`；已合并 `main`，tag `phase-14-done` |
 
 ## 2. 最终回归
 
@@ -79,4 +79,4 @@
 - [x] 代码与测试完成
 - [x] 文档与经验库同步
 - [x] 独立验收 `passed=true`
-- [ ] 合并 `main` 并删除修复分支
+- [x] 合并 `main` 并删除修复分支

@@ -1,6 +1,6 @@
 # Phase 14：工具调用过程与折叠语义（2026-12-07）
 
-> 状态：独立验收通过，待合并。
+> 状态：已收口（独立验收 `passed=true`，已合并 `main`，tag `phase-14-done`）。
 > 分支：`fix/tool-timeline-collapse`（基于 `main` @ `9c838e9`）。
 > 调研：[docs/research/tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)。
 > 目标：修复“收起全部”误收起最终结论，并让工具调用过程更易扫读、定位与排障。
@@ -91,6 +91,7 @@ P14-1 与 P14-2 都修改 `App.tsx`，按顺序集成；样式与测试可在组
 - [x] 桌面与窄屏、明暗主题下可读且无横向滚动。
 - [x] UI 单测、构建、smoke、UX、visual、核心边界通过。
 - [x] 文档与经验库更新，独立验收通过。
+- [x] 合并 `main`，tag `phase-14-done`。
 
 ## 4. 回滚
 
