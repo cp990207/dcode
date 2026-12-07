@@ -2,7 +2,7 @@
 
 > 分支：`fix/startup-splash-single-surface`（基于 `main` @ `a866dff`）
 > 调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
-> 状态：独立验收 `passed=true`，待合并 `main`
+> 状态：已收口（独立验收 `passed=true`，已合并 `main`，tag `phase-17-done`）
 
 ## 目标
 
@@ -45,7 +45,7 @@
 ### P17-4 独立验收与收口
 
 - [x] 全新验证者用真实命令复跑并返回 JSON；`passed=true`。
-- [ ] `--no-ff` 合并 `main`，annotated tag `phase-17-done`，删除修复分支。
+- [x] `--no-ff` 合并 `main`，annotated tag `phase-17-done`，删除修复分支。
 - [ ] 合并后重建并呈现 portable / ZIP / NSIS 产物。
 
 ## 验收标准

@@ -1197,5 +1197,5 @@
 - **根因**：`createSplashWindow()` 只有一个 `560×430` 窗口，但原生窗口与 `startup.html` body 都使用不透明深色底；内部 `520px` 卡片使用另一种深色表面。截图像素显示外层约 `1118px`、卡片约 `1036px`，两侧约 `41px` 边距正好对应 20 CSS px 在高 DPI 下的物理像素。用户看到的是同一个窗口里的原生外框与 HTML 内框，不是两个 BrowserWindow。
 - **解决方案**：splash 窗口改为 `transparent:true` + `backgroundColor:"#00000000"`，HTML 根/body 明确透明，只让 `.card` 保持不透明背景、圆角与单层阴影；always-on-top 与生命周期不变。构造契约断言原生窗口透明，smoke 断言页面计算样式与置顶状态，并用真实桌面截图确认无外层矩形。Electron `getBackgroundColor()` 不返回 alpha，不能拿它当透明证明。
 - **预防措施**：启动体验验收不能只数 BrowserWindow 或删 NSIS 配置，还要区分原生窗口、页面根容器和内容卡片的合成层；frameless 窗口默认仍可能有不透明底色，必须用真实截图与计算样式验证“只有一个可见表面”。
-- **状态**：Phase 17 独立验收 `passed=true`，待合并 `main`（UI 52 文件 / 378 单测、契约 10/10、smoke 60fps、UX、视觉 64、核心边界、桌面 7/7 与 portable 顺序复跑通过）。
+- **状态**：Phase 17 已收口（UI 52 文件 / 378 单测、契约 10/10、smoke 60fps、UX、视觉 64、核心边界、桌面 7/7 与 portable 顺序复跑通过；独立验收 `passed=true`；已合并 `main`，tag `phase-17-done`）。
 - **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`workbench/apps/dcode-desktop/src/startup.html`、`scripts/test-desktop-build-contract.test.mjs`、`scripts/test-desktop-package.mjs`、`docs/research/startup-splash-single-surface-2026-12-07.md`

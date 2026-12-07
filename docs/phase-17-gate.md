@@ -4,7 +4,7 @@
 > 分支：`fix/startup-splash-single-surface`
 > 计划：[phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)
 > 调研：[startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
-> 状态：✅ 独立验收 `passed=true`，待合并 `main`
+> 状态：✅ 独立验收 `passed=true`，已合并 `main`，tag `phase-17-done`
 
 ## 目标
 
@@ -57,4 +57,4 @@
 
 ## 收口
 
-独立验收 `passed=true` 后以 `--no-ff` 合并 `main`，annotated tag `phase-17-done`，删除修复分支；最终 portable / ZIP / NSIS 在合并后重新构建并复跑桌面烟测。
+独立验收 `passed=true` 后已以 `--no-ff` 合并 `main`，annotated tag `phase-17-done`，删除修复分支；最终 portable / ZIP / NSIS 在合并后重新构建并复跑桌面烟测。
