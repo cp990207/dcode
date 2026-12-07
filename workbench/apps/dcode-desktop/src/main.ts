@@ -206,6 +206,14 @@ function createTray(): void {
   }
 }
 
+function raiseSplashWindow(win: BrowserWindow): void {
+  if (win.isDestroyed()) return;
+  // The default always-on-top level can lose a race with other topmost windows
+  // during startup. Re-assert a higher level whenever the splash is shown.
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.moveTop();
+}
+
 function createSplashWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 560,
@@ -228,6 +236,7 @@ function createSplashWindow(): BrowserWindow {
       additionalArguments: [`--dcode-theme=${appTheme}`],
     },
   });
+  raiseSplashWindow(win);
   const logSplashEvent = (event: string) => {
     logger?.info(`splash ${event}`, { elapsedMs: Date.now() - processStartedAt });
   };
@@ -237,8 +246,13 @@ function createSplashWindow(): BrowserWindow {
   win.webContents.on("console-message", (_event, level, message) => {
     logger?.info("splash console", { level, message, elapsedMs: Date.now() - processStartedAt });
   });
+  win.on("show", () => raiseSplashWindow(win));
   win.once("ready-to-show", () => {
-    if (!isSmoke) win.show();
+    raiseSplashWindow(win);
+    if (!isSmoke) {
+      win.show();
+      win.focus();
+    }
     startupTimings.splashShownMs = Date.now() - processStartedAt;
     logger?.info("splash shown", { elapsedMs: startupTimings.splashShownMs });
     updateStartupProgress(startupSnapshot);
@@ -423,6 +437,7 @@ async function runSmoke(
     themeSource: nativeTheme.themeSource,
     shouldUseDarkColors: nativeTheme.shouldUseDarkColors,
     uiTheme,
+    splashAlwaysOnTop: startupWindow?.isAlwaysOnTop() ?? false,
   };
   try {
     writeFileSync(join(paths.logDir, "smoke.json"), `${JSON.stringify(result)}\n`);

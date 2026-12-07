@@ -34,12 +34,12 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击 `release/win-unpacked/dcode.exe`。
-- 便携版：双击 `dcode-0.13.0-portable.exe`。NSIS 先显示解压进度，内部 Electron 再显示阶段启动页。
+- 便携版：双击 `dcode-0.13.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
 - 安装包：双击 `dcode-0.13.0-win-x64.exe`，可选安装目录。
 
-启动流程：NSIS 解压 splash（仅 portable）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
+启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 
-桌面日志记录 `splashShownMs/serverReadyMs/windowLoadedMs/uiConnectedMs/totalMs`，烟测 JSON 同时输出这些阶段，便于确认启动是否卡在解压、Server 或会话引导。
+Electron splash 使用高优先级 always-on-top，并在显示时重新置顶、聚焦。桌面日志记录 `splashShownMs/serverReadyMs/windowLoadedMs/uiConnectedMs/totalMs`，烟测 JSON 同时输出这些阶段与 `splashAlwaysOnTop=true`，便于确认启动是否卡在解压、Server 或会话引导。
 
 ## 3. 数据与日志
 

@@ -417,6 +417,68 @@ async function run() {
     }
     log(`思考过程流式与字体区分通过：${reasoningFont}`);
 
+    log("检查应用外壳单一滚动层");
+    const shellScroll = await page.evaluate(() => {
+      const root = document.getElementById("root");
+      const app = document.querySelector(".app");
+      const conversation = document.querySelector(".conversation");
+      if (!root || !app || !conversation) throw new Error("应用外壳滚动容器缺失");
+      return {
+        htmlOverflow: getComputedStyle(document.documentElement).overflow,
+        bodyOverflow: getComputedStyle(document.body).overflow,
+        rootOverflow: getComputedStyle(root).overflow,
+        appOverflow: getComputedStyle(app).overflow,
+        conversationOverflow: getComputedStyle(conversation).overflow,
+        overscrollBehavior: getComputedStyle(conversation).overscrollBehavior,
+        windowScrollY: window.scrollY,
+      };
+    });
+    for (const key of ["htmlOverflow", "bodyOverflow", "rootOverflow", "appOverflow"]) {
+      if (shellScroll[key] !== "hidden") {
+        throw new Error(`应用外壳仍可滚动：${key}=${shellScroll[key]}`);
+      }
+    }
+    if (shellScroll.conversationOverflow !== "auto") {
+      throw new Error(`对话区不再是内部滚动容器：${shellScroll.conversationOverflow}`);
+    }
+    if (shellScroll.overscrollBehavior !== "contain") {
+      throw new Error(`对话区未阻止滚动传递：${shellScroll.overscrollBehavior}`);
+    }
+    await page.evaluate(() => {
+      const conversation = document.querySelector(".conversation");
+      if (!conversation) throw new Error("对话区缺失");
+      const probe = document.createElement("div");
+      probe.dataset.layoutScrollProbe = "true";
+      probe.style.height = "2400px";
+      conversation.appendChild(probe);
+      conversation.scrollTop = 0;
+    });
+    const conversationBox = await page.locator(".conversation").boundingBox();
+    if (!conversationBox) throw new Error("无法读取对话区几何");
+    await page.mouse.move(
+      conversationBox.x + conversationBox.width / 2,
+      conversationBox.y + Math.min(160, conversationBox.height / 2),
+    );
+    await page.mouse.wheel(0, 600);
+    await page.waitForFunction(
+      () => (document.querySelector(".conversation")?.scrollTop ?? 0) > 0,
+      null,
+      { timeout: 5000 },
+    );
+    const scrollProbe = await page.evaluate(() => ({
+      conversationScrollTop: document.querySelector(".conversation")?.scrollTop ?? 0,
+      windowScrollY: window.scrollY,
+    }));
+    if (scrollProbe.conversationScrollTop <= 0 || scrollProbe.windowScrollY !== 0) {
+      throw new Error(`滚动边界错误：${JSON.stringify(scrollProbe)}`);
+    }
+    await page.evaluate(() => {
+      document.querySelector("[data-layout-scroll-probe]")?.remove();
+      const conversation = document.querySelector(".conversation");
+      if (conversation) conversation.scrollTop = conversation.scrollHeight;
+    });
+    log("应用外壳不可滚动，对话区内部滚动通过");
+
     log("检查思考过程用户交互优先");
     await page.locator(".composer textarea").fill("再验证一次思考交互");
     await page.locator("button.send-button").click();

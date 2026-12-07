@@ -106,12 +106,22 @@ test("desktop build entrypoint rebuilds Server and the compressed desktop agent"
   assert.doesNotMatch(script, /\|\| true/);
 });
 
-test("portable target shows an extraction splash and avoids the 7z double write", () => {
+test("portable target keeps one Electron splash and avoids the 7z double write", () => {
   const config = readFileSync(
     new URL("../workbench/apps/dcode-desktop/electron-builder.config.cjs", import.meta.url),
     "utf8",
   );
-  assert.match(config, /splashImage:\s*"assets\/portable-splash\.bmp"/);
+  assert.doesNotMatch(config, /splashImage\s*:/);
   assert.match(config, /useZip:\s*true/);
   assert.match(config, /src\/startup\.html/);
+});
+
+test("app shell locks document scrolling and contains conversation overscroll", () => {
+  const css = readFileSync(
+    new URL("../workbench/apps/dcode-ui/src/styles.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(css, /html,\s*body,\s*#root\s*\{[^}]*overflow:\s*hidden/s);
+  assert.match(css, /\.app\s*\{[^}]*overflow:\s*hidden/s);
+  assert.match(css, /\.conversation,\s*\.trace\s*\{[^}]*overscroll-behavior:\s*contain/s);
 });

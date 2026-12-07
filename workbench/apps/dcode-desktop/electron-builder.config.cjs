@@ -62,10 +62,10 @@ module.exports = {
   },
   portable: {
     artifactName: "${productName}-${version}-portable.${ext}",
-    splashImage: "assets/portable-splash.bmp",
-    // The stock 7z portable path extracts to a temp directory and then copies
-    // the tree again. ZIP expands directly into the final directory and avoids
-    // that double write on every launch.
+    // Keep a single startup surface: the Electron splash. The stock NSIS
+    // BgImage splash was a second, non-topmost window during extraction.
+    // ZIP still expands directly into the final directory and avoids the 7z
+    // temp-directory + CopyFiles double write.
     useZip: true,
   },
   artifactName: "${productName}-${version}-win-${arch}.${ext}",

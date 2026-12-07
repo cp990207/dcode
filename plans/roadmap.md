@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.24（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口；Phase 15 思考过程流式展示已合并 `main`，tag `phase-15-done`；产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.25（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15 已收口；Phase 16 独立验收 `passed=true`、待合并；产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -39,6 +39,7 @@
 | Phase 13 | 桌面启动、工作区与元数据隔离 | 双阶段启动提示、portable 解压提速、稳定 UI 存储、ZCode 会话/用量库隔离 | G13 |
 | Phase 14 | 工具调用过程与折叠语义 | 全局工具折叠保留结论、多工具组独立、状态摘要、错误可见性与窄屏布局 | G14 |
 | Phase 15 | 思考过程流式展示与排版 | 运行态展开、轻量缓冲、衬线区分、自动收起、内部滚动与 reduced motion | G15 |
+| Phase 16 | 桌面外壳滚动与启动遮罩 | 锁定 document 滚动、对话区单一滚动所有者、 portable 单 splash、高优先级置顶 | G16 |
 
 ```mermaid
 flowchart LR
@@ -61,6 +62,7 @@ flowchart LR
   P12 --> P13[Phase 13 启动/工作区/隔离]
   P13 --> P14[Phase 14 工具过程/折叠语义]
   P14 --> P15[Phase 15 思考过程/流式排版]
+  P15 --> P16[Phase 16 桌面外壳/启动遮罩]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -324,6 +326,16 @@ flowchart LR
 - 测试可复现性：净化 Electron 环境、清理超时定时器、失败路径清理进程、portable 缺失直接失败。
 - 结果：staging -38.3MB；Agent bundle -15.6MB；locale 55→2；zip/NSIS/portable 分别减少 9.2% / 8.5% / 8.6%；桌面四项常规与污染环境均 4/4 PASS。
 - 非目标：不修改 ZCode 核心、不升级 Electron、不做签名/自动更新。
+
+## Phase 16：桌面外壳滚动与启动遮罩（待合并）
+
+> 计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；调研：[desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；分支 `fix/desktop-shell-scroll-splash`。
+
+- 锁定 `html/body/#root` 与 `.app` 滚动，长会话只在 `.conversation/.trace` 内滚动；边界不传递滚轮。
+- portable 移除 NSIS `BgImage` 解压提示，只保留 Electron 阶段 splash；`useZip:true` 保留解压提速。
+- Electron splash 提升到 `screen-saver` always-on-top 层级，显示时重新置顶、聚焦；smoke 输出 `splashAlwaysOnTop`。
+- 已通过：UI 52 文件 / 378 单测、契约 9/9、smoke 60fps、UX 滚动回归、视觉 64 张、核心边界、桌面七项与 portable 验收、独立验收 `passed=true`。
+- 待办：`--no-ff` 合并、annotated tag `phase-16-done` 与最终桌面包呈现。
 
 ## 横向工作流
 

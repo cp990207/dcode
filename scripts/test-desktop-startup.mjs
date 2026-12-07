@@ -5,13 +5,15 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const APP = join(ROOT, "workbench", ".work", "zcode", "apps", "dcode-desktop");
-const EXE = process.env.DCODE_DESKTOP_EXE || join(APP, "release", "win-unpacked", "dcode.exe");
+const EXE = resolve(
+  process.env.DCODE_DESKTOP_EXE || join(APP, "release", "win-unpacked", "dcode.exe"),
+);
 const RUN_DIR = join(ROOT, "workbench", ".work", `desktop-startup-${Date.now()}`);
 const LOG = join(RUN_DIR, "logs", "desktop.log");
 const REPORT = join(ROOT, "artifacts", "desktop-startup", "report.json");

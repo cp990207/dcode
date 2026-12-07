@@ -10,6 +10,8 @@
 
 **Phase 15 思考过程流式展示与排版（2026-12-07，已收口）**：调研 DSH/ZCode 后确认 reasoning 增量链路正常，问题在 150ms 传输帧合并与默认收起的 `<details><pre>` 展示。新增 UI-only rAF reveal、运行态自动展开、衬线排版、限高内部滚动、自动收起与 reduced motion；用户手动控制优先。分支 `fix/reasoning-stream-ux` 已合并 `main`，计划 [plans/phase-15-reasoning-stream.md](plans/phase-15-reasoning-stream.md)，调研 [docs/research/reasoning-stream-ux-2026-12-07.md](docs/research/reasoning-stream-ux-2026-12-07.md)，Gate [docs/phase-15-gate.md](docs/phase-15-gate.md)。52 文件 / 378 单测、smoke、UX、视觉 64、核心边界与独立验收通过；tag `phase-15-done`；产品版本仍为 v0.13.0。
 
+**Phase 16 桌面外壳滚动与启动遮罩（2026-12-07，待合并）**：锁定 `html/body/#root` 与 `.app` 的 document 滚动，长会话只在对话区内部滚动；portable 移除非置顶的 NSIS `BgImage` 解压提示，只保留 Electron splash，并提升到 `screen-saver` always-on-top 层级，显示时重新置顶、聚焦。分支 `fix/desktop-shell-scroll-splash`，计划 [plans/phase-16-desktop-shell-scroll-splash.md](plans/phase-16-desktop-shell-scroll-splash.md)，调研 [docs/research/desktop-shell-scroll-splash-2026-12-07.md](docs/research/desktop-shell-scroll-splash-2026-12-07.md)，Gate [docs/phase-16-gate.md](docs/phase-16-gate.md)。UI 52 文件 / 378 单测、契约 9/9、smoke、UX、视觉 64、核心边界、桌面 7/7 与独立验收 `passed=true`；产品版本仍为 v0.13.0。
+
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。
 - 改动后至少跑：`pnpm --filter @dcode/ui test`（在工作副本 `workbench/.work/zcode`）与 `bash scripts/e2e-smoke.sh`；Provider/设置/连接改动追加 `bash scripts/e2e-provider.sh`；侧栏/设置/工作区改动追加 `bash scripts/e2e-ux.sh`；视觉改动追加 `bash scripts/e2e-visual.sh`（有意变更后 `--update`）；韧性改动追加 `bash scripts/e2e-resilience.sh`；数据/启动工具改动追加 `bash scripts/test-data-tools.sh` / `bash scripts/test-startup.sh`；桌面端改动追加 `bash scripts/build-desktop.sh` 与 `bash scripts/test-desktop.sh`；涉核心/升级时追加 `bash scripts/verify-core-boundary.sh`、`bash scripts/doctor.sh --deep`。
