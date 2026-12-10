@@ -19,9 +19,9 @@ bash scripts/build-desktop.sh dir
 ```
 release/
   win-unpacked/dcode.exe          # 免安装目录版（构建存在时发布）
-  dcode-0.14.0-win-x64.zip         # 便携 zip
-  dcode-0.14.0-win-x64.exe         # NSIS 安装包
-  dcode-0.14.0-portable.exe        # 单文件便携版
+  dcode-0.15.0-win-x64.zip         # 便携 zip
+  dcode-0.15.0-win-x64.exe         # NSIS 安装包
+  dcode-0.15.0-portable.exe        # 单文件便携版
   manifest.json                   # 版本、目标、大小与 SHA-256
 ```
 
@@ -37,8 +37,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击仓库根目录 `release/win-unpacked/dcode.exe`。
-- 便携版：双击仓库根目录 `release/dcode-0.14.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
-- 安装包：双击仓库根目录 `release/dcode-0.14.0-win-x64.exe`，可选安装目录。
+- 便携版：双击仓库根目录 `release/dcode-0.15.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
+- 安装包：双击仓库根目录 `release/dcode-0.15.0-win-x64.exe`，可选安装目录。
 
 启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 

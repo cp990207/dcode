@@ -107,17 +107,47 @@ function mergeState(view: SessionView, patch: any): SessionView {
 export function applyDeltas(view: SessionView, deltas: any[]): SessionView {
   const byId = new Map<number, Row>(view.rows.map((row) => [row.rowId, row]));
   let next = view;
-  let addedRows = 0;
+  let rowsWindow = view.rowsWindow;
 
   for (const delta of deltas ?? []) {
     if (!delta || typeof delta !== "object") continue;
     switch (delta.op) {
-      case "row.appended":
-      case "row.upserted": {
+      case "row.appended": {
         if (delta.row && typeof delta.row.rowId === "number") {
-          if (!byId.has(delta.row.rowId)) addedRows += 1;
+          byId.set(delta.row.rowId, delta.row as Row);
+          rowsWindow = {
+            totalCount: rowsWindow.totalCount + 1,
+            firstRowId: rowsWindow.firstRowId ?? delta.row.rowId,
+          };
+        }
+        break;
+      }
+      case "row.upserted": {
+        // V4 §4.3：未加载 rowId 是 no-op；被逐出的历史行只能经 rows/range 取回。
+        if (delta.row && typeof delta.row.rowId === "number" && byId.has(delta.row.rowId)) {
           byId.set(delta.row.rowId, delta.row as Row);
         }
+        break;
+      }
+      case "row.removed": {
+        if (!Number.isFinite(delta.fromRowId)) break;
+        const fromRowId = Number(delta.fromRowId);
+        let removed = 0;
+        for (const rowId of byId.keys()) {
+          if (rowId >= fromRowId) {
+            byId.delete(rowId);
+            removed += 1;
+          }
+        }
+        // rewind 从首行开始裁剪时，旧分支的计数与分页锚点必须一起清空。
+        const removesEntireActiveBranch =
+          rowsWindow.firstRowId !== null && fromRowId <= rowsWindow.firstRowId;
+        rowsWindow = {
+          totalCount: removesEntireActiveBranch
+            ? 0
+            : Math.max(0, rowsWindow.totalCount - removed),
+          firstRowId: removesEntireActiveBranch ? null : rowsWindow.firstRowId,
+        };
         break;
       }
       case "row.delta": {
@@ -146,10 +176,7 @@ export function applyDeltas(view: SessionView, deltas: any[]): SessionView {
   return {
     ...next,
     rows: sortRows([...byId.values()]),
-    rowsWindow: {
-      ...next.rowsWindow,
-      totalCount: next.rowsWindow.totalCount + addedRows,
-    },
+    rowsWindow,
   };
 }
 

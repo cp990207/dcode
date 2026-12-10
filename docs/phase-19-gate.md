@@ -30,7 +30,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| `pnpm --filter @dcode/ui test` | ✅ 56 文件 / 402 测试通过 |
+| `pnpm --filter @dcode/ui test` | ✅ 56 文件 / 405 测试通过（含窗口计数修正回归） |
 | `bash scripts/build-dcode-ui.sh` | ✅ 构建与 `version.json` 生成 |
 | `bash scripts/e2e-smoke.sh` | ✅ 500 轮通过；`load=208ms nodes=21590 fps=60` |
 | `bash scripts/e2e-ux.sh` | ✅ DSH 读数、运行态、子 Agent、单一 portal 浮层、390px 降级与侧栏几何通过 |
@@ -51,8 +51,14 @@
 - 速度只使用 ZCode 轮级 `modelDurationMs`，只称“估算 TPS”；`activeMs` 仅用于运行态活跃用时，不参与 TPS 计算。
 - 最近一轮是 dcode 产品扩展，不是 DSH 官方底部段，也不是截图插件的 step 级统计。
 - 视觉基线依赖本机字体与浏览器，跨环境需按既有策略重新生成。
-- 未修改 ZCode 核心、协议、Server API、桌面壳或 references；产品版本保持 `0.14.0`，未构建桌面包、未创建 tag。
+- 未修改 ZCode 核心、协议、Server API、桌面壳或 references。开发验收阶段产品版本保持 `0.14.0` 且未构建桌面包；最终发布按用户要求升级为 `0.15.0`，保留既有 `v0.14.0`。
+
+## 独立发布审查与修正
+
+- **P1 版本追溯**：最初计划保持 `0.14.0` 只打阶段标签，但同版本重建会覆盖根目录 `release/` 同名产物，与仍指向旧提交的 `v0.14.0` 混淆。处理：Phase 19 作为新功能发布升级到 `0.15.0`，既有 `v0.14.0` 保持指向 `e86589a`。
+- **P2 窗口计数**：`rows.ts` 曾把未知 `row.upserted` 当新增，且未处理 `row.removed`。处理：按 V4 `applyConversationDelta` 语义修正，未知 upsert no-op；removed 删除 `rowId >= fromRowId` 的窗口行、按实际删除数递减计数，并在整分支裁剪时清空首行锚点；新增 3 项回归测试，UI 单测增至 405。
+- **P2 文档口径**：发布后更新 `progress/status.md`、路线图、Gate 与运行手册，记录最终提交、tag、产物与回归结果。
 
 ## 收口条件
 
-独立验证者亲自执行相关命令、主动反证，并返回 `passed=true` 且 evidence 非空的 JSON。首轮命令全部通过，但实现者在验收期间清理了未使用的 `upsertRows()`，触发工作树冻结规则而判 false；完成收尾并重建后，冻结复验的 12 项命令与反证检查全部通过，tracked diff 哈希前后一致。Phase 19 独立验收通过；本轮不自动提交、合并或打 tag。
+独立验证者亲自执行相关命令、主动反证，并返回 `passed=true` 且 evidence 非空的 JSON。首轮命令全部通过，但实现者在验收期间清理了未使用的 `upsertRows()`，触发工作树冻结规则而判 false；完成收尾并重建后，冻结复验的 12 项命令与反证检查全部通过，tracked diff 哈希前后一致。Phase 19 开发验收通过；随后按用户明确要求完成提交、合并、版本发布、桌面包重建与发布独立验收。

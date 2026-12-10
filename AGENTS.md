@@ -16,7 +16,7 @@
 
 **Phase 18 对话内容宽度与留白（2026-12-10，已收口）**：根因是 Phase 6 后置 `--content-max:880px` 与正文 `72ch`、工具 `820px`、思考 `76ch` 多层限制叠加。对话、输入区与状态栏统一为 `1440px` 响应式内容列，AI 输出子组件占满同列；保留用户气泡 72%、24px 最小边距与单一滚动所有者。计划 [plans/phase-18-conversation-width.md](plans/phase-18-conversation-width.md)，调研 [docs/research/conversation-width-ux-2026-12-10.md](docs/research/conversation-width-ux-2026-12-10.md)，Gate [docs/phase-18-gate.md](docs/phase-18-gate.md)。UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768 几何断言、视觉 64、类型检查、Lint、架构与核心边界通过；独立验收 `passed=true`；产品版本现为 v0.14.0。
 
-**Phase 19 状态栏信息与运行态（2026-12-10，已实现，独立验收 `passed=true`）**：对齐 DSH Activity/Usage/Context 与插件式 Turn 读数，新增运行态、子 Agent、模型/推理/工具/窗口范围明细；统一 portal 浮层与单一打开状态，补齐 390px 降级。计划 [plans/phase-19-statusbar.md](plans/phase-19-statusbar.md)，调研 [docs/research/statusbar-observability-2026-12-10.md](docs/research/statusbar-observability-2026-12-10.md)。UI 56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过；产品版本保持 `0.14.0`。
+**Phase 19 状态栏信息与运行态（2026-12-10，已实现，独立验收 `passed=true`）**：对齐 DSH Activity/Usage/Context 与插件式 Turn 读数，新增运行态、子 Agent、模型/推理/工具/窗口范围明细；统一 portal 浮层与单一打开状态，补齐 390px 降级。计划 [plans/phase-19-statusbar.md](plans/phase-19-statusbar.md)，调研 [docs/research/statusbar-observability-2026-12-10.md](docs/research/statusbar-observability-2026-12-10.md)。UI 56 文件 / 405 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
 
 - 产品实现只放在 `workbench/`；ZCode Agent 核心仍只读。
 - 真实模型密钥只写入 gitignored 的 `provider_config.json`，不提交、不写入文档；UI 不回显 Key。

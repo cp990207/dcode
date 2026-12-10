@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现、独立验收 `passed=true`；产品版本 v0.14.0；G4 待 2026-12-17
+> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现、独立验收 `passed=true`，发布收尾中；产品版本 v0.15.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -362,7 +362,7 @@ flowchart LR
 - Activity 明细补充 Provider、模型、推理档、工具数、对话行与统计范围；窗口截断不冒充全量会话。
 - 统一 portal 浮层、单一打开状态、Esc/外点/焦点返回和流式读数变化重定位；390px 运行时与子 Agent 退化为图标-only。
 - 验证：UI 56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过。
-- 非目标：不改 ZCode 核心、V4 协议、Server API、桌面壳或 references；产品版本保持 `0.14.0`，不创建发布 tag。
+- 非目标：不改 ZCode 核心、V4 协议、Server API、桌面壳或 references；开发阶段不创建发布 tag，最终按用户要求发布 `0.15.0`，保留既有 `v0.14.0`。
 
 ## 横向工作流
 
@@ -389,10 +389,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–18 已整合；当前发布 tag `v0.14.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–19 已整合；当前发布 tag `v0.15.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

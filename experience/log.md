@@ -1250,3 +1250,23 @@
 - **预防措施**：E2E 启动失败先看 Server 第一处错误，不要把后续 30 秒超时当成唯一根因。所有隔离 Server 启动器都应默认具备无系统凭据库时的测试密钥策略。
 - **状态**：已修复；UX、smoke、视觉更新与普通复跑均通过。
 - **关联**：`scripts/lib/desktop-test-env.mjs`、`scripts/e2e-smoke.mjs`、`scripts/e2e-ux.mjs`、`scripts/e2e-visual.mjs`、`scripts/e2e-provider.mjs`
+
+## EXP-0089：窗口行计数必须复用 V4 delta 语义，不能把未知 upsert 当新增
+
+- **日期**：2026-12-10
+- **场景**：Phase 19 发布前独立审查发现状态栏“对话行/统计范围”在长会话窗口逐出或 rewind 后可能虚增、过期。
+- **根因**：dcode 的 UI 投影把 `row.appended` 与 `row.upserted` 合并处理，只要 rowId 不在当前窗口就增加 `totalCount`；但 V4 `applyConversationDelta` 明确把未加载 rowId 的 `row.upserted` 视为 no-op。实现还未处理 `row.removed`，而核心会删除 `rowId >= fromRowId` 的窗口行并调整计数/首行锚点。
+- **解决方案**：按 V4 语义拆分：append 总是增加计数并在首行为空时建立锚点；upsert 只替换已加载行；removed 删除窗口尾部、按实际删除数递减计数，从首行开始裁剪时清空 active-branch 计数与锚点。补充未知 upsert、尾部 rewind、整分支 rewind 后重新 append 三项单测。
+- **预防措施**：UI 投影凡是维护快照派生元数据，必须逐条对照协议规范 apply；不能只用“map 里没有就新增”的通用 upsert 直觉。窗口计数测试要覆盖逐出、裁剪与重新建立分支。
+- **状态**：已修复；UI 56 文件 / 405 单测通过。
+- **关联**：`workbench/apps/dcode-ui/src/zcode/rows.ts`、`rows.test.ts`、`workbench/.work/zcode/packages/shared/src/zcode-protocol-v4/apply.ts`
+
+## EXP-0090：已发布版本不能用新代码重建并覆盖同名产物
+
+- **日期**：2026-12-10
+- **场景**：Phase 19 已在 `v0.14.0` 基线之后实现，用户要求合并、打 tag 并重建桌面包。
+- **根因**：最初计划保持 `0.14.0` 只打阶段标签，但构建脚本按版本命名并覆盖根目录 `release/` 同名产物；这会让新包与仍指向旧提交的 `v0.14.0` tag 混淆，独立审查判定为发布追溯风险。
+- **解决方案**：Phase 19 作为新功能发布升级到 `0.15.0`，UI 与桌面 package 同步升级；既有 `v0.14.0` 标签保持不动，最终创建 `phase-19-done` 与 `v0.15.0`。发布 manifest 继续记录 SHA-256，文档记录来源提交。
+- **预防措施**：发布前检查版本 tag 是否已存在且指向旧代码；已发布版本的新构建必须升级版本或使用独立、明确标记的产物目录，不能静默覆盖。
+- **状态**：已确定发布 `0.15.0`；最终构建与验收结果见 Phase 19 Gate。
+- **关联**：`scripts/build-desktop.sh`、`scripts/publish-desktop-artifacts.mjs`、`plans/phase-19-statusbar.md`、`docs/phase-19-gate.md`
