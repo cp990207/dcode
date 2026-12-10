@@ -40,6 +40,41 @@ function assertInside(root, candidate, label) {
   throw new Error(`${label} escaped dcode userData: ${candidate}`);
 }
 
+function assertBundledCapabilities(userDataDir) {
+  const logDir = join(userDataDir, "zcode-data", ".zcode", "cli", "log");
+  if (!existsSync(logDir)) throw new Error(`Agent log directory missing: ${logDir}`);
+  const events = readdirSync(logDir)
+    .filter((name) => name.endsWith(".jsonl"))
+    .sort()
+    .flatMap((name) =>
+      readFileSync(join(logDir, name), "utf8")
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .flatMap((line) => {
+          try {
+            return [JSON.parse(line)];
+          } catch {
+            return [];
+          }
+        }),
+    );
+  const pluginEvents = events.filter(
+    (event) => event.event === "bootstrap.app.startup.plugins.completed" && event.context,
+  );
+  const latest = pluginEvents.at(-1);
+  if (!latest) throw new Error("Agent did not report resolved plugins");
+  const context = latest.context;
+  for (const key of ["enabledPluginCount", "skillRootCount", "commandRootCount", "mcpServerCount"]) {
+    if (!Number.isInteger(context[key]) || context[key] <= 0) {
+      throw new Error(`bundled capability missing in Agent log: ${key}=${context[key]}`);
+    }
+  }
+  if (events.some((event) => event.message === "Bundled skill pack unavailable")) {
+    throw new Error("Agent reported Bundled skill pack unavailable");
+  }
+  return context;
+}
+
 async function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -216,7 +251,7 @@ async function main() {
 
   let first;
   try {
-    first = await runSmokeProcess(EXE, runDir);
+    first = await runSmokeProcess(EXE, runDir, { DCODE_SMOKE_WAIT_SESSION: "1" });
   } finally {
     killTree(mock);
   }
@@ -258,6 +293,7 @@ async function main() {
     assertInside(runDir, value, `metadata.${label}`);
   }
   if (exitCode !== 0) throw new Error(`packaged app exited code=${exitCode}\n${output}`);
+  const capabilities = assertBundledCapabilities(runDir);
 
   // Phase 11 regression: a fresh profile without any Provider must still reach
   // "connected" (previously createSession failure drove a permanent reconnect).
@@ -312,7 +348,7 @@ async function main() {
 
   rmSync(runDir, { recursive: true, force: true });
   console.log(
-    `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} empty-profile=connected workspace-restart=persisted`,
+    `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} plugins=${capabilities.enabledPluginCount} skills=${capabilities.skillRootCount} commands=${capabilities.commandRootCount} mcp=${capabilities.mcpServerCount} empty-profile=connected workspace-restart=persisted`,
   );
   } finally {
     killTree(mock);

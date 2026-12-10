@@ -97,13 +97,23 @@ test("stage tree hash is deterministic and changes when runtime content changes"
   });
 });
 
-test("desktop build entrypoint rebuilds Server and the compressed desktop agent", () => {
+test("desktop build entrypoint rebuilds Server and official Agent runtime assets", () => {
   const script = readFileSync(new URL("./build-desktop.sh", import.meta.url), "utf8");
   assert.match(script, /pnpm --filter @zcode\/server build/);
-  assert.match(script, /pnpm --filter '@zcode\/cli\^\.\.\.'/);
-  assert.match(script, /build:desktop-agent/);
+  assert.match(script, /prepare-agent-node-bundle\.mjs/);
+  assert.match(script, /Windows tar/);
+  assert.match(script, /publish-desktop-artifacts\.mjs/);
   assert.match(script, /--publish never/);
   assert.doesNotMatch(script, /\|\| true/);
+});
+
+test("desktop staging keeps official plugins and bundled skills beside zcode.cjs", () => {
+  const script = readFileSync(new URL("./stage-desktop-resources.mjs", import.meta.url), "utf8");
+  assert.match(script, /bundled-agents/);
+  assert.match(script, /copyDir\(AGENT_RUNTIME_DIR, join\(OUT, "server"\)/);
+  assert.match(script, /server\/packages\/bundled-skills\/skills\/dynamic-workflows\/SKILL\.md/);
+  assert.match(script, /server\/packages\/zcode-guide-plugin\/\.zcode-plugin\/plugin\.json/);
+  assert.match(script, /server\/packages\/node-repl-host\/dist\/mcp\/server\.js/);
 });
 
 test("portable target keeps one Electron splash and avoids the 7z double write", () => {
@@ -114,6 +124,8 @@ test("portable target keeps one Electron splash and avoids the 7z double write",
   assert.doesNotMatch(config, /splashImage\s*:/);
   assert.match(config, /useZip:\s*true/);
   assert.match(config, /src\/startup\.html/);
+  assert.match(config, /stage", "server"/);
+  assert.match(config, /packaged desktop capability asset missing/);
 });
 
 test("startup splash exposes one transparent visual surface around the card", () => {

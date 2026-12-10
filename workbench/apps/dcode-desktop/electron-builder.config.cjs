@@ -14,18 +14,27 @@ module.exports = {
   npmRebuild: false,
   productName: "dcode",
   copyright: "dcode",
-  // extraResources applies electron-builder's default node_modules exclusion;
-  // copy the server's external dependency tree after packing so installers and
-  // portable targets contain it too.
+  // extraResources applies electron-builder's default node_modules exclusion,
+  // including nested plugin dependencies. Copy the complete staged server after
+  // packing so official plugins, bundled skills and their native deps survive.
   afterPack: async (context) => {
     const fs = require("node:fs");
-    const source = path.join(__dirname, "stage", "server", "node_modules");
-    const destination = path.join(context.appOutDir, "resources", "server", "node_modules");
+    const source = path.join(__dirname, "stage", "server");
+    const destination = path.join(context.appOutDir, "resources", "server");
     if (!fs.existsSync(source)) {
-      throw new Error(`staging server/node_modules missing: ${source}`);
+      throw new Error(`staging server missing: ${source}`);
     }
     fs.rmSync(destination, { recursive: true, force: true });
     fs.cpSync(source, destination, { recursive: true, dereference: true });
+    for (const relativePath of [
+      "packages/bundled-skills/skills/dynamic-workflows/SKILL.md",
+      "packages/zcode-guide-plugin/.zcode-plugin/plugin.json",
+      "packages/node-repl-host/dist/mcp/server.js",
+    ]) {
+      if (!fs.existsSync(path.join(destination, relativePath))) {
+        throw new Error(`packaged desktop capability asset missing: ${relativePath}`);
+      }
+    }
   },
   directories: {
     output: "release",

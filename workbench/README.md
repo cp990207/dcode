@@ -11,8 +11,9 @@ dcode 的产品实现放在这里。ZCode Agent 核心来自 `references/zcode`�
 | `scripts/sync-app.sh` | 把两个 app 同步到 `workbench/.work/zcode` 并注册 pnpm workspace |
 | `.work/zcode` | ZCode 工作副本 + 我们的 app（gitignored，可随时重建） |
 | `.work/*` | 数据、日志、运行清单、视觉基线产物等（gitignored） |
+| `../release/` | 桌面最终产物（portable / NSIS / ZIP / win-unpacked，gitignored） |
 
-## 架构约定（ADR-001 / ADR-002 / ADR-005 / ADR-006）
+## 架构约定（ADR-001 / ADR-002 / ADR-005 / ADR-006 / ADR-007 / ADR-008）
 
 - **底座**：ZCode Agent 核心（agent loop、工具、权限、会话、模型接入、上下文管理），默认只读、不重写。
 - **UI**：DSH 风格，代码放在本目录；可复用 DSH 组件（MIT，保留声明）。
@@ -20,6 +21,8 @@ dcode 的产品实现放在这里。ZCode Agent 核心来自 `references/zcode`�
 - **桌面端**：Electron 壳加载本机 Server 托管的 UI；自包含 staging 打包便携 Node、Server dist、runtime host 与 UI。
 - **启动与存储**：portable NSIS splash + ZIP 直接展开；Electron 独立阶段 splash；主进程 `ui-storage.json` 稳定保存 workspace/会话/布局，避免随机端口 origin 导致 localStorage 丢失。
 - **元数据隔离**：Server/Agent 显式锚定 ZCode 数据根、CLI 会话/用量库、Provider、凭据与日志；桌面专属 HOME 仅保留安全白名单，不读取真实 `~/.zcode`。
+- **官方能力资产**：复用上游桌面 staging，将官方插件与 bundled skills 放到 Agent 同级 `packages/`；首启即可发现 MCP/Skills/Commands，不共享真实 ZCode 配置。
+- **产物发布**：内部 release 保持为构建工作目录，最终产物发布到仓库根目录 `release/` 并生成 SHA-256 清单。
 - **核心变更**：确需修改 ZCode 核心时，先写 ADR，说明原因、范围与回滚方案。
 
 ## 构建与验证
@@ -32,7 +35,8 @@ bash workbench/scripts/sync-app.sh
 bash scripts/build-dcode-ui.sh
 bash scripts/start-dcode.sh
 
-# 桌面：UI → Server/CLI desktop-agent → 壳 → staging → zip/nsis/portable
+# 桌面：UI → Server/官方 Agent 运行时 → 壳 → staging → zip/nsis/portable
+# 最终产物发布到仓库根目录 release/，内含 manifest.json
 bash scripts/build-desktop.sh
 bash scripts/test-desktop.sh
 
@@ -45,7 +49,7 @@ cd workbench/.work/zcode && pnpm --filter @dcode/ui test
 ## 工程约定
 
 - 本目录源码是版本控制的事实源；`.work/zcode` 是构建工作副本，不提交。
-- 构建产物、截图、实验数据放 `artifacts/`，不提交。
+- 截图、实验数据放 `artifacts/`；桌面最终产物发布到根目录 `release/`，均不提交。
 - 需要复用上游代码时，以包/适配层形式引入，并记录来源与许可。
 - 每个模块的 README 说明职责、边界与运行方式。
 - 版本节奏：UI 与桌面共用产品版本（当前 `0.13.0`）；阶段 tag 形如 `p12-done` / `phase-12-done`，版本 tag 形如 `v0.12.0` / `v0.13.0`。

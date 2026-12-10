@@ -6,7 +6,7 @@
 ## 1. 构建与产物
 
 ```bash
-# 完整构建（UI → Server/CLI desktop-agent → 桌面主进程 → staging → zip/nsis/portable）
+# 完整构建（UI → Server/官方 Agent 与插件运行时 → 桌面主进程 → staging → zip/nsis/portable）
 bash scripts/build-desktop.sh
 
 # 只构建某个目标
@@ -14,15 +14,18 @@ bash scripts/build-desktop.sh portable
 bash scripts/build-desktop.sh dir
 ```
 
-产物目录：
+日常查找与分发统一使用仓库根目录的 `release/`：
 
 ```
-workbench/.work/zcode/apps/dcode-desktop/release/
-  win-unpacked/dcode.exe          # 免安装目录版
+release/
+  win-unpacked/dcode.exe          # 免安装目录版（构建存在时发布）
   dcode-0.13.0-win-x64.zip         # 便携 zip
   dcode-0.13.0-win-x64.exe         # NSIS 安装包
   dcode-0.13.0-portable.exe        # 单文件便携版
+  manifest.json                   # 版本、目标、大小与 SHA-256
 ```
+
+electron-builder 的内部工作目录仍为 `workbench/.work/zcode/apps/dcode-desktop/release/`；构建脚本在完成后把产物发布到根目录 `release/`，避免破坏现有测试路径。
 
 国内网络构建 electron-builder 时可加镜像：
 
@@ -33,13 +36,19 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 
 ## 2. 运行
 
-- 免安装：直接双击 `release/win-unpacked/dcode.exe`。
-- 便携版：双击 `dcode-0.13.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
-- 安装包：双击 `dcode-0.13.0-win-x64.exe`，可选安装目录。
+- 免安装：直接双击仓库根目录 `release/win-unpacked/dcode.exe`。
+- 便携版：双击仓库根目录 `release/dcode-0.13.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
+- 安装包：双击仓库根目录 `release/dcode-0.13.0-win-x64.exe`，可选安装目录。
 
 启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 
 Electron splash 使用高优先级 always-on-top，并在显示时重新置顶、聚焦。原生窗口与 HTML 根/body 均透明，只保留一张不透明初始化卡片，避免 frameless 窗口底色形成第二个外框。桌面日志记录 `splashShownMs/serverReadyMs/windowLoadedMs/uiConnectedMs/totalMs`，烟测 JSON 同时输出这些阶段、`splashAlwaysOnTop=true` 与 `splashSurface` 计算样式，便于确认启动是否卡在解压、Server 或会话引导，并验证页面没有外层不透明表面。
+
+### 2.1 官方能力资产
+
+桌面包随 Agent 一起携带官方插件与内置 Skills 包，首次启动即可发现默认启用的 MCP、Skills 与 Commands。构建链复用上游 `prepare-agent-node-bundle.mjs`，把官方插件 runtime 放到 `resources/server/packages/*-plugin`，把内置技能包放到 `resources/server/packages/bundled-skills`。
+
+这些是只读产品资源，不等于共享真实 ZCode 配置。MCP 用户配置、插件启停与插件数据仍写入 dcode 专属 userData；真实 `~/.zcode` 的数据库、Provider 与凭据继续隔离。若能力页为空，先点“刷新”，再检查 `logs/server.log` 与 `zcode-data/.zcode/cli/log/` 中是否存在 `Bundled skill pack unavailable` 或插件 seed 失败。
 
 ## 3. 数据与日志
 
@@ -52,7 +61,7 @@ Electron splash 使用高优先级 always-on-top，并在显示时重新置顶�
 | CLI 会话 / 用量数据库 | `%APPDATA%\dcode\zcode-data\.zcode\cli\db\db.sqlite` |
 | CLI 日志 | `%APPDATA%\dcode\zcode-data\.zcode\cli\log` |
 | 消息 mailbox | `%APPDATA%\dcode\zcode-data\.zcode\mailbox` |
-| 桌面专属 HOME（MCP/skills/commands/plugin） | `%APPDATA%\dcode\zcode-data\.zcode` |
+| 桌面专属 HOME（MCP/skills/commands/plugin） | `%APPDATA%\dcode\zcode-data` |
 | 默认工作区 | `%APPDATA%\dcode\workspace` |
 | 桌面日志 | `%APPDATA%\dcode\logs\desktop.log` |
 | Server 日志 | `%APPDATA%\dcode\logs\server.log` |
@@ -96,6 +105,8 @@ stage/
     entry-http.js     ZCode Server
     zcode.cjs         desktop-agent 压缩 bundle（无 sourcemap）
     package.json      {"type":"module"}
+    packages/         官方插件 runtime 与 bundled-skills（首启能力资产）
+    node-runtime/npm/ 随包 npm，供未安装 Node 的 MCP stdio 命令回退
     node_modules/     外置依赖（仅运行时文件；含 node-pty win32-x64、keyring win32-x64）
   tools/runtime-host/zcode-runtime-host.exe
   node/node.exe       便携 Node 24.23
@@ -126,7 +137,7 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 
 - `test-desktop-resources` 会把 stage 复制到工作副本之外，避免父级 `node_modules` 掩盖缺依赖；重算 manifest tree hash，并实际 `require(node-pty/ssh2/keyring)`。
 - `test-desktop-lifecycle` 使用 `--auto-quit-ms` 走 `before-quit` 正常退出，验证端口释放；测试环境会移除 `ELECTRON_RUN_AS_NODE`。
-- `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；断言 splash 仍置顶，页面根/body 透明且卡片不透明，避免重新出现双层外框；portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
+- `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；断言 splash 仍置顶，页面根/body 透明且卡片不透明，避免重新出现双层外框；并从真实 Agent 日志断言官方插件、Skills 与 MCP 已发现，禁止 `Bundled skill pack unavailable`。portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
 - `test-desktop-package` 还会在同一 userData 连续启动两次，第二次验证 workspace 注册表与 activePath 保留，且事实源为 `ui-storage.json`，不依赖两次 origin 相同。
 - `test-desktop-startup` 断言 splash 先于 Server 就绪、阶段时序正确、UI 在 8 秒内 connected；win-unpacked 还会在启动中途退出并快照进程，确认不遗留 Server 子进程。结果写 `artifacts/desktop-startup/report.json`。
 - `test-desktop-metadata-isolation` 使用 mock Provider 与伪造 ZCode home 哨兵库，验证 dcode 会话/用量表存在，真实 home 的数据库、Provider、凭据哈希不变。
@@ -143,13 +154,13 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 | 重启后 workspace 丢失 | 检查 `%APPDATA%\dcode\ui-storage.json` 是否可写且含 `dcode-workspaces:v1`；从旧随机端口 origin 升级的数据需重新添加一次 |
 | dcode 用量出现在 ZCode | 检查 smoke.json 的 `metadataPaths` 是否全部位于 dcode userData；确认真实 `~/.zcode/cli/db/db.sqlite` 未被打开，且 Shell 未注入 `ZCODE_SESSION_DB` 等别名 |
 | 关闭后端口仍占用 | `taskkill /PID <pid> /T /F`；确认没有手动启动的 `node entry-http.js` |
-| 安装包/便携版启动失败但 win-unpacked 正常 | 检查 `afterPack` 是否把 `server/node_modules` 拷进 `resources/server` |
+| 安装包/便携版启动失败但 win-unpacked 正常 | 检查 `afterPack` 是否完整复制 `stage/server`，尤其是 `packages/*/node_modules` 与 `packages/bundled-skills` |
 | exe 图标/版本是默认 Electron | 已知限制：`signAndEditExecutable: false`；需要签名/图标元数据时另立任务 |
 
 ## 8. 升级
 
 1. 更新工作副本/references（按 `docs/upgrade-runbook.md`）。
-2. `bash scripts/build-desktop.sh` 重新构建 UI、Server、CLI desktop-agent、staging 与安装包。
+2. `bash scripts/build-desktop.sh` 重新构建 UI、Server、官方 Agent/插件运行时、staging 与安装包。
 3. 用 `bash scripts/test-desktop.sh` 验证。
 4. 用新 `win-unpacked` 覆盖旧安装目录，或分发新 zip/安装包。
 
@@ -159,7 +170,7 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 
 - 仅 Windows x64 验证；未做 macOS/Linux。
 - 未签名、未写 exe 图标/版本元数据、无自动更新。
-- 包体较大（Electron + Node + 原生依赖；0.13.0 portable 为 193,801,193 bytes，约 184.8 MiB）。
-- portable 改用 ZIP 直接展开以避免 7z 临时目录 + CopyFiles 双写，独立验收最终复跑实测解压从约 50.0 秒降到 6.82 秒（同版本多次为 6.82–10.61 秒）；代价是 portable 从 0.12.0 的约 125.5 MiB 增至约 184.8 MiB。zip/NSIS 基本持平。
+- 包体较大（Electron + Node + 原生依赖 + 官方能力资产；0.13.0 portable 为 211,321,323 bytes，约 201.5 MiB）。
+- portable 改用 ZIP 直接展开以避免 7z 临时目录 + CopyFiles 双写，独立验收最终复跑实测解压从约 50.0 秒降到 6.82 秒（同版本多次为 6.82–10.61 秒）；官方插件与 bundled-skills 随包后 portable 比较旧版增加约 16.7 MiB。zip/NSIS 也随官方能力资产增加。
 - 数据仍写入 `%APPDATA%\dcode`，不写安装目录。
 - 单实例、单 Server；不支多窗口/多实例并行。
