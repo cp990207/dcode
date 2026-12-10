@@ -4,6 +4,7 @@ import {
   type ClientHello,
 } from "@zcode/shared/zcode-protocol-v4";
 import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type Row, type SessionView } from "./rows";
+import { ConversationSnapshotBarrier } from "./conversationSnapshotBarrier";
 import { directoryListing, type DirectoryListing } from "./directories";
 import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
 import { normalizeArchivedTasks, type ArchivedSession } from "./sessions";
@@ -29,6 +30,7 @@ import {
 } from "./reconnect";
 import { isStaleAck, staleWatermark, type CasWatermark } from "./cas";
 import type { ProviderSettingsView } from "@zcode/services";
+import { convertToZCodeAgentMcpServer, type ZCodeAgentMcpServer } from "@zcode/shared";
 import { uiStorage } from "./storage";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
@@ -100,6 +102,7 @@ export class ZCodeSessionClient {
   private sessionBootstrapError?: string;
   private sessionBootstrapPromise?: Promise<boolean>;
   private transportEpoch = 0;
+  private readonly snapshotBarrier = new ConversationSnapshotBarrier();
 
   constructor(options: ZCodeSessionOptions) {
     this.options = options;
@@ -117,6 +120,32 @@ export class ZCodeSessionClient {
 
   private assertOpenEpoch(epoch: number): void {
     if (this.closed || epoch !== this.transportEpoch) throw new StaleTransportError();
+  }
+
+  private async waitForSnapshot(): Promise<void> {
+    const wait = this.snapshotBarrier.current;
+    if (wait) await wait.promise;
+    if (!this.sessionId || this.view.sessionId !== this.sessionId || !this.view.logEpoch) {
+      throw new Error("会话快照尚未就绪，请稍后重试");
+    }
+  }
+
+  private isCurrentConversationFrame(topic: unknown, subscriptionId: unknown): boolean {
+    return Boolean(
+      this.sessionId &&
+        this.subscriptionId &&
+        topic === `conversation/${this.sessionId}` &&
+        subscriptionId === this.subscriptionId,
+    );
+  }
+
+  private applyConversationSnapshot(snapshot: any, sessionId = this.sessionId): void {
+    this.view = applySnapshot(snapshot, {
+      sessions: this.view.sessions,
+      providers: this.view.providers,
+      sessionId,
+    });
+    this.options.onView(this.view);
   }
 
   async connect(): Promise<void> {
@@ -293,11 +322,16 @@ export class ZCodeSessionClient {
    * state without a reload. Returns whether a subscribed session exists.
    */
   async ensureSession(): Promise<boolean> {
-    if (this.sessionId && this.subscriptionId) return true;
+    if (this.sessionBootstrapPromise) return this.sessionBootstrapPromise;
+    if (this.sessionId && this.subscriptionId) {
+      await this.waitForSnapshot();
+      return true;
+    }
     return this.bootstrapSession();
   }
 
   private rollbackSession(): void {
+    this.snapshotBarrier.cancelAll(new StaleTransportError());
     this.sessionId = "";
     this.subscriptionId = "";
     this.removeStoredSessionId();
@@ -318,6 +352,7 @@ export class ZCodeSessionClient {
   private teardownTransport(): void {
     this.transportEpoch += 1;
     this.sessionBootstrapPromise = undefined;
+    this.snapshotBarrier.cancelAll(new StaleTransportError());
     for (const dispose of this.disposers.splice(0)) {
       try {
         dispose();
@@ -457,6 +492,7 @@ export class ZCodeSessionClient {
     this.assertCurrentTransport(epoch, agent);
     const projectRoot = this.projectRoot;
     const projectId = this.projectId;
+    let ownedSessionId = "";
     try {
       if (this.subscriptionId) {
         const subscriptionId = this.subscriptionId;
@@ -473,6 +509,7 @@ export class ZCodeSessionClient {
       this.assertCurrentTransport(epoch, agent);
       this.removeStoredSessionId();
       const sessionId = `sess_${crypto.randomUUID()}`;
+      ownedSessionId = sessionId;
       this.sessionId = sessionId;
       this.view = {
         ...emptyView(),
@@ -495,6 +532,7 @@ export class ZCodeSessionClient {
         throw new Error(`createSession 失败：${createAck?.status ?? "unknown"}`);
       }
       const nextSessionId = createAck?.result?.sessionId || sessionId;
+      ownedSessionId = nextSessionId;
       this.sessionId = nextSessionId;
       this.view = { ...this.view, sessionId: nextSessionId };
       this.options.onView(this.view);
@@ -505,6 +543,7 @@ export class ZCodeSessionClient {
       this.setSessionBootstrapError(undefined);
     } catch (error) {
       if (!this.isCurrentTransport(epoch, agent)) throw new StaleTransportError();
+      if (this.sessionId !== ownedSessionId) throw new StaleTransportError();
       this.rollbackSession();
       this.setSessionBootstrapError(error instanceof Error ? error.message : String(error));
       throw error;
@@ -517,12 +556,32 @@ export class ZCodeSessionClient {
     sessionId = this.sessionId,
   ): Promise<void> {
     this.assertCurrentTransport(epoch, agent);
-    const subscribeAck = await agent.subscribeConversationV4({
-      workspacePath: this.projectRoot,
-      sessionId,
-    });
-    this.assertCurrentTransport(epoch, agent);
-    this.subscriptionId = subscribeAck?.ack?.subscriptionId ?? "";
+    this.snapshotBarrier.cancelAll(new StaleTransportError());
+    const wait = this.snapshotBarrier.begin(sessionId);
+    try {
+      const subscribeAck = await agent.subscribeConversationV4({
+        workspacePath: this.projectRoot,
+        sessionId,
+      });
+      this.assertCurrentTransport(epoch, agent);
+      const subscriptionId = subscribeAck?.ack?.subscriptionId ?? "";
+      if (!subscriptionId) throw new Error("会话订阅未返回 subscriptionId");
+      this.subscriptionId = subscriptionId;
+      const staged = this.snapshotBarrier.bind(wait, subscriptionId);
+      if (staged.snapshot) {
+        this.applyConversationSnapshot(staged.snapshot, wait.sessionId);
+        this.snapshotBarrier.resolve(wait);
+      }
+      await wait.promise;
+      this.assertCurrentTransport(epoch, agent);
+      if (this.sessionId !== sessionId || this.subscriptionId !== subscriptionId) {
+        throw new StaleTransportError();
+      }
+      if (!this.view.logEpoch) throw new Error("会话快照尚未就绪，请稍后重试");
+    } catch (error) {
+      this.snapshotBarrier.cancel(wait, error);
+      throw error;
+    }
   }
 
   private async subscribeSessionsIndex(): Promise<void> {
@@ -578,9 +637,27 @@ export class ZCodeSessionClient {
     if (!this.projectRoot) throw new Error("工作区未初始化");
     const service = this.services?.mcpSyncService;
     if (!service?.listWorkspaceMcpServerStatuses) throw new Error("MCP 服务不可用");
+    // `.agents/mcp.json` 等目录 fallback 只存在于 UI 的解析结果里；Agent 的
+    // mcp/list 不会自动重读它们，必须像上游设置页一样显式下发，否则能力页会漏项。
+    const directory = service.loadMcpFromUserDirectory
+      ? await service.loadMcpFromUserDirectory({ workspacePath: this.projectRoot })
+      : undefined;
+    const candidates = new Map<string, ZCodeAgentMcpServer>();
+    for (const record of directory?.servers ?? []) {
+      if (record.enabled === false) continue;
+      const converted = convertToZCodeAgentMcpServer(
+        record.name,
+        record.config,
+        record.scope === "workspace" ? "workspace" : "user",
+      );
+      if (!converted) continue;
+      const existing = candidates.get(record.name);
+      if (!existing || record.scope === "workspace") candidates.set(record.name, converted);
+    }
     const result = await service.listWorkspaceMcpServerStatuses({
       workspacePath: this.projectRoot,
       mode: "connect",
+      ...(candidates.size > 0 ? { mcpServers: [...candidates.values()] } : {}),
     });
     return normalizeMcpStatuses(result);
   }
@@ -845,6 +922,7 @@ export class ZCodeSessionClient {
 
   async previewFileRewind(row: Row): Promise<FileRewindPreview> {
     if (!this.sessionId) throw new Error("会话未创建");
+    await this.waitForSnapshot();
     if (!this.agent?.conversationFileRewindPreviewV4) {
       throw new Error("当前客户端不支持文件回滚预览");
     }
@@ -864,6 +942,7 @@ export class ZCodeSessionClient {
     preview: FileRewindPreview;
   }> {
     if (!this.sessionId) throw new Error("会话未创建");
+    await this.waitForSnapshot();
     const target = this.rowTarget(row);
     const ack = await this.agent.sendConversationCommandV4({
       workspacePath: this.projectRoot,
@@ -887,6 +966,7 @@ export class ZCodeSessionClient {
 
   async switchModel(providerId: string, modelId: string, thought = ""): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
+    await this.waitForSnapshot();
     const ack = await this.agent.sendConversationCommandV4({
       workspacePath: this.projectRoot,
       projectId: this.projectId,
@@ -919,6 +999,9 @@ export class ZCodeSessionClient {
     mode: "plan" | "build" | "guarded" | "yolo",
   ): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
+    await this.waitForSnapshot();
+    // 核心可能已在创建时继承项目权限模式；快照是权威值，同值不再发送冗余 CAS。
+    if (this.view.config?.mode === mode) return;
     let watermark: CasWatermark = this.casWatermark();
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const ack = await this.agent.sendConversationCommandV4({
@@ -952,7 +1035,11 @@ export class ZCodeSessionClient {
 
 
   async openSession(sessionId: string): Promise<void> {
-    if (!sessionId || sessionId === this.sessionId) return;
+    if (!sessionId) return;
+    if (sessionId === this.sessionId) {
+      await this.waitForSnapshot();
+      return;
+    }
     const epoch = this.transportEpoch;
     const agent = this.agent;
     this.assertCurrentTransport(epoch, agent);
@@ -1001,6 +1088,7 @@ export class ZCodeSessionClient {
       return true;
     } catch {
       if (!this.isCurrentTransport(epoch, agent)) throw new StaleTransportError();
+      if (this.sessionId !== saved) throw new StaleTransportError();
       this.sessionId = "";
       this.subscriptionId = "";
       this.removeStoredSessionId();
@@ -1080,6 +1168,7 @@ export class ZCodeSessionClient {
     this.closed = true;
     this.transportEpoch += 1;
     this.sessionBootstrapPromise = undefined;
+    this.snapshotBarrier.cancelAll(new StaleTransportError());
     this.connecting = false;
     this.connectedOnce = false;
     if (this.reconnectTimer) {
@@ -1136,16 +1225,22 @@ export class ZCodeSessionClient {
     if (this.closed) return;
     const payload = frame?.frame?.payload;
     if (!payload) return;
+    const topic = frame?.topic;
+    const subscriptionId = frame?.subscriptionId;
     if (payload.kind === "snapshot" && payload.snapshot) {
-      this.view = applySnapshot(payload.snapshot, {
-        sessions: this.view.sessions,
-        providers: this.view.providers,
-        sessionId: this.sessionId,
-      });
-      this.options.onView(this.view);
+      if (this.snapshotBarrier.current) {
+        const accepted = this.snapshotBarrier.accept(topic, subscriptionId, payload.snapshot);
+        if (accepted.kind !== "ready") return;
+        this.applyConversationSnapshot(accepted.snapshot, accepted.wait.sessionId);
+        this.snapshotBarrier.resolve(accepted.wait);
+        return;
+      }
+      if (!this.isCurrentConversationFrame(topic, subscriptionId)) return;
+      this.applyConversationSnapshot(payload.snapshot);
       return;
     }
     if (payload.kind === "deltas" && Array.isArray(payload.deltas)) {
+      if (!this.isCurrentConversationFrame(topic, subscriptionId)) return;
       this.view = applyDeltas(this.view, payload.deltas);
       this.options.onView(this.view);
     }

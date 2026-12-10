@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyStagedManifest } from "./stage-desktop-resources.mjs";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
+import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const APP = join(ROOT, "workbench", ".work", "zcode", "apps", "dcode-desktop");
@@ -77,7 +78,7 @@ async function main() {
       join(isolated, "server", "entry-http.js"),
     ], {
       cwd: join(isolated, "server"),
-      env: {
+      env: desktopTestEnv({
         ...buildDcodeRuntimeEnv({
           dataDir: join(RUN_DIR, "data"),
           env: process.env,
@@ -89,7 +90,7 @@ async function main() {
         ZCODE_WEB_STATIC_ROOT: join(isolated, "ui"),
         ZCODE_SERVER_WORKSPACE: join(RUN_DIR, "workspace"),
         ZCODE_RUNTIME_HOST_PATH: join(isolated, "tools", "runtime-host", "zcode-runtime-host.exe"),
-      },
+      }),
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });

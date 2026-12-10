@@ -2,7 +2,7 @@
 /**
  * Stage a self-contained desktop runtime:
  *   stage/ui                  dcode UI dist
- *   stage/server              ZCode server dist + agent bundle + external deps
+ *   stage/server              ZCode server dist + agent/official plugins/bundled skills + external deps
  *   stage/tools/runtime-host  zcode-runtime-host.exe
  *   stage/icon.png            256x256 app icon
  *   stage/manifest.json       versions + hashes
@@ -22,7 +22,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -33,6 +33,14 @@ const OUT = argOut >= 0 ? resolve(process.argv[argOut + 1]) : join(APP, "stage")
 const UI_DIST = join(WC, "apps", "dcode-ui", "dist");
 const SERVER_DIST = join(WC, "packages", "server", "dist");
 const AGENT_BUNDLE = join(WC, "apps", "zcode-cli", "packages", "cli", "dist", "zcode.cjs");
+const AGENT_RUNTIME_DIR = join(
+  WC,
+  "packages",
+  "desktop",
+  "bundled-agents",
+  `${process.platform}-${process.arch}`,
+  "glm",
+);
 const RUNTIME_HOST =
   process.env.ZCODE_RUNTIME_HOST_PATH ||
   "D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe";
@@ -169,6 +177,10 @@ export function assertRequiredRuntimeFiles(root) {
     "server/node_modules/node-pty/prebuilds/win32-x64/winpty.dll",
     "server/node_modules/ssh2/lib/protocol/crypto/build/Release/sshcrypto.node",
     "server/node_modules/@napi-rs/keyring-win32-x64-msvc/keyring.win32-x64-msvc.node",
+    "server/packages/bundled-skills/skills/dynamic-workflows/SKILL.md",
+    "server/packages/zcode-guide-plugin/.zcode-plugin/plugin.json",
+    "server/packages/node-repl-host/dist/mcp/server.js",
+    "server/packages/browser-use-plugin/scripts/browser-client.mjs",
   ];
   for (const relativePath of required) {
     const absolute = join(root, relativePath);
@@ -371,6 +383,10 @@ async function main() {
   required(join(UI_DIST, "index.html"), "先运行 bash scripts/build-dcode-ui.sh");
   required(join(SERVER_DIST, "entry-http.js"), "先构建 ZCode Server");
   required(AGENT_BUNDLE, "缺少 ZCode CLI zcode.cjs");
+  required(
+    AGENT_RUNTIME_DIR,
+    "缺少官方 Agent 运行时资产；请运行 node packages/desktop/scripts/prepare-agent-node-bundle.mjs",
+  );
   required(RUNTIME_HOST, "设置 ZCODE_RUNTIME_HOST_PATH");
   required(NODE_EXE, "缺少便携 Node（.tools/node-v24.23.0-win-x64/node.exe）");
   assertDesktopAgentBundle(AGENT_BUNDLE);
@@ -384,13 +400,21 @@ async function main() {
   log(`server -> ${join(OUT, "server")}`);
   copyDir(SERVER_DIST, join(OUT, "server"));
   writeFileSync(join(OUT, "server", "package.json"), `${JSON.stringify({ type: "module" }, null, 2)}\n`);
-  cpSync(AGENT_BUNDLE, join(OUT, "server", "zcode.cjs"));
+  // 官方插件与 bundled skills 必须和 zcode.cjs 同级，bootstrap 的 filesystem
+  // seed 才会发现它们。只复制主 bundle 会让能力页的 MCP/Skills/Commands 全空。
+  copyDir(AGENT_RUNTIME_DIR, join(OUT, "server"), {
+    filter: (source) =>
+      !isPrunedBuildArtifact(source) &&
+      ![".DS_Store", "__pycache__", ".venv"].includes(basename(source)) &&
+      !source.endsWith(".pyc"),
+  });
   const scanned = scanExternalImports(join(OUT, "server"));
   log(`scanned external imports: ${scanned.join(", ")}`);
   const stagedPackages = stageNodeModules(join(OUT, "server"), [
     ...new Set([...EXTERNAL_DEPENDENCIES, ...scanned]),
   ]);
   assertNoPrunedArtifacts(join(OUT, "server", "node_modules"));
+  assertNoPrunedArtifacts(join(OUT, "server", "packages"));
 
   log(`node -> ${join(OUT, "node", "node.exe")}`);
   mkdirSync(join(OUT, "node"), { recursive: true });
@@ -427,6 +451,15 @@ async function main() {
       "ui/index.html": sha256(join(OUT, "ui", "index.html")),
       "server/entry-http.js": sha256(join(OUT, "server", "entry-http.js")),
       "server/zcode.cjs": sha256(join(OUT, "server", "zcode.cjs")),
+      "server/packages/bundled-skills/skills/dynamic-workflows/SKILL.md": sha256(
+        join(OUT, "server", "packages", "bundled-skills", "skills", "dynamic-workflows", "SKILL.md"),
+      ),
+      "server/packages/zcode-guide-plugin/.zcode-plugin/plugin.json": sha256(
+        join(OUT, "server", "packages", "zcode-guide-plugin", ".zcode-plugin", "plugin.json"),
+      ),
+      "server/packages/node-repl-host/dist/mcp/server.js": sha256(
+        join(OUT, "server", "packages", "node-repl-host", "dist", "mcp", "server.js"),
+      ),
       "node/node.exe": sha256(join(OUT, "node", "node.exe")),
       "tools/runtime-host/zcode-runtime-host.exe": sha256(
         join(OUT, "tools", "runtime-host", "zcode-runtime-host.exe"),

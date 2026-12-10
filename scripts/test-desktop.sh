@@ -11,7 +11,12 @@ if [ -f "$ROOT/.tools/activate.sh" ]; then
   source "$ROOT/.tools/activate.sh"
 fi
 
-echo "== 1/7 staging server 隔离启动"
+echo "== 1/7 staging server 隔离启动与产物发布契约"
+node --test \
+  "$ROOT/scripts/test-publish-desktop-artifacts.test.mjs" \
+  "$ROOT/scripts/test-desktop-build-contract.test.mjs" \
+  "$ROOT/scripts/test-desktop-test-env.test.mjs" \
+  "$ROOT/scripts/test-dcode-runtime-env.test.mjs"
 bash "$ROOT/scripts/test-desktop-resources.sh"
 
 echo "== 2/7 生命周期（启动/健康/退出/无残留）"

@@ -1199,3 +1199,34 @@
 - **预防措施**：启动体验验收不能只数 BrowserWindow 或删 NSIS 配置，还要区分原生窗口、页面根容器和内容卡片的合成层；frameless 窗口默认仍可能有不透明底色，必须用真实截图与计算样式验证“只有一个可见表面”。
 - **状态**：Phase 17 已收口（UI 52 文件 / 378 单测、契约 10/10、smoke 60fps、UX、视觉 64、核心边界、桌面 7/7 与 portable 顺序复跑通过；独立验收 `passed=true`；已合并 `main`，tag `phase-17-done`）。
 - **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`workbench/apps/dcode-desktop/src/startup.html`、`scripts/test-desktop-build-contract.test.mjs`、`scripts/test-desktop-package.mjs`、`docs/research/startup-splash-single-surface-2026-12-07.md`
+
+## EXP-0084：订阅 ACK 不等于会话快照就绪，新建会话不能立即恢复模式
+
+- **日期**：2026-12-07
+- **场景**：工作区上次选择“完全访问”后新建会话，出现“新会话未能恢复完全访问：会话快照尚未就绪，请稍后重试”。
+- **根因**：V4 `subscribeConversationV4` 公共响应严格只返回 ACK，initial snapshot 作为 post-response notification 发送；dcode `createSession()` 只等待订阅 ACK 就返回，随后立即用本地偏好下发 `switchCollaborationMode`。此时视图仍是 `revision:0/logEpoch:""`，CAS 水位守卫直接抛错。核心实际已在创建时继承项目 permission mode，命令尚未发出，因此红条是重复恢复逻辑的误报。
+- **解决方案**：会话订阅增加当前 topic/subscription 的首个 snapshot 屏障，ACK 前早到的帧按 subscriptionId 暂存，ACK 后只应用匹配当前订阅的帧；`createSession/restoreSession/openSession` 等到首帧应用后才返回。模式切换前等待同一屏障，并优先使用快照中的 `config.mode`，已等于目标值时不再发送冗余 CAS。屏障逻辑抽取为 `ConversationSnapshotBarrier` 独立模块，connection 只负责订阅编排与投影应用。回归测试覆盖 ACK 早到、snapshot 迟到、早于 ACK 的 snapshot、旧订阅帧过滤、同值模式 no-op、替换/取消/超时。
+- **预防措施**：凡“订阅成功”与“投影就绪”是两个协议阶段，必须显式建模 ready 状态；CAS 命令不能从空视图猜水位。异步首帧要绑定 topic + subscriptionId + transport epoch，既等待正确快照，也拒绝旧订阅迟到帧。
+- **状态**：已实现并验证；UI **54 文件 / 389 单测 PASS**，标准构建（含 `version.json`）通过，smoke / UX / Provider E2E 全部 PASS，定向 Oxlint 0 error（5 条存量 warning）。UX / Provider 重跑使用 `%TEMP%` 隔离 credential secret，绕过本机 Windows Credential Manager 的 `ERROR_NOT_ENOUGH_MEMORY` 环境故障。
+- **关联**：`workbench/apps/dcode-ui/src/zcode/connection.ts`、`src/zcode/conversationSnapshotBarrier.ts`、`src/zcode/conversationSnapshotBarrier.test.ts`、`src/zcode/connectionSnapshot.test.ts`、`src/app/App.tsx`、`scripts/e2e-ux.mjs`
+
+## EXP-0085：桌面包只复制 zcode.cjs 会让官方能力资产全部缺失
+
+- **日期**：2026-12-09
+- **场景**：dcode 桌面端“能力”页的 MCP、Skills、Commands 都是空；用户希望产物放在仓库根目录，避免进入深层 release 路径。
+- **根因**：dcode 旧构建只调用 CLI bundle，并把 `zcode.cjs` 单独复制进 staging，漏掉上游桌面脚本 stage 的 `glm/packages/*-plugin` 与 `packages/bundled-skills`。ADR-006 又把 HOME 隔离到空数据目录，因此 Agent 日志中 `enabledPluginCount/pluginCount/skillRootCount/mcpServerCount` 全为 0，并出现 `Bundled skill pack unavailable`。UI 的三个能力 RPC 均正常返回空数组，不是前端门控。
+- **解决方案**：构建改为复用上游 `prepare-agent-node-bundle.mjs`；staging 与 electron-builder `afterPack` 完整复制 `stage/server`，确保插件、bundled skills、npm 与嵌套原生依赖随包。能力页读取用户目录 MCP 配置并显式下发启用的 `mcpServers`，补齐 `.agents/mcp.json` fallback。最终产物由 `publish-desktop-artifacts.mjs` 发布到根目录 `release/`，生成大小、SHA-256 与 win-unpacked treeHash 清单。
+- **预防措施**：桌面包烟测不能只断言 connected；必须从真实 Agent 日志断言插件、Skill、Command、MCP 数量为正，并禁止 `Bundled skill pack unavailable`。staging/afterPack 要显式验证能力资产，防止 extraResources 的 node_modules 过滤规则再次丢掉嵌套依赖。
+- **环境注意**：Git Bash 的 MSYS tar 无法可靠处理 Node 传入的 `D:/...` 路径，构建脚本优先使用 Windows System32 tar；Windows Credential Manager 在无界面测试中可能返回错误码 8，桌面测试默认注入隔离的 `ZCODE_CREDENTIAL_SECRET`。本机 DSH 沙箱给工作区根目录物理产物继承了特殊权限，Electron 会启动即退；当前 `release/` 使用指向 `workbench/release/` 的目录联接，发布脚本仍按根目录路径写入。
+- **状态**：已实现并验证；UI 55 文件 / 391 单测、桌面七项、win-unpacked/portable 能力烟测（plugins=11、skills=9、commands=1、mcp=6）、smoke、UX、核心边界与发布哈希均通过。
+- **关联**：`scripts/build-desktop.sh`、`scripts/stage-desktop-resources.mjs`、`scripts/publish-desktop-artifacts.mjs`、`workbench/apps/dcode-desktop/electron-builder.config.cjs`、`workbench/apps/dcode-ui/src/zcode/connection.ts`、`docs/research/desktop-capabilities-and-release-layout-2026-12-09.md`
+
+## EXP-0086：对话留白要同时检查内容列 token 与子组件的二级宽度上限
+
+- **日期**：2026-12-10
+- **场景**：用户反馈 AI 对话输出没有占满可用窗口，右侧留下明显空白，希望优化展示 UI。
+- **根因**：Phase 6 的后置 `:root` 规则把 `--content-max` 从 `960px` 覆盖为 `880px`；助手正文与 Markdown 又限制为 `72ch`，工具组/工具卡为 `820px`，思考过程为 `76ch`。外层内容列与内层子项双重限宽，且子项左对齐，空白主要压在右侧。旧实现 UX 断言实测 1280px 内容列 `880px`、助手正文仅 `543.375px`。
+- **解决方案**：把内容列统一为 `1440px`，助手正文、Markdown、代码、表格、工具组/卡、子 Agent 卡与思考过程使用 `100%` 同列宽；composer/statusbar 从硬编码 `880px` 改为引用 `--content-max`；保留用户气泡 72% 右对齐、24px 最小边距、内部滚动与 `overscroll-behavior:contain`。短会话底部空白保持顶部对齐，不改为底对齐。
+- **预防措施**：布局问题要读最终生效的 CSS，不能只看根 token；同一内容列的所有者（对话、输入区、状态栏、面板）必须共用 token。验收同时覆盖 DOM 几何与视觉基线，并在 1280/1600/768 三种宽度断言无横向溢出。
+- **状态**：Phase 18 已验证并独立验收 `passed=true`；UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX、视觉 64、类型检查、Lint、架构与核心边界通过。
+- **关联**：`workbench/apps/dcode-ui/src/styles.css`、`src/styles-tools.css`、`src/styles-reasoning.css`、`scripts/e2e-ux.mjs`、`docs/research/conversation-width-ux-2026-12-10.md`、`docs/phase-18-gate.md`

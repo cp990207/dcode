@@ -1,5 +1,6 @@
 .reasoning {
-  max-width: 76ch;
+  width: 100%;
+  max-width: none;
   margin: 4px 0 14px;
   padding-left: 12px;
   border-left: 2px solid var(--border-strong);

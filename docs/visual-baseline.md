@@ -1,4 +1,4 @@
-# 视觉基线（Phase 3 → Phase 15）
+# 视觉基线（Phase 3 → Phase 18）
 
 > 基线清单：[visual-baseline.json](visual-baseline.json)（入库）
 > 截图产物：`artifacts/visual/baseline/`、`artifacts/visual/current/`（gitignored）
@@ -29,7 +29,7 @@
 | 计划（展开） | `/?panels=1&expanded=1` | `.plan-panel` | light/dark | 1280×800、768×900 |
 | 状态栏读数 | `/?visual=1` | `.statusbar` | light/dark | 1280×800、768×900 |
 
-共 64 张（16 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数 4 个目标；Phase 9 只增加桌面壳，未改变 UI 视觉；Phase 10 新增斜杠命令面板 `slash-menu`；Phase 14 新增工具过程 `tool-process` 与错误态 `tool-error`；Phase 15 新增思考过程 `reasoning`。夹具内容固定，不含时间戳、随机数据或真实模型输出。
+共 64 张（16 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数 4 个目标；Phase 9 只增加桌面壳，未改变 UI 视觉；Phase 10 新增斜杠命令面板 `slash-menu`；Phase 14 新增工具过程 `tool-process` 与错误态 `tool-error`；Phase 15 新增思考过程 `reasoning`；Phase 18 将对话内容列扩大到 `1440px`，正文、代码、表格、工具与思考过程改为占满同一内容列，并重新生成受影响基线。夹具内容固定，不含时间戳、随机数据或真实模型输出。
 
 ## 3. 命令
 

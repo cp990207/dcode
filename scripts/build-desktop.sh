@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建 dcode 桌面端：UI → Server/CLI → 桌面主进程 → 自包含 staging → Windows 产物。
+# 构建 dcode 桌面端：UI → Server/官方 Agent 运行时 → 桌面主进程 → staging → Windows 产物 → 根目录 release。
 # 用法：bash scripts/build-desktop.sh [zip|nsis|portable|dir ...]
 # 环境变量：
 #   ELECTRON_BUILDER_BINARIES_MIRROR  electron-builder 二进制镜像（GitHub 慢时用 npmmirror）
@@ -33,13 +33,15 @@ done
 echo "== 1/6 构建 UI（同步源码、frozen install、version.json）"
 bash "$ROOT/scripts/build-dcode-ui.sh"
 
-echo "== 2/6 重建 ZCode Server 与 desktop-agent CLI"
+echo "== 2/6 重建 ZCode Server 与官方 Agent 运行时资产"
 cd "$WC"
 # 先清理再构建，避免 tsup/tsc 的旧输出残留被误当成本轮产物。
 rm -rf "$WC/packages/server/dist" "$WC/apps/zcode-cli/packages/cli/dist"
 pnpm --filter @zcode/server build
-pnpm --filter '@zcode/cli^...' -r --workspace-concurrency=1 build
-NODE_ENV=production ZCODE_E2E_COVERAGE=0 pnpm --filter @zcode/cli build:desktop-agent
+# 上游桌面打包入口同时构建 CLI、官方插件 runtime、bundled skills，并把它们
+# stage 到 bundled-agents/<platform>/glm；dcode 只复制 zcode.cjs 会丢掉能力资产。
+# Git Bash 的 MSYS tar 无法可靠处理 Node 传入的 D:/ 路径，优先用 Windows tar。
+PATH="/c/Windows/System32:$PATH" node packages/desktop/scripts/prepare-agent-node-bundle.mjs
 
 echo "== 3/6 构建桌面主进程"
 pnpm --filter @dcode/desktop build
@@ -66,4 +68,11 @@ for artifact in "${ARTIFACTS[@]}"; do
   [ -f "$artifact" ] || { echo "missing desktop artifact: $artifact" >&2; exit 1; }
 done
 ls -lh "${ARTIFACTS[@]}"
+
+echo "== 发布到仓库根目录 release/"
+PUBLISH_ARGS=()
+for target in "${TARGETS[@]}"; do
+  PUBLISH_ARGS+=(--target "$target")
+done
+node "$ROOT/scripts/publish-desktop-artifacts.mjs" --version "$VERSION" "${PUBLISH_ARGS[@]}"
 echo "desktop build done"

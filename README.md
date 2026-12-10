@@ -4,9 +4,9 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 17 启动界面单卡片修复已合并 `main`（tag `phase-17-done`）；UI/桌面 v0.13.0；Web 与桌面均可运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；UI/桌面 v0.13.0；Web 与桌面均可运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)、[ADR-006](docs/adr/ADR-006-desktop-startup-storage-isolation.md)）。
-> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；Phase 10：[plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)；Phase 11：[plans/phase-11-provider-config.md](plans/phase-11-provider-config.md)；Phase 12：[plans/phase-12-provider-ux.md](plans/phase-12-provider-ux.md)；Phase 13：[plans/desktop-startup-workspace-isolation.md](plans/desktop-startup-workspace-isolation.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
+> Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；Phase 10：[plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)；Phase 11：[plans/phase-11-provider-config.md](plans/phase-11-provider-config.md)；Phase 12：[plans/phase-12-provider-ux.md](plans/phase-12-provider-ux.md)；Phase 13：[plans/desktop-startup-workspace-isolation.md](plans/desktop-startup-workspace-isolation.md)；Phase 18：[plans/phase-18-conversation-width.md](plans/phase-18-conversation-width.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 
 ## 运行 dcode（Web）
 
@@ -57,7 +57,7 @@ bash scripts/rehearse-upgrade.sh    # 无网络升级流水线演练
 bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server + 本机浏览器
 bash scripts/e2e-ux.sh              # UX E2E：目录选择/归档/工作区/设置/输入/上下文/模型
 bash scripts/e2e-provider.sh        # Provider E2E：空数据首启/自定义端点/思考/测试连接/编辑
-bash scripts/e2e-visual.sh          # 视觉基线：52 张确定性截图（像素比较 + AA 容差）
+bash scripts/e2e-visual.sh          # 视觉基线：64 张确定性截图（像素比较 + AA 容差）
 bash scripts/test-desktop.sh       # 桌面专项：工程契约/staging/生命周期/win-unpacked/portable/workspace 持久化/元数据隔离
 bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 ```

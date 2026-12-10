@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.26（2026-12-07）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 17 已合并 `main`，tag `phase-17-done`；产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.27（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；产品版本 v0.13.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -17,7 +17,7 @@
 > Phase 13 详细计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
 > Phase 14 详细计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)
 > Phase 15 详细计划：[phase-15-reasoning-stream.md](phase-15-reasoning-stream.md)；调研：[reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)
-> Phase 16 详细计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；Phase 17 详细计划：[phase-17-startup-splash-single-surface.md](phase-17-startup-splash-single-surface.md)
+> Phase 16 详细计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；Phase 17 详细计划：[phase-17-startup-splash-single-surface.md](phase-17-startup-splash-single-surface.md)；Phase 18 详细计划：[phase-18-conversation-width.md](phase-18-conversation-width.md)；调研：[conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -42,6 +42,7 @@
 | Phase 15 | 思考过程流式展示与排版 | 运行态展开、轻量缓冲、衬线区分、自动收起、内部滚动与 reduced motion | G15 |
 | Phase 16 | 桌面外壳滚动与启动遮罩 | 锁定 document 滚动、对话区单一滚动所有者、 portable 单 splash、高优先级置顶 | G16 |
 | Phase 17 | 启动界面单一视觉表面 | 透明 splash 窗口、透明页面外层、单卡片表面、计算样式与截图回归 | G17 |
+| Phase 18 | 对话内容宽度与留白 | 1440px 响应式内容列、正文/代码/表格/工具/思考同列宽、几何与视觉回归 | G18 |
 
 ```mermaid
 flowchart LR
@@ -66,6 +67,7 @@ flowchart LR
   P14 --> P15[Phase 15 思考过程/流式排版]
   P15 --> P16[Phase 16 桌面外壳/启动遮罩]
   P16 --> P17[Phase 17 启动界面单一表面]
+  P17 --> P18[Phase 18 对话内容宽度]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -339,6 +341,15 @@ flowchart LR
 - Electron splash 提升到 `screen-saver` always-on-top 层级，显示时重新置顶、聚焦；smoke 输出 `splashAlwaysOnTop`。
 - 已通过：UI 52 文件 / 378 单测、契约 9/9、smoke 60fps、UX 滚动回归、视觉 64 张、核心边界、桌面七项与 portable 验收、独立验收 `passed=true`。
 - 收口：已 `--no-ff` 合并 `main`，annotated tag `phase-16-done`，修复分支删除；最终桌面包在合并后重建并复跑烟测。
+
+## Phase 18：对话内容宽度与留白（已验证）
+
+> 计划：[phase-18-conversation-width.md](phase-18-conversation-width.md)；调研：[conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Gate：[phase-18-gate.md](../docs/phase-18-gate.md)。
+
+- 根因：Phase 6 后置 token 将内容列固定为 `880px`，助手正文/Markdown 再限制为 `72ch`，工具组/工具卡为 `820px`，思考过程为 `76ch`，多层限制叠加形成右侧留白。
+- 修复：内容列统一为 `1440px`，AI 输出子组件使用 `100%` 同列宽；composer/statusbar 改用同一 token；保留用户气泡 72%、24px 最小边距与内部滚动。
+- 验证：UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX 1280/1600/768 几何断言、视觉 64、类型检查、Lint、架构与核心边界通过；独立验收 `passed=true`。
+- 非目标：不改 ZCode 核心/协议/桌面壳；不把短会话改为底对齐；产品版本保持 `0.13.0`。
 
 ## 横向工作流
 
