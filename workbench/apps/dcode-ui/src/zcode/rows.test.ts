@@ -34,6 +34,54 @@ describe("conversation projection", () => {
     expect(view.rowsWindow).toEqual({ totalCount: 7, firstRowId: 4 });
   });
 
+  it("ignores upserts for rows outside the loaded window", () => {
+    const view = applySnapshot({
+      rows: { totalCount: 5, firstRowId: 4, window: [{ rowId: 4, kind: "userInput" }] },
+    });
+
+    const next = applyDeltas(view, [
+      { op: "row.upserted", row: { rowId: 3, kind: "assistantText", text: "evicted" } },
+    ]);
+
+    expect(next.rows).toEqual(view.rows);
+    expect(next.rowsWindow).toEqual({ totalCount: 5, firstRowId: 4 });
+  });
+
+  it("removes a rewind tail and decrements only the loaded rows it removes", () => {
+    const view = applySnapshot({
+      rows: {
+        totalCount: 6,
+        firstRowId: 1,
+        window: [
+          { rowId: 1, kind: "userInput" },
+          { rowId: 2, kind: "assistantText" },
+          { rowId: 3, kind: "toolCall" },
+        ],
+      },
+    });
+
+    const next = applyDeltas(view, [{ op: "row.removed", fromRowId: 3 }]);
+
+    expect(next.rows.map((row) => row.rowId)).toEqual([1, 2]);
+    expect(next.rowsWindow).toEqual({ totalCount: 5, firstRowId: 1 });
+  });
+
+  it("clears an entire rewound branch and lets the next append reset its anchor", () => {
+    const view = applySnapshot({
+      rows: { totalCount: 3, firstRowId: 1, window: [{ rowId: 1, kind: "userInput" }] },
+    });
+
+    const rewound = applyDeltas(view, [{ op: "row.removed", fromRowId: 1 }]);
+    expect(rewound.rows).toEqual([]);
+    expect(rewound.rowsWindow).toEqual({ totalCount: 0, firstRowId: null });
+
+    const appended = applyDeltas(rewound, [
+      { op: "row.appended", row: { rowId: 4, kind: "userInput" } },
+    ]);
+    expect(appended.rows.map((row) => row.rowId)).toEqual([4]);
+    expect(appended.rowsWindow).toEqual({ totalCount: 1, firstRowId: 4 });
+  });
+
   it("tracks revision and logEpoch from state updates", () => {
     let view = applySnapshot({ revision: 1, logEpoch: "epoch-a", rows: { window: [] } });
     view = applyDeltas(view, [

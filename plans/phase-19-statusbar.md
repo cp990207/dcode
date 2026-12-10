@@ -1,7 +1,7 @@
 # Phase 19：状态栏信息密度与运行态可观测性（2026-12-10）
 
 > 调研：[docs/research/statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)
-> 分支：`phase/19-statusbar`（基于 `main`，产品版本保持 `0.14.0`；开发验收完成后按用户要求合并并打阶段标签 `phase-19-done`，不移动既有发布 tag `v0.14.0`）
+> 分支：`phase/19-statusbar`；发布收尾分支 `fix/statusbar-release-0.15.0`。Phase 19 作为新功能发布，产品版本升级为 `0.15.0`；既有 `v0.14.0` 保持指向 `e86589a`，阶段标签 `phase-19-done` 与版本标签 `v0.15.0` 在最终发布提交创建。
 > 目标：复刻用户截图中的 DSH 风格状态栏（官方 Activity/Usage/Context + 插件式 Turn 读数），并补足 dcode 的运行态、子 Agent、统计范围和窄屏信息展示。截图第三段实际来自 `dsh-live-token-stats` 插件；dcode 保留“最近一轮”作为明确标注的扩展，不伪造 step 级实时数据。
 
 ## 0. 范围与非目标
@@ -21,7 +21,7 @@
 - 不修改 ZCode Agent 核心、V4 协议、Server API、桌面壳或 references。
 - 不伪造全量轮次/步骤、TTFT 或 Provider 未报告的 decode 速度。
 - 不引入图表、历史曲线、远程遥测或新存储。
-- 开发阶段不升级产品版本、不构建桌面包、不创建发布 tag；最终发布收尾按用户明确要求重建桌面包并打阶段标签，产品版本仍保持 `0.14.0`。
+- 开发阶段不升级产品版本、不构建桌面包、不创建发布 tag；最终发布收尾按用户明确要求重建桌面包。独立发布审查确认同版本覆盖会造成追溯不一致，因此 Phase 19 发布升级为 `0.15.0`，保留既有 `v0.14.0` 标签与历史口径。
 
 ## 1. 任务拆分
 
@@ -88,10 +88,29 @@
 
 **验收**：`passed=true` 且 evidence 非空；文档互链完整；核心边界零修改。
 
+### P19-6 发布收尾（按用户明确要求）
+
+- [x] 提交 Phase 19 代码与文档到 `phase/19-statusbar`（`643531b`）。
+- [x] 以 `--no-ff` 合并回 `main`（`e5f7dd9`）。
+- [x] Phase 19 已合并 `main`；最终发布提交将创建 annotated 阶段标签 `phase-19-done` 与版本标签 `v0.15.0`，既有 `v0.14.0` 不移动。
+- [ ] 完整重建 ZIP、NSIS、portable 与 win-unpacked，并记录 SHA-256 清单。
+- [ ] 桌面包通过七项专项回归与发布独立验收。
+
+**验收**：`main` 包含 Phase 19 全部提交；`phase-19-done` 与 `v0.15.0` 指向最终发布提交；根目录 `release/` 产物时间戳晚于本轮构建；桌面回归与独立验收通过。
+
+### P19-7 独立审查修正
+
+- [x] `row.upserted` 命中未加载 rowId 时按 V4 语义 no-op，不增加 `totalCount`。
+- [x] `row.removed` 删除窗口内 `rowId >= fromRowId` 的行，并按已加载删除数递减 `totalCount`；从首行开始裁剪时清空 active-branch 锚点与计数。
+- [x] 补充未知 upsert、窗口尾部 rewind、整分支 rewind 后重新 append 的回归测试。
+- [x] UI 与桌面版本升级到 `0.15.0`，避免覆盖既有 `v0.14.0` 发布产物。
+
+**验收**：行投影与 V4 `applyConversationDelta` 的窗口计数语义一致；新桌面包版本为 `0.15.0`，旧 `v0.14.0` tag 不变。
+
 ## 2. 依赖与顺序
 
 ```text
-P19-0 → P19-1 → P19-2 → P19-3 → P19-4 → P19-5
+P19-0 → P19-1 → P19-2 → P19-3 → P19-4 → P19-5 → P19-6 → P19-7
 ```
 
 P19-1 与 P19-2 共享 `ComposerStatsDock` 接口，按顺序实施；P19-4 依赖夹具和组件稳定后再更新视觉基线。
@@ -106,7 +125,11 @@ P19-1 与 P19-2 共享 `ComposerStatsDock` 接口，按顺序实施；P19-4 依�
 - [x] 1280/768/390px 无横向溢出，超窄屏信息分级降级。
 - [x] UI 单测、构建、smoke、UX、视觉、类型检查、Lint、架构与核心边界通过。
 - [x] 独立验收 `passed=true`，evidence 非空。
-- [x] 文档同步，产品版本保持 `0.14.0`。
+- [x] 文档同步，Phase 19 发布版本为 `0.15.0`。
+- [x] Phase 19 已提交并合并 `main`。
+- [ ] 最终发布提交创建 annotated tag `phase-19-done` 与 `v0.15.0`。
+- [ ] ZIP、NSIS、portable、win-unpacked 已重建为 `0.15.0`，桌面七项回归与独立验收通过。
+- [x] 独立审查发现的未知 upsert 与 row.removed 计数问题已修复并补测。
 
 ## 4. 回滚策略
 

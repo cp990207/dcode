@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-10，v0.14.0 发布）
+# dcode 状态报告（2026-12-10，v0.15.0 发布）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -24,7 +24,7 @@
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.14.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。
+- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.15.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。
 
 ## 2. 完成矩阵
 
