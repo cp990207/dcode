@@ -1,9 +1,9 @@
 # 当前进度
 
-> 更新时间：2026-12-10（Phase 19 独立验收 `passed=true`，发布收尾中）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已实现并通过独立验收，正在完成 0.15.0 发布收尾与桌面包重建**
+> 更新时间：2026-12-10（Phase 19 已发布 `0.15.0`，桌面七项回归通过）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已实现、修复并发布 `0.15.0`，桌面包已重建并通过七项回归，正在做发布独立验收**
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
-> Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 402 单测、构建、smoke 60fps、UX（含 390px）、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
+> Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
 > 2026-12-07 修复：新会话模式恢复快照竞态已提交并随 `v0.14.0` 合并 `main`；UI 389 单测、标准构建、smoke / UX / Provider E2E 通过。
 > 2026-12-09 修复：桌面包补入官方插件与 bundled-skills，能力页不再全空；MCP 目录 fallback 已补齐；最终产物发布到根目录 `release/`。UI 55 文件 / 391 单测、桌面七项、smoke、UX、核心边界均通过。
 > Phase 18 计划：[plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)；调研：[docs/research/conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Gate：[docs/phase-18-gate.md](../docs/phase-18-gate.md)
@@ -75,7 +75,7 @@
 | Phase 16 桌面外壳/启动遮罩 | ✅ 已收口 | 分支 `fix/desktop-shell-scroll-splash` 已合并 `main`；锁定 document 滚动、对话区单一滚动所有者、portable 单 Electron splash、高优先级置顶；UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-16-done` |
 | Phase 17 启动界面单一表面 | ✅ 已收口 | 分支 `fix/startup-splash-single-surface` 已合并 `main`；透明窗口/透明页面外层/单卡片已实现，UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-17-done` |
 | Phase 18 对话内容宽度 | ✅ 已收口 | `1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型/Lint/架构/核心边界通过；Phase 18 当时保持 `0.13.0`，`v0.14.0` 发布包含本修复 |
-| Phase 19 状态栏信息与运行态 | ✅ 独立验收通过 | DSH 风格四段式 + 运行态/子 Agent + 窗口范围 + portal 浮层 + 390px 降级；56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型/Lint/架构/核心边界通过 |
+| Phase 19 状态栏信息与运行态 | ✅ 已发布 `0.15.0` | DSH 风格四段式 + 运行态/子 Agent + 窗口范围 + portal 浮层 + 390px 降级；56 文件 / 405 单测、构建、smoke 60fps、UX、视觉 68、类型/Lint/架构/核心边界通过；tag `phase-19-done` / `v0.15.0` |
 
 ## Phase 19 状态栏信息与运行态（2026-12-10，独立验收 `passed=true`）
 
@@ -85,8 +85,16 @@
 - 调研结论：截图包含官方 Activity/Usage/Context 与 `dsh-live-token-stats` 插件式 Turn；ZCode V4 无法提供全量 step、TTFT 或实时 decode 窗口，UI 只做可验证映射。
 - 实现：四段式读数对齐；新增断线/待审批/API 重试/当前工具与活跃用时 pill；子 Agent 统一 pill；Activity 明细补 Provider、模型、推理档、工具数、对话行和统计范围。
 - 交互：统一 portal 浮层、单一打开状态、Esc/外点/焦点返回、流式读数变化重定位；390px 运行时/子 Agent 图标化，缓存命中次级文本收起。
-- 验证：UI **56 文件 / 402 单测**；构建、smoke 500 轮 **60fps**、UX、视觉 **68 张**、类型检查、Lint（0 error）、架构与核心边界通过。
+- 验证：UI **56 文件 / 405 单测**；构建、smoke 500 轮 **60fps**、UX、Provider、视觉 **68 张**、类型检查、Lint（0 error）、架构与核心边界通过。
 - 边界：ZCode 核心、V4 协议、Server API、桌面壳与 references 零修改。按用户明确要求进入发布收尾：独立审查后升级产品版本为 `0.15.0`，避免覆盖既有 `v0.14.0` 产物；最终打 annotated `phase-19-done` 与 `v0.15.0`。
+
+### 2026-12-10 v0.15.0 发布收尾
+
+- 提交：`643531b` Phase 19 状态栏、`755a0dc` 窗口计数修正与版本升级；合并提交 `0b4f3a9`。
+- 标签：annotated `phase-19-done` 与 `v0.15.0` 均指向 `0b4f3a9`；既有 `v0.14.0` 仍指向 `e86589a`。
+- 产物：根目录 `release/` 发布 ZIP（207,127,424 bytes）、NSIS（163,071,270 bytes）、portable（211,324,115 bytes）、win-unpacked 与 SHA-256 清单。
+- 构建追溯：`version.json` 为 `version=0.15.0`、`gitCommit=0b4f3a9`、`gitDirty=false`；本轮从干净工作区完整重建。
+- 验证：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`。
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -316,7 +324,7 @@
 
 ## 最近完成
 
-- 2026-12-10：**Phase 19 状态栏已实现并独立验收通过**：DSH 风格读数 + 运行态/子 Agent + 统计范围 + 统一浮层与窄屏降级；56 文件 / 402 单测、smoke 60fps、UX、视觉 68、类型/Lint/架构/核心边界通过；`passed=true`。
+- 2026-12-10：**Phase 19 已发布 `0.15.0`**：DSH 风格读数 + 运行态/子 Agent + 统计范围 + 统一浮层 + 窄屏降级；修正 V4 窗口计数后 56 文件 / 405 单测、smoke 60fps、UX、Provider、视觉 68、类型/Lint/架构/核心边界通过；tag `phase-19-done` / `v0.15.0`。
 - 2026-12-10：**v0.14.0 已发布**：会话快照竞态、桌面包能力资产/根目录发布、Phase 18 对话宽度已合并 `main`；UI 391 单测、smoke/UX/视觉 64、桌面 7/7 与核心边界通过。
 - 2026-12-10：**Phase 18 对话内容宽度修复已验证**：`1440px` 内容列统一对话/输入区/状态栏，移除正文 `72ch`、工具 `820px`、思考 `76ch` 二级限制；55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型/Lint/架构/核心边界通过。
 - 2026-12-07：**Phase 14 已收口**：全局工具折叠保留最终结论；多工具组独立、状态摘要、当前目标、错误自动展开、IO 复制、无轮次头工具组与 600px 窄屏覆盖；364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；已合并 `main`，tag `phase-14-done`。
@@ -389,7 +397,7 @@
 6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
 7. 桌面工程优化已收口：独立验收通过并合并 `main`，短分支已删除；最终 `main` 构建与 doctor 复核结果见本节。
 8. 新会话模式恢复竞态、桌面包能力资产与 Phase 18 对话宽度已合并 `main` 并发布 `v0.14.0`；桌面包已重建并通过七项回归。
-9. Phase 19 发布收尾：修正独立审查发现的窗口计数问题，发布 `0.15.0`，打 annotated `phase-19-done` / `v0.15.0`，并重建 ZIP/NSIS/portable/win-unpacked；既有 `v0.14.0` 不移动。
+9. Phase 19 已发布 `0.15.0`：窗口计数问题已修正，annotated `phase-19-done` / `v0.15.0` 指向 `0b4f3a9`，ZIP/NSIS/portable/win-unpacked 已重建并通过桌面七项回归；发布独立验收进行中，既有 `v0.14.0` 不移动。
 
 ## 阻塞项
 

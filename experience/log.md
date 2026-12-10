@@ -1238,7 +1238,7 @@
 - **根因**：截图中的 Activity、Usage、Context 来自官方组件，但 `68.7 tok/s · 1,248 token` 来自当前 profile 安装的 `dsh-live-token-stats` 插件。官方 `sessionStats` 提供全量轮/步和 decode 吞吐，插件通过 Host 拦截 `llm/stream` 提供 step 级实时窗口；ZCode V4 快照没有等价字段，只有尾部行窗口、累计 usage 和轮级工时。
 - **解决方案**：在 UI 层复刻视觉与信息组织，保留 dcode“最近一轮”扩展并明确标注；轮/步/工具数标记为当前窗口，累计 token 使用核心全量投影；速度只称“估算 TPS”，不冒充 decode 或实时窗口速度；不新增 localStorage 伪权威计数器。
 - **预防措施**：对照运行中安装时先检查 profile 的 bundle/plugin 清单，不能把截图中的所有 pill 都归因于官方源码。统计口径必须逐项标注全量/窗口、轮级/step 级、精确/估算；无法映射的字段明确降级。
-- **状态**：Phase 19 已实现并独立验收 `passed=true`；UI 56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过。
+- **状态**：Phase 19 开发验收 `passed=true`（窗口计数修正前）；UI 56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过；发布修正后为 405 单测。
 - **关联**：`docs/research/statusbar-observability-2026-12-10.md`、`workbench/apps/dcode-ui/src/app/composerStats.ts`、`runtimeStatus.ts`、`ComposerStatsDock.tsx`
 
 ## EXP-0088：无系统凭据库的 E2E 必须注入隔离测试密钥

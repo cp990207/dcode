@@ -170,7 +170,7 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 
 - 仅 Windows x64 验证；未做 macOS/Linux。
 - 未签名、未写 exe 图标/版本元数据、无自动更新。
-- 包体较大（Electron + Node + 原生依赖 + 官方能力资产；0.14.0 portable 约 201.5 MiB）。
+- 包体较大（Electron + Node + 原生依赖 + 官方能力资产；0.15.0 portable 约 201.5 MiB）。
 - portable 改用 ZIP 直接展开以避免 7z 临时目录 + CopyFiles 双写，独立验收最终复跑实测解压从约 50.0 秒降到 6.82 秒（同版本多次为 6.82–10.61 秒）；官方插件与 bundled-skills 随包后 portable 比较旧版增加约 16.7 MiB。zip/NSIS 也随官方能力资产增加。
 - 数据仍写入 `%APPDATA%\dcode`，不写安装目录。
 - 单实例、单 Server；不支多窗口/多实例并行。

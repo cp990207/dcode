@@ -19,7 +19,7 @@
 - **G12（Phase 12 Provider 交互）**：✅ 通过并收口，tag `p12-done` / `phase-12-done` / `v0.12.0`（账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)，Gate [docs/phase-12-gate.md](phase-12-gate.md)。
 - **G13（Phase 13 启动/工作区/元数据隔离）**：✅ 已通过并收口（portable 解压 50.0s → 6.82s；双击到可用 59.4s → 10.34s；workspace 双启动保留；ZCode 哨兵数据库/Provider/凭据不变；UI 348 测试、桌面 7/7、视觉 52 张、doctor 20/20 通过；独立验收 `passed=true`；tag `v0.13.0`）。计划见 [plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)，决策 [ADR-006](adr/ADR-006-desktop-startup-storage-isolation.md)。
 - **G18（Phase 18 对话内容宽度）**：✅ 已通过并随 `v0.14.0` 发布（`1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；1280/1600 几何断言与 768px 无横向溢出；UI 55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型检查、Lint、核心边界通过；独立验收 `passed=true`）。计划见 [plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)，调研见 [conversation-width-ux-2026-12-10.md](research/conversation-width-ux-2026-12-10.md)。
-- **G19（Phase 19 状态栏信息与运行态）**：✅ 已通过（DSH 风格四段式 + 运行态/子 Agent + 统计范围 + portal 浮层 + 390px 降级；UI 56 文件 / 402 单测、构建、smoke 60fps、UX、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；冻结复验 `passed=true`）。计划见 [plans/phase-19-statusbar.md](../plans/phase-19-statusbar.md)，调研见 [statusbar-observability-2026-12-10.md](research/statusbar-observability-2026-12-10.md)，Gate 见 [phase-19-gate.md](phase-19-gate.md)。
+- **G19（Phase 19 状态栏信息与运行态）**：✅ 已通过并发布 `0.15.0`（DSH 风格四段式 + 运行态/子 Agent + 统计范围 + portal 浮层 + 390px 降级；UI 56 文件 / 405 单测、构建、smoke 60fps、UX、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；冻结复验 `passed=true`；tag `phase-19-done` / `v0.15.0`）。计划见 [plans/phase-19-statusbar.md](../plans/phase-19-statusbar.md)，调研见 [statusbar-observability-2026-12-10.md](research/statusbar-observability-2026-12-10.md)，Gate 见 [phase-19-gate.md](phase-19-gate.md)。
 
 **可运行产物**：
 
@@ -152,7 +152,7 @@
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
-14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.14.0 portable 约 201.5 MiB，官方能力资产随包后体积增加；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
+14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.15.0 portable 约 201.5 MiB，官方能力资产随包后体积增加；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
 15. **桌面 Electron 版本**：已统一固定 44.7.0；打包配置与 lifecycle 测试从桌面 app 的依赖解析，不再混用根目录 44.7.0 与 app 45.6.0。
 16. **Phase 12 Provider 交互**：账户/内置 Provider 仅从设置页隐藏；模型发现、模型显示名、拖拽排序仍未实现；模板 Provider 协议只读；Key 仍写入 gitignored `provider_config.json`。
 17. **Phase 13 升级兼容**：旧随机端口 origin 中的 workspace 无法自动发现，首次升级可能需重新添加一次；不迁移、不删除 ZCode 历史会话/用量。portable 为消除 7z 双写而改用 ZIP 展开，体积较 0.12.0 增加约 59.3 MiB。
@@ -349,3 +349,11 @@ bash scripts/start-dcode.sh
 - **产物**：根目录 `release/` 发布 ZIP（约 197.5 MiB）、NSIS（约 155.5 MiB）、portable（约 201.5 MiB）、win-unpacked 与 SHA-256 清单。
 - **验证**：UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX、视觉 64、类型检查、Lint（0 error / 549 既有 warning）、架构、核心边界均通过；桌面 7/7，win-unpacked 与 portable 均为 `app=0.14.0 ui=0.14.0`、plugins=11、skills=9、commands=1、mcp=6。
 - **启动**：win-unpacked `total=3047ms`；portable `extraction=10848ms total=3736ms`，均 `connected=true`。
+
+## 21. v0.15.0 发布（2026-12-10）
+
+- **提交**：`643531b` Phase 19 状态栏、`755a0dc` V4 窗口计数修正与版本升级；合并提交 `0b4f3a9`。
+- **版本**：UI 与桌面 package 均为 `0.15.0`，产品阶段为 `Phase 19 · 状态栏信息与运行态`；annotated tag `phase-19-done` / `v0.15.0` 指向 `0b4f3a9`，既有 `v0.14.0` 保持指向 `e86589a`。
+- **产物**：根目录 `release/` 发布 ZIP（207,127,424 bytes）、NSIS（163,071,270 bytes）、portable（211,324,115 bytes）、win-unpacked 与 SHA-256 清单。
+- **构建追溯**：`version.json` 记录 `version=0.15.0`、`gitCommit=0b4f3a9`、`gitDirty=false`；从干净工作区完整重建。
+- **验证**：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`。

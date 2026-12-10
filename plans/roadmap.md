@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现、独立验收 `passed=true`，发布收尾中；产品版本 v0.15.0；G4 待 2026-12-17
+> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现并发布 `0.15.0`，桌面七项回归通过；产品版本 v0.15.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -353,7 +353,7 @@ flowchart LR
 - 验证：UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX 1280/1600/768 几何断言、视觉 64、类型检查、Lint、架构与核心边界通过；独立验收 `passed=true`。
 - 非目标：不改 ZCode 核心/协议/桌面壳；不把短会话改为底对齐；Phase 18 当时保持 `0.13.0`，后续 `v0.14.0` 发布包含本修复。
 
-## Phase 19：状态栏信息与运行态（已实现，独立验收 `passed=true`）
+## Phase 19：状态栏信息与运行态（已发布 `0.15.0`，桌面七项回归通过）
 
 > 计划：[phase-19-statusbar.md](phase-19-statusbar.md)；调研：[statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)；分支：`phase/19-statusbar`。
 
@@ -361,7 +361,7 @@ flowchart LR
 - 新增运行态 pill（断线/待审批/API 重试/当前工具与活跃用时）和子 Agent pill。
 - Activity 明细补充 Provider、模型、推理档、工具数、对话行与统计范围；窗口截断不冒充全量会话。
 - 统一 portal 浮层、单一打开状态、Esc/外点/焦点返回和流式读数变化重定位；390px 运行时与子 Agent 退化为图标-only。
-- 验证：UI 56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过。
+- 验证：UI 56 文件 / 405 单测、构建、smoke 60fps、UX、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；桌面七项回归通过。
 - 非目标：不改 ZCode 核心、V4 协议、Server API、桌面壳或 references；开发阶段不创建发布 tag，最终按用户要求发布 `0.15.0`，保留既有 `v0.14.0`。
 
 ## 横向工作流
