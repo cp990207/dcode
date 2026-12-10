@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-06，Phase 13 启动/工作区/元数据隔离）
+# dcode 状态报告（2026-12-10，Phase 18 对话内容宽度）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -18,11 +18,12 @@
 - **G11（Phase 11 Provider/主题）**：✅ 通过，tag `p11-done` / `phase-11-done` / `v0.11.0`（无 Provider 首次启动、自定义协议/URL/Key/模型/思考、Provider 编辑/测试连接、桌面原生主题同步与持久化；331 单测；`e2e-provider` PASS；桌面 4/4；核心零修改）。计划见 [plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)，Gate [docs/phase-11-gate.md](phase-11-gate.md)。
 - **G12（Phase 12 Provider 交互）**：✅ 通过并收口，tag `p12-done` / `phase-12-done` / `v0.12.0`（账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)，Gate [docs/phase-12-gate.md](phase-12-gate.md)。
 - **G13（Phase 13 启动/工作区/元数据隔离）**：✅ 已通过并收口（portable 解压 50.0s → 6.82s；双击到可用 59.4s → 10.34s；workspace 双启动保留；ZCode 哨兵数据库/Provider/凭据不变；UI 348 测试、桌面 7/7、视觉 52 张、doctor 20/20 通过；独立验收 `passed=true`；tag `v0.13.0`）。计划见 [plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)，决策 [ADR-006](adr/ADR-006-desktop-startup-storage-isolation.md)。
+- **G18（Phase 18 对话内容宽度）**：✅ 已通过（`1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；1280/1600 几何断言与 768px 无横向溢出；UI 55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型检查、Lint、核心边界通过；独立验收 `passed=true`）。计划见 [plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)，调研见 [conversation-width-ux-2026-12-10.md](research/conversation-width-ux-2026-12-10.md)。
 
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → `win-unpacked/dcode.exe` / `dcode-0.13.0-win-x64.zip` / NSIS / portable。
+- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.13.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。
 
 ## 2. 完成矩阵
 
@@ -60,10 +61,13 @@
 | 计划/上下文面板 | ✅ | 进度条/状态点、上下文空态一行、明暗一致；flex 主布局修复 |
 | 命令面板/快捷键 | ✅ | Ctrl+K 面板、过滤/执行、? 帮助、Esc 关闭、会话命令 |
 | 布局记忆/响应式 | ✅ | 侧栏/视图持久化；≤900 抽屉；状态栏精简 |
-| 视觉基线 | ✅ | `scripts/e2e-visual.sh`：52 张（13 目标 × 明暗 × 1280/768），像素比较 + ±2 AA 容差 |
+| 视觉基线 | ✅ | `scripts/e2e-visual.sh`：64 张（16 目标 × 明暗 × 1280/768），像素比较 + ±2 AA 容差 |
+| 对话内容宽度 | ✅ | Phase 18：`1440px` 内容列，正文/Markdown/代码/表格/工具/思考占满同列；用户气泡保持 72% 右对齐；UX 几何断言覆盖 1280/1600/768 |
 | 斜杠命令面板 | ✅ | `/` 触发命令/技能/智能体三组；键盘/IME；`workspace-config` + `readWorkspacePresentation`；UX E2E 覆盖 |
 | Provider 常用模板 | ✅ | 10 张卡片（Kimi/MiniMax/GLM/DeepSeek，套餐 vs API）；access 类型继承；UX E2E 端点断言 |
-| 桌面打包 | ✅ | `scripts/build-desktop.sh`：win-unpacked / zip / NSIS / portable；staging/生命周期/打包烟测与 11/11 回归 PASS |
+| 桌面打包 | ✅ | `scripts/build-desktop.sh`：win-unpacked / zip / NSIS / portable；staging/生命周期/打包烟测与桌面七项回归 PASS |
+| 桌面官方能力资产 | ✅ | ADR-007；复用上游官方插件/bundled-skills staging；win-unpacked 与 portable 烟测均实测 plugins=11、skills=9、commands=1、mcp=6 |
+| 根目录 release | ✅ | ADR-008；最终产物发布到 `release/`，`manifest.json` 记录大小、SHA-256 与 win-unpacked treeHash；发布脚本单测通过 |
 | 桌面工程优化 | ✅ | 重建 UI/Server/CLI desktop-agent；staging 调试文件/sourcemap 清零；Electron locale 55→2；桌面四项常规与污染环境均 4/4 PASS；包体减少 8.5–9.2% |
 | 桌面启动反馈与提速 | ✅ | NSIS portable splash + ZIP 直接展开；Electron 五阶段 splash；Server/splash 并行；win-unpacked splash 269ms、UI connected 1397ms、总计 1423ms；portable 解压 6.82s、双击到可用 10.34s |
 | workspace / UI 偏好持久化 | ✅ | 主进程 `ui-storage.json` 原子存储；workspace、会话/client ID、布局、模式、设置分区与诊断统一迁移；双启动恢复 activePath，不依赖 origin |
@@ -136,22 +140,22 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：49 个文件 / 348 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/模式/计划折叠/状态栏/关于/斜杠面板/IME/输入框高度/Provider 卡片/回到底部；`e2e-provider.sh` 覆盖模板/自定义 Provider、模型编辑、Key 更换/清除与测试连接；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 52 张视觉基线（像素比较 + ±2 AA 容差）；`test-desktop.sh` 覆盖工程契约/staging/生命周期/win-unpacked/portable/workspace 双启动/元数据隔离。
+3. **测试**：55 个文件 / 391 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/模式/计划折叠/状态栏/关于/斜杠面板/IME/输入框高度/Provider 卡片/回到底部/对话内容列几何；`e2e-provider.sh` 覆盖模板/自定义 Provider、模型编辑、Key 更换/清除与测试连接；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 64 张视觉基线（像素比较 + ±2 AA 容差）；`test-desktop.sh` 覆盖工程契约/staging/生命周期/win-unpacked/portable/workspace 双启动/元数据隔离。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 6. **数据**：会话恢复依赖 ZCode 数据目录；已有脚本级备份/恢复（含 Key，归档 gitignored），无 UI 导出/导入；空会话在 Server 重启后可能不可恢复（有历史消息的会话已验证）。
 7. **Windows**：源码运行需绕过 cmake/VS；依赖安装包 runtime host。
 8. **性能**：采用折叠 + `content-visibility`，未引入虚拟滚动；500 轮基准通过，但超大展开消息仍是显式高成本操作。
-9. **视觉基线**：52 张（13 目标 × 明暗 × 1280/768）；manifest 存像素 SHA-256，比较允许 ±2 通道差 / ≤0.1% 像素；跨机器/字体环境需重新生成；不覆盖真实 Provider/MCP 动态页面。
+9. **视觉基线**：64 张（16 目标 × 明暗 × 1280/768）；manifest 存像素 SHA-256，比较允许 ±2 通道差 / ≤0.1% 像素；跨机器/字体环境需重新生成；不覆盖真实 Provider/MCP 动态页面。
 10. **移动/快捷**：≤900 抽屉与 ≤640 顶栏收窄；无触控手势；`Shift+A`/`D` 仅单测，未在 smoke 中触发持久授权。
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
-14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.13.0 portable 为 193,801,193 bytes（约 184.8 MiB），zip/NSIS 基本持平；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
+14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.13.0 portable 为 211,321,323 bytes（约 201.5 MiB），官方能力资产随包后体积增加；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
 15. **桌面 Electron 版本**：已统一固定 44.7.0；打包配置与 lifecycle 测试从桌面 app 的依赖解析，不再混用根目录 44.7.0 与 app 45.6.0。
 16. **Phase 12 Provider 交互**：账户/内置 Provider 仅从设置页隐藏；模型发现、模型显示名、拖拽排序仍未实现；模板 Provider 协议只读；Key 仍写入 gitignored `provider_config.json`。
 17. **Phase 13 升级兼容**：旧随机端口 origin 中的 workspace 无法自动发现，首次升级可能需重新添加一次；不迁移、不删除 ZCode 历史会话/用量。portable 为消除 7z 双写而改用 ZIP 展开，体积较 0.12.0 增加约 59.3 MiB。
-18. **Phase 13 HOME 边界**：桌面使用专属 HOME 以隔离只认家目录的 MCP/skills/commands/plugin；仅 `.ssh`、`.gnupg`、`.aws`、`.kube`、`.docker`、`.gitconfig` 与 shell rc 等白名单被链接/复制。未列入白名单的用户级工具配置不会自动可见。
+18. **Phase 13 HOME 边界**：桌面使用专属 HOME 以隔离只认家目录的 MCP/skills/commands/plugin；仅 `.ssh`、`.gnupg`、`.aws`、`.kube`、`.docker`、`.gitconfig` 与 shell rc 等白名单被链接/复制。官方能力资产已随包提供，但未列入白名单的用户级工具配置仍不会自动可见。
 
 ## 6. 建议的下一步（按优先级）
 
@@ -328,3 +332,11 @@ bash scripts/start-dcode.sh
 - **额外修复**：Provider 复选框被全局 input 规则拉伸；长会话 `content-visibility` 估算导致“回到底部”差约 420px；E2E 状态栏/滚动采样竞态。
 - **限制**：空 Key 仅能保存草稿、Provider 不可执行；无模型自动发现/显示名/拖拽排序；特殊网关需自定义思考映射；未新增 `provider-custom` 视觉目标（由 `e2e-provider` 覆盖）。
 - **收口**：已合并 `main`；tag `p11-done` / `phase-11-done` / `v0.11.0`。
+
+## 19. Phase 18 交付（2026-12-10）
+
+- **范围**：对话内容列从实际生效的 `880px` 扩大到 `1440px`；移除助手正文/Markdown 的 `72ch`、工具组/工具卡的 `820px`、思考过程的 `76ch` 二级上限；输入区与状态栏改为共用同一 token，保留用户气泡 70% 右对齐、24px 最小边距与单一滚动所有者。
+- **根因证据**：旧实现 UX 断言实测 1280px 内容列 `880px`，助手正文仅 `543.375px`；视觉基线中代码块约 `542px`、工具组约 `820px`，右侧留白来自多层宽度限制叠加。
+- **回归**：UI **55 文件 / 391 单测**；UI 构建与 `version.json`；smoke 500 轮 `load=235ms nodes=21590 fps=60`；UX 1280px 内容列 `956px`、1600px `1276px`，正文/Markdown/思考/输入区均占满并对齐，768px 无横向溢出；视觉 64 张更新后普通运行通过；类型检查、Lint（0 error / 549 既有 warning）、架构检查与核心边界通过；独立验收 `passed=true`。
+- **证据**：[调研](research/conversation-width-ux-2026-12-10.md)、[计划](../plans/phase-18-conversation-width.md)、[Gate](phase-18-gate.md)、`artifacts/phase18/before/`、`artifacts/visual/baseline/`、`artifacts/p5/ux-e2e/e2e-ux.log`。
+- **边界**：未修改 ZCode 核心、协议、桌面壳或 references；产品版本保持 `0.13.0`。短会话底部空白保持顶部对齐，不改为底对齐。

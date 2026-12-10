@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Phase 5/6 UX E2E: workspace tree, active archive/restore, context menu,
- * settings navigation and narrow drawer against an isolated server.
+ * dcode UX E2E: workspace/session flows, composer, conversation geometry,
+ * settings, responsive drawer and scroll ownership against an isolated server.
  *
  * Run: bash scripts/e2e-ux.sh
  */
@@ -205,6 +205,46 @@ function pause(milliseconds, response) {
     const timer = setTimeout(finish, milliseconds);
     response.once("close", finish);
   });
+}
+
+function assertClose(actual, expected, label, tolerance = 1) {
+  if (!Number.isFinite(actual) || Math.abs(actual - expected) > tolerance) {
+    throw new Error(`${label} 未对齐：actual=${actual}, expected=${expected}, tolerance=${tolerance}`);
+  }
+}
+
+async function readConversationGeometry(page, selectors) {
+  return page.evaluate((selected) => {
+    const conversation = document.querySelector(".conversation");
+    if (!conversation) throw new Error("对话区缺失，无法读取内容列几何");
+    const rect = conversation.getBoundingClientRect();
+    const style = getComputedStyle(conversation);
+    const contentLeft = rect.left + Number.parseFloat(style.paddingLeft);
+    const contentRight = rect.right - Number.parseFloat(style.paddingRight);
+    const elements = Object.fromEntries(
+      selected.map((selector) => {
+        const element = document.querySelector(selector);
+        if (!element) return [selector, null];
+        const box = element.getBoundingClientRect();
+        return [selector, { width: box.width, left: box.left, right: box.right }];
+      }),
+    );
+    return {
+      viewportWidth: window.innerWidth,
+      documentScrollWidth: document.documentElement.scrollWidth,
+      contentLeft,
+      contentRight,
+      contentWidth: contentRight - contentLeft,
+      elements,
+    };
+  }, selectors);
+}
+
+async function settleLayout(page) {
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
 }
 
 async function startReasoningMock() {
@@ -417,6 +457,43 @@ async function run() {
     }
     log(`思考过程流式与字体区分通过：${reasoningFont}`);
 
+    log("检查宽屏对话内容列与输入区对齐");
+    for (const width of [1280, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settleLayout(page);
+      const geometry = await readConversationGeometry(page, [
+        ".assistant-text",
+        ".assistant-text .markdown",
+        ".reasoning",
+        ".composer",
+        ".message.user .bubble",
+      ]);
+      for (const selector of [".assistant-text", ".assistant-text .markdown", ".reasoning"]) {
+        const element = geometry.elements[selector];
+        if (!element) throw new Error(`宽屏对话缺少元素：${selector}`);
+        assertClose(element.width, geometry.contentWidth, `${width}px ${selector} 宽度`);
+      }
+      const composer = geometry.elements[".composer"];
+      if (!composer) throw new Error("宽屏对话缺少输入区");
+      assertClose(composer.left, geometry.contentLeft, `${width}px 输入区左边缘`);
+      assertClose(composer.right, geometry.contentRight, `${width}px 输入区右边缘`);
+      const bubble = geometry.elements[".message.user .bubble"];
+      if (!bubble) throw new Error("宽屏对话缺少用户气泡");
+      assertClose(bubble.right, geometry.contentRight, `${width}px 用户气泡右边缘`);
+      if (bubble.width > geometry.contentWidth * 0.72 + 1) {
+        throw new Error(`${width}px 用户气泡超过 72% 上限：${bubble.width}/${geometry.contentWidth}`);
+      }
+      if (geometry.documentScrollWidth > geometry.viewportWidth) {
+        throw new Error(
+          `${width}px 对话出现横向溢出：${geometry.documentScrollWidth}/${geometry.viewportWidth}`,
+        );
+      }
+      log(
+        `${width}px 内容列=${geometry.contentWidth.toFixed(1)}px，正文/Markdown/思考/输入区均占满并对齐`,
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+
     log("检查应用外壳单一滚动层");
     const shellScroll = await page.evaluate(() => {
       const root = document.getElementById("root");
@@ -616,7 +693,13 @@ async function run() {
     if (!slashOptions.some((text) => text.includes("/compact"))) {
       throw new Error(`斜杠过滤未命中 /compact：${slashOptions.join(" | ")}`);
     }
-    await composerInput.press("Enter");
+    const compactOption = page.locator(".composer-command-item").filter({
+      has: page.locator(".composer-command-name", { hasText: /^\/compact\s*$/ }),
+    });
+    if ((await compactOption.count()) !== 1) {
+      throw new Error(`斜杠过滤后 /compact 选项不唯一：${slashOptions.join(" | ")}`);
+    }
+    await compactOption.click();
     const compactPick = await composerInput.inputValue();
     if (!compactPick.startsWith("/compact ")) {
       throw new Error(`/compact 未正确填入：${compactPick}`);
@@ -1023,6 +1106,10 @@ async function run() {
       null,
       { timeout: 15000 },
     );
+    const errorBanners = await page.locator(".error-banner").allInnerTexts();
+    if (errorBanners.some((text) => text.includes("新会话未能恢复"))) {
+      throw new Error(`新会话模式恢复出现错误：${errorBanners.join(" | ")}`);
+    }
     await page.locator(".mode-trigger").click();
     await page.waitForSelector(".mode-menu", { timeout: 10000 });
     await page.locator(".mode-menu-item", { hasText: "变更前确认" }).click();
@@ -1145,10 +1232,81 @@ async function run() {
       throw new Error("回到底部后按钮未消失");
     }
 
+    log("检查代码、表格与工具过程占满内容列");
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(`${SERVER_BASE}/?visual=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".md-code", { timeout: 30000 });
+    await settleLayout(page);
+    const blockGeometry = await readConversationGeometry(page, [
+      ".assistant-text",
+      ".md-code",
+      ".md-table-wrap",
+    ]);
+    for (const selector of [".assistant-text", ".md-code", ".md-table-wrap"]) {
+      const element = blockGeometry.elements[selector];
+      if (!element) throw new Error(`静态夹具缺少元素：${selector}`);
+      assertClose(element.width, blockGeometry.contentWidth, `1600px ${selector} 宽度`);
+    }
+    if (blockGeometry.documentScrollWidth > blockGeometry.viewportWidth) {
+      throw new Error(
+        `1600px 静态对话出现横向溢出：${blockGeometry.documentScrollWidth}/${blockGeometry.viewportWidth}`,
+      );
+    }
+
+    await page.goto(`${SERVER_BASE}/?visual=tools`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".tool-group", { timeout: 30000 });
+    await settleLayout(page);
+    const toolGeometry = await readConversationGeometry(page, [".tool-group"]);
+    const toolGroup = toolGeometry.elements[".tool-group"];
+    if (!toolGroup) throw new Error("静态工具夹具缺少工具组");
+    assertClose(toolGroup.width, toolGeometry.contentWidth, "1600px 工具组宽度");
+    const toolCardGeometry = await page.evaluate(() => {
+      const body = document.querySelector(".tool-group-body");
+      const card = body?.querySelector(".tool-card");
+      if (!body || !card) throw new Error("静态工具夹具缺少工具卡正文");
+      const bodyStyle = getComputedStyle(body);
+      const bodyRect = body.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      return {
+        cardWidth: cardRect.width,
+        bodyContentWidth:
+          bodyRect.width -
+          Number.parseFloat(bodyStyle.paddingLeft) -
+          Number.parseFloat(bodyStyle.paddingRight),
+        documentScrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    assertClose(toolCardGeometry.cardWidth, toolCardGeometry.bodyContentWidth, "1600px 工具卡宽度");
+    if (toolCardGeometry.documentScrollWidth > toolCardGeometry.viewportWidth) {
+      throw new Error(
+        `1600px 工具过程出现横向溢出：${toolCardGeometry.documentScrollWidth}/${toolCardGeometry.viewportWidth}`,
+      );
+    }
+    log(`1600px 代码/表格/工具组=${blockGeometry.contentWidth.toFixed(1)}px，工具卡填满组正文`);
+
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto(`${SERVER_BASE}/?visual=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".md-code", { timeout: 30000 });
+    await settleLayout(page);
+    const narrowGeometry = await readConversationGeometry(page, [".assistant-text", ".md-code"]);
+    for (const selector of [".assistant-text", ".md-code"]) {
+      const element = narrowGeometry.elements[selector];
+      if (!element) throw new Error(`窄屏夹具缺少元素：${selector}`);
+      assertClose(element.width, narrowGeometry.contentWidth, `768px ${selector} 宽度`);
+    }
+    if (narrowGeometry.documentScrollWidth > narrowGeometry.viewportWidth) {
+      throw new Error(
+        `768px 对话出现横向溢出：${narrowGeometry.documentScrollWidth}/${narrowGeometry.viewportWidth}`,
+      );
+    }
+    log("768px 内容列保持完整且无横向溢出");
+    await page.setViewportSize({ width: 1280, height: 800 });
+
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
-    log("PASS：Phase 12 UX E2E 全部通过");
+    log("PASS：dcode UX E2E 全部通过");
   } catch (error) {
     log(`FAIL：${error?.stack ?? error}`);
     const pages = browser?.contexts().flatMap((context) => context.pages()) ?? [];

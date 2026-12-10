@@ -1,7 +1,11 @@
 # 当前进度
 
-> 更新时间：2026-12-07（Phase 17 已收口，独立验收 passed=true，已合并 main）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；最近发布版本仍为 v0.13.0**
+> 更新时间：2026-12-10（Phase 18 对话内容宽度修复已验证）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；最近发布版本仍为 v0.13.0**
+> Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
+> 2026-12-07 修复：新会话模式恢复快照竞态已在 `fix/new-session-mode-snapshot-race` 验证，UI 389 单测、标准构建、smoke / UX / Provider E2E 通过，待合并。
+> 2026-12-09 修复：桌面包补入官方插件与 bundled-skills，能力页不再全空；MCP 目录 fallback 已补齐；最终产物发布到根目录 `release/`。UI 55 文件 / 391 单测、桌面七项、smoke、UX、核心边界均通过。
+> Phase 18 计划：[plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)；调研：[docs/research/conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Gate：[docs/phase-18-gate.md](../docs/phase-18-gate.md)
 > Phase 17 计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
 > Phase 16 计划：[plans/phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)；调研：[docs/research/desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；Gate：[docs/phase-16-gate.md](../docs/phase-16-gate.md)
 > Phase 15 计划：[plans/phase-15-reasoning-stream.md](../plans/phase-15-reasoning-stream.md)；调研：[docs/research/reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)；Gate：[docs/phase-15-gate.md](../docs/phase-15-gate.md)
@@ -11,9 +15,9 @@
 > Phase 11 计划：[plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)；审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)
 > Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
-> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005）
+> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005/006/007/008）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
-> 桌面端：`bash scripts/build-desktop.sh` → `workbench/.work/zcode/apps/dcode-desktop/release/`；运行手册 [docs/desktop-runbook.md](../docs/desktop-runbook.md)
+> 桌面端：`bash scripts/build-desktop.sh` → 根目录 `release/`（含 `manifest.json`）；运行手册 [docs/desktop-runbook.md](../docs/desktop-runbook.md)
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
 > Phase 5 计划：[plans/phase-5-uiux.md](../plans/phase-5-uiux.md)；G5：[docs/phase-5-gate.md](../docs/phase-5-gate.md)
 > Phase 6 计划：[plans/phase-6-polish.md](../plans/phase-6-polish.md)；审计：[docs/research/uiux-polish-2026-12.md](../docs/research/uiux-polish-2026-12.md)；G6：[docs/phase-6-gate.md](../docs/phase-6-gate.md)
@@ -21,6 +25,22 @@
 > Phase 8 计划：[plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)；审计：[docs/research/uiux-composer-modes-2026-12.md](../docs/research/uiux-composer-modes-2026-12.md)；G8：[docs/phase-8-gate.md](../docs/phase-8-gate.md)
 > Phase 9 计划：[plans/phase-9-desktop.md](../plans/phase-9-desktop.md)；决策：[ADR-005](../docs/adr/ADR-005-electron-desktop-shell.md)；Gate：[docs/phase-9-gate.md](../docs/phase-9-gate.md)
 > dogfooding：[progress/dogfooding.md](dogfooding.md)
+
+## 2026-12-09 桌面能力与产物布局修复
+
+- 根因：旧桌面包只复制 `zcode.cjs`，漏掉上游 `glm/packages` 官方插件与 bundled-skills；叠加 ADR-006 私有 HOME 后，Agent 日志中插件、Skill、Command、MCP 全为 0。
+- 修复：复用上游 `prepare-agent-node-bundle.mjs`，staging 与 `afterPack` 完整携带 `server/packages`；能力页显式下发用户目录 MCP 配置，兼容 `.agents/mcp.json`。
+- 产物：根目录 `release/` 发布 portable、NSIS、ZIP、win-unpacked 与 SHA-256 清单；portable 约 201.5 MiB。
+- 验证：UI **55 文件 / 391 单测**；桌面 **7/7**（win-unpacked 与 portable 均 plugins=11、skills=9、commands=1、mcp=6）；smoke 500 轮 60fps；UX、核心边界、发布哈希均通过。
+- 文档：[调研](../docs/research/desktop-capabilities-and-release-layout-2026-12-09.md)、[ADR-007](../docs/adr/ADR-007-desktop-bundled-capability-assets.md)、[ADR-008](../docs/adr/ADR-008-root-release-publication.md)。
+
+## 2026-12-10 对话内容宽度修复（Phase 18）
+
+- 用户反馈：AI 对话输出没有占满可用宽度，右侧留下明显空白。
+- 根因：Phase 6 后置 `--content-max:880px` 固定内容列；助手正文/Markdown 再限制为 `72ch`，工具组/工具卡为 `820px`，思考过程为 `76ch`，形成多层窄列。
+- 修复：内容列统一为 `1440px`，AI 输出子组件使用 `100%` 同列宽；composer/statusbar 改用同一 token；保留用户气泡 72%、24px 最小边距与单一滚动所有者。
+- 验证：UI **55 文件 / 391 单测**；构建与 `version.json`；smoke 500 轮 `load=235ms nodes=21590 fps=60`；UX 1280px 内容列 `956px`、1600px `1276px`，正文/Markdown/思考/输入区均占满并对齐，768px 无横向溢出；视觉 **64 张**更新后通过；类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；独立验收 `passed=true`。
+- 文档：[计划](../plans/phase-18-conversation-width.md)、[调研](../docs/research/conversation-width-ux-2026-12-10.md)、[Gate](../docs/phase-18-gate.md)、EXP-0086。
 
 ## 阶段状态
 
@@ -44,6 +64,7 @@
 | Phase 15 思考过程/流式排版 | ✅ 已收口 | 分支 `fix/reasoning-stream-ux` 已合并 `main`；运行态自动展开、rAF 平滑、衬线排版、自动收起与内部滚动；52 文件 / 378 单测、smoke、UX、视觉 64、核心边界、独立验收 PASS；tag `phase-15-done` |
 | Phase 16 桌面外壳/启动遮罩 | ✅ 已收口 | 分支 `fix/desktop-shell-scroll-splash` 已合并 `main`；锁定 document 滚动、对话区单一滚动所有者、portable 单 Electron splash、高优先级置顶；UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-16-done` |
 | Phase 17 启动界面单一表面 | ✅ 已收口 | 分支 `fix/startup-splash-single-surface` 已合并 `main`；透明窗口/透明页面外层/单卡片已实现，UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-17-done` |
+| Phase 18 对话内容宽度 | ✅ 已收口 | `1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型/Lint/架构/核心边界通过；产品版本保持 `0.13.0` |
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -261,8 +282,19 @@
 - 文档一致性：`AGENTS.md`、`plans/roadmap.md`、`progress/status.md` 已同步到 Phase 2；新增 ADR-003 与 P2 计划。
 - 密钥边界：Key 仅写入 gitignored 的 `provider_config.json`；`git grep` 确认未进入版本库。
 
+## 新会话模式恢复竞态修复（2026-12-07，已验证）
+
+> 分支：`fix/new-session-mode-snapshot-race`；经验记录：EXP-0084。
+
+- 用户反馈：工作区上次选择“完全访问”后新建会话，提示“新会话未能恢复完全访问：会话快照尚未就绪，请稍后重试”。
+- 根因：V4 订阅响应严格 ACK-only，initial snapshot 在 ACK 后作为 notification 到达；dcode 只等订阅 ACK 就立即恢复本地模式，空视图没有 `logEpoch`，CAS 水位守卫抛错。核心创建时已继承项目 permission mode，命令尚未发出，实际权限未受影响。
+- 修复：首帧屏障抽取为 `ConversationSnapshotBarrier` 独立模块，会话订阅等待当前 topic + subscriptionId 的首个 snapshot；ACK 前早到帧暂存并按 subscriptionId 过滤，旧订阅帧不再污染新会话；模式切换等待快照，同值模式不再发送冗余 CAS。新建会话入口同时清理上一条模式恢复错误。
+- 验证：UI **54 文件 / 389 单测 PASS**；标准构建（含 `version.json`）通过；定向 Oxlint 0 error（5 条存量 warning）；smoke / UX / Provider E2E 全部 PASS（UX / Provider 使用 `%TEMP%` 隔离 credential secret 绕过本机 Credential Manager 环境故障）。
+- **桌面产物**：zip / NSIS / portable 已重建；`win-unpacked/dcode.exe` 与 portable 烟测均为 `connected=true`、`workspace-restart=persisted`。
+
 ## 最近完成
 
+- 2026-12-10：**Phase 18 对话内容宽度修复已验证**：`1440px` 内容列统一对话/输入区/状态栏，移除正文 `72ch`、工具 `820px`、思考 `76ch` 二级限制；55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型/Lint/架构/核心边界通过。
 - 2026-12-07：**Phase 14 已收口**：全局工具折叠保留最终结论；多工具组独立、状态摘要、当前目标、错误自动展开、IO 复制、无轮次头工具组与 600px 窄屏覆盖；364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；已合并 `main`，tag `phase-14-done`。
 
 - 2026-12-03：**Phase 9 工程完成并收口**：Electron 壳、Server 生命周期、原生目录桥、自包含 staging、Windows `zip`/`nsis`/`portable`；258 单测；11/11 回归 PASS；桌面四项全 PASS；tag `p9-done` / `phase-9-done`。
@@ -332,6 +364,7 @@
 5. Phase 11 已收口（tag `p11-done` / `phase-11-done` / `v0.11.0`），无剩余动作。
 6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
 7. 桌面工程优化已收口：独立验收通过并合并 `main`，短分支已删除；最终 `main` 构建与 doctor 复核结果见本节。
+8. 新会话模式恢复竞态修复已验证，待合并 `main`；若需桌面端生效，重建桌面包。
 
 ## 阻塞项
 

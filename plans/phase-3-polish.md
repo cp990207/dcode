@@ -77,7 +77,7 @@
 | `--text-lg` | 20px / 1.35 | 页面标题 |
 | `--text-xl` | 26px / 1.2 | 空态/品牌展示 |
 
-- 正文最大宽度 72ch；代码/数据用 `--mono`；数字统计启用 `tabular-nums`。
+- Phase 3 原始规格为正文最大宽度 72ch；**Phase 18 已将其取代为 `1440px` 内容列 + 子组件 `100%` 同列宽**，见 [phase-18-conversation-width.md](phase-18-conversation-width.md)。代码/数据仍用 `--mono`；数字统计启用 `tabular-nums`。
 - 中文标题字重 600，正文 400；不使用全大写英文长标签。
 
 ### 1.3 间距、圆角、阴影、动效
