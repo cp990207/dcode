@@ -3,7 +3,7 @@
 > 日期：2026-12-10
 > 计划：[phase-19-statusbar.md](../plans/phase-19-statusbar.md)
 > 调研：[statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)
-> 状态：✅ 开发独立验收 `passed=true`；`0.15.0` 桌面包七项回归通过，发布独立验收进行中
+> 状态：✅ 独立验收 `passed=true`（含 `0.15.0` 桌面包七项回归与发布反证检查）
 
 ## 目标
 
@@ -70,3 +70,4 @@
 - **产物**：ZIP `207,127,424` bytes（SHA-256 `7406de03ee7ac101c40675708a9866a40cc98352c8c0af7f1e20d4a4ea4fc495`）、NSIS `163,071,270` bytes（`fb9b960784780f8dc94a87d2594a521097bfc5682c9e7417e07b493b370d77ed`）、portable `211,324,115` bytes（`b20a60868169db4e26cabde551f123e1ab880e0e25776c478fd23a7a5b4363b3`）、win-unpacked 与 `release/manifest.json`。
 - **构建追溯**：`version.json` 为 `version=0.15.0`、`gitCommit=0b4f3a9fe0a30a73932f64d5416c57975ec944cb`、`gitDirty=false`；根目录 `release/` 仅保留本轮 `0.15.0` 产物，预检同版本包已移到 gitignored `artifacts/phase19-release/preflight-0.14.0-phase19/`。
 - **回归**：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`。
+- **发布独立验收**：全新验证者复跑 Git 标签/版本、SHA-256、UI 405 单测、桌面七项、核心边界与反证检查，全部退出 0，`passed=true`、evidence 非空、risks 为空；验收前后工作树干净。证据：`artifacts/phase19-release/independent-verification.json`。

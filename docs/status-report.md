@@ -356,4 +356,4 @@ bash scripts/start-dcode.sh
 - **版本**：UI 与桌面 package 均为 `0.15.0`，产品阶段为 `Phase 19 · 状态栏信息与运行态`；annotated tag `phase-19-done` / `v0.15.0` 指向 `0b4f3a9`，既有 `v0.14.0` 保持指向 `e86589a`。
 - **产物**：根目录 `release/` 发布 ZIP（207,127,424 bytes）、NSIS（163,071,270 bytes）、portable（211,324,115 bytes）、win-unpacked 与 SHA-256 清单。
 - **构建追溯**：`version.json` 记录 `version=0.15.0`、`gitCommit=0b4f3a9`、`gitDirty=false`；从干净工作区完整重建。
-- **验证**：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`。
+- **验证**：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`；发布独立验收 `passed=true`。

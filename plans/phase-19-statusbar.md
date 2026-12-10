@@ -95,7 +95,7 @@
 - [x] Phase 19 已合并 `main`；annotated 阶段标签 `phase-19-done` 与版本标签 `v0.15.0` 已指向发布提交 `0b4f3a9`，既有 `v0.14.0` 不移动。
 - [x] 完整重建 ZIP、NSIS、portable 与 win-unpacked，并记录 SHA-256 清单。
 - [x] 桌面包通过七项专项回归。
-- [ ] 发布独立验收通过。
+- [x] 发布独立验收通过（`passed=true`，evidence 非空）。
 
 **验收**：`main` 包含 Phase 19 全部提交；`phase-19-done` 与 `v0.15.0` 指向最终发布提交；根目录 `release/` 产物时间戳晚于本轮构建；桌面回归与独立验收通过。
 
@@ -131,7 +131,7 @@ P19-1 与 P19-2 共享 `ComposerStatsDock` 接口，按顺序实施；P19-4 依�
 - [x] 最终发布提交 `0b4f3a9` 创建 annotated tag `phase-19-done` 与 `v0.15.0`。
 - [x] ZIP、NSIS、portable、win-unpacked 已重建为 `0.15.0`。
 - [x] 桌面七项回归通过。
-- [ ] 发布独立验收通过。
+- [x] 发布独立验收通过（`passed=true`，evidence 非空）。
 - [x] 独立审查发现的未知 upsert 与 row.removed 计数问题已修复并补测。
 
 ## 4. 回滚策略

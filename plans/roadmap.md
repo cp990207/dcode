@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现并发布 `0.15.0`，桌面七项回归通过；产品版本 v0.15.0；G4 待 2026-12-17
+> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现并发布 `0.15.0`，桌面七项回归与独立验收 `passed=true`；产品版本 v0.15.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)

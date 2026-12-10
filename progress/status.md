@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-10（Phase 19 已发布 `0.15.0`，桌面七项回归通过）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已实现、修复并发布 `0.15.0`，桌面包已重建并通过七项回归，正在做发布独立验收**
+> 更新时间：2026-12-10（Phase 19 已发布 `0.15.0`，独立验收 `passed=true`）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已实现、修复并发布 `0.15.0`，桌面包已重建并通过七项回归与独立验收**
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
 > 2026-12-07 修复：新会话模式恢复快照竞态已提交并随 `v0.14.0` 合并 `main`；UI 389 单测、标准构建、smoke / UX / Provider E2E 通过。
@@ -94,7 +94,7 @@
 - 标签：annotated `phase-19-done` 与 `v0.15.0` 均指向 `0b4f3a9`；既有 `v0.14.0` 仍指向 `e86589a`。
 - 产物：根目录 `release/` 发布 ZIP（207,127,424 bytes）、NSIS（163,071,270 bytes）、portable（211,324,115 bytes）、win-unpacked 与 SHA-256 清单。
 - 构建追溯：`version.json` 为 `version=0.15.0`、`gitCommit=0b4f3a9`、`gitDirty=false`；本轮从干净工作区完整重建。
-- 验证：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`。
+- 验证：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`；发布独立验收 `passed=true`。
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -397,7 +397,7 @@
 6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
 7. 桌面工程优化已收口：独立验收通过并合并 `main`，短分支已删除；最终 `main` 构建与 doctor 复核结果见本节。
 8. 新会话模式恢复竞态、桌面包能力资产与 Phase 18 对话宽度已合并 `main` 并发布 `v0.14.0`；桌面包已重建并通过七项回归。
-9. Phase 19 已发布 `0.15.0`：窗口计数问题已修正，annotated `phase-19-done` / `v0.15.0` 指向 `0b4f3a9`，ZIP/NSIS/portable/win-unpacked 已重建并通过桌面七项回归；发布独立验收进行中，既有 `v0.14.0` 不移动。
+9. Phase 19 已收口：窗口计数问题已修正，annotated `phase-19-done` / `v0.15.0` 指向 `0b4f3a9`，ZIP/NSIS/portable/win-unpacked 已重建并通过桌面七项回归与独立验收 `passed=true`；既有 `v0.14.0` 不移动。
 
 ## 阻塞项
 
