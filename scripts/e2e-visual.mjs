@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
+import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -53,7 +54,8 @@ const TARGETS = [
   { name: "mode-menu", path: "/?popover=mode", selector: ".mode-menu", connected: true },
   { name: "plan-collapsed", path: "/?panels=1", selector: ".plan-panel" },
   { name: "plan-expanded", path: "/?panels=1&expanded=1", selector: ".plan-panel" },
-  { name: "statusbar-stats", path: "/?visual=1", selector: ".statusbar" },
+  { name: "statusbar-stats", path: "/?visual=statusbar", selector: ".statusbar" },
+  { name: "statusbar-runtime", path: "/?visual=statusbar-running", selector: ".statusbar" },
 ];
 
 const logs = [];
@@ -313,7 +315,7 @@ async function run() {
       [join(WC, "packages", "server", "dist", "entry-http.js")],
       {
         cwd: WC,
-        env: {
+        env: desktopTestEnv({
           ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
           PORT: String(SERVER_PORT),
           ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
@@ -321,7 +323,7 @@ async function run() {
           ZCODE_RUNTIME_HOST_PATH:
             process.env.ZCODE_RUNTIME_HOST_PATH ??
             "D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe",
-        },
+        }),
       },
     );
     await waitForHttp(`${SERVER_BASE}/api/server-info`, 30000, "dcode server");

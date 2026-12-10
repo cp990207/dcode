@@ -25,9 +25,15 @@ describe("composerStats", () => {
     expect(stats.turns).toBe(0);
     expect(stats.steps).toBe(0);
     expect(stats.sessionSpeed).toBeUndefined();
+    expect(stats.speedSampleTurns).toBe(0);
     expect(stats.cumulativeTokens).toBe(0);
     expect(stats.cacheHitPercent).toBeUndefined();
     expect(stats.lastTurn).toBeUndefined();
+    expect(stats.toolCalls).toBe(0);
+    expect(stats.runningTool).toBeUndefined();
+    expect(stats.loadedRows).toBe(0);
+    expect(stats.totalRows).toBe(0);
+    expect(stats.rowsTruncated).toBe(false);
     expect(stats.context.percent).toBe(0);
   });
 
@@ -69,6 +75,7 @@ describe("composerStats", () => {
     ];
     const stats = composerStats({ rows, usage: {} });
     expect(stats.sessionSpeed).toBe(100);
+    expect(stats.speedSampleTurns).toBe(2);
     expect(stats.modelDurationMs).toBe(8_000);
     expect(stats.lastTurn?.rowId).toBe(3);
     expect(stats.lastTurn?.speed).toBeUndefined();
@@ -101,7 +108,7 @@ describe("composerStats", () => {
     expect(stats.uncachedInputTokens).toBe(500);
   });
 
-  it("estimates a running turn speed from active time but not from wall clock", () => {
+  it("does not invent running-turn speed from whole-turn active time", () => {
     const active = composerStats({
       rows: [
         row("turnHeader", {
@@ -114,7 +121,8 @@ describe("composerStats", () => {
       ],
       usage: {},
     });
-    expect(active.lastTurn?.speed).toBeCloseTo(115.8, 1);
+    expect(active.lastTurn?.speed).toBeUndefined();
+    expect(active.lastTurn?.activeMs).toBe(5_000);
 
     const noTiming = composerStats({
       rows: [
@@ -131,6 +139,29 @@ describe("composerStats", () => {
     expect(noTiming.lastTurn?.outputTokens).toBe(579);
   });
 
+  it("tracks window tools, active time and model metadata without inventing totals", () => {
+    const stats = composerStats({
+      rows: [
+        row("turnHeader", { rowId: 1, state: "running", outputTokens: 120, activeMs: 2_400 }),
+        row("toolCall", { rowId: 2, toolName: "Read", status: "success" }),
+        row("toolCall", { rowId: 3, toolName: "Bash", status: "running" }),
+      ],
+      usage: {},
+      rowsWindow: { totalCount: 10, firstRowId: 91 },
+      config: { provider: "deepseek", model: "deepseek-v4-pro", thought: "max" },
+    });
+
+    expect(stats.toolCalls).toBe(2);
+    expect(stats.runningTool).toBe("Bash");
+    expect(stats.activeMs).toBe(2_400);
+    expect(stats.loadedRows).toBe(3);
+    expect(stats.totalRows).toBe(10);
+    expect(stats.rowsTruncated).toBe(true);
+    expect(stats.provider).toBe("deepseek");
+    expect(stats.model).toBe("deepseek-v4-pro");
+    expect(stats.reasoning).toBe("max");
+  });
+
   it("formats speed like DSH and suppresses empty values", () => {
     expect(formatSpeed(154.4)).toBe("154 tok/s");
     expect(formatSpeed(undefined)).toBe("");
@@ -141,6 +172,7 @@ describe("composerStats", () => {
     expect(honestPercent(93, 100)).toBe(93);
     expect(honestPercent(999, 1000)).toBe(99.9);
     expect(honestPercent(1999, 2000)).toBe(99.95);
+    expect(honestPercent(999_999, 1_000_000)).toBe(99.9999);
     expect(honestPercent(5, 0)).toBe(0);
     expect(honestPercent(5, 5)).toBe(100);
   });

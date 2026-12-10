@@ -59,19 +59,36 @@
 
 /* ── Composer statistics dock ─────────────────────────────────────── */
 
+.statusbar {
+  container: statusbar / inline-size;
+}
+
+.scope-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 14px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 12px;
+}
+
 .composer-stats {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 10px;
   min-width: 0;
 }
 
 .stat-pill {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 5px;
   height: 24px;
-  padding: 0 7px;
+  padding: 0 5px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -94,6 +111,18 @@
   cursor: default;
 }
 
+.stat-pill.active {
+  color: var(--text);
+}
+
+.stat-pill.warning {
+  color: var(--warning);
+}
+
+.stat-pill.danger {
+  color: var(--danger);
+}
+
 .stat-pill svg {
   flex: none;
 }
@@ -108,12 +137,19 @@
   margin: 0 3px;
 }
 
+.cache-group {
+  display: inline-flex;
+  align-items: center;
+}
+
 .stat-popover {
   position: fixed;
-  z-index: 43;
+  z-index: 60;
   box-sizing: border-box;
   width: 280px;
   max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
   padding: 12px;
   border: 1px solid var(--menu-border);
   border-radius: 14px;
@@ -161,6 +197,55 @@
 @media (max-width: 900px) {
   .composer-stats .stat-pill.turn,
   .composer-stats .stat-sep-turn {
+    display: none;
+  }
+}
+
+@container statusbar (max-width: 840px) {
+  .composer-stats .stat-pill.turn {
+    display: none;
+  }
+
+  .composer-stats .stat-pill.subagents {
+    justify-content: center;
+    width: 24px;
+    padding: 0;
+  }
+
+  .composer-stats .subagent-reading {
+    display: none;
+  }
+}
+
+@container statusbar (max-width: 560px) {
+  .composer-stats .stat-pill.runtime {
+    justify-content: center;
+    width: 24px;
+    padding: 0;
+  }
+
+  .composer-stats .runtime-reading,
+  .composer-stats .cache-group,
+  .composer-stats .scope-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .composer-stats {
+    gap: 6px;
+  }
+
+  .composer-stats .stat-pill.runtime,
+  .composer-stats .stat-pill.subagents {
+    justify-content: center;
+    width: 24px;
+    padding: 0;
+  }
+
+  .composer-stats .runtime-reading,
+  .composer-stats .subagent-reading,
+  .composer-stats .cache-group {
     display: none;
   }
 }

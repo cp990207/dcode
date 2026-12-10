@@ -19,6 +19,7 @@
 - **G12（Phase 12 Provider 交互）**：✅ 通过并收口，tag `p12-done` / `phase-12-done` / `v0.12.0`（账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)，Gate [docs/phase-12-gate.md](phase-12-gate.md)。
 - **G13（Phase 13 启动/工作区/元数据隔离）**：✅ 已通过并收口（portable 解压 50.0s → 6.82s；双击到可用 59.4s → 10.34s；workspace 双启动保留；ZCode 哨兵数据库/Provider/凭据不变；UI 348 测试、桌面 7/7、视觉 52 张、doctor 20/20 通过；独立验收 `passed=true`；tag `v0.13.0`）。计划见 [plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)，决策 [ADR-006](adr/ADR-006-desktop-startup-storage-isolation.md)。
 - **G18（Phase 18 对话内容宽度）**：✅ 已通过并随 `v0.14.0` 发布（`1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；1280/1600 几何断言与 768px 无横向溢出；UI 55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型检查、Lint、核心边界通过；独立验收 `passed=true`）。计划见 [plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)，调研见 [conversation-width-ux-2026-12-10.md](research/conversation-width-ux-2026-12-10.md)。
+- **G19（Phase 19 状态栏信息与运行态）**：✅ 已通过（DSH 风格四段式 + 运行态/子 Agent + 统计范围 + portal 浮层 + 390px 降级；UI 56 文件 / 402 单测、构建、smoke 60fps、UX、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；冻结复验 `passed=true`）。计划见 [plans/phase-19-statusbar.md](../plans/phase-19-statusbar.md)，调研见 [statusbar-observability-2026-12-10.md](research/statusbar-observability-2026-12-10.md)，Gate 见 [phase-19-gate.md](phase-19-gate.md)。
 
 **可运行产物**：
 

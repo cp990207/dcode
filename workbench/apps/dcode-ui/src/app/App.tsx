@@ -72,7 +72,6 @@ import {
 } from "../zcode/rewind";
 import {
   normalizeSubagentRow,
-  subagentCounts,
   subagentDuration,
   subagentStatusLabel,
 } from "../zcode/subagents";
@@ -227,6 +226,8 @@ export function App() {
   const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
   const [visualRows, setVisualRows] = useState<Row[]>();
   const [visualUsage, setVisualUsage] = useState<Record<string, any>>();
+  const [visualStatusbarOnly, setVisualStatusbarOnly] = useState(false);
+  const [visualStatusbarMeta, setVisualStatusbarMeta] = useState<Record<string, any>>();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dark, setDark] = useState(() => {
@@ -257,8 +258,6 @@ export function App() {
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
   const contextInfo = contextDemo ?? normalizeContextUsage(view.usage);
-  const subagents = subagentCounts(view.subagents, rows);
-  const subagentTotal = subagents.running + subagents.ended;
   const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
@@ -425,10 +424,18 @@ export function App() {
       setModeDemo(true);
     }
     const visualMode = params.get("visual");
-    if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools" || visualMode === "reasoning") {
+    if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools" || visualMode === "reasoning" || visualMode === "statusbar" || visualMode === "statusbar-running") {
       void import("./visualFixture").then(
-        ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, makeReasoningRows, DEMO_VISUAL_USAGE }) => {
+        ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, makeReasoningRows, makeStatusbarFixture, DEMO_VISUAL_USAGE }) => {
           if (cancelled) return;
+          if (visualMode === "statusbar" || visualMode === "statusbar-running") {
+            const fixture = makeStatusbarFixture(visualMode === "statusbar-running");
+            setVisualRows(fixture.rows);
+            setVisualUsage(fixture.usage);
+            setVisualStatusbarOnly(true);
+            setVisualStatusbarMeta(fixture);
+            return;
+          }
           setVisualRows(
             visualMode === "tools"
               ? makeToolProcessRows()
@@ -789,8 +796,8 @@ export function App() {
     return (
       <div className="app perf-mode">
         <main className="main">
-          <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />
-          <StatusbarPreview rows={visualRows} usage={visualUsage ?? {}} />
+          {visualStatusbarOnly ? <div className="conversation" aria-hidden="true" /> : <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />}
+          <StatusbarPreview rows={visualRows} usage={visualUsage ?? {}} {...visualStatusbarMeta} />
         </main>
       </div>
     );
@@ -1162,12 +1169,7 @@ export function App() {
         ) : null}
 
         {tab !== "settings" ? <footer className="statusbar" aria-label="会话统计">
-          <ComposerStatsDock view={view} />
-          {subagentTotal > 0 ? (
-            <span className="status-subagents">
-              子 Agent {subagents.running} 运行 / {subagents.ended} 结束
-            </span>
-          ) : null}
+          <ComposerStatsDock key={view.sessionId} view={view} connected={connected} />
           <span className="statusbar-spacer" />
           <ContextMeterButton
             info={contextInfo}

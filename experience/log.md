@@ -1230,3 +1230,23 @@
 - **预防措施**：布局问题要读最终生效的 CSS，不能只看根 token；同一内容列的所有者（对话、输入区、状态栏、面板）必须共用 token。验收同时覆盖 DOM 几何与视觉基线，并在 1280/1600/768 三种宽度断言无横向溢出。
 - **状态**：Phase 18 已验证并独立验收 `passed=true`；UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX、视觉 64、类型检查、Lint、架构与核心边界通过。
 - **关联**：`workbench/apps/dcode-ui/src/styles.css`、`src/styles-tools.css`、`src/styles-reasoning.css`、`scripts/e2e-ux.mjs`、`docs/research/conversation-width-ux-2026-12-10.md`、`docs/phase-18-gate.md`
+
+## EXP-0087：复刻 DSH 状态栏必须先区分官方投影与用户插件
+
+- **日期**：2026-12-10
+- **场景**：用户提供 DSH 底部状态栏截图，希望 dcode 复刻并展示更多信息。
+- **根因**：截图中的 Activity、Usage、Context 来自官方组件，但 `68.7 tok/s · 1,248 token` 来自当前 profile 安装的 `dsh-live-token-stats` 插件。官方 `sessionStats` 提供全量轮/步和 decode 吞吐，插件通过 Host 拦截 `llm/stream` 提供 step 级实时窗口；ZCode V4 快照没有等价字段，只有尾部行窗口、累计 usage 和轮级工时。
+- **解决方案**：在 UI 层复刻视觉与信息组织，保留 dcode“最近一轮”扩展并明确标注；轮/步/工具数标记为当前窗口，累计 token 使用核心全量投影；速度只称“估算 TPS”，不冒充 decode 或实时窗口速度；不新增 localStorage 伪权威计数器。
+- **预防措施**：对照运行中安装时先检查 profile 的 bundle/plugin 清单，不能把截图中的所有 pill 都归因于官方源码。统计口径必须逐项标注全量/窗口、轮级/step 级、精确/估算；无法映射的字段明确降级。
+- **状态**：Phase 19 已实现并独立验收 `passed=true`；UI 56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过。
+- **关联**：`docs/research/statusbar-observability-2026-12-10.md`、`workbench/apps/dcode-ui/src/app/composerStats.ts`、`runtimeStatus.ts`、`ComposerStatsDock.tsx`
+
+## EXP-0088：无系统凭据库的 E2E 必须注入隔离测试密钥
+
+- **日期**：2026-12-10
+- **场景**：Phase 19 运行 `scripts/e2e-ux.sh` 时，隔离 Server 在启动阶段退出。
+- **根因**：Windows Credential Manager 在无界面/受限会话中返回 `CREDENTIAL_SECURE_STORAGE_UNAVAILABLE`；测试只设置了隔离数据目录，没有提供 `ZCODE_CREDENTIAL_SECRET` 或 `ZCODE_CREDENTIAL_SECRET_FILE`。
+- **解决方案**：复用 `scripts/lib/desktop-test-env.mjs` 的 `desktopTestEnv()`，在 smoke、UX、visual、provider 的 Server 子进程中注入固定测试密钥；已有用户密钥时保持不覆盖。测试只访问隔离数据目录，不触碰真实凭据库。
+- **预防措施**：E2E 启动失败先看 Server 第一处错误，不要把后续 30 秒超时当成唯一根因。所有隔离 Server 启动器都应默认具备无系统凭据库时的测试密钥策略。
+- **状态**：已修复；UX、smoke、视觉更新与普通复跑均通过。
+- **关联**：`scripts/lib/desktop-test-env.mjs`、`scripts/e2e-smoke.mjs`、`scripts/e2e-ux.mjs`、`scripts/e2e-visual.mjs`、`scripts/e2e-provider.mjs`

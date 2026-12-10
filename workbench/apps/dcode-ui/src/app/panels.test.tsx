@@ -124,7 +124,7 @@ describe("ComposerStatsDock", () => {
     expect(html).toContain("102 tok/s");
     expect(html).toContain("1.7M tok");
     expect(html).toContain("缓存命中 93%");
-    expect(html).toContain("310 tok");
+    expect(html).toContain("310 token");
     expect(html).toContain("最近一轮");
   });
 
@@ -134,6 +134,35 @@ describe("ComposerStatsDock", () => {
     );
     expect(html).toContain("composer-stats");
     expect(html).not.toContain("stat-pill");
+  });
+
+  it("renders operational and subagent pills only when real data exists", () => {
+    const html = renderToStaticMarkup(
+      <ComposerStatsDock
+        connected
+        view={{
+          rows: [
+            row("turnHeader", { rowId: 1, state: "running", outputTokens: 120, activeMs: 2_400 }),
+            row("toolCall", { rowId: 2, toolName: "Read", status: "running" }),
+          ],
+          usage: {},
+          control: { phase: "running", activeWorks: [{ kind: "primaryTurn" }] },
+          subagents: { running: [{}], endedTotal: 2 },
+        }}
+      />,
+    );
+    expect(html).toContain("Read · 2.4s");
+    expect(html).toContain("子 Agent 1 运行 / 2 结束");
+    expect(html).toContain("stat-pill runtime");
+    expect(html).toContain("stat-pill subagents");
+  });
+
+  it("renders a disconnected pill without stale activity", () => {
+    const html = renderToStaticMarkup(
+      <ComposerStatsDock connected={false} view={{ rows: [], usage: {} }} />,
+    );
+    expect(html).toContain("连接已断开");
+    expect(html).toContain("stat-pill runtime danger");
   });
 });
 
