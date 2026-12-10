@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.27（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；产品版本 v0.14.0；G4 待 2026-12-17
+> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现、独立验收 `passed=true`；产品版本 v0.14.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -17,7 +17,7 @@
 > Phase 13 详细计划：[desktop-startup-workspace-isolation.md](desktop-startup-workspace-isolation.md)；决策：[ADR-006](../docs/adr/ADR-006-desktop-startup-storage-isolation.md)
 > Phase 14 详细计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)
 > Phase 15 详细计划：[phase-15-reasoning-stream.md](phase-15-reasoning-stream.md)；调研：[reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)
-> Phase 16 详细计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；Phase 17 详细计划：[phase-17-startup-splash-single-surface.md](phase-17-startup-splash-single-surface.md)；Phase 18 详细计划：[phase-18-conversation-width.md](phase-18-conversation-width.md)；调研：[conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)
+> Phase 16 详细计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；Phase 17 详细计划：[phase-17-startup-splash-single-surface.md](phase-17-startup-splash-single-surface.md)；Phase 18 详细计划：[phase-18-conversation-width.md](phase-18-conversation-width.md)；调研：[conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Phase 19 详细计划：[phase-19-statusbar.md](phase-19-statusbar.md)；调研：[statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -43,6 +43,7 @@
 | Phase 16 | 桌面外壳滚动与启动遮罩 | 锁定 document 滚动、对话区单一滚动所有者、 portable 单 splash、高优先级置顶 | G16 |
 | Phase 17 | 启动界面单一视觉表面 | 透明 splash 窗口、透明页面外层、单卡片表面、计算样式与截图回归 | G17 |
 | Phase 18 | 对话内容宽度与留白 | 1440px 响应式内容列、正文/代码/表格/工具/思考同列宽、几何与视觉回归 | G18 |
+| Phase 19 | 状态栏信息与运行态 | DSH 风格读数、运行态/子 Agent、窗口范围、统一浮层与窄屏降级 | G19 |
 
 ```mermaid
 flowchart LR
@@ -68,6 +69,7 @@ flowchart LR
   P15 --> P16[Phase 16 桌面外壳/启动遮罩]
   P16 --> P17[Phase 17 启动界面单一表面]
   P17 --> P18[Phase 18 对话内容宽度]
+  P18 --> P19[Phase 19 状态栏信息与运行态]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -350,6 +352,17 @@ flowchart LR
 - 修复：内容列统一为 `1440px`，AI 输出子组件使用 `100%` 同列宽；composer/statusbar 改用同一 token；保留用户气泡 72%、24px 最小边距与内部滚动。
 - 验证：UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX 1280/1600/768 几何断言、视觉 64、类型检查、Lint、架构与核心边界通过；独立验收 `passed=true`。
 - 非目标：不改 ZCode 核心/协议/桌面壳；不把短会话改为底对齐；Phase 18 当时保持 `0.13.0`，后续 `v0.14.0` 发布包含本修复。
+
+## Phase 19：状态栏信息与运行态（已实现，独立验收 `passed=true`）
+
+> 计划：[phase-19-statusbar.md](phase-19-statusbar.md)；调研：[statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)；分支：`phase/19-statusbar`。
+
+- 对齐 DSH Activity/Usage/Context 与截图插件式 Turn 读数；明确 Turn 是 dcode 产品扩展，不伪造 step 级实时数据。
+- 新增运行态 pill（断线/待审批/API 重试/当前工具与活跃用时）和子 Agent pill。
+- Activity 明细补充 Provider、模型、推理档、工具数、对话行与统计范围；窗口截断不冒充全量会话。
+- 统一 portal 浮层、单一打开状态、Esc/外点/焦点返回和流式读数变化重定位；390px 运行时与子 Agent 退化为图标-only。
+- 验证：UI 56 文件 / 402 单测、构建、smoke 60fps、UX、视觉 68、类型检查、Lint、架构与核心边界通过。
+- 非目标：不改 ZCode 核心、V4 协议、Server API、桌面壳或 references；产品版本保持 `0.14.0`，不创建发布 tag。
 
 ## 横向工作流
 

@@ -166,6 +166,85 @@ export function makeLeadingToolRows(): Row[] {
   ];
 }
 
+export const DEMO_STATUSBAR_USAGE = {
+  contextWindow: {
+    usedTokens: 142_000,
+    maxTokens: 200_000,
+    autoCompactThresholdTokens: 170_000,
+  },
+  cumulative: {
+    inputTokens: 68_100_000,
+    outputTokens: 100_000,
+    cacheReadTokens: 67_419_000,
+    cacheWriteTokens: 0,
+  },
+};
+
+export const DEMO_STATUSBAR_CONFIG = {
+  provider: "deepseek",
+  model: "deepseek-v4-pro",
+  thought: "max",
+  mode: "yolo",
+};
+
+/** Deterministic dense status-bar fixture: 7 turns, 159 responses, 117 tok/s. */
+export function makeStatusbarFixture(running = false) {
+  const rows: Row[] = [];
+  const outputs = [19_292, 19_292, 19_292, 19_292, 19_292, 19_292, 1_248];
+  const durations = [163_640, 163_640, 163_640, 163_641, 163_641, 163_641, 18_157];
+  const stepsPerTurn = [23, 23, 23, 23, 23, 22, 22];
+  let response = 0;
+
+  for (let turn = 0; turn < 7; turn += 1) {
+    rows.push({
+      rowId: rows.length + 1,
+      kind: "turnHeader",
+      state: running && turn === 6 ? "running" : "completedSuccess",
+      outputTokens: outputs[turn],
+      modelDurationMs: durations[turn],
+      toolDurationMs: turn === 6 ? 5_843 : 1_200,
+      activeMs: running && turn === 6 ? 24_000 : durations[turn] + 1_200,
+    } as Row);
+    for (let step = 0; step < stepsPerTurn[turn]; step += 1) {
+      response += 1;
+      rows.push({
+        rowId: rows.length + 1,
+        kind: "assistantText",
+        assistantResponseId: `statusbar-response-${response}`,
+        state: running && turn === 6 && step === stepsPerTurn[turn] - 1 ? "streaming" : "complete",
+        text: `确定性状态栏响应 ${response}`,
+      } as Row);
+    }
+  }
+
+  if (running) {
+    rows.push({
+      rowId: rows.length + 1,
+      kind: "toolCall",
+      assistantResponseId: `statusbar-response-${response}`,
+      toolName: "Read",
+      status: "running",
+      inputText: '{"file_path":"README.md"}',
+      input: { file_path: "README.md" },
+    } as Row);
+  }
+
+  return {
+    rows,
+    usage: DEMO_STATUSBAR_USAGE,
+    rowsWindow: { totalCount: rows.length + (running ? 500 : 0), firstRowId: running ? 501 : 1 },
+    config: DEMO_STATUSBAR_CONFIG,
+    control: {
+      phase: running ? "running" : "completedSuccess",
+      activeWorks: running ? [{ kind: "primaryTurn", startedAt: 1_000 }] : [],
+      apiRetry: null,
+    },
+    pendingInteractions: [],
+    subagents: running ? { running: [{}, {}], endedTotal: 3 } : undefined,
+    connected: true,
+  };
+}
+
 export function makeVisualRows(): Row[] {
   return [
     {

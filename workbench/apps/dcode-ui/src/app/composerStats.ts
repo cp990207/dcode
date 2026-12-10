@@ -17,6 +17,20 @@ export interface ComposerStats {
   turns: number;
   steps: number;
   sessionSpeed?: number;
+  /** Turns that contributed both output tokens and model duration to sessionSpeed. */
+  speedSampleTurns: number;
+  /** Tool-call count in the loaded row window. */
+  toolCalls: number;
+  /** Last tool that is still streaming or running in the loaded window. */
+  runningTool?: string;
+  /** Active time of the current running turn, excluding permission/input waits. */
+  activeMs?: number;
+  loadedRows: number;
+  totalRows: number;
+  rowsTruncated: boolean;
+  provider?: string;
+  model?: string;
+  reasoning?: string;
   /** Prompt-side input tokens as reported by the core (cache read/write included). */
   inputTokens: number;
   outputTokens: number;
@@ -41,12 +55,8 @@ function optionalNumber(value: unknown): number | undefined {
   return Number.isFinite(value) && Number(value) > 0 ? Number(value) : undefined;
 }
 
-function turnSpeed(
-  outputTokens: number,
-  modelDurationMs: number | undefined,
-  activeMs: number | undefined,
-): number | undefined {
-  const duration = optionalNumber(modelDurationMs) ?? optionalNumber(activeMs);
+function turnSpeed(outputTokens: number, modelDurationMs: number | undefined): number | undefined {
+  const duration = optionalNumber(modelDurationMs);
   if (!duration || outputTokens <= 0) return undefined;
   return (outputTokens / duration) * 1000;
 }
@@ -63,6 +73,9 @@ export function countSteps(rows: Row[]): number {
   return responseIds.size + anonymous;
 }
 
+export type ComposerStatsView = Pick<SessionView, "rows" | "usage"> &
+  Partial<Pick<SessionView, "rowsWindow" | "config">>;
+
 /**
  * Derive every composer status-bar figure from one V4 snapshot.
  *
@@ -70,14 +83,19 @@ export function countSteps(rows: Row[]): number {
  * `inputTokens`, so cache buckets must never be added to the total a second
  * time. Cache hit rate therefore uses `cacheRead / input`.
  */
-export function composerStats(view: Pick<SessionView, "rows" | "usage">): ComposerStats {
+export function composerStats(view: ComposerStatsView): ComposerStats {
   const rows = Array.isArray(view.rows) ? view.rows : [];
   const turns = rows.filter((row) => row.kind === "turnHeader");
+  const toolRows = rows.filter((row) => row.kind === "toolCall");
+  const runningTool = [...toolRows]
+    .reverse()
+    .find((row) => ["running", "inputStreaming", "resultPending"].includes(row.status))?.toolName;
 
   let modelDurationMs = 0;
   let toolDurationMs = 0;
   let pairedTokens = 0;
   let pairedDurationMs = 0;
+  let speedSampleTurns = 0;
   let lastTurn: TurnStat | undefined;
 
   for (const header of turns) {
@@ -89,12 +107,13 @@ export function composerStats(view: Pick<SessionView, "rows" | "usage">): Compos
     if (outputTokens > 0 && modelMs) {
       pairedTokens += outputTokens;
       pairedDurationMs += modelMs;
+      speedSampleTurns += 1;
     }
 
     const running = header.state === "running";
     if (outputTokens > 0 || running) {
       const activeMs = optionalNumber(header.activeMs);
-      const speed = turnSpeed(outputTokens, modelMs, activeMs);
+      const speed = turnSpeed(outputTokens, modelMs);
       const startedAt = optionalNumber(header.startedAt);
       lastTurn = {
         rowId: numberOrZero(header.rowId),
@@ -117,12 +136,27 @@ export function composerStats(view: Pick<SessionView, "rows" | "usage">): Compos
   const cacheWriteTokens = numberOrZero(cumulative.cacheWriteTokens);
   const hasCache = cacheReadTokens > 0 || cacheWriteTokens > 0;
 
+  const totalRows = view.rowsWindow?.totalCount ?? rows.length;
+  const provider = typeof view.config?.provider === "string" ? view.config.provider : undefined;
+  const model = typeof view.config?.model === "string" ? view.config.model : undefined;
+  const reasoning = typeof view.config?.thought === "string" ? view.config.thought : undefined;
+
   return {
     turns: turns.length,
     steps: countSteps(rows),
     ...(pairedDurationMs > 0
       ? { sessionSpeed: (pairedTokens / pairedDurationMs) * 1000 }
       : {}),
+    speedSampleTurns,
+    toolCalls: toolRows.length,
+    ...(typeof runningTool === "string" && runningTool ? { runningTool } : {}),
+    ...(lastTurn?.activeMs !== undefined ? { activeMs: lastTurn.activeMs } : {}),
+    loadedRows: rows.length,
+    totalRows,
+    rowsTruncated: rows.length < totalRows,
+    ...(provider ? { provider } : {}),
+    ...(model ? { model } : {}),
+    ...(reasoning ? { reasoning } : {}),
     inputTokens,
     outputTokens,
     cacheReadTokens,
@@ -155,5 +189,10 @@ export function honestPercent(readTokens: number, inputTokens: number): number {
   if (exact >= 100) return 100;
   const rounded = Math.round(exact);
   if (rounded < 100) return rounded;
-  return Math.floor(exact * 100) / 100;
+  for (let decimals = 1; decimals <= 6; decimals += 1) {
+    const factor = 10 ** decimals;
+    const candidate = Math.round(exact * factor) / factor;
+    if (candidate < 100) return candidate;
+  }
+  return Math.floor(exact * 1_000_000) / 1_000_000;
 }

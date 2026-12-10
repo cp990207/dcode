@@ -10,14 +10,28 @@ describe("conversation projection", () => {
       config: { model: "mock-model" },
       revision: 7,
       logEpoch: "epoch-a",
-      rows: { window: [{ rowId: 2, kind: "assistantText" }, { rowId: 1, kind: "userInput" }] },
+      rows: { totalCount: 9, firstRowId: 1, window: [{ rowId: 2, kind: "assistantText" }, { rowId: 1, kind: "userInput" }] },
       pendingInteractions: [],
     });
 
     expect(view.meta.title).toBe("hello");
     expect(view.rows.map((row) => row.rowId)).toEqual([1, 2]);
+    expect(view.rowsWindow).toEqual({ totalCount: 9, firstRowId: 1 });
     expect(view.revision).toBe(7);
     expect(view.logEpoch).toBe("epoch-a");
+  });
+
+  it("counts newly appended rows without double-counting upserts", () => {
+    let view = applySnapshot({
+      rows: { totalCount: 5, firstRowId: 4, window: [{ rowId: 4, kind: "userInput" }] },
+    });
+    view = applyDeltas(view, [
+      { op: "row.appended", row: { rowId: 5, kind: "assistantText" } },
+      { op: "row.upserted", row: { rowId: 5, kind: "assistantText", text: "done" } },
+      { op: "row.appended", row: { rowId: 6, kind: "toolCall" } },
+    ]);
+
+    expect(view.rowsWindow).toEqual({ totalCount: 7, firstRowId: 4 });
   });
 
   it("tracks revision and logEpoch from state updates", () => {

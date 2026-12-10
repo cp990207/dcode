@@ -13,6 +13,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
+import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -340,7 +341,7 @@ async function run() {
 
     server = startProcess("server", process.execPath, [join(WC, "packages", "server", "dist", "entry-http.js")], {
       cwd: WC,
-      env: {
+      env: desktopTestEnv({
         ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
         PORT: String(SERVER_PORT),
         ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
@@ -348,7 +349,7 @@ async function run() {
         ZCODE_RUNTIME_HOST_PATH:
           process.env.ZCODE_RUNTIME_HOST_PATH ??
           "D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe",
-      },
+      }),
     });
     await waitForHttp(`${SERVER_BASE}/api/server-info`, 30000, "dcode server");
 
@@ -923,7 +924,7 @@ async function run() {
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
     if (!aboutText.includes("v0.14.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 18")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("Phase 19")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
 
     log("Provider 模板选择与摘要");
     await page.locator(".settings-nav-item", { hasText: "模型" }).click();
@@ -1152,12 +1153,10 @@ async function run() {
     if (expanded.items !== 4) throw new Error(`展开后计划条目数异常：${expanded.items}`);
     await page.screenshot({ path: join(ARTIFACT_DIR, "plan-expanded.png") });
 
-    log("DSH 四段式状态栏读数与明细");
-    await page.goto(`${SERVER_BASE}/?visual=1`, { waitUntil: "domcontentloaded" });
+    log("DSH 风格状态栏读数、运行态与明细");
+    await page.goto(`${SERVER_BASE}/?visual=statusbar`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".statusbar .stat-pill", { timeout: 30000 });
-    // The recent-turn pill is fed by a later view update than the static
-    // fixture skeleton; wait for the full reading instead of sampling once.
-    const statusReadings = ["2 轮 2 步", "102 tok/s", "1.7M tok", "缓存命中 93%", "310 tok", "2%"];
+    const statusReadings = ["7 轮 159 步", "117 tok/s", "68.2M tok", "缓存命中 99%", "69 tok/s", "1,248 token", "71%"];
     await page.waitForFunction(
       (readings) => {
         const text = document.querySelector(".statusbar")?.innerText ?? "";
@@ -1175,21 +1174,113 @@ async function run() {
     await page.locator(".stat-pill.activity").click();
     await page.waitForSelector(".stat-popover", { timeout: 5000 });
     const statDetails = await page.locator(".stat-popover").innerText();
-    if (!statDetails.includes("模型用时") || !statDetails.includes("工具调用用时")) {
-      throw new Error(`会话明细缺少工时：${statDetails}`);
+    for (const label of ["模型", "推理档位", "工具调用", "模型用时", "工具调用用时", "统计范围"]) {
+      if (!statDetails.includes(label)) throw new Error(`会话明细缺少：${label}`);
     }
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector(".stat-popover"), null, {
+    await page.locator(".stat-pill.usage").click();
+    await page.waitForFunction(() => document.querySelectorAll(".stat-popover").length === 1, null, {
       timeout: 5000,
     });
-    await page.locator(".stat-pill.usage").click();
-    await page.waitForSelector(".stat-popover", { timeout: 5000 });
+    const popoverPortal = await page.evaluate(() => document.querySelector(".stat-popover")?.parentElement?.tagName);
+    if (popoverPortal !== "BODY") throw new Error(`状态栏浮层未通过 portal 渲染：${popoverPortal}`);
     const usageDetails = await page.locator(".stat-popover").innerText();
     for (const label of ["缓存命中", "未缓存输入", "缓存读", "缓存写", "输出", "总计"]) {
       if (!usageDetails.includes(label)) throw new Error(`用量明细缺少：${label}`);
     }
     await page.keyboard.press("Escape");
     await page.screenshot({ path: join(ARTIFACT_DIR, "statusbar-stats.png") });
+
+    await page.goto(`${SERVER_BASE}/?visual=statusbar-running`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".statusbar .stat-pill.runtime", { timeout: 30000 });
+    const runtimeText = await page.locator(".statusbar").innerText();
+    if (!runtimeText.includes("Read · 24.0s") || !runtimeText.includes("子 Agent 2 运行 / 3 结束")) {
+      throw new Error(`运行态状态栏缺少数值：${runtimeText.replace(/\n/g, " | ")}`);
+    }
+    await page.locator(".stat-pill.runtime").click();
+    await page.waitForSelector(".stat-popover", { timeout: 5000 });
+    const runtimeDetails = await page.locator(".stat-popover").innerText();
+    for (const label of ["当前工具", "活跃用时", "运行目标", "子 Agent"]) {
+      if (!runtimeDetails.includes(label)) throw new Error(`运行态明细缺少：${label}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.locator(".stat-pill.subagents").click();
+    await page.waitForSelector(".stat-popover", { timeout: 5000 });
+    const subagentDetails = await page.locator(".stat-popover").innerText();
+    if (!subagentDetails.includes("运行中") || !subagentDetails.includes("已结束")) {
+      throw new Error(`子 Agent 明细缺失：${subagentDetails}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "statusbar-runtime.png") });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${SERVER_BASE}/?visual=statusbar-running`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".statusbar .stat-pill.runtime", { timeout: 30000 });
+    const narrow = await page.evaluate(() => {
+      const runtime = document.querySelector(".stat-pill.runtime");
+      const reading = document.querySelector(".runtime-reading");
+      return {
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        runtimeVisible: Boolean(runtime && runtime.getBoundingClientRect().width > 0),
+        runtimeWidth: Math.round(runtime?.getBoundingClientRect().width ?? 0),
+        subagentWidth: Math.round(document.querySelector(".stat-pill.subagents")?.getBoundingClientRect().width ?? 0),
+        readingHidden: reading ? getComputedStyle(reading).display === "none" : false,
+        runtimeLabel: runtime?.getAttribute("aria-label") ?? "",
+      };
+    });
+    if (narrow.overflow) throw new Error("390px 状态栏横向溢出");
+    if (!narrow.runtimeVisible || !narrow.readingHidden || !narrow.runtimeLabel.includes("Read")) {
+      throw new Error(`390px 运行态降级异常：${JSON.stringify(narrow)}`);
+    }
+    if (narrow.runtimeWidth < 24 || narrow.subagentWidth < 24) {
+      throw new Error(`390px 图标按钮点击目标过小：${JSON.stringify(narrow)}`);
+    }
+
+    for (const width of [1100, 1024, 901]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
+      if (await page.locator(".settings-back").count()) await page.locator(".settings-back").click();
+      else await page.locator(".view-tab").first().click();
+      await page.waitForSelector(".composer textarea", { timeout: 30000 });
+      await page.locator(".composer textarea").fill(`状态栏几何检查 ${width}`);
+      await page.locator("button.send-button").click();
+      await page.waitForSelector(".statusbar .stat-pill.activity", { timeout: 30000 });
+      const sidebarGeometry = await page.evaluate(() => {
+        const bar = document.querySelector(".statusbar");
+        const sidebar = document.querySelector(".sidebar");
+        if (!bar) throw new Error("缺少状态栏");
+        return {
+          overflow: bar.scrollWidth > bar.clientWidth + 1,
+          sidebarWidth: Math.round(sidebar?.getBoundingClientRect().width ?? 0),
+          clientWidth: bar.clientWidth,
+          scrollWidth: bar.scrollWidth,
+        };
+      });
+      if (sidebarGeometry.sidebarWidth <= 0) throw new Error(`${width}px 侧栏未展开，无法验证实际容器宽度`);
+      if (sidebarGeometry.overflow) {
+        throw new Error(`${width}px 侧栏展开时状态栏溢出：${JSON.stringify(sidebarGeometry)}`);
+      }
+      if (width === 1100) {
+        await page.locator(".stat-pill.activity").click();
+        await page.waitForSelector(".stat-popover", { timeout: 5000 });
+        await page.keyboard.press("Control+b");
+        await page.waitForTimeout(250);
+        const alignment = await page.evaluate(() => {
+          const trigger = document.querySelector(".stat-pill.activity")?.getBoundingClientRect();
+          const panel = document.querySelector(".stat-popover")?.getBoundingClientRect();
+          return {
+            triggerLeft: Math.round(trigger?.left ?? -1),
+            panelLeft: Math.round(panel?.left ?? -1),
+          };
+        });
+        if (alignment.triggerLeft < 0 || Math.abs(alignment.triggerLeft - alignment.panelLeft) > 1) {
+          throw new Error(`侧栏切换后状态栏浮层未跟随：${JSON.stringify(alignment)}`);
+        }
+        await page.keyboard.press("Control+b");
+        await page.keyboard.press("Escape");
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     log("会话跟随底部与回到底部");
     await page.goto(`${SERVER_BASE}/?perf=40`, { waitUntil: "domcontentloaded" });

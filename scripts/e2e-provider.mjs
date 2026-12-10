@@ -15,6 +15,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
+import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -163,7 +164,7 @@ async function run() {
 
     server = startProcess("server", process.execPath, [join(WC, "packages", "server", "dist", "entry-http.js")], {
       cwd: WC,
-      env: {
+      env: desktopTestEnv({
         ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
         PORT: String(SERVER_PORT),
         ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
@@ -171,7 +172,7 @@ async function run() {
         ZCODE_RUNTIME_HOST_PATH:
           process.env.ZCODE_RUNTIME_HOST_PATH ??
           "D:/Program Files/ZCode/resources/tools/runtime-host/zcode-runtime-host.exe",
-      },
+      }),
     });
     await waitForHttp(`${SERVER_BASE}/api/server-info`, 30000, "dcode server");
 

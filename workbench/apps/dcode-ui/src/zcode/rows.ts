@@ -3,8 +3,16 @@ export type Row = Record<string, any> & {
   kind: string;
 };
 
+export interface RowsWindowInfo {
+  /** 快照报告的全序行数；不等同于轮次或步骤数。 */
+  totalCount: number;
+  /** 全序第一行 rowId；window 首行等于它时表示已到顶。 */
+  firstRowId: number | null;
+}
+
 export interface SessionView {
   rows: Row[];
+  rowsWindow: RowsWindowInfo;
   meta: Record<string, any>;
   usage: Record<string, any>;
   control: Record<string, any>;
@@ -24,6 +32,7 @@ export interface SessionView {
 export function emptyView(): SessionView {
   return {
     rows: [],
+    rowsWindow: { totalCount: 0, firstRowId: null },
     meta: {},
     usage: {},
     control: {},
@@ -48,9 +57,16 @@ export function applySnapshot(
   snapshot: any,
   context?: { sessions?: any[]; sessionId?: string; providers?: any[] },
 ): SessionView {
-  const rows = (snapshot?.rows?.window ?? []) as Row[];
+  const rows = sortRows((snapshot?.rows?.window ?? []) as Row[]);
+  const totalCount = Number.isFinite(snapshot?.rows?.totalCount)
+    ? Math.max(rows.length, Number(snapshot.rows.totalCount))
+    : rows.length;
+  const firstRowId = Number.isFinite(snapshot?.rows?.firstRowId)
+    ? Number(snapshot.rows.firstRowId)
+    : rows[0]?.rowId ?? null;
   return {
-    rows: sortRows(rows),
+    rows,
+    rowsWindow: { totalCount, firstRowId },
     meta: snapshot?.meta ?? {},
     usage: snapshot?.usage ?? {},
     control: snapshot?.control ?? {},
@@ -91,6 +107,7 @@ function mergeState(view: SessionView, patch: any): SessionView {
 export function applyDeltas(view: SessionView, deltas: any[]): SessionView {
   const byId = new Map<number, Row>(view.rows.map((row) => [row.rowId, row]));
   let next = view;
+  let addedRows = 0;
 
   for (const delta of deltas ?? []) {
     if (!delta || typeof delta !== "object") continue;
@@ -98,6 +115,7 @@ export function applyDeltas(view: SessionView, deltas: any[]): SessionView {
       case "row.appended":
       case "row.upserted": {
         if (delta.row && typeof delta.row.rowId === "number") {
+          if (!byId.has(delta.row.rowId)) addedRows += 1;
           byId.set(delta.row.rowId, delta.row as Row);
         }
         break;
@@ -128,6 +146,10 @@ export function applyDeltas(view: SessionView, deltas: any[]): SessionView {
   return {
     ...next,
     rows: sortRows([...byId.values()]),
+    rowsWindow: {
+      ...next.rowsWindow,
+      totalCount: next.rowsWindow.totalCount + addedRows,
+    },
   };
 }
 

@@ -7,7 +7,7 @@
   "author": "caope",
   "main": "dist/main.cjs",
   "dcode": {
-    "phase": "Phase 18 · 对话内容宽度与留白"
+    "phase": "Phase 19 · 状态栏信息与运行态"
   },
   "scripts": {
     "build": "tsup",
