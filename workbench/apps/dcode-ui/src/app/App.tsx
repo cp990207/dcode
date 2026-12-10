@@ -281,11 +281,13 @@ export function App() {
   );
 
   /**
-   * Create a session and re-apply the workspace's last accepted mode. The core
-   * starts every new session at `build`, so inheritance needs one explicit
-   * command after creation; failures stay visible as a banner, not silent.
+   * Create a session and restore the workspace's last accepted mode only when
+   * the core snapshot did not already inherit it. createSession() waits for the
+   * current subscription's first snapshot, so the mode command never races the
+   * CAS watermark and an already-correct mode becomes a no-op.
    */
   const startNewSession = useCallback(async () => {
+    setSendError(undefined);
     const created = await newSession();
     if (!created) return;
     const preferred = readPreferredAccessMode(uiStorage, workspacePath);
