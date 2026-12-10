@@ -1,10 +1,10 @@
 {
   "name": "@dcode/ui",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "dcode": {
-    "phase": "Phase 13 · 启动、工作区与元数据隔离"
+    "phase": "Phase 18 · 对话内容宽度与留白"
   },
   "scripts": {
     "dev": "vite --port 5174",

@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.27（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；产品版本 v0.13.0；G4 待 2026-12-17
+> 状态：v0.27（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；产品版本 v0.14.0；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -349,7 +349,7 @@ flowchart LR
 - 根因：Phase 6 后置 token 将内容列固定为 `880px`，助手正文/Markdown 再限制为 `72ch`，工具组/工具卡为 `820px`，思考过程为 `76ch`，多层限制叠加形成右侧留白。
 - 修复：内容列统一为 `1440px`，AI 输出子组件使用 `100%` 同列宽；composer/statusbar 改用同一 token；保留用户气泡 72%、24px 最小边距与内部滚动。
 - 验证：UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX 1280/1600/768 几何断言、视觉 64、类型检查、Lint、架构与核心边界通过；独立验收 `passed=true`。
-- 非目标：不改 ZCode 核心/协议/桌面壳；不把短会话改为底对齐；产品版本保持 `0.13.0`。
+- 非目标：不改 ZCode 核心/协议/桌面壳；不把短会话改为底对齐；Phase 18 当时保持 `0.13.0`，后续 `v0.14.0` 发布包含本修复。
 
 ## 横向工作流
 
@@ -376,10 +376,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–13 已整合；当前收口 tag `v0.13.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–18 已整合；当前发布 tag `v0.14.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

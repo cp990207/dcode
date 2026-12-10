@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-10，Phase 18 对话内容宽度）
+# dcode 状态报告（2026-12-10，v0.14.0 发布）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -18,12 +18,12 @@
 - **G11（Phase 11 Provider/主题）**：✅ 通过，tag `p11-done` / `phase-11-done` / `v0.11.0`（无 Provider 首次启动、自定义协议/URL/Key/模型/思考、Provider 编辑/测试连接、桌面原生主题同步与持久化；331 单测；`e2e-provider` PASS；桌面 4/4；核心零修改）。计划见 [plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)，Gate [docs/phase-11-gate.md](phase-11-gate.md)。
 - **G12（Phase 12 Provider 交互）**：✅ 通过并收口，tag `p12-done` / `phase-12-done` / `v0.12.0`（账户/内置 Provider 下线、模板只填 Key、自定义模型折叠、Key 更换/清除、单展开编辑；339 单测；Provider/UX/smoke×2/视觉 52/桌面 4/4；核心零修改）。计划见 [plans/phase-12-provider-ux.md](../plans/phase-12-provider-ux.md)，Gate [docs/phase-12-gate.md](phase-12-gate.md)。
 - **G13（Phase 13 启动/工作区/元数据隔离）**：✅ 已通过并收口（portable 解压 50.0s → 6.82s；双击到可用 59.4s → 10.34s；workspace 双启动保留；ZCode 哨兵数据库/Provider/凭据不变；UI 348 测试、桌面 7/7、视觉 52 张、doctor 20/20 通过；独立验收 `passed=true`；tag `v0.13.0`）。计划见 [plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)，决策 [ADR-006](adr/ADR-006-desktop-startup-storage-isolation.md)。
-- **G18（Phase 18 对话内容宽度）**：✅ 已通过（`1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；1280/1600 几何断言与 768px 无横向溢出；UI 55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型检查、Lint、核心边界通过；独立验收 `passed=true`）。计划见 [plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)，调研见 [conversation-width-ux-2026-12-10.md](research/conversation-width-ux-2026-12-10.md)。
+- **G18（Phase 18 对话内容宽度）**：✅ 已通过并随 `v0.14.0` 发布（`1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；1280/1600 几何断言与 768px 无横向溢出；UI 55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型检查、Lint、核心边界通过；独立验收 `passed=true`）。计划见 [plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)，调研见 [conversation-width-ux-2026-12-10.md](research/conversation-width-ux-2026-12-10.md)。
 
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.13.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。
+- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.14.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。
 
 ## 2. 完成矩阵
 
@@ -151,7 +151,7 @@
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
-14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.13.0 portable 为 211,321,323 bytes（约 201.5 MiB），官方能力资产随包后体积增加；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
+14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.14.0 portable 约 201.5 MiB，官方能力资产随包后体积增加；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
 15. **桌面 Electron 版本**：已统一固定 44.7.0；打包配置与 lifecycle 测试从桌面 app 的依赖解析，不再混用根目录 44.7.0 与 app 45.6.0。
 16. **Phase 12 Provider 交互**：账户/内置 Provider 仅从设置页隐藏；模型发现、模型显示名、拖拽排序仍未实现；模板 Provider 协议只读；Key 仍写入 gitignored `provider_config.json`。
 17. **Phase 13 升级兼容**：旧随机端口 origin 中的 workspace 无法自动发现，首次升级可能需重新添加一次；不迁移、不删除 ZCode 历史会话/用量。portable 为消除 7z 双写而改用 ZIP 展开，体积较 0.12.0 增加约 59.3 MiB。
@@ -335,8 +335,16 @@ bash scripts/start-dcode.sh
 
 ## 19. Phase 18 交付（2026-12-10）
 
-- **范围**：对话内容列从实际生效的 `880px` 扩大到 `1440px`；移除助手正文/Markdown 的 `72ch`、工具组/工具卡的 `820px`、思考过程的 `76ch` 二级上限；输入区与状态栏改为共用同一 token，保留用户气泡 70% 右对齐、24px 最小边距与单一滚动所有者。
+- **范围**：对话内容列从实际生效的 `880px` 扩大到 `1440px`；移除助手正文/Markdown 的 `72ch`、工具组/工具卡的 `820px`、思考过程的 `76ch` 二级上限；输入区与状态栏改为共用同一 token，保留用户气泡 72% 右对齐、24px 最小边距与单一滚动所有者。
 - **根因证据**：旧实现 UX 断言实测 1280px 内容列 `880px`，助手正文仅 `543.375px`；视觉基线中代码块约 `542px`、工具组约 `820px`，右侧留白来自多层宽度限制叠加。
 - **回归**：UI **55 文件 / 391 单测**；UI 构建与 `version.json`；smoke 500 轮 `load=235ms nodes=21590 fps=60`；UX 1280px 内容列 `956px`、1600px `1276px`，正文/Markdown/思考/输入区均占满并对齐，768px 无横向溢出；视觉 64 张更新后普通运行通过；类型检查、Lint（0 error / 549 既有 warning）、架构检查与核心边界通过；独立验收 `passed=true`。
 - **证据**：[调研](research/conversation-width-ux-2026-12-10.md)、[计划](../plans/phase-18-conversation-width.md)、[Gate](phase-18-gate.md)、`artifacts/phase18/before/`、`artifacts/visual/baseline/`、`artifacts/p5/ux-e2e/e2e-ux.log`。
-- **边界**：未修改 ZCode 核心、协议、桌面壳或 references；产品版本保持 `0.13.0`。短会话底部空白保持顶部对齐，不改为底对齐。
+- **边界**：未修改 ZCode 核心、协议、桌面壳或 references；Phase 18 当时产品版本保持 `0.13.0`，后续 `v0.14.0` 发布包含本修复。短会话底部空白保持顶部对齐，不改为底对齐。
+
+## 20. v0.14.0 发布（2026-12-10）
+
+- **提交**：`2675281` 会话快照/MCP fallback、`e90a2fb` 桌面包能力资产与根目录发布、`daad331` Phase 18 对话宽度；合并提交 `cdbe254`。
+- **版本**：UI 与桌面 package 均为 `0.14.0`，产品阶段为 `Phase 18 · 对话内容宽度与留白`。
+- **产物**：根目录 `release/` 发布 ZIP（约 197.5 MiB）、NSIS（约 155.5 MiB）、portable（约 201.5 MiB）、win-unpacked 与 SHA-256 清单。
+- **验证**：UI 55 文件 / 391 单测、构建、smoke 500 轮 60fps、UX、视觉 64、类型检查、Lint（0 error / 549 既有 warning）、架构、核心边界均通过；桌面 7/7，win-unpacked 与 portable 均为 `app=0.14.0 ui=0.14.0`、plugins=11、skills=9、commands=1、mcp=6。
+- **启动**：win-unpacked `total=3047ms`；portable `extraction=10848ms total=3736ms`，均 `connected=true`。

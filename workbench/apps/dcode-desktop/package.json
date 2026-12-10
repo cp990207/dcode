@@ -1,13 +1,13 @@
 {
   "name": "@dcode/desktop",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "description": "dcode desktop shell (Electron)",
   "author": "caope",
   "main": "dist/main.cjs",
   "dcode": {
-    "phase": "Phase 13 · 启动、工作区与元数据隔离"
+    "phase": "Phase 18 · 对话内容宽度与留白"
   },
   "scripts": {
     "build": "tsup",

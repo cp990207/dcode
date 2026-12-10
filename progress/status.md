@@ -1,9 +1,9 @@
 # 当前进度
 
-> 更新时间：2026-12-10（Phase 18 对话内容宽度修复已验证）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；最近发布版本仍为 v0.13.0**
+> 更新时间：2026-12-10（v0.14.0 已发布）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；当前发布版本为 v0.14.0**
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
-> 2026-12-07 修复：新会话模式恢复快照竞态已在 `fix/new-session-mode-snapshot-race` 验证，UI 389 单测、标准构建、smoke / UX / Provider E2E 通过，待合并。
+> 2026-12-07 修复：新会话模式恢复快照竞态已提交并随 `v0.14.0` 合并 `main`；UI 389 单测、标准构建、smoke / UX / Provider E2E 通过。
 > 2026-12-09 修复：桌面包补入官方插件与 bundled-skills，能力页不再全空；MCP 目录 fallback 已补齐；最终产物发布到根目录 `release/`。UI 55 文件 / 391 单测、桌面七项、smoke、UX、核心边界均通过。
 > Phase 18 计划：[plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)；调研：[docs/research/conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Gate：[docs/phase-18-gate.md](../docs/phase-18-gate.md)
 > Phase 17 计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
@@ -25,6 +25,14 @@
 > Phase 8 计划：[plans/phase-8-composer-modes.md](../plans/phase-8-composer-modes.md)；审计：[docs/research/uiux-composer-modes-2026-12.md](../docs/research/uiux-composer-modes-2026-12.md)；G8：[docs/phase-8-gate.md](../docs/phase-8-gate.md)
 > Phase 9 计划：[plans/phase-9-desktop.md](../plans/phase-9-desktop.md)；决策：[ADR-005](../docs/adr/ADR-005-electron-desktop-shell.md)；Gate：[docs/phase-9-gate.md](../docs/phase-9-gate.md)
 > dogfooding：[progress/dogfooding.md](dogfooding.md)
+
+## 2026-12-10 v0.14.0 发布
+
+- 提交：`2675281` 会话快照/MCP fallback、`e90a2fb` 桌面包能力资产与根目录发布、`daad331` Phase 18 对话宽度；合并提交 `cdbe254`。
+- 版本：UI 与桌面 package 均为 `0.14.0`，产品阶段为 `Phase 18 · 对话内容宽度与留白`。
+- 产物：根目录 `release/` 发布 ZIP（约 197.5 MiB）、NSIS（约 155.5 MiB）、portable（约 201.5 MiB）、win-unpacked 与 SHA-256 清单。
+- 验证：UI **55 文件 / 391 单测**；构建、smoke 500 轮 60fps、UX、视觉 64、类型检查、Lint（0 error / 549 既有 warning）、架构、核心边界均通过；桌面 **7/7**，win-unpacked 与 portable 均为 `app=0.14.0 ui=0.14.0`、plugins=11、skills=9、commands=1、mcp=6。
+- 启动：win-unpacked `total=3047ms`；portable `extraction=10848ms total=3736ms`，均 `connected=true`。
 
 ## 2026-12-09 桌面能力与产物布局修复
 
@@ -64,7 +72,7 @@
 | Phase 15 思考过程/流式排版 | ✅ 已收口 | 分支 `fix/reasoning-stream-ux` 已合并 `main`；运行态自动展开、rAF 平滑、衬线排版、自动收起与内部滚动；52 文件 / 378 单测、smoke、UX、视觉 64、核心边界、独立验收 PASS；tag `phase-15-done` |
 | Phase 16 桌面外壳/启动遮罩 | ✅ 已收口 | 分支 `fix/desktop-shell-scroll-splash` 已合并 `main`；锁定 document 滚动、对话区单一滚动所有者、portable 单 Electron splash、高优先级置顶；UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-16-done` |
 | Phase 17 启动界面单一表面 | ✅ 已收口 | 分支 `fix/startup-splash-single-surface` 已合并 `main`；透明窗口/透明页面外层/单卡片已实现，UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-17-done` |
-| Phase 18 对话内容宽度 | ✅ 已收口 | `1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型/Lint/架构/核心边界通过；产品版本保持 `0.13.0` |
+| Phase 18 对话内容宽度 | ✅ 已收口 | `1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型/Lint/架构/核心边界通过；Phase 18 当时保持 `0.13.0`，`v0.14.0` 发布包含本修复 |
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -294,6 +302,7 @@
 
 ## 最近完成
 
+- 2026-12-10：**v0.14.0 已发布**：会话快照竞态、桌面包能力资产/根目录发布、Phase 18 对话宽度已合并 `main`；UI 391 单测、smoke/UX/视觉 64、桌面 7/7 与核心边界通过。
 - 2026-12-10：**Phase 18 对话内容宽度修复已验证**：`1440px` 内容列统一对话/输入区/状态栏，移除正文 `72ch`、工具 `820px`、思考 `76ch` 二级限制；55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型/Lint/架构/核心边界通过。
 - 2026-12-07：**Phase 14 已收口**：全局工具折叠保留最终结论；多工具组独立、状态摘要、当前目标、错误自动展开、IO 复制、无轮次头工具组与 600px 窄屏覆盖；364 单测、smoke、UX、视觉 60、核心边界、独立验收 PASS；已合并 `main`，tag `phase-14-done`。
 
@@ -364,7 +373,7 @@
 5. Phase 11 已收口（tag `p11-done` / `phase-11-done` / `v0.11.0`），无剩余动作。
 6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
 7. 桌面工程优化已收口：独立验收通过并合并 `main`，短分支已删除；最终 `main` 构建与 doctor 复核结果见本节。
-8. 新会话模式恢复竞态修复已验证，待合并 `main`；若需桌面端生效，重建桌面包。
+8. 新会话模式恢复竞态、桌面包能力资产与 Phase 18 对话宽度已合并 `main` 并发布 `v0.14.0`；桌面包已重建并通过七项回归。
 
 ## 阻塞项
 

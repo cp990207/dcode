@@ -28,13 +28,13 @@ test("publishes requested artifacts and win-unpacked with a verifiable manifest"
   withTempDir((directory) => {
     const source = join(directory, "source");
     const output = join(directory, "release");
-    write(join(source, "dcode-0.13.0-portable.exe"), "portable");
-    write(join(source, "dcode-0.13.0-win-x64.zip"), "zip");
+    write(join(source, "dcode-0.14.0-portable.exe"), "portable");
+    write(join(source, "dcode-0.14.0-win-x64.zip"), "zip");
     write(join(source, "win-unpacked", "dcode.exe"), "unpacked");
     write(join(source, "win-unpacked", "resources", "manifest.json"), '{"ok":true}\n');
 
     const manifest = publishDesktopArtifacts({
-      version: "0.13.0",
+      version: "0.14.0",
       targets: ["portable", "zip"],
       source,
       output,
@@ -44,8 +44,8 @@ test("publishes requested artifacts and win-unpacked with a verifiable manifest"
     assert.equal(manifest.publishedAt, "2026-12-09T00:00:00.000Z");
     assert.deepEqual(manifest.requestedTargets, ["portable", "zip"]);
     assert.deepEqual(manifest.publishedTargets, ["portable", "zip", "dir"]);
-    assert.equal(readFileSync(join(output, "dcode-0.13.0-portable.exe"), "utf8"), "portable");
-    assert.equal(readFileSync(join(output, "dcode-0.13.0-win-x64.zip"), "utf8"), "zip");
+    assert.equal(readFileSync(join(output, "dcode-0.14.0-portable.exe"), "utf8"), "portable");
+    assert.equal(readFileSync(join(output, "dcode-0.14.0-win-x64.zip"), "utf8"), "zip");
     assert.equal(readFileSync(join(output, "win-unpacked", "dcode.exe"), "utf8"), "unpacked");
     assert.equal(existsSync(join(output, "manifest.json")), true);
 
@@ -68,7 +68,7 @@ test("fails instead of publishing a partial manifest when a requested artifact i
     mkdirSync(output, { recursive: true });
     writeFileSync(join(output, "manifest.json"), '{"stale":true}\n');
     assert.throws(
-      () => publishDesktopArtifacts({ version: "0.13.0", targets: ["portable"], source, output }),
+      () => publishDesktopArtifacts({ version: "0.14.0", targets: ["portable"], source, output }),
       /missing desktop artifact/,
     );
     assert.equal(existsSync(join(output, "manifest.json")), false);
@@ -82,7 +82,7 @@ test("rejects unsafe versions and unknown targets", () => {
       /safe non-empty/,
     );
     assert.throws(
-      () => publishDesktopArtifacts({ version: "0.13.0", targets: ["unknown"], source: directory, output: directory }),
+      () => publishDesktopArtifacts({ version: "0.14.0", targets: ["unknown"], source: directory, output: directory }),
       /unknown desktop target/,
     );
   });

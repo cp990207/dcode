@@ -54,7 +54,7 @@ DSH 当前使用 `--dsh-chat-content-width`，默认值为 `clamp(680px, calc(co
 3. 保留 `.conversation` 的 `24px` 最小边距、内部滚动与 `overscroll-behavior:contain`。
 4. 保留用户气泡 `72%` 上限与右对齐，不改变输入语义。
 5. 不新增依赖、不改 React 状态或协议，只调整展示层 CSS 与验收脚本。
-6. 产品版本保持 `0.13.0`；这是一个修复阶段，不创建新发布 tag。
+6. Phase 18 当时产品版本保持 `0.13.0`；这是一个修复阶段，后续 `v0.14.0` 发布包含本修复。
 
 ## 6. 验证计划
 

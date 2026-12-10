@@ -22,7 +22,7 @@
 - 助手正文、Markdown、工具组、工具卡与思考过程使用 `100%` 同列宽；子 Agent 卡移除 `820px` 上限并保留 22px 语义缩进。
 - composer 与 statusbar 从硬编码 `880px` 改为引用 `--content-max`。
 - 保留用户气泡 `72%` 右对齐、`24px` 最小边距、内部滚动与 `overscroll-behavior:contain`。
-- 不修改 React 状态、ZCode 核心、协议、桌面壳或 references；产品版本保持 `0.13.0`。
+- 不修改 React 状态、ZCode 核心、协议、桌面壳或 references；Phase 18 当时产品版本保持 `0.13.0`，后续 `v0.14.0` 发布包含本修复。
 
 ## 验收结果
 
