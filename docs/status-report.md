@@ -379,3 +379,4 @@ bash scripts/start-dcode.sh
 - **UI 验证**：63 文件 / 453 单测、production build、UX、smoke 500 轮 60fps、视觉 80 张、typecheck、Lint 0 error、参考完整性与核心边界通过。
 - **桌面验证**：七项回归 **7/7**；win-unpacked `total=2900ms`，portable `extraction=9988ms total=3439ms`，均 `connected=true`、`workspace-restart=persisted`，能力资产 `plugins=11 skills=9 commands=1 mcp=6`。
 - **打包成品 E2E**：直接运行 `release/win-unpacked/dcode.exe`，发送消息后打开洞察浮层、进入上下文时间线并固定请求详情；关于页显示 `v0.16.0 / Phase 20`。结果与截图在 `artifacts/release-0.16.0/`。
+- **回归稳定性**：修复打包烟测在 `DCODE_SMOKE_OK` 后偶发退出滞留导致的 120 秒超时；保留全部结果断言，正常退出由 lifecycle 用例覆盖，最终版桌面七项回归通过。

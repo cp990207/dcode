@@ -1300,3 +1300,13 @@
 - **预防措施**：参考更新失败时先区分网络、权限与平台解包差异；不要手工替换 `references/` 内容或绕过脚本。跳过项要记录，避免把缺失文件误判为源码回归。
 - **状态**：已更新至 `references/dsh@bb6cdc38265d`。
 - **关联**：`scripts/update-references.sh`、`references/LOCK.md`、`docs/research/session-insights-2026-12-14.md`
+
+## EXP-0094：打包烟测会在 DCODE_SMOKE_OK 后偶发退出滞留
+
+- **日期**：2026-12-14
+- **场景**：0.16.0 独立发布验收运行桌面七项回归，第 4/7 项等待打包进程退出超时，但 stdout 已输出完整 `DCODE_SMOKE_OK`。
+- **根因**：Electron 隐藏 smoke 窗口在极少数情况下完成结果输出后滞留于 tearDown；正常桌面 lifecycle 的优雅退出用例通过，说明不是稳定的产品退出故障。原脚本只等待进程 exit，最长 120 秒，导致发布回归被偶发卡死。
+- **解决方案**：烟测以 `DCODE_SMOKE_OK` 或 `logs/smoke.json` 为成功信号，给予 10 秒优雅退出宽限；仍滞留才清理进程树，并在 PASS 行标记 `smoke-exit=forced-after-result`。所有版本、连接、主题、能力和 workspace 断言不变，正常退出继续由 lifecycle 用例覆盖。
+- **预防措施**：测试超时要区分“未产生结果”和“结果已成功但进程清理滞留”；不能直接放宽结果断言或跳过用例。发布回归应保留失败日志并单独复跑，确认是偶发还是稳定缺陷。
+- **状态**：最终版桌面七项回归通过；独立发布验收待复验。
+- **关联**：`scripts/test-desktop-package.mjs`、`artifacts/release-0.16.0/test-desktop-final2.log`

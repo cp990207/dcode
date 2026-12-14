@@ -116,6 +116,7 @@
 - 构建追溯：`version.json` 为 `0.16.0` / `e711fa3` / `gitDirty=false`。
 - 桌面：七项回归 **7/7**；win-unpacked `total=2900ms`、portable `extraction=9988ms total=3439ms`，均 connected 与 workspace 持久化通过。
 - 打包成品：洞察浮层、上下文时间线、请求详情和关于页版本 E2E 通过；证据在 `artifacts/release-0.16.0/`。
+- 回归稳定性：修复 smoke 结果输出后偶发退出滞留的测试超时；最终版桌面七项回归通过。
 
 ## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
 

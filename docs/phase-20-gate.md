@@ -62,3 +62,4 @@
 - ZIP：207,143,049 bytes；NSIS：163,084,335 bytes；portable：211,340,315 bytes；win-unpacked 与 SHA-256 manifest 已发布到根目录 `release/`。
 - 桌面七项回归 **7/7 PASS**；win-unpacked `total=2900ms`，portable `extraction=9988ms total=3439ms`，均 `connected=true`、`workspace-restart=persisted`。
 - 打包成品 E2E PASS：真实 `release/win-unpacked/dcode.exe` 中完成发送消息、打开洞察浮层、进入时间线、固定请求详情与关于页版本检查；证据在 `artifacts/release-0.16.0/`。
+- 发布回归期间发现 Electron 在输出 `DCODE_SMOKE_OK` 后偶发退出滞留。烟测脚本增加 10 秒优雅退出宽限和进程树清理，所有结果断言不变；正常退出仍由 lifecycle 用例验证。最终版七项回归连续通过。
