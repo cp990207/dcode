@@ -563,6 +563,31 @@ async function run() {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.waitForTimeout(100);
 
+    log("打开上下文浮层并读取真实会话洞察");
+    await page.locator(".context-meter").click();
+    await page.waitForSelector(".session-insights-popover", { timeout: 10000 });
+    if ((await page.locator(".context-meter").getAttribute("aria-expanded")) !== "true") {
+      throw new Error("上下文浮层未打开");
+    }
+    try {
+      await page.waitForFunction(
+        () => {
+          const stats = document.querySelector(".insights-stats")?.textContent ?? "";
+          return stats.includes("工具") && !stats.includes("—");
+        },
+        null,
+        { timeout: 10000 },
+      );
+    } catch {
+      const panelText = await page.locator(".session-insights-popover").innerText();
+      throw new Error(`真实会话洞察未加载：${panelText}`);
+    }
+    if (await page.locator(".si-context-error").count()) {
+      throw new Error("真实会话洞察读取失败");
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
+    await page.keyboard.press("Escape");
+
     log("新建会话");
     await page.locator(".new-session").click();
     await page.waitForFunction(
@@ -615,16 +640,7 @@ async function run() {
     await page.locator(".about-card").screenshot({
       path: join(ARTIFACT_DIR, "settings-about.png"),
     });
-
-    log("返回对话并打开上下文浮层");
     await page.getByRole("button", { name: "返回对话", exact: true }).click();
-    await page.locator(".context-meter").click();
-    await page.waitForSelector(".context-popover", { timeout: 10000 });
-    if ((await page.locator(".context-meter").getAttribute("aria-expanded")) !== "true") {
-      throw new Error("上下文浮层未打开");
-    }
-
-    await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
 
     log("检查多工具组独立折叠与消息保留");
     await page.goto(`${SERVER_BASE}/?visual=tools`, { waitUntil: "domcontentloaded" });
@@ -831,7 +847,7 @@ async function run() {
     await page.getByRole("button", { name: "轨迹", exact: true }).click();
     await page.waitForSelector(".trace", { timeout: 5000 });
     await page.locator(".context-meter").click();
-    await page.waitForSelector(".context-popover", { timeout: 5000 });
+    await page.waitForSelector(".session-insights-popover", { timeout: 5000 });
     await page.waitForTimeout(150);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
@@ -839,7 +855,7 @@ async function run() {
     if (!(await page.locator(".app").evaluate((element) => element.classList.contains("sidebar-collapsed")))) {
       throw new Error("刷新后侧栏折叠状态丢失");
     }
-    if ((await page.locator(".context-popover").count()) !== 0) {
+    if ((await page.locator(".session-insights-popover").count()) !== 0) {
       throw new Error("刷新后上下文浮层不应保持打开");
     }
     await page.getByRole("button", { name: "展开侧边栏" }).click();

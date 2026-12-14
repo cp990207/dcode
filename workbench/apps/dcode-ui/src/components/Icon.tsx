@@ -34,6 +34,7 @@ export type IconName =
   | "gauge"
   | "database"
   | "workspace"
+  | "agents"
   | "eye"
   | "eye-off"
   | "file"
@@ -171,6 +172,12 @@ const PATHS: Record<IconName, JSX.Element> = {
     <>
       <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
       <path d="M2.5 6.5h11M6 6.5V13" />
+    </>
+  ),
+  agents: (
+    <>
+      <rect x="3" y="5" width="10" height="7" rx="2" />
+      <path d="M8 5V2.8M6.2 2.8h3.6M5.8 8.2h.2M10 8.2h.2M6.2 10.2h3.6" />
     </>
   ),
   eye: (

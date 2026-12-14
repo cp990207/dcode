@@ -1270,3 +1270,33 @@
 - **预防措施**：发布前检查版本 tag 是否已存在且指向旧代码；已发布版本的新构建必须升级版本或使用独立、明确标记的产物目录，不能静默覆盖。
 - **状态**：已确定发布 `0.15.0`；最终构建与验收结果见 Phase 19 Gate。
 - **关联**：`scripts/build-desktop.sh`、`scripts/publish-desktop-artifacts.mjs`、`plans/phase-19-statusbar.md`、`docs/phase-19-gate.md`
+
+## EXP-0091：归档成员关系在 tasks-index，不能用 sessions-index 代替
+
+- **日期**：2026-12-10
+- **场景**：归档会话后，普通列表与已归档列表同时显示同一会话。
+- **根因**：`archiveTask` 只更新 tasks-index 的 archived 标记；sessions-index 的 SessionSummary 不带归档信息，仍会发布该会话。dcode 仅在打开“已归档”时读取归档列表，普通列表没有排除 archived ID，归档后的一次性本地移除会被后续索引快照/增量或页面刷新逆转。
+- **解决方案**：UI 统一持有归档成员关系，在连接成功、工作区切换、重连及 `task_archived/task_unarchived/task_deleted` 事件后读取 `listArchivedTasks`；普通列表与当前会话占位行都按 archived ID 过滤。归档/恢复后同步对账，并用请求代际防止旧工作区结果回写。
+- **预防措施**：列表存在性和组织态（archive/pin/delete）必须来自权威成员关系来源，不能从内容投影反推。回归必须同时断言“归档列表有、普通列表无”，并覆盖刷新、搜索占位行、恢复与工作区切换。
+- **状态**：已实现并通过独立验收 `passed=true`；随后升级为 `0.15.1` 并重建桌面包。UI 57 文件 / 411 单测、构建、UX（归档/刷新/恢复）、smoke、Lint 0 error 与核心边界均通过；桌面七项回归与真实打包成品归档/刷新/恢复 E2E 通过。
+- **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`src/app/useZCodeSession.ts`、`src/zcode/connection.ts`、`scripts/e2e-ux.mjs`、`docs/research/session-archive-membership-2026-12-10.md`
+
+## EXP-0092：V4 没有历史请求序列，但 legacy readSession 保留真实 step-finish usage
+
+- **日期**：2026-12-14
+- **场景**：复刻 DSH `dsh-context` 最近 20 步上下文增量图。V4 snapshot/rows 只有轮级 output，live `model.request.metrics` 不可恢复历史。
+- **根因**：历史 token 事实仍持久化在 legacy 消息 parts 中；每个 model-backed step 都写 `step-finish.tokens={input,output,reasoning,cache}`，只是当前 V4 展示投影没有暴露它。
+- **解决方案**：在 UI 连接层按需调用 `zcodeAgentService.readSession({runtimePolicy:"existing-only",contentProfile:"full",messageLimit})`，纯函数归一化请求序列、工具/命令/技能、todos 和事件；面板打开时读取，不在流式期间轮询。
+- **预防措施**：遇到“V4 快照没有历史”先检查现有只读持久查询，不要立刻下结论需要改核心。`input` 已含 cache，`reasoning` 是 output 子集；`messageLimit` 在读取解码后才切片，不能降低主要成本。冷会话必须先由 existing-only read 成功，再调用可能启动 runtime 的目录查询。
+- **状态**：Phase 20 已实现，UI 63 文件 / 453 单测通过。
+- **关联**：`workbench/apps/dcode-ui/src/zcode/sessionInsights.ts`、`src/zcode/connection.ts`、`docs/research/session-insights-2026-12-14.md`
+
+## EXP-0093：Windows tar 解包 DSH 快照会卡在示例符号链接
+
+- **日期**：2026-12-14
+- **场景**：通过 `scripts/update-references.sh dsh` 更新参考源码。
+- **根因**：上游 `apps/desktop/.env.linux.example` 是指向 `config/linux-packaging/test.env.example` 的符号链接；Windows `tar` 在当前权限/文件系统组合下无法创建该链接，导致整个解包失败。
+- **解决方案**：使用同一个更新脚本，并以 `TAR_OPTIONS=--exclude=apps/desktop/.env.linux.example` 仅跳过该无关示例；快照移动、元数据与 SHA-256 清单仍由脚本生成。
+- **预防措施**：参考更新失败时先区分网络、权限与平台解包差异；不要手工替换 `references/` 内容或绕过脚本。跳过项要记录，避免把缺失文件误判为源码回归。
+- **状态**：已更新至 `references/dsh@bb6cdc38265d`。
+- **关联**：`scripts/update-references.sh`、`references/LOCK.md`、`docs/research/session-insights-2026-12-14.md`

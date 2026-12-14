@@ -33,7 +33,15 @@ function Separator() {
  * product turn, operational status and subagents. The context ring is rendered
  * by the status-bar shell so it stays at the far right.
  */
-export function ComposerStatsDock({ view, connected = true }: { view: DockView; connected?: boolean }) {
+export function ComposerStatsDock({
+  view,
+  connected = true,
+  showSubagents = true,
+}: {
+  view: DockView;
+  connected?: boolean;
+  showSubagents?: boolean;
+}) {
   const stats = useMemo(() => composerStats(view), [view]);
   const [openStat, setOpenStat] = useState<StatId | null>(null);
   const subagents = subagentCounts(view.subagents, view.rows);
@@ -205,7 +213,7 @@ export function ComposerStatsDock({ view, connected = true }: { view: DockView; 
         />
       ) : null}
 
-      {subagentTotal > 0 ? (
+      {showSubagents && subagentTotal > 0 ? (
         <StatPopoverButton
           className="subagents"
           icon="workspace"

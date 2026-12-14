@@ -69,6 +69,17 @@
   --radius-full: 999px;
   --shadow-1: 0 1px 2px var(--shadow-color);
   --shadow-2: 0 1px 2px var(--shadow-color), 0 12px 32px var(--shadow-color);
+  --chart-context-system: #6366f1;
+  --chart-context-tools: #f59e0b;
+  --chart-context-user: #22c55e;
+  --chart-context-inject: #a855f7;
+  --chart-context-skill: #f97316;
+  --chart-context-assistant: #3b82f6;
+  --chart-context-tool: #14b8a6;
+  --chart-token-input: #6366f1;
+  --chart-token-cache-read: #3b82f6;
+  --chart-token-cache-write: #14b8a6;
+  --chart-token-output: #f59e0b;
 
   /* Motion */
   --motion-fast: 120ms;
@@ -633,6 +644,53 @@ a {
 
 .topbar-actions {
   margin-left: auto;
+}
+
+.subagent-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease),
+    background var(--motion-fast) var(--ease);
+}
+
+.subagent-entry:hover,
+.subagent-entry[aria-expanded="true"] {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.subagent-entry.running {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+  color: var(--text);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--success) 24%, transparent);
+}
+
+.subagent-entry-count {
+  min-width: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .subagent-entry-title {
+    display: none;
+  }
 }
 
 .conversation,
@@ -3062,6 +3120,17 @@ a {
   --syntax-builtin: #a9bcd8;
   --shadow-1: 0 1px 2px var(--shadow-color);
   --shadow-2: 0 1px 2px var(--shadow-color), 0 16px 40px var(--shadow-color);
+  --chart-context-system: #a5b4fc;
+  --chart-context-tools: #fbbf24;
+  --chart-context-user: #4ade80;
+  --chart-context-inject: #c084fc;
+  --chart-context-skill: #fb923c;
+  --chart-context-assistant: #60a5fa;
+  --chart-context-tool: #2dd4bf;
+  --chart-token-input: #a5b4fc;
+  --chart-token-cache-read: #60a5fa;
+  --chart-token-cache-write: #2dd4bf;
+  --chart-token-output: #fbbf24;
 }
 
 :root[data-theme="dark"] .tool-state.success {

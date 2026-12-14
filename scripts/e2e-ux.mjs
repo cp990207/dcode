@@ -18,12 +18,16 @@ import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const DIST = join(WC, "apps", "dcode-ui", "dist");
-const RUN_ROOT = join(ROOT, "workbench", ".work", "e2e-ux");
+const RUN_ROOT = process.env.DCODE_E2E_UX_RUN_ROOT
+  ? resolve(process.env.DCODE_E2E_UX_RUN_ROOT)
+  : join(ROOT, "workbench", ".work", "e2e-ux");
 const RUN_DIR = join(RUN_ROOT, `run-${Date.now()}`);
 const DATA_DIR = join(RUN_DIR, "data");
 const WORKSPACE_DIR = join(RUN_DIR, "workspace");
 const WORKSPACE_TWO = join(RUN_DIR, "workspace-two");
-const ARTIFACT_DIR = join(ROOT, "artifacts", "p5", "ux-e2e");
+const ARTIFACT_DIR = process.env.DCODE_E2E_UX_ARTIFACT_DIR
+  ? resolve(process.env.DCODE_E2E_UX_ARTIFACT_DIR)
+  : join(ROOT, "artifacts", "p5", "ux-e2e");
 const LOG_PATH = join(ARTIFACT_DIR, "e2e-ux.log");
 const MOCK_PORT = 18040;
 const SERVER_PORT = 18041;
@@ -842,7 +846,47 @@ async function run() {
       sessionTitle,
       { timeout: 10000 },
     );
+    const normalArchiveMatches = await page
+      .locator(".workspace-sessions > ul.session-list > li.session")
+      .filter({ hasText: sessionTitle })
+      .count();
+    if (normalArchiveMatches !== 0) {
+      throw new Error(`归档会话仍出现在普通列表：${sessionTitle}（${normalArchiveMatches} 条）`);
+    }
     await page.screenshot({ path: join(ARTIFACT_DIR, "archived.png") });
+
+    log("刷新后归档会话仍只出现在归档分区");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await page.waitForFunction(
+      (title) => {
+        const normal = document.querySelector(".workspace-sessions > ul.session-list");
+        const archiveCount = document.querySelector(".archive-filter span");
+        return normal?.textContent?.includes(title) || Boolean(archiveCount);
+      },
+      sessionTitle,
+      { timeout: 15000 },
+    );
+    const normalArchiveMatchesAfterReload = await page
+      .locator(".workspace-sessions > ul.session-list > li.session")
+      .filter({ hasText: sessionTitle })
+      .count();
+    if (normalArchiveMatchesAfterReload !== 0) {
+      throw new Error(`刷新后归档会话仍出现在普通列表：${sessionTitle}`);
+    }
+    await page.locator(".archive-filter").click();
+    await page.waitForFunction(
+      (title) => document.querySelector(".archived-block")?.textContent?.includes(title),
+      sessionTitle,
+      { timeout: 10000 },
+    );
+    const archivedMatchesAfterReload = await page
+      .locator(".archived-block .session")
+      .filter({ hasText: sessionTitle })
+      .count();
+    if (archivedMatchesAfterReload !== 1) {
+      throw new Error(`刷新后归档列表不是唯一一条：${sessionTitle}（${archivedMatchesAfterReload} 条）`);
+    }
 
     log("恢复归档会话");
     await page
@@ -850,7 +894,11 @@ async function run() {
       .getByRole("button", { name: "恢复" })
       .click();
     await page.waitForFunction(
-      (title) => document.querySelector(".workspace-sessions")?.textContent?.includes(title),
+      (title) => {
+        const normal = document.querySelector(".workspace-sessions > ul.session-list");
+        const archived = document.querySelector(".archived-block");
+        return normal?.textContent?.includes(title) && !archived?.textContent?.includes(title);
+      },
       sessionTitle,
       { timeout: 10000 },
     );
@@ -923,8 +971,8 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.15.0")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 19")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes("v0.15.1")) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes("Phase 19.1")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
 
     log("Provider 模板选择与摘要");
     await page.locator(".settings-nav-item", { hasText: "模型" }).click();
@@ -969,45 +1017,73 @@ async function run() {
 
     log("上下文浮层结构与锚定");
     await page.goto(`${SERVER_BASE}/?popover=context`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".context-popover", { timeout: 30000 });
+    await page.waitForSelector(".session-insights-popover", { timeout: 30000 });
     const contextPopover = await page.evaluate(() => {
-      const panel = document.querySelector(".context-popover");
+      const panel = document.querySelector(".session-insights-popover");
       const meter = document.querySelector(".context-meter");
       if (!panel || !meter) throw new Error("缺少上下文浮层或触发器");
       const panelRect = panel.getBoundingClientRect();
       const meterRect = meter.getBoundingClientRect();
       return {
-        rows: [...panel.querySelectorAll(".cp-row dt")].map((node) => node.textContent?.trim()),
-        segments: panel.querySelectorAll(".cp-bar .cp-segment").length,
+        environment: panel.querySelector(".insights-environment")?.textContent ?? "",
+        segments: panel.querySelectorAll(".insights-composition-segment").length,
+        columns: panel.querySelectorAll(".insights-delta-column").length,
+        stats: panel.querySelector(".insights-stats")?.textContent ?? "",
         width: Math.round(panelRect.width),
         radius: getComputedStyle(panel).borderRadius,
         gap: Math.round(meterRect.top - panelRect.bottom),
-        header: panel.querySelector(".cp-head")?.textContent ?? "",
+        header: panel.querySelector(".insights-context-head")?.textContent ?? "",
       };
     });
-    for (const label of ["系统提示词", "工具定义", "对话消息"]) {
-      if (!contextPopover.rows.includes(label)) {
-        throw new Error(`上下文浮层缺少图例：${label}（${contextPopover.rows.join(", ")}）`);
-      }
+    if (!contextPopover.environment.trim()) {
+      throw new Error("上下文浮层缺少环境路径");
     }
-    if (contextPopover.segments !== 3) {
+    if (contextPopover.segments < 3 || contextPopover.columns !== 20) {
       throw new Error(`上下文分段条数量异常：${contextPopover.segments}`);
     }
-    if (contextPopover.width !== 264 || contextPopover.radius !== "16px") {
+    if (contextPopover.width !== 360 || contextPopover.radius !== "14px") {
       throw new Error(`上下文浮层尺寸异常：${contextPopover.width}/${contextPopover.radius}`);
     }
     if (contextPopover.gap < 4 || contextPopover.gap > 16) {
       throw new Error(`上下文浮层未锚定在触发器上方：gap=${contextPopover.gap}`);
     }
-    if (!contextPopover.header.includes("上下文已用") || !contextPopover.header.includes("68.4K")) {
+    if (!contextPopover.header.includes("235.8k") || !contextPopover.header.includes("23.6%")) {
       throw new Error(`上下文头部读数异常：${contextPopover.header}`);
+    }
+    for (const label of ["118", "14", "4", "1"]) {
+      if (!contextPopover.stats.includes(label)) {
+        throw new Error(`上下文统计缺少 ${label}：${contextPopover.stats}`);
+      }
     }
     await page.screenshot({ path: join(ARTIFACT_DIR, "context-popover.png") });
     await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector(".context-popover"), null, {
+    await page.waitForFunction(() => !document.querySelector(".session-insights-popover"), null, {
       timeout: 5000,
     });
 
+    log("子智能体入口与时间线");
+    await page.goto(`${SERVER_BASE}/?popover=subagents`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".insights-subagent-row", { timeout: 30000 });
+    if ((await page.locator(".subagent-entry").count()) !== 1) {
+      throw new Error("子智能体顶栏入口缺失");
+    }
+    const subagentText = await page.locator(".insights-subagents").innerText();
+    if (!subagentText.includes("独立验收 ZCode 修复") || !subagentText.includes("1分37秒")) {
+      throw new Error(`子智能体列表异常：${subagentText}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.goto(`${SERVER_BASE}/?visual=timeline`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".timeline-column", { timeout: 30000 });
+    await page.getByRole("button", { name: "Turn", exact: true }).click();
+    await page.getByRole("button", { name: "Delta", exact: true }).click();
+    await page.locator(".timeline-column").first().click();
+    await page.waitForSelector(".timeline-detail", { timeout: 5000 });
+    if (!(await page.locator(".timeline-detail").innerText()).includes("输入")) {
+      throw new Error("时间线请求详情缺少输入 token");
+    }
+
+    await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
     log("快捷键 Ctrl+B 折叠侧边栏");
     await page.keyboard.press("Control+b");
     await page.waitForFunction(

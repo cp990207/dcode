@@ -1,11 +1,11 @@
-export type LayoutView = "chat" | "trace" | "mcp" | "settings";
+export type LayoutView = "chat" | "trace" | "context" | "mcp" | "settings";
 
 export interface LayoutState {
   collapsed: boolean;
   tab: LayoutView;
 }
 
-const VIEWS: LayoutView[] = ["chat", "trace", "mcp", "settings"];
+const VIEWS: LayoutView[] = ["chat", "trace", "context", "mcp", "settings"];
 
 export const DEFAULT_LAYOUT: LayoutState = {
   collapsed: false,

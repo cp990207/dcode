@@ -5,11 +5,12 @@ import { emptyView, type Row, type SessionView } from "../zcode/rows";
 import { recordEvent } from "./diagnostics";
 import { onUiStorageFailure, uiStorage } from "../zcode/storage";
 import type { McpServerItem } from "../zcode/mcp";
-import type { ArchivedSession } from "../zcode/sessions";
+import { upsertArchivedSession, type ArchivedSession } from "../zcode/sessions";
 import type { AgentItem, CommandItem, SkillItem, WorkspaceSlashCommandItem } from "../zcode/capabilities";
 import type { FileRewindPreview } from "../zcode/rewind";
 import type { DirectoryListing } from "../zcode/directories";
 import type { ProviderSettingsView } from "@zcode/services";
+import type { SessionInsights } from "../zcode/sessionInsights";
 import {
   addWorkspace as addWorkspaceEntry,
   defaultWorkspaceEntry,
@@ -64,7 +65,10 @@ export interface ZCodeSessionState {
   renameSession: (sessionId: string, title: string) => Promise<void>;
   archiveSession: (sessionId: string) => Promise<void>;
   unarchiveSession: (session: ArchivedSession) => Promise<void>;
-  loadArchivedSessions: () => Promise<ArchivedSession[]>;
+  archivedSessions: ArchivedSession[];
+  archivedLoading: boolean;
+  archivedError?: string;
+  refreshArchivedSessions: () => Promise<void>;
   previewFileRewind: (row: Row) => Promise<FileRewindPreview>;
   applyFileRewind: (row: Row) => Promise<{
     applied: boolean;
@@ -75,6 +79,10 @@ export interface ZCodeSessionState {
   providerSettingsLoading: boolean;
   providerSettingsError?: string;
   refreshProviderSettings: () => Promise<void>;
+  insights?: SessionInsights;
+  insightsLoading: boolean;
+  insightsError?: string;
+  refreshInsights: () => Promise<void>;
   createProvider: (input: {
     templateId?: string;
     providerName?: string;
@@ -142,13 +150,61 @@ export function useZCodeSession(): ZCodeSessionState {
   const [providerSettings, setProviderSettings] = useState<ProviderSettingsView>();
   const [providerSettingsLoading, setProviderSettingsLoading] = useState(false);
   const [providerSettingsError, setProviderSettingsError] = useState<string>();
+  const [insights, setInsights] = useState<SessionInsights>();
+  const [insightsLoading, setInsightsLoading] = useState(false);
+  const [insightsError, setInsightsError] = useState<string>();
   const [sessionError, setSessionError] = useState<string>();
   const [sessionBootstrapping, setSessionBootstrapping] = useState(false);
+  const [archivedSessions, setArchivedSessions] = useState<ArchivedSession[]>([]);
+  const [archivedLoading, setArchivedLoading] = useState(false);
+  const [archivedError, setArchivedError] = useState<string>();
   const [registry, setRegistry] = useState<WorkspaceRegistry>({ entries: [] });
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const clientRef = useRef<ZCodeSessionClient | null>(null);
+  const archivedRequestId = useRef(0);
+  const insightsRequestId = useRef(0);
   const activeWorkspace = registry.activePath;
+
+  const refreshInsights = useCallback(async () => {
+    const client = clientRef.current;
+    if (!client || !client.isWorkspaceReady() || !view.sessionId) return;
+    const requestId = ++insightsRequestId.current;
+    setInsightsLoading(true);
+    setInsightsError(undefined);
+    try {
+      const next = await client.loadSessionInsights();
+      if (clientRef.current !== client || requestId !== insightsRequestId.current) return;
+      setInsights(next ?? undefined);
+    } catch (cause) {
+      if (clientRef.current !== client || requestId !== insightsRequestId.current) return;
+      setInsightsError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      if (clientRef.current === client && requestId === insightsRequestId.current) {
+        setInsightsLoading(false);
+      }
+    }
+  }, [view.sessionId]);
+
+  const refreshArchivedSessions = useCallback(async () => {
+    const client = clientRef.current;
+    if (!client || !client.isWorkspaceReady()) return;
+    const requestId = ++archivedRequestId.current;
+    setArchivedLoading(true);
+    setArchivedError(undefined);
+    try {
+      const sessions = await client.loadArchivedSessions();
+      if (clientRef.current !== client || requestId !== archivedRequestId.current) return;
+      setArchivedSessions(sessions);
+    } catch (cause) {
+      if (clientRef.current !== client || requestId !== archivedRequestId.current) return;
+      setArchivedError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      if (clientRef.current === client && requestId === archivedRequestId.current) {
+        setArchivedLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -220,8 +276,17 @@ export function useZCodeSession(): ZCodeSessionState {
         if (!active) return;
         setSessionBootstrapping(state === "loading");
       },
+      onArchiveMembershipChanged: refreshArchivedSessions,
     });
     clientRef.current = client;
+    archivedRequestId.current += 1;
+    setArchivedSessions([]);
+    setArchivedLoading(false);
+    setArchivedError(undefined);
+    insightsRequestId.current += 1;
+    setInsights(undefined);
+    setInsightsLoading(false);
+    setInsightsError(undefined);
     setView(emptyView());
     setStatus("connecting");
     setError(undefined);
@@ -236,7 +301,19 @@ export function useZCodeSession(): ZCodeSessionState {
       client.close();
       if (clientRef.current === client) clientRef.current = null;
     };
-  }, [workspaceReady, activeWorkspace]);
+  }, [workspaceReady, activeWorkspace, refreshArchivedSessions]);
+
+  useEffect(() => {
+    insightsRequestId.current += 1;
+    setInsights(undefined);
+    setInsightsLoading(false);
+    setInsightsError(undefined);
+  }, [view.sessionId]);
+
+  useEffect(() => {
+    if (status !== "connected" || !activeWorkspace) return;
+    void refreshArchivedSessions();
+  }, [activeWorkspace, refreshArchivedSessions, status]);
 
   useEffect(() => {
     if (!workspaceReady) return;
@@ -418,37 +495,30 @@ export function useZCodeSession(): ZCodeSessionState {
   }, []);
 
   const archiveSession = useCallback(async (sessionId: string) => {
-    await clientRef.current?.archiveSession(sessionId);
-    setView((current) => ({
-      ...current,
-      sessions: current.sessions.filter((session: any) => session.sessionId !== sessionId),
-    }));
-  }, []);
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    const archived = await client.archiveSession(sessionId);
+    if (clientRef.current !== client) return;
+    archivedRequestId.current += 1;
+    setArchivedLoading(false);
+    setArchivedError(undefined);
+    setArchivedSessions((current) => upsertArchivedSession(current, archived));
+    void refreshArchivedSessions();
+  }, [refreshArchivedSessions]);
 
   const unarchiveSession = useCallback(async (session: ArchivedSession) => {
-    await clientRef.current?.unarchiveSession(session.sessionId);
-    setView((current) =>
-      current.sessions.some((item: any) => item.sessionId === session.sessionId)
-        ? current
-        : {
-            ...current,
-            sessions: [
-              ...current.sessions,
-              {
-                sessionId: session.sessionId,
-                title: session.title,
-                lastActivityAt: session.updatedAt,
-              },
-            ],
-          },
-    );
-  }, []);
-
-  const loadArchivedSessions = useCallback(async () => {
     const client = clientRef.current;
-    if (!client) return [];
-    return client.loadArchivedSessions();
-  }, []);
+    if (!client) throw new Error("客户端未连接");
+    await client.unarchiveSession(session.sessionId);
+    if (clientRef.current !== client) return;
+    archivedRequestId.current += 1;
+    setArchivedLoading(false);
+    setArchivedError(undefined);
+    setArchivedSessions((current) =>
+      current.filter((item) => item.sessionId !== session.sessionId),
+    );
+    void refreshArchivedSessions();
+  }, [refreshArchivedSessions]);
 
   const previewFileRewind = useCallback(async (row: Row) => {
     const client = clientRef.current;
@@ -624,13 +694,20 @@ export function useZCodeSession(): ZCodeSessionState {
     renameSession,
     archiveSession,
     unarchiveSession,
-    loadArchivedSessions,
+    archivedSessions,
+    archivedLoading,
+    archivedError,
+    refreshArchivedSessions,
     previewFileRewind,
     applyFileRewind,
     providerSettings,
     providerSettingsLoading,
     providerSettingsError,
     refreshProviderSettings,
+    insights,
+    insightsLoading,
+    insightsError,
+    refreshInsights,
     createProvider,
     createCustomProvider,
     addProviderModel,

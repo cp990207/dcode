@@ -1,13 +1,16 @@
 # 当前进度
 
-> 更新时间：2026-12-10（Phase 19 已发布 `0.15.0`，独立验收 `passed=true`）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已实现、修复并发布 `0.15.0`，桌面包已重建并通过七项回归与独立验收**
+> 更新时间：2026-12-14（Phase 20 通过 Gate，`0.16.0` 发布收尾中）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已通过 Gate，产品版本升级为 `0.16.0`，桌面打包与回归进行中**
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
+> 2026-12-10 修复：会话归档成员关系已修正，普通列表按 tasks-index 归档 ID 过滤；UI 57 文件 / 411 单测、构建、UX、smoke 60fps、Lint 与核心边界通过，独立验收 `passed=true`。
 > 2026-12-07 修复：新会话模式恢复快照竞态已提交并随 `v0.14.0` 合并 `main`；UI 389 单测、标准构建、smoke / UX / Provider E2E 通过。
 > 2026-12-09 修复：桌面包补入官方插件与 bundled-skills，能力页不再全空；MCP 目录 fallback 已补齐；最终产物发布到根目录 `release/`。UI 55 文件 / 391 单测、桌面七项、smoke、UX、核心边界均通过。
 > Phase 18 计划：[plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)；调研：[docs/research/conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Gate：[docs/phase-18-gate.md](../docs/phase-18-gate.md)
 > Phase 19 计划：[plans/phase-19-statusbar.md](../plans/phase-19-statusbar.md)；调研：[docs/research/statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)；Gate：[docs/phase-19-gate.md](../docs/phase-19-gate.md)
+> Phase 20 计划：[plans/phase-20-session-insights.md](../plans/phase-20-session-insights.md)；调研：[docs/research/session-insights-2026-12-14.md](../docs/research/session-insights-2026-12-14.md)
+> Phase 20 Gate：[docs/phase-20-gate.md](../docs/phase-20-gate.md)
 > Phase 17 计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
 > Phase 16 计划：[plans/phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)；调研：[docs/research/desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；Gate：[docs/phase-16-gate.md](../docs/phase-16-gate.md)
 > Phase 15 计划：[plans/phase-15-reasoning-stream.md](../plans/phase-15-reasoning-stream.md)；调研：[docs/research/reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)；Gate：[docs/phase-15-gate.md](../docs/phase-15-gate.md)
@@ -95,6 +98,35 @@
 - 产物：根目录 `release/` 发布 ZIP（207,127,424 bytes）、NSIS（163,071,270 bytes）、portable（211,324,115 bytes）、win-unpacked 与 SHA-256 清单。
 - 构建追溯：`version.json` 为 `version=0.15.0`、`gitCommit=0b4f3a9`、`gitDirty=false`；本轮从干净工作区完整重建。
 - 验证：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`；发布独立验收 `passed=true`。
+
+## Phase 20 会话面板、上下文洞察与任务摘要（2026-12-14，通过 Gate）
+
+> 分支：`phase/20-session-insights`；计划：[plans/phase-20-session-insights.md](../plans/phase-20-session-insights.md)；调研：[docs/research/session-insights-2026-12-14.md](../docs/research/session-insights-2026-12-14.md)。
+
+- 参考：DSH 更新至 `bb6cdc38265d`；确认截图是官方 Session Panel/Subagents/Todo 与 `dsh-context@0.92.0` 的组合。
+- 数据：新增 `readSession(existing-only)` 洞察读取，解析持久 `step-finish` usage、工具/命令/技能、todos 与事件；接入 `getContextComposition` 和完整子 Agent 目录。
+- UI：新增 360px 会话浮层（环境、七段组成、20 柱增量、统计、子 Agent）、顶部运行入口、composer 上方任务摘要和上下文时间线标签页。
+- 兼容：修复 PlanPanel 的 `inProgress` 状态映射；底部子 Agent pill 让位顶部入口；ZCode 核心、V4 schema、Server API 零修改。
+- 已验证：UI **63 文件 / 453 单测**、类型检查、Lint 0 error、生产构建、UX、smoke 60fps、视觉 80 张、参考完整性与核心边界通过；独立验收 `passed=true`。
+
+## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
+
+- 版本：UI 与桌面 package 同步升级为 `0.15.1`，产品阶段为 `Phase 19.1 · 会话归档成员关系修复`；既有 `v0.15.0` 保持不变。
+- 产物：根目录 `release/` 重建 ZIP（207,127,848 bytes）、NSIS（163,071,740 bytes）、portable（211,324,548 bytes）与 win-unpacked，`release/manifest.json` 记录大小与 SHA-256 且已复算通过；旧 `0.15.0` 分发二进制备份到 gitignored `artifacts/release-0.15.1/preflight-0.15.0/`。
+- 构建追溯：打包内 `version.json` 为 `0.15.1` / `Phase 19.1 · 会话归档成员关系修复` / `63d7e71` / `gitDirty=true`，来源为当前工作区，未创建新提交或 tag。
+- 验证：UI **57 文件 / 411 单测**、production build、UX（归档/刷新/恢复）、smoke 500 轮 `fps=60`、Provider、韧性、视觉 68 张、完整 typecheck、Lint 0 error 与核心边界通过；桌面七项回归 **7/7**，win-unpacked `total=3188ms`、portable `extraction=10701ms total=3509ms`，均 `connected=true`、`workspace-restart=persisted`。
+- 真实产物验收：直接运行 `release/win-unpacked/dcode.exe` 完成发送、归档、刷新与恢复；普通列表 0 条、归档列表 1 条，恢复后只回到普通列表；关于页显示 `v0.15.1 / Phase 19.1`。证据：`artifacts/release-0.15.1/packaged-archive-e2e.json` 与截图。
+- 独立验收：全新验证者复跑版本、哈希、桌面七项、UI 411 单测、typecheck、Lint、核心边界与真实打包归档 E2E，10 条标准全部通过，`passed=true`；证据：`artifacts/release-0.15.1/independent-verification.json`。
+- 下一步：向用户交付便携版/安装包路径；如需正式 Git 发布，可另行提交并创建 `v0.15.1` tag 后重建。
+
+## 2026-12-10 会话归档成员关系修复
+
+- 用户反馈：归档后会话同时出现在普通列表与已归档列表。
+- 根因：归档状态由 tasks-index 持有，sessions-index 不含 archived 字段；dcode 普通列表直接使用 sessions-index，且只在打开归档面板时读取归档成员。客户端私有缓存未同步移除，切换会话或刷新会重新带回。
+- 修复：`useZCodeSession` 统一持有归档成员，在连接成功、工作区切换、重连及归档事件后刷新；普通列表与当前会话占位行按归档 ID 排除；归档/恢复同步客户端缓存并用请求代际丢弃旧结果。刷新前通过 `isWorkspaceReady()` 检查真实 project/transport，避免工作区切换时旧 connected 状态误报。
+- 验证：UI **57 文件 / 411 单测**、构建、UX（归档/刷新/恢复）、smoke 500 轮 `fps=60`、Lint 0 error、核心边界均通过；独立验收 `passed=true`。
+- 文档：[调研](../docs/research/session-archive-membership-2026-12-10.md)、EXP-0091。
+- 发布：已按用户要求升级为 `0.15.1` 并重建桌面包，见上方发布记录。
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 

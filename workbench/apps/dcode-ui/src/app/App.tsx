@@ -5,6 +5,9 @@ import { MarkdownView } from "../markdown/MarkdownView";
 import { messageFoldMeta } from "../markdown/messageFold";
 import { PlanPanel } from "./PlanPanel";
 import { ContextMeterButton, ContextPopover } from "./ContextPopover";
+import { SessionInsightsPopover } from "./SessionInsightsPopover";
+import { TaskDock } from "./TaskDock";
+import { ContextTimelineView } from "./ContextTimelineView";
 import { ModelMenu } from "./ModelMenu";
 import { ModeMenu } from "./ModeMenu";
 import { ComposerStatsDock } from "./ComposerStatsDock";
@@ -52,7 +55,7 @@ import {
   mcpToolStatusLabel,
   type ObservedMcpTool,
 } from "../zcode/mcpTools";
-import { filterSessions, type ArchivedSession } from "../zcode/sessions";
+import { excludeArchivedSessions, filterSessions } from "../zcode/sessions";
 import {
   groupTurnBody,
   splitTurns,
@@ -72,9 +75,17 @@ import {
 } from "../zcode/rewind";
 import {
   normalizeSubagentRow,
+  subagentItems,
   subagentDuration,
   subagentStatusLabel,
 } from "../zcode/subagents";
+import { mergeInsightTodos } from "../zcode/sessionInsights";
+import {
+  DEMO_INSIGHTS,
+  DEMO_INSIGHTS_CONTEXT,
+  DEMO_INSIGHTS_NOW,
+  DEMO_SUBAGENTS,
+} from "./sessionInsightsFixture";
 import {
   compactStatusLabel,
   normalizeCompactMarker,
@@ -128,13 +139,20 @@ export function App() {
     renameSession,
     archiveSession,
     unarchiveSession,
-    loadArchivedSessions,
+    archivedSessions,
+    archivedLoading,
+    archivedError,
+    refreshArchivedSessions,
     previewFileRewind,
     applyFileRewind,
     providerSettings,
     providerSettingsLoading,
     providerSettingsError,
     refreshProviderSettings,
+    insights,
+    insightsLoading,
+    insightsError,
+    refreshInsights,
     createProvider,
     createCustomProvider,
     addProviderModel,
@@ -207,8 +225,6 @@ export function App() {
   const [archiveTarget, setArchiveTarget] = useState<any>();
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" }>();
-  const [archived, setArchived] = useState<ArchivedSession[]>([]);
-  const [archivedLoading, setArchivedLoading] = useState(false);
   const [sessionActionError, setSessionActionError] = useState<string>();
   const [rewindTarget, setRewindTarget] = useState<Row>();
   const [rewindPreview, setRewindPreview] = useState<FileRewindPreview>();
@@ -217,7 +233,10 @@ export function App() {
   const [rewindError, setRewindError] = useState<string>();
   const [rewindResult, setRewindResult] = useState<string>();
   const [showContext, setShowContext] = useState(false);
+  const [insightsFocus, setInsightsFocus] = useState<"environment" | "context" | "subagents">("context");
   const [contextDemo, setContextDemo] = useState<ContextInfo>();
+  const [timelineDemo, setTimelineDemo] = useState(false);
+  const [tasksDemo, setTasksDemo] = useState(false);
   const [modelDemo, setModelDemo] = useState(false);
   const [modeDemo, setModeDemo] = useState(false);
   const contextAnchorRef = useRef<HTMLButtonElement | null>(null);
@@ -239,15 +258,20 @@ export function App() {
   });
 
   const rows = view.rows;
-  const allSessions = [...(view.sessions ?? [])].sort(
-    (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0),
+  const allSessions = excludeArchivedSessions(
+    [...(view.sessions ?? [])].sort(
+      (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0),
+    ),
+    archivedSessions,
   );
   const sessions = filterSessions(allSessions, sessionQuery);
-  const archivedFiltered = filterSessions(archived, sessionQuery);
+  const archivedFiltered = filterSessions(archivedSessions, sessionQuery);
   const currentSession = allSessions.find((session) => session.sessionId === view.sessionId);
   const title = view.meta?.title || currentSession?.title || "新会话";
+  const currentIsArchived = archivedSessions.some((session) => session.sessionId === view.sessionId);
   const sidebarSessions =
     view.sessionId &&
+    !currentIsArchived &&
     !sessions.some((session) => session.sessionId === view.sessionId) &&
     (!sessionQuery || title.toLowerCase().includes(sessionQuery.trim().toLowerCase()))
       ? [{ sessionId: view.sessionId, title, lastActivityAt: Date.now() }, ...sessions]
@@ -258,6 +282,15 @@ export function App() {
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
   const contextInfo = contextDemo ?? normalizeContextUsage(view.usage);
+  const subagentList = useMemo(
+    () => subagentItems(insights?.subagentSnapshot ?? view.subagents, rows),
+    [insights?.subagentSnapshot, rows, view.subagents],
+  );
+  const headerSubagents = contextDemo ? DEMO_SUBAGENTS : subagentList;
+  const runningHeaderSubagents = headerSubagents.filter((item) => item.status === "running").length;
+  const todos = mergeInsightTodos(view.plan, insights?.todos ?? []);
+  const panelInsights = contextDemo ? DEMO_INSIGHTS : insights;
+  const panelSubagents = contextDemo ? DEMO_SUBAGENTS : subagentList;
   const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
@@ -265,6 +298,14 @@ export function App() {
   const notify = useCallback(
     (message: string, tone: "success" | "error" = "success") => setToast({ message, tone }),
     [],
+  );
+  const openInsights = useCallback(
+    (section: "environment" | "context" | "subagents" = "context") => {
+      setInsightsFocus(section);
+      setShowContext(true);
+      if (!insights || insightsError) void refreshInsights();
+    },
+    [insights, insightsError, refreshInsights],
   );
   const permission = view.pendingInteractions?.find(
     (interaction: any) => interaction.kind === "permission",
@@ -409,13 +450,12 @@ export function App() {
         if (!cancelled) setPanelsDemo(DEMO_PANELS);
       });
     }
-    if (params.get("popover") === "context") {
-      void import("./panelsFixture").then(({ DEMO_PANELS }) => {
-        if (!cancelled) {
-          setContextDemo(DEMO_PANELS.context);
-          setShowContext(true);
-        }
-      });
+    if (params.get("popover") === "context" || params.get("popover") === "subagents") {
+      if (!cancelled) {
+        setContextDemo(DEMO_INSIGHTS_CONTEXT);
+        setInsightsFocus(params.get("popover") === "subagents" ? "subagents" : "context");
+        setShowContext(true);
+      }
     }
     if (params.get("popover") === "model") {
       setModelDemo(true);
@@ -424,6 +464,8 @@ export function App() {
       setModeDemo(true);
     }
     const visualMode = params.get("visual");
+    if (visualMode === "timeline") setTimelineDemo(true);
+    if (visualMode === "tasks") setTasksDemo(true);
     if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools" || visualMode === "reasoning" || visualMode === "statusbar" || visualMode === "statusbar-running") {
       void import("./visualFixture").then(
         ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, makeReasoningRows, makeStatusbarFixture, DEMO_VISUAL_USAGE }) => {
@@ -472,6 +514,10 @@ export function App() {
       void refreshCommands();
     }
   }, [tab, connected, refreshMcp, refreshSkills, refreshCommands]);
+
+  useEffect(() => {
+    if (tab === "context" && !insights && !insightsLoading) void refreshInsights();
+  }, [tab, insights, insightsLoading, refreshInsights]);
 
   useEffect(() => {
     // Provider settings are read-only w.r.t. the session. Keep them available
@@ -580,22 +626,10 @@ export function App() {
     }
   };
 
-  const refreshArchived = async () => {
-    setArchivedLoading(true);
-    setSessionActionError(undefined);
-    try {
-      setArchived(await loadArchivedSessions());
-    } catch (cause) {
-      setSessionActionError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setArchivedLoading(false);
-    }
-  };
-
   const toggleArchived = () => {
     const next = !showArchived;
     setShowArchived(next);
-    if (next) void refreshArchived();
+    if (next) void refreshArchivedSessions();
   };
 
   const startRename = (session: any) => {
@@ -629,7 +663,6 @@ export function App() {
         else void startNewSession();
       }
       notify(`已归档「${session.title || "新会话"}」`);
-      if (showArchived) void refreshArchived();
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -671,12 +704,11 @@ export function App() {
   };
 
   const runRestore = async (sessionId: string) => {
-    const item = archived.find((entry) => entry.sessionId === sessionId);
+    const item = archivedSessions.find((entry) => entry.sessionId === sessionId);
     if (!item) return;
     setSessionActionError(undefined);
     try {
       await unarchiveSession(item);
-      setArchived((items) => items.filter((entry) => entry.sessionId !== sessionId));
       notify("已恢复会话");
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
@@ -798,6 +830,33 @@ export function App() {
         <main className="main">
           {visualStatusbarOnly ? <div className="conversation" aria-hidden="true" /> : <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />}
           <StatusbarPreview rows={visualRows} usage={visualUsage ?? {}} {...visualStatusbarMeta} />
+        </main>
+      </div>
+    );
+  }
+
+  if (timelineDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <ContextTimelineView
+            insights={DEMO_INSIGHTS}
+            loading={false}
+            error={undefined}
+            now={DEMO_INSIGHTS_NOW}
+            onRetry={() => undefined}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  if (tasksDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <div className="conversation" aria-hidden="true" />
+          <TaskDock todos={DEMO_INSIGHTS.todos} />
         </main>
       </div>
     );
@@ -968,6 +1027,12 @@ export function App() {
                 轨迹
               </button>
               <button
+                className={tab === "context" ? "view-tab active" : "view-tab"}
+                onClick={() => setTab("context")}
+              >
+                上下文
+              </button>
+              <button
                 className={tab === "mcp" ? "view-tab active" : "view-tab"}
                 onClick={() => setTab("mcp")}
               >
@@ -976,6 +1041,23 @@ export function App() {
             </nav>
           ) : null}
           <div className="topbar-actions">
+            {tab !== "settings" && headerSubagents.length > 0 ? (
+              <button
+                type="button"
+                className={`subagent-entry${runningHeaderSubagents > 0 ? " running" : ""}`}
+                aria-label={`子智能体 ${runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}`}
+                aria-haspopup="dialog"
+                aria-expanded={showContext && insightsFocus === "subagents"}
+                title="查看子智能体"
+                onClick={() => openInsights("subagents")}
+              >
+                <Icon name="agents" size={16} />
+                <span className="subagent-entry-title">子智能体</span>
+                <span className="subagent-entry-count">
+                  {runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}
+                </span>
+              </button>
+            ) : null}
             {tab === "settings" ? (
               <button
                 type="button"
@@ -996,9 +1078,9 @@ export function App() {
           </div>
         </header>
 
-        {sessionActionError || sendError || (status === "error" && error) ? (
+        {sessionActionError || archivedError || sendError || (status === "error" && error) ? (
           <div className="error-banner" role="alert">
-            {sessionActionError ?? sendError ?? error}
+            {sessionActionError ?? sendError ?? archivedError ?? error}
           </div>
         ) : null}
 
@@ -1080,6 +1162,13 @@ export function App() {
           />
         ) : tab === "trace" ? (
           <TraceView rows={rows} />
+        ) : tab === "context" ? (
+          <ContextTimelineView
+            insights={insights}
+            loading={insightsLoading}
+            error={insightsError}
+            onRetry={() => void refreshInsights()}
+          />
         ) : tab === "settings" ? (
           <SettingsPanel
             settings={providerSettings}
@@ -1120,6 +1209,7 @@ export function App() {
 
         {tab !== "settings" ? (
           <>
+            <TaskDock todos={todos} />
             <Composer
               draft={draft}
               sectionRef={composerRef}
@@ -1169,22 +1259,44 @@ export function App() {
         ) : null}
 
         {tab !== "settings" ? <footer className="statusbar" aria-label="会话统计">
-          <ComposerStatsDock key={view.sessionId} view={view} connected={connected} />
+          <ComposerStatsDock
+            key={view.sessionId}
+            view={view}
+            connected={connected}
+            showSubagents={false}
+          />
           <span className="statusbar-spacer" />
           <ContextMeterButton
             info={contextInfo}
             open={showContext}
-            onToggle={() => setShowContext((value) => !value)}
+            onToggle={() => (showContext ? setShowContext(false) : openInsights("context"))}
             buttonRef={contextAnchorRef}
           />
         </footer> : null}
       </main>
 
       {showContext ? (
-        <ContextPopover
+        <SessionInsightsPopover
           info={contextInfo}
+          insights={panelInsights}
+          insightsLoading={contextDemo ? false : insightsLoading}
+          insightsError={contextDemo ? undefined : insightsError}
+          subagents={panelSubagents}
+          workspaceLabel={workspaceLabel}
+          workspacePath={workspacePath ?? ""}
           anchorRef={contextAnchorRef}
           onClose={() => setShowContext(false)}
+          onOpenTimeline={() => {
+            setShowContext(false);
+            setTab("context");
+          }}
+          onOpenSubagent={(childSessionId) => {
+            setShowContext(false);
+            openSession(childSessionId);
+          }}
+          onRetry={() => void refreshInsights()}
+          focusSection={insightsFocus}
+          now={contextDemo ? DEMO_INSIGHTS_NOW : undefined}
         />
       ) : null}
       {toast ? <Toast message={toast.message} tone={toast.tone} onClose={closeToast} /> : null}

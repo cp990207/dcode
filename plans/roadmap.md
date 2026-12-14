@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.28（2026-12-10）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已实现并发布 `0.15.0`，桌面七项回归与独立验收 `passed=true`；产品版本 v0.15.0；G4 待 2026-12-17
+> 状态：v0.30（2026-12-14）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要通过 Gate；产品版本升级 `0.16.0`，发布收尾中；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -18,6 +18,7 @@
 > Phase 14 详细计划：[phase-14-tool-timeline.md](phase-14-tool-timeline.md)；调研：[tool-timeline-ux-2026-12-07.md](../docs/research/tool-timeline-ux-2026-12-07.md)
 > Phase 15 详细计划：[phase-15-reasoning-stream.md](phase-15-reasoning-stream.md)；调研：[reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)
 > Phase 16 详细计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；Phase 17 详细计划：[phase-17-startup-splash-single-surface.md](phase-17-startup-splash-single-surface.md)；Phase 18 详细计划：[phase-18-conversation-width.md](phase-18-conversation-width.md)；调研：[conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Phase 19 详细计划：[phase-19-statusbar.md](phase-19-statusbar.md)；调研：[statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)
+> Phase 20 详细计划：[phase-20-session-insights.md](phase-20-session-insights.md)；调研：[session-insights-2026-12-14.md](../docs/research/session-insights-2026-12-14.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -44,6 +45,7 @@
 | Phase 17 | 启动界面单一视觉表面 | 透明 splash 窗口、透明页面外层、单卡片表面、计算样式与截图回归 | G17 |
 | Phase 18 | 对话内容宽度与留白 | 1440px 响应式内容列、正文/代码/表格/工具/思考同列宽、几何与视觉回归 | G18 |
 | Phase 19 | 状态栏信息与运行态 | DSH 风格读数、运行态/子 Agent、窗口范围、统一浮层与窄屏降级 | G19 |
+| Phase 20 | 会话面板、上下文洞察与任务摘要 | 环境/组成/增量/子 Agent 浮层、顶部入口、Todo 摘要、上下文时间线 | G20 |
 
 ```mermaid
 flowchart LR
@@ -70,6 +72,7 @@ flowchart LR
   P16 --> P17[Phase 17 启动界面单一表面]
   P17 --> P18[Phase 18 对话内容宽度]
   P18 --> P19[Phase 19 状态栏信息与运行态]
+  P19 --> P20[Phase 20 会话面板与上下文洞察]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -364,6 +367,16 @@ flowchart LR
 - 验证：UI 56 文件 / 405 单测、构建、smoke 60fps、UX、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；桌面七项回归通过。
 - 非目标：不改 ZCode 核心、V4 协议、Server API、桌面壳或 references；开发阶段不创建发布 tag，最终按用户要求发布 `0.15.0`，保留既有 `v0.14.0`。
 
+## Phase 20：会话面板、上下文洞察与任务摘要（通过 Gate）
+
+> 计划：[phase-20-session-insights.md](phase-20-session-insights.md)；调研：[session-insights-2026-12-14.md](../docs/research/session-insights-2026-12-14.md)；分支：`phase/20-session-insights`。
+
+- 更新 DSH 参考至 `bb6cdc38265d`，确认截图由官方 Session Panel/Subagents/Todo 与社区插件 `dsh-context@0.92.0` 组合而成。
+- 复刻环境、七段上下文组成、最近 20 步增量图、工具/命令/技能/子 Agent 统计、子 Agent 列表与顶部运行入口。
+- 新增 composer 上方 Todo 摘要和“上下文”标签页；支持 Step/Turn、Total/Delta、请求详情与事件旗标。
+- 通过现有 `readSession(existing-only)` 的 `step-finish` 持久 usage 还原真实请求序列，不修改 ZCode 核心、V4 schema 或 Server API。
+- 验证：UI 63 文件 / 453 单测、类型检查、Lint 0 error、构建、UX、smoke 60fps、视觉 80 张、参考完整性与核心边界通过；独立验收 `passed=true`。Gate：[phase-20-gate.md](../docs/phase-20-gate.md)。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -389,7 +402,7 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–19 已整合；当前发布 tag `v0.15.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–19 已整合，Phase 20 开发中；当前发布 tag `v0.15.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
 - 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。

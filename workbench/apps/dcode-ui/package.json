@@ -1,10 +1,10 @@
 {
   "name": "@dcode/ui",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "type": "module",
   "dcode": {
-    "phase": "Phase 19 · 状态栏信息与运行态"
+    "phase": "Phase 20 · 会话面板、上下文洞察与任务摘要"
   },
   "scripts": {
     "dev": "vite --port 5174",

@@ -33,7 +33,7 @@ describe("PlanPanel", () => {
   const plan = {
     items: [
       { id: "1", content: "读取配置", status: "completed" },
-      { id: "2", content: "执行修改", status: "in_progress" },
+      { id: "2", content: "执行修改", status: "inProgress" },
     ],
   };
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeSubagentRow,
   subagentCounts,
+  subagentElapsedLabel,
   subagentDuration,
+  subagentItems,
   subagentStatusLabel,
 } from "./subagents";
 import type { Row } from "./rows";
@@ -66,5 +68,52 @@ describe("subagent rows", () => {
       { rowId: 3, kind: "assistantText" },
     ] as Row[];
     expect(subagentCounts(undefined, rows)).toEqual({ running: 1, ended: 1 });
+  });
+
+  it("merges projection and rows by child session without duplicates", () => {
+    const items = subagentItems(
+      {
+        running: [
+          {
+            childSessionId: "child-a",
+            subagentType: "Explore",
+            title: "独立验收",
+            summary: "正在检查",
+            status: "running",
+            startedAt: 1000,
+          },
+        ],
+        ended: {
+          total: 1,
+          items: [
+            {
+              childSessionId: "child-b",
+              subagentType: "general-purpose",
+              title: "修复完成",
+              status: "success",
+              startedAt: 500,
+              endedAt: 1500,
+            },
+          ],
+        },
+      },
+      [
+        {
+          rowId: 9,
+          kind: "subagent",
+          subagentType: "Explore",
+          status: "success",
+          summaryText: "检查通过",
+          childSessionId: "child-a",
+          startedAt: 1000,
+          endedAt: 2000,
+        } as Row,
+      ],
+    );
+
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ title: "独立验收", status: "success", endedAt: 2000 });
+    expect(items[1]).toMatchObject({ title: "修复完成", status: "success" });
+    expect(subagentElapsedLabel(items[1], 3000)).toBe("1秒");
   });
 });

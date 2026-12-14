@@ -32,6 +32,7 @@ import { isStaleAck, staleWatermark, type CasWatermark } from "./cas";
 import type { ProviderSettingsView } from "@zcode/services";
 import { convertToZCodeAgentMcpServer, type ZCodeAgentMcpServer } from "@zcode/shared";
 import { uiStorage } from "./storage";
+import { normalizeSessionInsights, type SessionInsights } from "./sessionInsights";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
 
@@ -48,6 +49,7 @@ export interface ZCodeSessionOptions {
   onWorkspaceSlashCommands?: (commands: WorkspaceSlashCommandItem[]) => void;
   onSessionError?: (error: string | undefined) => void;
   onSessionBootstrapState?: (state: "loading" | "ready" | "error") => void;
+  onArchiveMembershipChanged?: () => void;
   workspacePath?: string;
   wsUrl?: string;
   reconnectPolicy?: Partial<ReconnectPolicy>;
@@ -265,6 +267,7 @@ export class ZCodeSessionClient {
       if (epoch === this.transportEpoch) this.onSessionsFrame(frame);
     });
     this.disposers.push(() => disposeIndex?.dispose?.());
+    this.subscribeArchiveMembership(epoch);
     // The sessions index is a background projection. Awaiting it here delays
     // transport readiness by the Agent cold start even though the conversation
     // itself does not depend on the index.
@@ -483,6 +486,11 @@ export class ZCodeSessionClient {
     return this.projectRoot || this.workspacePath || "";
   }
 
+  /** workspacePath 只是请求参数；只有 project 与 agent transport 就绪才能读取 workspace 数据。 */
+  isWorkspaceReady(): boolean {
+    return !this.closed && Boolean(this.projectRoot && this.agent);
+  }
+
   getServerInfo(): any {
     return this.serverInfo;
   }
@@ -584,6 +592,25 @@ export class ZCodeSessionClient {
     }
   }
 
+  private subscribeArchiveMembership(epoch = this.transportEpoch): void {
+    const agent = this.agent;
+    const service = this.services?.zcodeTaskService;
+    if (!agent || !service?.onDynamicWorkspaceEvent) return;
+    try {
+      const subscription = service.onDynamicWorkspaceEvent({ workspacePath: this.projectRoot })(
+        (event: any) => {
+          if (!this.isCurrentTransport(epoch, agent)) return;
+          if (event?.type !== "workspace_task_list_changed") return;
+          if (!["task_archived", "task_unarchived", "task_deleted"].includes(event.reason)) return;
+          this.options.onArchiveMembershipChanged?.();
+        },
+      );
+      this.disposers.push(() => subscription?.dispose?.());
+    } catch {
+      /* 事件订阅失败时仍由连接成功后的主动读取兜底。 */
+    }
+  }
+
   private async subscribeSessionsIndex(): Promise<void> {
     const epoch = this.transportEpoch;
     const agent = this.agent;
@@ -681,6 +708,44 @@ export class ZCodeSessionClient {
     const service = this.services?.subagentsService;
     if (!service?.list) throw new Error("Subagents 服务不可用");
     return normalizeAgents(await service.list({ workspacePath: this.projectRoot }));
+  }
+
+  /**
+   * Read the persisted session view for the insight panel. Existing-only reads
+   * must never start an Agent merely because the reader opened a dashboard.
+   */
+  async loadSessionInsights(messageLimit = 200): Promise<SessionInsights | null> {
+    const epoch = this.transportEpoch;
+    const agent = this.agent;
+    const sessionId = this.sessionId;
+    if (!agent || !this.projectRoot || !sessionId) return null;
+    const target = { workspacePath: this.projectRoot, sessionId };
+    const read = await agent.readSession({
+      ...target,
+      messageLimit,
+      runtimePolicy: "existing-only",
+      contentProfile: "full",
+    }).then(
+      (value: unknown) => ({ status: "fulfilled" as const, value }),
+      (reason: unknown) => ({ status: "rejected" as const, reason }),
+    );
+    if (!this.isCurrentTransport(epoch, agent) || sessionId !== this.sessionId) return null;
+    if (read.status === "rejected") {
+      throw read.reason instanceof Error ? read.reason : new Error(String(read.reason));
+    }
+    const [composition, subagents] = await Promise.allSettled([
+      agent.getContextComposition?.(target),
+      agent.listSessionSubagents?.({ ...target, endedLimit: 100 }),
+    ]);
+    if (!this.isCurrentTransport(epoch, agent) || sessionId !== this.sessionId) return null;
+    const insights = normalizeSessionInsights(
+      read.value,
+      composition.status === "fulfilled" ? composition.value : null,
+      sessionId,
+      messageLimit,
+    );
+    if (subagents.status === "fulfilled") insights.subagentSnapshot = subagents.value;
+    return insights;
   }
 
   /**
@@ -884,18 +949,43 @@ export class ZCodeSessionClient {
     }
   }
 
-  async archiveSession(sessionId: string): Promise<void> {
+  async archiveSession(sessionId: string): Promise<ArchivedSession> {
     if (!this.projectRoot) throw new Error("工作区未初始化");
     const service = this.services?.zcodeTaskService;
     if (!service?.archiveTask) throw new Error("会话归档服务不可用");
-    await service.archiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const task = await service.archiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const archived = normalizeArchivedTasks([task])[0];
+    if (!archived) throw new Error("会话归档结果缺少 taskId");
+    this.view = {
+      ...this.view,
+      sessions: this.view.sessions.filter((session: any) => session.sessionId !== sessionId),
+    };
+    this.options.onView(this.view);
+    return archived;
   }
 
-  async unarchiveSession(sessionId: string): Promise<void> {
+  async unarchiveSession(sessionId: string): Promise<ArchivedSession> {
     if (!this.projectRoot) throw new Error("工作区未初始化");
     const service = this.services?.zcodeTaskService;
     if (!service?.unarchiveTask) throw new Error("会话归档服务不可用");
-    await service.unarchiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const task = await service.unarchiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const restored = normalizeArchivedTasks([task])[0];
+    if (!restored) throw new Error("会话恢复结果缺少 taskId");
+    this.view = {
+      ...this.view,
+      sessions: applySessionsDelta(this.view.sessions, [
+        {
+          op: "session.upserted",
+          session: {
+            sessionId: restored.sessionId,
+            title: restored.title,
+            lastActivityAt: restored.updatedAt,
+          },
+        },
+      ]),
+    };
+    this.options.onView(this.view);
+    return restored;
   }
 
   async loadArchivedSessions(): Promise<ArchivedSession[]> {

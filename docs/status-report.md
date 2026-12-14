@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-10，v0.15.0 发布）
+# dcode 状态报告（2026-12-14，v0.16.0 发布收尾）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -20,11 +20,13 @@
 - **G13（Phase 13 启动/工作区/元数据隔离）**：✅ 已通过并收口（portable 解压 50.0s → 6.82s；双击到可用 59.4s → 10.34s；workspace 双启动保留；ZCode 哨兵数据库/Provider/凭据不变；UI 348 测试、桌面 7/7、视觉 52 张、doctor 20/20 通过；独立验收 `passed=true`；tag `v0.13.0`）。计划见 [plans/desktop-startup-workspace-isolation.md](../plans/desktop-startup-workspace-isolation.md)，决策 [ADR-006](adr/ADR-006-desktop-startup-storage-isolation.md)。
 - **G18（Phase 18 对话内容宽度）**：✅ 已通过并随 `v0.14.0` 发布（`1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；1280/1600 几何断言与 768px 无横向溢出；UI 55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型检查、Lint、核心边界通过；独立验收 `passed=true`）。计划见 [plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)，调研见 [conversation-width-ux-2026-12-10.md](research/conversation-width-ux-2026-12-10.md)。
 - **G19（Phase 19 状态栏信息与运行态）**：✅ 已通过并发布 `0.15.0`（DSH 风格四段式 + 运行态/子 Agent + 统计范围 + portal 浮层 + 390px 降级；UI 56 文件 / 405 单测、构建、smoke 60fps、UX、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；冻结复验 `passed=true`；tag `phase-19-done` / `v0.15.0`）。计划见 [plans/phase-19-statusbar.md](../plans/phase-19-statusbar.md)，调研见 [statusbar-observability-2026-12-10.md](research/statusbar-observability-2026-12-10.md)，Gate 见 [phase-19-gate.md](phase-19-gate.md)。
+- **G19.1（会话归档成员关系修复）**：✅ 已通过并升级为 `0.15.1`（普通列表与已归档列表互斥，刷新/搜索/当前会话占位行/恢复/工作区切换均覆盖；UI 57 文件 / 411 单测、构建、UX、smoke、Provider、韧性、视觉 68、核心边界通过；桌面包七项回归与真实产物归档 E2E 通过）。调研见 [session-archive-membership-2026-12-10.md](research/session-archive-membership-2026-12-10.md)。
+- **G20（Phase 20 会话面板、上下文洞察与任务摘要）**：✅ 已通过，`0.16.0` 发布收尾中（环境/七段组成/20 柱增量/统计/子 Agent 浮层、顶部运行入口、Todo 摘要、上下文时间线；UI 63 文件 / 453 单测、构建、UX、smoke 60fps、视觉 80、类型检查、Lint 0 error、参考完整性与核心边界通过；独立验收 `passed=true`）。计划见 [phase-20-session-insights.md](../plans/phase-20-session-insights.md)，调研见 [session-insights-2026-12-14.md](research/session-insights-2026-12-14.md)，Gate 见 [phase-20-gate.md](phase-20-gate.md)。
 
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.15.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。
+- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.16.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。
 
 ## 2. 完成矩阵
 
@@ -152,7 +154,7 @@
 11. **重连**：指数退避 500ms→8s、最多 8 次；超过后需手工刷新。空会话不可恢复（EXP-0040）。
 12. **升级**：无网络演练复用当前 lockfile；实网升级需联网重新解析 UI 依赖。2026-12-03 上游 HEAD 与锁定一致，实网升级为 no-op。
 13. **输入/浮层**：模型列表无搜索；上下文分组 token 为按字符占比的近似值；DSH 的 Agent Team 开关无 ZCode 协议能力，未实现。
-14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.15.0 portable 约 201.5 MiB，官方能力资产随包后体积增加；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
+14. **桌面端**：仅 Windows x64 验证；未做代码签名，exe 图标/版本元数据未写入；无自动更新；0.15.1 portable 约 201.5 MiB，官方能力资产随包后体积增加；单实例、单 Server；默认工作区为 `%APPDATA%\dcode\workspace`。
 15. **桌面 Electron 版本**：已统一固定 44.7.0；打包配置与 lifecycle 测试从桌面 app 的依赖解析，不再混用根目录 44.7.0 与 app 45.6.0。
 16. **Phase 12 Provider 交互**：账户/内置 Provider 仅从设置页隐藏；模型发现、模型显示名、拖拽排序仍未实现；模板 Provider 协议只读；Key 仍写入 gitignored `provider_config.json`。
 17. **Phase 13 升级兼容**：旧随机端口 origin 中的 workspace 无法自动发现，首次升级可能需重新添加一次；不迁移、不删除 ZCode 历史会话/用量。portable 为消除 7z 双写而改用 ZIP 展开，体积较 0.12.0 增加约 59.3 MiB。
@@ -357,3 +359,13 @@ bash scripts/start-dcode.sh
 - **产物**：根目录 `release/` 发布 ZIP（207,127,424 bytes）、NSIS（163,071,270 bytes）、portable（211,324,115 bytes）、win-unpacked 与 SHA-256 清单。
 - **构建追溯**：`version.json` 记录 `version=0.15.0`、`gitCommit=0b4f3a9`、`gitDirty=false`；从干净工作区完整重建。
 - **验证**：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`；发布独立验收 `passed=true`。
+
+## 22. v0.15.1 发布（2026-12-11）
+
+- **版本**：UI 与桌面 package 均为 `0.15.1`，产品阶段为 `Phase 19.1 · 会话归档成员关系修复`；作为 `0.15.0` 的补丁发布，不覆盖既有 `v0.15.0` 标签与历史产物。
+- **修复**：普通会话列表与已归档列表按 tasks-index 归档成员关系保持互斥；覆盖归档、刷新、搜索占位行、恢复、工作区切换与重连，并同步客户端私有会话缓存。
+- **UI 验证**：57 文件 / 411 单测、production build、UX E2E、smoke（500 轮 `fps=60`）、Provider E2E、韧性 E2E、视觉 68 张、完整 typecheck、Lint（0 error / 549 既有 warning）与核心边界通过。
+- **桌面产物**：根目录 `release/` 重建 ZIP（207,127,848 bytes）、NSIS（163,071,740 bytes）、portable（211,324,548 bytes）与 win-unpacked；`release/manifest.json` 记录版本、大小与 SHA-256，已逐项复算通过。旧 `0.15.0` 分发二进制预检备份到 gitignored `artifacts/release-0.15.1/preflight-0.15.0/`。
+- **构建追溯**：打包内 `version.json` 为 `version=0.15.1`、`phase=Phase 19.1 · 会话归档成员关系修复`、`gitCommit=63d7e71`、`gitDirty=true`；本轮从包含归档修复与发布版本改动的当前工作区构建，未创建新的提交或 tag。
+- **桌面验收**：七项回归 **7/7** 通过；win-unpacked `total=3188ms`、portable `extraction=10701ms total=3509ms`，均 `connected=true`、`workspace-restart=persisted`，能力资产 `plugins=11 skills=9 commands=1 mcp=6`。真实 `release/win-unpacked/dcode.exe` 内完成“发送消息 → 归档 → 刷新 → 恢复”，普通/归档列表始终互斥，关于页显示 `v0.15.1 / Phase 19.1`；证据与截图在 `artifacts/release-0.15.1/`。
+- **独立验收**：全新验证者复跑版本、manifest SHA-256、ZIP/win-unpacked 版本、桌面七项、UI 411 单测、typecheck、Lint、核心边界与真实打包归档 E2E，10 条标准全部通过，`passed=true`；结果保存为 `artifacts/release-0.15.1/independent-verification.json`。

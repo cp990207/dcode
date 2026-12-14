@@ -10,7 +10,7 @@ export const DEMO_PANELS: PanelsFixture = {
     items: [
       { id: "1", content: "读取入口与配置", status: "completed" },
       { id: "2", content: "补齐时间线渲染", status: "completed" },
-      { id: "3", content: "验证长会话性能", status: "in_progress" },
+      { id: "3", content: "验证长会话性能", status: "inProgress" },
       { id: "4", content: "整理验收证据", status: "pending" },
     ],
   },
