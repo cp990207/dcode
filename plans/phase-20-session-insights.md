@@ -55,11 +55,11 @@
 
 Gate：[docs/phase-20-gate.md](../docs/phase-20-gate.md)。独立验收 `passed=true`。
 
-## 0.16.0 发布收尾
+## 0.16.0 发布 ✅
 
 - 产品版本升级为 `0.16.0`，阶段文案为 `Phase 20 · 会话面板、上下文洞察与任务摘要`。
 - 提交后从干净工作区构建 ZIP、NSIS、portable 与 win-unpacked，运行桌面七项回归。
-- 最终创建 annotated `phase-20-done` 与 `v0.16.0` tag；发布证据补记到 Gate 与状态报告。
+- 已创建 annotated `phase-20-done` 与 `v0.16.0` tag；发布证据见 Gate 与状态报告。
 
 ## 数据与界面验收
 

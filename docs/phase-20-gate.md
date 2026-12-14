@@ -55,3 +55,10 @@
 - UI 规格：[session-insights-spec.md](../workbench/apps/dcode-ui/docs/session-insights-spec.md)
 - 真实会话截图：`artifacts/e2e/phase2-smoke.png`
 - 视觉基线：`docs/visual-baseline.json`（80 张）
+
+## 0.16.0 桌面发布
+
+- 源码提交：`e711fa3`；UI/桌面版本：`0.16.0`；`version.json` 的 `gitDirty=false`。
+- ZIP：207,143,049 bytes；NSIS：163,084,335 bytes；portable：211,340,315 bytes；win-unpacked 与 SHA-256 manifest 已发布到根目录 `release/`。
+- 桌面七项回归 **7/7 PASS**；win-unpacked `total=2900ms`，portable `extraction=9988ms total=3439ms`，均 `connected=true`、`workspace-restart=persisted`。
+- 打包成品 E2E PASS：真实 `release/win-unpacked/dcode.exe` 中完成发送消息、打开洞察浮层、进入时间线、固定请求详情与关于页版本检查；证据在 `artifacts/release-0.16.0/`。
