@@ -1318,5 +1318,5 @@
 - **根因**：旧 `ContextPopover` 把摘要内容和 `role="dialog"` 外壳耦合；直接嵌入会形成嵌套对话框。UX 关于页断言还写死 `v0.15.1 / Phase 19.1`，当前 `0.16.0` 下必然误报。
 - **解决方案**：抽出无对话框外壳的 `ContextUsageSummary`，由旧浮层和 Session Panel 分别复用；快照缺少 breakdown 时回退 composition 三组归类。UX 从 UI `package.json` 动态读取版本和阶段。
 - **预防措施**：复用弹层内容时先分离展示组件与定位/焦点/关闭语义；发布相关 E2E 不应写死版本号。直接运行 package 的 `vite build` 会清掉 `dist/version.json`，回归前应使用 `scripts/build-dcode-ui.sh` 生成追溯文件。
-- **状态**：UI 63 文件 / 453 单测、构建、UX、smoke 60fps、视觉 80 张通过。
+- **状态**：UI 63 文件 / 455 单测、构建、UX、smoke 60fps、视觉 80 张通过。
 - **关联**：`workbench/apps/dcode-ui/src/app/ContextUsageSummary.tsx`、`src/app/SessionInsightsPopover.tsx`、`src/zcode/contextGroups.ts`、`scripts/e2e-ux.mjs`

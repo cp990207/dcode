@@ -116,9 +116,9 @@ describe("contextGroups", () => {
     });
 
     expect(groups.map((group) => [group.key, group.label, group.tokens])).toEqual([
-      ["system", "系统提示词", 12_000],
-      ["tools", "工具定义", 16_000],
-      ["messages", "对话消息", 72_000],
+      ["system", "系统提示词", 10_714],
+      ["tools", "工具定义", 14_286],
+      ["messages", "对话消息", 75_000],
     ]);
     expect(groups.reduce((sum, group) => sum + group.width, 0)).toBeCloseTo(50, 6);
   });

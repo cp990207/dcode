@@ -122,7 +122,7 @@
 
 - 分支：`fix/context-summary-layout`；按用户设计将会话面板保留在上方，截图中的 DSH“上下文已用”摘要卡作为下方独立区块。
 - 实现：抽出 `ContextUsageSummary`，复用三组占用条与图例；快照无 breakdown 时回退 `getContextComposition`，不引入嵌套 dialog，空上下文不渲染摘要。
-- 回归：UI **63 文件 / 453 单测**、正式 UI 构建、类型检查、Lint 0 error、UX、真实会话 smoke 60fps、视觉 **80 张**通过；UX 关于页断言改为动态读取当前版本与阶段。
+- 回归：UI **63 文件 / 455 单测**、正式 UI 构建、类型检查、Lint 0 error、UX、真实会话 smoke 60fps、视觉 **80 张**通过；UX 关于页断言改为动态读取当前版本与阶段。
 
 ## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
 
