@@ -9,7 +9,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
@@ -18,6 +18,11 @@ import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const DIST = join(WC, "apps", "dcode-ui", "dist");
+const UI_PACKAGE = JSON.parse(
+  await readFile(join(ROOT, "workbench", "apps", "dcode-ui", "package.json"), "utf8"),
+);
+const UI_VERSION = UI_PACKAGE.version;
+const UI_PHASE = UI_PACKAGE.dcode.phase;
 const RUN_ROOT = process.env.DCODE_E2E_UX_RUN_ROOT
   ? resolve(process.env.DCODE_E2E_UX_RUN_ROOT)
   : join(ROOT, "workbench", ".work", "e2e-ux");
@@ -971,8 +976,8 @@ async function run() {
     await page.locator(".settings-nav-item", { hasText: "关于" }).click();
     await page.waitForSelector(".about-card .about-row", { timeout: 10000 });
     const aboutText = await page.locator(".about-card").innerText();
-    if (!aboutText.includes("v0.15.1")) throw new Error(`关于页版本未更新：${aboutText}`);
-    if (!aboutText.includes("Phase 19.1")) throw new Error(`关于页缺少产品阶段：${aboutText}`);
+    if (!aboutText.includes(`v${UI_VERSION}`)) throw new Error(`关于页版本未更新：${aboutText}`);
+    if (!aboutText.includes(UI_PHASE)) throw new Error(`关于页缺少产品阶段：${aboutText}`);
 
     log("Provider 模板选择与摘要");
     await page.locator(".settings-nav-item", { hasText: "模型" }).click();
@@ -1024,11 +1029,19 @@ async function run() {
       if (!panel || !meter) throw new Error("缺少上下文浮层或触发器");
       const panelRect = panel.getBoundingClientRect();
       const meterRect = meter.getBoundingClientRect();
+      const subagents = panel.querySelector(".insights-subagents");
+      const summary = panel.querySelector("[data-si-context-summary]");
       return {
         environment: panel.querySelector(".insights-environment")?.textContent ?? "",
         segments: panel.querySelectorAll(".insights-composition-segment").length,
         columns: panel.querySelectorAll(".insights-delta-column").length,
         stats: panel.querySelector(".insights-stats")?.textContent ?? "",
+        summary: summary?.textContent ?? "",
+        summaryRows: summary?.querySelectorAll(".cp-row").length ?? 0,
+        summaryAfterSubagents: Boolean(
+          subagents && summary && (subagents.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING),
+        ),
+        nestedDialogs: panel.querySelectorAll('[role="dialog"]').length,
         width: Math.round(panelRect.width),
         radius: getComputedStyle(panel).borderRadius,
         gap: Math.round(meterRect.top - panelRect.bottom),
@@ -1054,6 +1067,20 @@ async function run() {
       if (!contextPopover.stats.includes(label)) {
         throw new Error(`上下文统计缺少 ${label}：${contextPopover.stats}`);
       }
+    }
+    for (const label of ["上下文已用", "系统提示词", "工具定义", "对话消息"]) {
+      if (!contextPopover.summary.includes(label)) {
+        throw new Error(`上下文摘要缺少 ${label}：${contextPopover.summary}`);
+      }
+    }
+    if (contextPopover.summaryRows !== 3) {
+      throw new Error(`上下文摘要图例行数异常：${contextPopover.summaryRows}`);
+    }
+    if (!contextPopover.summaryAfterSubagents) {
+      throw new Error("上下文摘要未显示在会话面板下方");
+    }
+    if (contextPopover.nestedDialogs !== 0) {
+      throw new Error(`上下文摘要引入了嵌套对话框：${contextPopover.nestedDialogs}`);
     }
     await page.screenshot({ path: join(ARTIFACT_DIR, "context-popover.png") });
     await page.keyboard.press("Escape");

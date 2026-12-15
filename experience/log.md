@@ -1310,3 +1310,13 @@
 - **预防措施**：测试超时要区分“未产生结果”和“结果已成功但进程清理滞留”；不能直接放宽结果断言或跳过用例。发布回归应保留失败日志并单独复跑，确认是偶发还是稳定缺陷。
 - **状态**：最终版桌面七项回归通过；独立发布验收待复验。
 - **关联**：`scripts/test-desktop-package.mjs`、`artifacts/release-0.16.0/test-desktop-final2.log`
+
+## EXP-0095：复用上下文摘要时避免嵌套对话框，并让发布断言跟随版本
+
+- **日期**：2026-12-15
+- **场景**：将 DSH“上下文已用”摘要卡嵌入 Session Panel 底部，并复跑 UX 回归。
+- **根因**：旧 `ContextPopover` 把摘要内容和 `role="dialog"` 外壳耦合；直接嵌入会形成嵌套对话框。UX 关于页断言还写死 `v0.15.1 / Phase 19.1`，当前 `0.16.0` 下必然误报。
+- **解决方案**：抽出无对话框外壳的 `ContextUsageSummary`，由旧浮层和 Session Panel 分别复用；快照缺少 breakdown 时回退 composition 三组归类。UX 从 UI `package.json` 动态读取版本和阶段。
+- **预防措施**：复用弹层内容时先分离展示组件与定位/焦点/关闭语义；发布相关 E2E 不应写死版本号。直接运行 package 的 `vite build` 会清掉 `dist/version.json`，回归前应使用 `scripts/build-dcode-ui.sh` 生成追溯文件。
+- **状态**：UI 63 文件 / 453 单测、构建、UX、smoke 60fps、视觉 80 张通过。
+- **关联**：`workbench/apps/dcode-ui/src/app/ContextUsageSummary.tsx`、`src/app/SessionInsightsPopover.tsx`、`src/zcode/contextGroups.ts`、`scripts/e2e-ux.mjs`

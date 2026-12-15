@@ -127,6 +127,17 @@ describe("SessionInsightsPopover", () => {
     expect(html).toContain("1分37秒");
     expect(html).toContain('aria-label="打开子 Agent：独立验收 ZCode 修复"');
     expect(html).toContain('aria-label="打开上下文时间线"');
+    expect(html).toContain('data-si-context-summary=""');
+    expect(html).toContain('data-context-usage-summary=""');
+    expect(html).toContain("上下文已用");
+    expect(html).toContain("~236K / 1M");
+    expect(html).toContain("系统提示词");
+    expect(html).toContain("工具定义");
+    expect(html).toContain("对话消息");
+    expect(html.indexOf('data-si-section="subagents"')).toBeLessThan(
+      html.indexOf('data-si-context-summary=""'),
+    );
+    expect(html.match(/role="dialog"/g)).toHaveLength(1);
   });
 
   it("shows an empty context state without fabricating a card or subagent section", () => {
@@ -140,6 +151,7 @@ describe("SessionInsightsPopover", () => {
     expect(html).not.toContain("data-si-context-card");
     expect(html).not.toContain("insights-composition-bar");
     expect(html).not.toContain("insights-subagents");
+    expect(html).not.toContain("data-si-context-summary");
   });
 
   it("shows twenty skeleton columns while insights load", () => {

@@ -17,6 +17,7 @@ import {
 } from "../zcode/sessionInsights";
 import type { SubagentListItem } from "../zcode/subagents";
 import { ContextDeltaChart } from "./ContextDeltaChart";
+import { ContextUsageSummary } from "./ContextUsageSummary";
 import { SubagentList } from "./SubagentList";
 
 export interface SessionInsightsPopoverProps {
@@ -395,6 +396,16 @@ export function SessionInsightsPopover({
         <PanelSection {...sectionProps("subagents", "子智能体", subagents.length)}>
           <SubagentList items={subagents} onOpen={onOpenSubagent} now={now} />
         </PanelSection>
+      ) : null}
+
+      {info.used > 0 ? (
+        <section
+          className="si-context-summary"
+          aria-label="上下文用量摘要"
+          data-si-context-summary=""
+        >
+          <ContextUsageSummary info={info} composition={insights?.composition} />
+        </section>
       ) : null}
     </div>
   );

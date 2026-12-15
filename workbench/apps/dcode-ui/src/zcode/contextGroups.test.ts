@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contextGroups } from "./contextGroups";
+import { contextGroups, contextSummaryGroups } from "./contextGroups";
 import type { ContextInfo } from "./context";
 
 function info(overrides: Partial<ContextInfo> = {}): ContextInfo {
@@ -102,5 +102,39 @@ describe("contextGroups", () => {
       tokens: 0,
       width: 0,
     });
+  });
+
+  it("falls back to composition token categories when the snapshot has no breakdown", () => {
+    const groups = contextSummaryGroups(info(), {
+      categories: [
+        { id: "system_prompt", tokens: 1_000 },
+        { id: "skills", tokens: 500 },
+        { id: "system_tool_schemas", tokens: 2_000 },
+        { id: "messages", tokens: 10_000 },
+        { id: "compact_summary", tokens: 500 },
+      ],
+    });
+
+    expect(groups.map((group) => [group.key, group.label, group.tokens])).toEqual([
+      ["system", "系统提示词", 12_000],
+      ["tools", "工具定义", 16_000],
+      ["messages", "对话消息", 72_000],
+    ]);
+    expect(groups.reduce((sum, group) => sum + group.width, 0)).toBeCloseTo(50, 6);
+  });
+
+  it("prefers a real snapshot breakdown over the composition fallback", () => {
+    const groups = contextSummaryGroups(
+      info({
+        breakdown: [{ source: "messages", label: "消息历史", chars: 100, share: 1 }],
+      }),
+      { categories: [{ id: "system_prompt", tokens: 1_000 }] },
+    );
+
+    expect(groups.map((group) => [group.key, group.tokens])).toEqual([
+      ["system", 0],
+      ["tools", 0],
+      ["messages", 100_000],
+    ]);
   });
 });

@@ -53,6 +53,12 @@
 - 视觉基线：浮层、时间线、任务摘要、子 Agent 状态，明暗 × 1280/768。
 - 运行 UI 单测、构建、smoke、UX、视觉、typecheck、Lint、核心边界与独立验收。
 
+### P20-6 上下文摘要布局（2026-12-15）✅
+
+- 按用户设计保留上方会话面板，在浮层底部新增截图中的 DSH“上下文已用”摘要卡。
+- 抽出可复用 `ContextUsageSummary`；优先快照 breakdown，缺失时回退 `getContextComposition` 三组归类。
+- 摘要不创建嵌套 dialog；空上下文不渲染；UX、smoke 与明暗/窄屏视觉基线覆盖顺序、图例和读数。
+
 Gate：[docs/phase-20-gate.md](../docs/phase-20-gate.md)。独立验收 `passed=true`。
 
 ## 0.16.0 发布 ✅

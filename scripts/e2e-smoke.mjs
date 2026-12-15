@@ -585,6 +585,13 @@ async function run() {
     if (await page.locator(".si-context-error").count()) {
       throw new Error("真实会话洞察读取失败");
     }
+    const contextSummary = page.locator("[data-si-context-summary]");
+    if ((await contextSummary.count()) !== 1) {
+      throw new Error("真实会话上下文摘要缺失");
+    }
+    if (!(await contextSummary.innerText()).includes("上下文已用")) {
+      throw new Error("真实会话上下文摘要读数缺失");
+    }
     await page.screenshot({ path: join(ARTIFACT_DIR, "phase2-smoke.png") });
     await page.keyboard.press("Escape");
 
