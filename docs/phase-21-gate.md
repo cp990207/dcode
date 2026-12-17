@@ -58,3 +58,8 @@
 - 桌面七项回归通过；win-unpacked 与 portable 均为预览版本、`connected=true`，plugins=11、skills=9、commands=1、mcp=6。
 - 打包成品内真实慢速流验证通过：状态栏出现 `~14.2 tok/s · ~2 token`；证据 [packaged-ui-verification.json](../artifacts/phase21-preview/packaged-ui-verification.json) 与 [packaged-live-stats.png](../artifacts/phase21-preview/packaged-live-stats.png)。
 - 预览包独立验收 `passed=true`：版本/哈希、打包 UI 标识、win-unpacked 与 portable 烟测、成品内实时读数、旧 `0.16.0` 产物哈希均通过；证据 [independent-verification.json](../artifacts/phase21-preview/independent-verification.json)。
+
+## 7. 正式发布
+
+- 本阶段随 `0.17.0` 正式发布；annotated tag `v0.17.0` / `phase-22-done` 指向合并提交 `c97b561`。
+- 发布范围、产物哈希与最终验收见 [0.17.0 发布说明](release-0.17.0.md)。

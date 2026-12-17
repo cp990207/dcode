@@ -3,8 +3,8 @@
 - 发布日期：2026-12-17
 - 产品阶段：`Phase 22 · MiniMax 套餐新模型适配`
 - 代码分支：`phase/21-statusbar-token-rate` → `main`
-- 版本 tag：`v0.17.0` / `phase-22-done`
-- 提交与产物哈希：待发布收尾填写。
+- 版本 tag：`v0.17.0` / `phase-22-done`（annotated，均指向 `c97b561cdbcf1c0c3d3ceb53ba75c50026e357cd`）
+- 源码提交：`dedc340`；合并提交：`c97b561`。
 
 ## 1. 本版范围
 
@@ -41,15 +41,19 @@
 
 ## 3. 验收结果
 
-- UI 67 文件 / 489 单测、类型检查、Lint 0 error、生产构建、smoke 500 轮 60fps、Provider E2E、UX E2E、视觉 80 张与核心边界（19,356 文件，0 missing / 0 unexpected）已通过；桌面产物待发布收尾填写。
-- 桌面七项回归、打包成品交互与实时 Token 浮层验证：待发布收尾填写。
-- 独立验收：待发布收尾填写。
+- UI 67 文件 / 489 单测、类型检查、Lint 0 error、生产构建、smoke 500 轮 60fps、Provider E2E、UX E2E、视觉 80 张与核心边界（19,356 文件，0 missing / 0 unexpected）全部通过。
+- 桌面七项回归 **7/7**；win-unpacked `total=1630ms`、portable `extraction=10097ms total=3989ms`，均 `connected=true`、`workspace-restart=persisted`。
+- 打包成品再次完成完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环；桌面/390px 审批按钮均 `hit=true`，实时 Token 浮层“请求模型”1 行、“统计口径”2 行，无横向溢出。
+- 源码验收证据：`artifacts/release-0.17.0/source-verification.json`；桌面日志：`artifacts/release-0.17.0/desktop-regression.log`；成品证据：`artifacts/release-0.17.0/packaged-interaction-verification.json`。
+- 独立验收：全新验证者复跑 tag/提交、包元数据、489 单测、类型检查、Lint、UX、产物哈希、ZIP 完整性、桌面七项日志、打包成品交互/浮层与旧版备份，12 项验收命令全部通过，`passed=true`；证据 `artifacts/release-0.17.0/independent-verification.json`。验收时仅剩发布证据文档未提交，其中 `AGENTS.md` 为 Phase 22 发布状态更新，随后纳入发布证据提交。
 
 ## 4. 产物
 
-- 根目录 `release/`：win-unpacked、ZIP、NSIS、portable 与 `manifest.json`。
+- 根目录 `release/`：win-unpacked、ZIP、NSIS、portable、README 与 `manifest.json`。
 - 旧 `0.16.0` 产物备份：`artifacts/release-0.17.0/preflight-0.16.0/`（gitignored）。
-- 便携包与 SHA-256：待发布收尾填写。
+- 便携包：211,348,029 bytes；SHA-256 `04554261f63a4b0862f3998fcd78cfe448083e1df8da4f87ee41968de2a8b12e`。
+- NSIS：163,090,304 bytes；SHA-256 `0438d253944eb275c6745f59a05da7a7fa06854c7db335fb63b54ec4257c763a`。
+- ZIP：207,150,470 bytes；SHA-256 `46ebb69aefd2a80a476cf207f302b762f10f704f22ec2cb1d255b8fa56734af3`；5,673 entries。
 
 ## 5. 已知限制
 

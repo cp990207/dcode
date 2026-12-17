@@ -387,3 +387,15 @@ bash scripts/start-dcode.sh
 - **桌面验证**：七项回归 **7/7**；win-unpacked `total=2900ms`，portable `extraction=9988ms total=3439ms`，均 `connected=true`、`workspace-restart=persisted`，能力资产 `plugins=11 skills=9 commands=1 mcp=6`。
 - **打包成品 E2E**：直接运行 `release/win-unpacked/dcode.exe`，发送消息后打开洞察浮层、进入上下文时间线并固定请求详情；关于页显示 `v0.16.0 / Phase 20`。结果与截图在 `artifacts/release-0.16.0/`。
 - **回归稳定性**：修复打包烟测在 `DCODE_SMOKE_OK` 后偶发退出滞留导致的 120 秒超时；保留全部结果断言，正常退出由 lifecycle 用例覆盖，最终版桌面七项回归通过。
+
+## 24. v0.17.0 发布（2026-12-17）
+
+- **版本**：UI 与桌面 package 均为 `0.17.0`，产品阶段为 `Phase 22 · MiniMax 套餐新模型适配`。
+- **提交与 tag**：源码提交 `dedc340`，合并提交 `c97b561`；annotated `phase-22-done` / `v0.17.0` 均指向 `c97b561`。
+- **范围**：Phase 21 实时 Token 速率、Phase 21.1 阻塞交互与授权选择、Phase 21.2 详情布局优化、Phase 22 MiniMax 套餐模型目录。
+- **产物**：根目录 `release/` 发布 ZIP（207,150,470 bytes）、NSIS（163,090,304 bytes）、portable（211,348,029 bytes）、win-unpacked、README 与 SHA-256 清单；旧 `0.16.0` 已备份到 `artifacts/release-0.17.0/preflight-0.16.0/`。
+- **构建追溯**：打包内 `version.json` 为 `version=0.17.0`、`gitCommit=c97b561`、`gitBranch=main`、`gitDirty=false`，从干净源码工作区构建。
+- **UI 验证**：67 文件 / 489 单测、production build、typecheck、Lint 0 error、smoke 500 轮 60fps、Provider/UX E2E、视觉 80 张与核心边界 19,356 文件零意外差异通过。
+- **桌面验证**：七项回归 **7/7**；win-unpacked `total=1630ms`、portable `extraction=10097ms total=3989ms`，均 `connected=true`、`workspace-restart=persisted`。
+- **打包成品**：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮 `hit=true`，实时 Token 浮层“请求模型”1 行、“统计口径”2 行，无横向溢出。
+- **独立验收**：全新验证者复跑 12 项发布验收命令，`passed=true`；完整说明见 [release-0.17.0.md](release-0.17.0.md)，证据 `artifacts/release-0.17.0/independent-verification.json`。

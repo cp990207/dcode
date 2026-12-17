@@ -1,7 +1,7 @@
 # 当前进度
 
-> 更新时间：2026-12-17（`0.17.0` 发布收尾）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0` 发布收尾**
+> 更新时间：2026-12-17（`0.17.0` 已发布）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布**
 > Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
@@ -183,6 +183,16 @@
 - 验证：UI **67 文件 / 488 单测**、生产构建、类型检查、Lint 0 error、smoke 60fps、Provider E2E、UX E2E、视觉 **80 张**、核心边界通过。
 - 边界：ZCode 核心、内置 Provider 配置、V4 schema、Server API、桌面壳与 references 零修改。
 - 发布：随 `0.17.0` 合并 `main` 并创建 `phase-22-done` / `v0.17.0` tag；桌面包与独立验收结果见 [0.17.0 发布说明](../docs/release-0.17.0.md)。
+
+### 2026-12-17 v0.17.0 发布
+
+- 提交：源码 `dedc340`；合并提交 `c97b561`；annotated tag `phase-22-done` / `v0.17.0` 均指向 `c97b561`。
+- 版本：UI/桌面 `0.17.0`，阶段 `Phase 22 · MiniMax 套餐新模型适配`；打包内 `version.json` 为 `gitCommit=c97b561`、`gitBranch=main`、`gitDirty=false`。
+- 产物：ZIP 207,150,470 bytes、NSIS 163,090,304 bytes、portable 211,348,029 bytes、win-unpacked 与 `release/manifest.json`；旧 `0.16.0` 已备份到 `artifacts/release-0.17.0/preflight-0.16.0/`。
+- 验证：UI **67 文件 / 489 单测**、生产构建、类型检查、Lint 0 error、smoke 500 轮 60fps、Provider/UX E2E、视觉 **80 张**、核心边界 **19,356 文件零意外差异**通过。
+- 桌面：七项回归 **7/7**；win-unpacked `total=1630ms`、portable `extraction=10097ms total=3989ms`，均 connected 与 workspace 持久化通过。
+- 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮 `hit=true`，实时 Token 浮层布局无溢出。
+- 独立验收：全新验证者复跑 tag/提交、包元数据、489 单测、类型检查、Lint、UX、产物哈希、ZIP 完整性、桌面七项日志、打包成品交互/浮层与旧版备份，12 项验收命令全部通过，`passed=true`；证据 `artifacts/release-0.17.0/independent-verification.json`。
 
 ## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
 

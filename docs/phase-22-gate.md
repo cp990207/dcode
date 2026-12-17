@@ -46,4 +46,10 @@
 - `DeepSeek-Flash` 的 id 未经真实 Key 推理验证；目录条目均可用内置「连接测试」判定，失败会显式报错。
 - 目录当前只覆盖 MiniMax 两个模板（`minimax-m-plan-cn`、`minimax`），结构可按 `templateId` 扩展。
 - M Plan 的 `H3` / `H3 Image` 是视频与图片生成模型，不纳入对话链路。
-- 未做打包成品回归（本次无桌面端改动）；沿用既有桌面七项基线。
+- `0.17.0` 已完成桌面七项回归与打包成品交互/实时 Token 浮层验证；见 [0.17.0 发布说明](release-0.17.0.md)。
+
+## 6. 正式发布
+
+- 版本 `0.17.0`；annotated tag `v0.17.0` / `phase-22-done` 指向合并提交 `c97b561`。
+- 桌面七项回归 7/7；打包成品 `ExitPlanMode` 批准闭环与桌面/390px 实时 Token 浮层验证通过。
+- 独立验收：全新验证者复跑 12 项发布验收命令，`passed=true`，evidence 非空；证据 `artifacts/release-0.17.0/independent-verification.json`。

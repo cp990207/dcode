@@ -28,3 +28,8 @@
 - 全新验证者顺序复跑单测、类型检查、UX、脚本语法、产物哈希、打包成品交互/浮层、版本隔离、视觉数量与桌面回归标记，`passed=true`，evidence 非空。
 - 证据：`artifacts/phase21-preview-4/independent-verification.json`。
 - 已知风险：首次并行 UX 运行在既有 Esc 草稿断言出现一次时序失败，顺序重跑通过；与本次布局断言无关，已记录在验收 JSON。
+
+## 正式发布
+
+- 本修复随 `0.17.0` 正式发布；annotated tag `v0.17.0` / `phase-22-done` 指向合并提交 `c97b561`。
+- 发布范围、产物哈希与最终验收见 [0.17.0 发布说明](release-0.17.0.md)。

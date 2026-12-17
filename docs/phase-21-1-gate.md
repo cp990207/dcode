@@ -30,3 +30,8 @@
 ## 边界
 
 ZCode 核心、V4 schema、Server API、桌面壳与 `references/` 零修改；根目录 `release/0.16.0` 未覆盖。
+
+## 正式发布
+
+- 本修复随 `0.17.0` 正式发布；annotated tag `v0.17.0` / `phase-22-done` 指向合并提交 `c97b561`。
+- 发布范围、产物哈希与最终验收见 [0.17.0 发布说明](release-0.17.0.md)。
