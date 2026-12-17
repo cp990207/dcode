@@ -5,7 +5,7 @@ import { ModelDraftFields, ProviderCreateForm, ProviderEditor } from "./Provider
 const noop = async () => undefined;
 const noopModel = async () => ({ modelErrors: [] });
 const callbacks = {
-  onCreate: noop,
+  onCreate: async () => ({ providerId: "new-provider" }),
   onCreateCustom: noopModel,
   onSave: noop,
   onAddModel: noop,
@@ -67,6 +67,25 @@ const templateProvider = {
   models: [{ ...provider.models[0], modelId: "deepseek-v4-pro", builtin: true }],
 };
 
+const minimaxPlanTemplate = {
+  templateId: "minimax-m-plan-cn",
+  templateNameMap: { "zh-CN": "MiniMax M Plan", "en-US": "MiniMax M Plan" },
+  config: {
+    access: { type: "api-key", apiKeyManagementUrl: "https://platform.minimax.cn/console/plan" },
+    api: { type: "anthropic-messages", baseUrl: "https://api.minimax.cn/anthropic" },
+    builtinModelIds: ["MiniMax-M4", "MiniMax-M3.1-Flash"],
+  },
+};
+
+const minimaxPlanProvider = {
+  ...provider,
+  providerId: "minimax-m-plan-cn",
+  providerName: "MiniMax M Plan",
+  templateId: "minimax-m-plan-cn",
+  personalConfig: { access: { type: "api-key", apiKey: "sk-test" } },
+  models: [{ ...provider.models[0], modelId: "MiniMax-M4", builtin: true }],
+};
+
 describe("ProviderCreateForm", () => {
   it("defaults to custom mode when templates are empty", () => {
     const html = renderToStaticMarkup(
@@ -76,6 +95,7 @@ describe("ProviderCreateForm", () => {
         onClose={() => undefined}
         onCreate={callbacks.onCreate}
         onCreateCustom={callbacks.onCreateCustom}
+        onAddModel={callbacks.onAddModel}
       />,
     );
     expect(html).toContain("自定义 API");
@@ -94,6 +114,7 @@ describe("ProviderCreateForm", () => {
         onClose={() => undefined}
         onCreate={callbacks.onCreate}
         onCreateCustom={callbacks.onCreateCustom}
+        onAddModel={callbacks.onAddModel}
       />,
     );
     expect(html).toContain("从模板添加");
@@ -102,6 +123,22 @@ describe("ProviderCreateForm", () => {
     expect(html).toContain("高级设置（显示名称、Base URL）");
     expect(html).toContain("https://platform.deepseek.com/api_keys");
     expect(html).toContain("获取 API Key");
+  });
+
+  it("offers the plan models a template does not ship yet", () => {
+    const html = renderToStaticMarkup(
+      <ProviderCreateForm
+        templates={[minimaxPlanTemplate]}
+        loading={false}
+        onClose={() => undefined}
+        onCreate={callbacks.onCreate}
+        onCreateCustom={callbacks.onCreateCustom}
+        onAddModel={callbacks.onAddModel}
+      />,
+    );
+    expect(html).toContain("套餐新增模型");
+    expect(html).toContain("DeepSeek-Flash");
+    expect(html).toContain("同时添加套餐新模型（1）");
   });
 });
 
@@ -152,6 +189,32 @@ describe("ProviderEditor", () => {
     );
     expect(html).toContain("未配置");
     expect(html).toContain("粘贴 API Key");
+  });
+
+  it("lists the plan models a provider is still missing", () => {
+    const html = renderToStaticMarkup(
+      <ProviderEditor provider={minimaxPlanProvider} revision={3} {...callbacks} />,
+    );
+    expect(html).toContain("套餐新模型");
+    expect(html).toContain("DeepSeek-Flash");
+    expect(html).toContain("全部添加");
+  });
+
+  it("hides the plan section once the model is owned", () => {
+    const html = renderToStaticMarkup(
+      <ProviderEditor
+        provider={{
+          ...minimaxPlanProvider,
+          models: [
+            ...minimaxPlanProvider.models,
+            { ...provider.models[0], modelId: "DeepSeek-Flash", builtin: false },
+          ],
+        }}
+        revision={3}
+        {...callbacks}
+      />,
+    );
+    expect(html).not.toContain("套餐新模型");
   });
 });
 

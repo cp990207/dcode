@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import { ContextPopover } from "./ContextPopover";
 import { PlanPanel } from "./PlanPanel";
 import { ComposerStatsDock } from "./ComposerStatsDock";
+import { StatPopoverButton } from "./StatPopoverButton";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { ContextInfo } from "../zcode/context";
+import type { GenerationRequestMetrics } from "../zcode/generationMetrics";
 import type { Row } from "../zcode/rows";
+import type { LiveTokenSnapshot } from "./liveTokenStats";
 
 const contextInfo: ContextInfo = {
   used: 12_500,
@@ -33,7 +36,7 @@ describe("PlanPanel", () => {
   const plan = {
     items: [
       { id: "1", content: "读取配置", status: "completed" },
-      { id: "2", content: "执行修改", status: "in_progress" },
+      { id: "2", content: "执行修改", status: "inProgress" },
     ],
   };
 
@@ -99,7 +102,7 @@ describe("ComposerStatsDock", () => {
     },
   };
 
-  it("renders the three DSH readings", () => {
+  it("renders activity, usage and the live fallback readings", () => {
     const rows = [
       row("turnHeader", {
         rowId: 1,
@@ -117,21 +120,71 @@ describe("ComposerStatsDock", () => {
       }),
       row("assistantText", { rowId: 4, assistantResponseId: "r2" }),
     ];
-    const html = renderToStaticMarkup(
-      <ComposerStatsDock view={{ rows, usage }} />,
-    );
+    const html = renderToStaticMarkup(<ComposerStatsDock view={{ rows, usage }} />);
     expect(html).toContain("2 轮 2 步");
     expect(html).toContain("102 tok/s");
     expect(html).toContain("1.7M tok");
     expect(html).toContain("缓存命中 93%");
     expect(html).toContain("310 token");
-    expect(html).toContain("最近一轮");
+    expect(html).toContain("实时 Token");
+    expect(html).toContain("stat-pill live");
+  });
+
+  it("renders generating and waiting live states with honest estimate markers", () => {
+    const generating: LiveTokenSnapshot = {
+      phase: "generating",
+      outputTokens: 2_123,
+      exact: false,
+      tokensPerSecond: 53,
+      avgTokensPerSecond: 40.3,
+      firstTokenDelayMs: 1_200,
+      elapsedMs: 52_700,
+      stallMs: 2_500,
+      windowMs: 3_000,
+    };
+    const liveHtml = renderToStaticMarkup(
+      <ComposerStatsDock view={{ rows: [], usage: {} }} liveStats={generating} />,
+    );
+    expect(liveHtml).toContain("~53 tok/s");
+    expect(liveHtml).toContain("~2,123 token");
+    expect(liveHtml).toContain('data-live-phase="generating"');
+
+    const waitingHtml = renderToStaticMarkup(
+      <ComposerStatsDock
+        view={{ rows: [], usage: {} }}
+        liveStats={{ ...generating, phase: "waiting", outputTokens: 0, elapsedMs: 2_300 }}
+      />,
+    );
+    expect(waitingHtml).toContain("首字延迟 2.3s");
+    expect(waitingHtml).toContain('data-live-phase="waiting"');
+  });
+
+  it("prefers exact completed-request metrics while idle", () => {
+    const requestMetrics: GenerationRequestMetrics = {
+      eventId: "event-1",
+      eventSeq: 1,
+      sessionId: "session-1",
+      requestId: "request-1",
+      providerId: "mock",
+      modelId: "mock-model",
+      occurredAt: 1_000,
+      durationMs: 20_000,
+      ttftMs: 1_836,
+      decodeDurationMs: 18_164,
+      outputTokens: 1_248,
+      tps: 68.7,
+    };
+    const html = renderToStaticMarkup(
+      <ComposerStatsDock view={{ rows: [], usage: {} }} requestMetrics={requestMetrics} />,
+    );
+    expect(html).toContain("68.7 tok/s");
+    expect(html).toContain("1,248 token");
+    expect(html).toContain('data-live-exact="true"');
+    expect(html).not.toContain("~68.7 tok/s");
   });
 
   it("renders nothing but the dock shell for an empty session", () => {
-    const html = renderToStaticMarkup(
-      <ComposerStatsDock view={{ rows: [], usage: {} }} />,
-    );
+    const html = renderToStaticMarkup(<ComposerStatsDock view={{ rows: [], usage: {} }} />);
     expect(html).toContain("composer-stats");
     expect(html).not.toContain("stat-pill");
   });
@@ -163,6 +216,28 @@ describe("ComposerStatsDock", () => {
     );
     expect(html).toContain("连接已断开");
     expect(html).toContain("stat-pill runtime danger");
+  });
+});
+
+describe("StatPopoverButton", () => {
+  it("renders long detail values as full-width stacked rows", () => {
+    const html = renderToStaticMarkup(
+      <StatPopoverButton
+        icon="gauge"
+        title="实时 Token（输出）"
+        label="空闲"
+        reading="空闲"
+        rows={[
+          { label: "状态", value: "空闲" },
+          { label: "请求模型", value: "provider/long-model-id", stacked: true },
+        ]}
+        open
+        onOpenChange={() => undefined}
+      />,
+    );
+    expect(html).toContain('class="stat-row"');
+    expect(html).toContain('class="stat-row stat-row-stacked"');
+    expect(html).toContain("provider/long-model-id");
   });
 });
 

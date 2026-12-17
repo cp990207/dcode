@@ -183,6 +183,25 @@ describe("conversation snapshot readiness", () => {
     });
   });
 
+  it("sends the full V4 interaction answer shape", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    const send = installAgent(client, vi.fn());
+    const answer = { action: "accept" as const, content: { answer: "approve" } };
+
+    await client.resolveInteraction("plan-interaction", answer);
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        envelope: expect.objectContaining({
+          type: "resolveInteraction",
+          sessionId: "session",
+          payload: { interactionId: "plan-interaction", answer },
+        }),
+      }),
+    );
+  });
+
   it("does not mark a restored session ready until its snapshot arrives", async () => {
     const client = setupClient();
     const values = installStorage();

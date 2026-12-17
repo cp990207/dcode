@@ -69,6 +69,17 @@
   --radius-full: 999px;
   --shadow-1: 0 1px 2px var(--shadow-color);
   --shadow-2: 0 1px 2px var(--shadow-color), 0 12px 32px var(--shadow-color);
+  --chart-context-system: #6366f1;
+  --chart-context-tools: #f59e0b;
+  --chart-context-user: #22c55e;
+  --chart-context-inject: #a855f7;
+  --chart-context-skill: #f97316;
+  --chart-context-assistant: #3b82f6;
+  --chart-context-tool: #14b8a6;
+  --chart-token-input: #6366f1;
+  --chart-token-cache-read: #3b82f6;
+  --chart-token-cache-write: #14b8a6;
+  --chart-token-output: #f59e0b;
 
   /* Motion */
   --motion-fast: 120ms;
@@ -633,6 +644,53 @@ a {
 
 .topbar-actions {
   margin-left: auto;
+}
+
+.subagent-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease),
+    background var(--motion-fast) var(--ease);
+}
+
+.subagent-entry:hover,
+.subagent-entry[aria-expanded="true"] {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.subagent-entry.running {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+  color: var(--text);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--success) 24%, transparent);
+}
+
+.subagent-entry-count {
+  min-width: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .subagent-entry-title {
+    display: none;
+  }
 }
 
 .conversation,
@@ -2382,7 +2440,11 @@ a {
 }
 
 .approval {
+  position: relative;
+  z-index: 46;
   width: min(var(--content-max), calc(100% - 48px));
+  max-height: min(52vh, 460px);
+  overflow: auto;
   margin: 8px auto 0;
   padding: 12px 14px;
   border: 1px solid #f0d7a8;
@@ -2495,6 +2557,100 @@ a {
   margin-top: 8px;
   color: var(--muted);
   font-size: 10.5px;
+}
+
+.interaction-panel {
+  max-height: min(52vh, 460px);
+  overflow: auto;
+}
+
+.interaction-progress {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.interaction-question-head {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.interaction-question {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.interaction-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.interaction-option {
+  display: flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.interaction-option small {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.interaction-option.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.interaction-feedback {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.interaction-feedback textarea {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.interaction-feedback textarea:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 24%, transparent);
+}
+
+.interaction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.interaction-error {
+  margin-top: 8px;
+  color: var(--danger);
+  font-size: 12px;
 }
 
 .diff {
@@ -3062,6 +3218,17 @@ a {
   --syntax-builtin: #a9bcd8;
   --shadow-1: 0 1px 2px var(--shadow-color);
   --shadow-2: 0 1px 2px var(--shadow-color), 0 16px 40px var(--shadow-color);
+  --chart-context-system: #a5b4fc;
+  --chart-context-tools: #fbbf24;
+  --chart-context-user: #4ade80;
+  --chart-context-inject: #c084fc;
+  --chart-context-skill: #fb923c;
+  --chart-context-assistant: #60a5fa;
+  --chart-context-tool: #2dd4bf;
+  --chart-token-input: #a5b4fc;
+  --chart-token-cache-read: #60a5fa;
+  --chart-token-cache-write: #2dd4bf;
+  --chart-token-output: #fbbf24;
 }
 
 :root[data-theme="dark"] .tool-state.success {

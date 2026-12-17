@@ -1,4 +1,6 @@
 import type { Row } from "../zcode/rows";
+import type { GenerationRequestMetrics } from "../zcode/generationMetrics";
+import type { LiveTokenSnapshot } from "./liveTokenStats";
 
 /** Deterministic usage for the status-bar visual target. */
 export const DEMO_VISUAL_USAGE = {
@@ -50,7 +52,10 @@ export function makeToolProcessRows(): Row[] {
       kind: "toolCall",
       toolName: "Edit",
       status: "success",
-      input: { file_path: "src/app/App.tsx", description: "separate tool controls from turn state" },
+      input: {
+        file_path: "src/app/App.tsx",
+        description: "separate tool controls from turn state",
+      },
       outputPreview: { text: JSON.stringify({ text: "Updated src/app/App.tsx" }) },
       durationMs: 126,
     } as Row,
@@ -187,6 +192,55 @@ export const DEMO_STATUSBAR_CONFIG = {
   mode: "yolo",
 };
 
+export const DEMO_STATUSBAR_REQUEST_METRICS: GenerationRequestMetrics = {
+  eventId: "statusbar-request-1",
+  eventSeq: 1,
+  sessionId: "statusbar-demo",
+  requestId: "statusbar-request-1",
+  // Keep a production-style long model id in the fixture so popover wrapping
+  // regressions are exercised instead of hidden by the short default model.
+  providerId: "minimax-m-plan",
+  modelId: "cn/MiniMax-M3.1-Flash",
+  occurredAt: 1_000,
+  durationMs: 20_000,
+  ttftMs: 1_836,
+  decodeDurationMs: 18_164,
+  outputTokens: 1_248,
+  tps: 1_248 / 18.164,
+};
+
+function makeStatusbarLiveStats(running: boolean): LiveTokenSnapshot {
+  if (!running) {
+    return {
+      phase: "idle",
+      outputTokens: 0,
+      exact: false,
+      elapsedMs: 0,
+      stallMs: 0,
+      windowMs: 3_000,
+    };
+  }
+  return {
+    phase: "generating",
+    outputTokens: 2_123,
+    exact: false,
+    tokensPerSecond: 53,
+    avgTokensPerSecond: 40.3,
+    firstTokenDelayMs: 1_200,
+    elapsedMs: 52_700,
+    stallMs: 2_500,
+    lastSettled: {
+      outputTokens: 1_966,
+      exact: true,
+      estimatedTokens: 2_123,
+      durationMs: 68_400,
+      tokensPerSecond: 28.7,
+      firstTokenDelayMs: 1_100,
+    },
+    windowMs: 3_000,
+  };
+}
+
 /** Deterministic dense status-bar fixture: 7 turns, 159 responses, 117 tok/s. */
 export function makeStatusbarFixture(running = false) {
   const rows: Row[] = [];
@@ -242,6 +296,8 @@ export function makeStatusbarFixture(running = false) {
     pendingInteractions: [],
     subagents: running ? { running: [{}, {}], endedTotal: 3 } : undefined,
     connected: true,
+    liveStats: makeStatusbarLiveStats(running),
+    requestMetrics: DEMO_STATUSBAR_REQUEST_METRICS,
   };
 }
 

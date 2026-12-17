@@ -2,6 +2,7 @@ import { connectViaWebSocket } from "@zcode/client";
 import {
   V4_WIRE_PROTOCOL_VERSION,
   type ClientHello,
+  type ModelRequestMetricsFact,
 } from "@zcode/shared/zcode-protocol-v4";
 import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type Row, type SessionView } from "./rows";
 import { ConversationSnapshotBarrier } from "./conversationSnapshotBarrier";
@@ -32,6 +33,8 @@ import { isStaleAck, staleWatermark, type CasWatermark } from "./cas";
 import type { ProviderSettingsView } from "@zcode/services";
 import { convertToZCodeAgentMcpServer, type ZCodeAgentMcpServer } from "@zcode/shared";
 import { uiStorage } from "./storage";
+import { normalizeSessionInsights, type SessionInsights } from "./sessionInsights";
+import type { InteractionAnswer } from "./interaction";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
 
@@ -48,6 +51,8 @@ export interface ZCodeSessionOptions {
   onWorkspaceSlashCommands?: (commands: WorkspaceSlashCommandItem[]) => void;
   onSessionError?: (error: string | undefined) => void;
   onSessionBootstrapState?: (state: "loading" | "ready" | "error") => void;
+  onArchiveMembershipChanged?: () => void;
+  onModelRequestMetrics?: (fact: ModelRequestMetricsFact) => void;
   workspacePath?: string;
   wsUrl?: string;
   reconnectPolicy?: Partial<ReconnectPolicy>;
@@ -252,6 +257,23 @@ export class ZCodeSessionClient {
     });
     this.disposers.push(() => dispose?.dispose?.());
 
+    // Model request metrics are an existing independent notification. Unlike
+    // raw telemetry, the public service method is available to replayable Web
+    // clients; older Hosts simply do not expose it.
+    if (typeof this.agent.onDynamicModelRequestMetrics === "function") {
+      try {
+        const dispose = this.agent.onDynamicModelRequestMetrics({
+          workspacePath: this.projectRoot,
+        })((fact: ModelRequestMetricsFact) => {
+          if (epoch !== this.transportEpoch || fact.sessionId !== this.sessionId) return;
+          this.options.onModelRequestMetrics?.(fact);
+        });
+        this.disposers.push(() => dispose?.dispose?.());
+      } catch {
+        /* Old Host/CLI: keep the status bar on row-derived estimates. */
+      }
+    }
+
     const disposeConfig = this.agent.onDynamicWorkspaceConfigFrame({
       workspacePath: this.projectRoot,
     })((frame: any) => {
@@ -265,6 +287,7 @@ export class ZCodeSessionClient {
       if (epoch === this.transportEpoch) this.onSessionsFrame(frame);
     });
     this.disposers.push(() => disposeIndex?.dispose?.());
+    this.subscribeArchiveMembership(epoch);
     // The sessions index is a background projection. Awaiting it here delays
     // transport readiness by the Agent cold start even though the conversation
     // itself does not depend on the index.
@@ -483,6 +506,11 @@ export class ZCodeSessionClient {
     return this.projectRoot || this.workspacePath || "";
   }
 
+  /** workspacePath 只是请求参数；只有 project 与 agent transport 就绪才能读取 workspace 数据。 */
+  isWorkspaceReady(): boolean {
+    return !this.closed && Boolean(this.projectRoot && this.agent);
+  }
+
   getServerInfo(): any {
     return this.serverInfo;
   }
@@ -581,6 +609,25 @@ export class ZCodeSessionClient {
     } catch (error) {
       this.snapshotBarrier.cancel(wait, error);
       throw error;
+    }
+  }
+
+  private subscribeArchiveMembership(epoch = this.transportEpoch): void {
+    const agent = this.agent;
+    const service = this.services?.zcodeTaskService;
+    if (!agent || !service?.onDynamicWorkspaceEvent) return;
+    try {
+      const subscription = service.onDynamicWorkspaceEvent({ workspacePath: this.projectRoot })(
+        (event: any) => {
+          if (!this.isCurrentTransport(epoch, agent)) return;
+          if (event?.type !== "workspace_task_list_changed") return;
+          if (!["task_archived", "task_unarchived", "task_deleted"].includes(event.reason)) return;
+          this.options.onArchiveMembershipChanged?.();
+        },
+      );
+      this.disposers.push(() => subscription?.dispose?.());
+    } catch {
+      /* 事件订阅失败时仍由连接成功后的主动读取兜底。 */
     }
   }
 
@@ -684,6 +731,44 @@ export class ZCodeSessionClient {
   }
 
   /**
+   * Read the persisted session view for the insight panel. Existing-only reads
+   * must never start an Agent merely because the reader opened a dashboard.
+   */
+  async loadSessionInsights(messageLimit = 200): Promise<SessionInsights | null> {
+    const epoch = this.transportEpoch;
+    const agent = this.agent;
+    const sessionId = this.sessionId;
+    if (!agent || !this.projectRoot || !sessionId) return null;
+    const target = { workspacePath: this.projectRoot, sessionId };
+    const read = await agent.readSession({
+      ...target,
+      messageLimit,
+      runtimePolicy: "existing-only",
+      contentProfile: "full",
+    }).then(
+      (value: unknown) => ({ status: "fulfilled" as const, value }),
+      (reason: unknown) => ({ status: "rejected" as const, reason }),
+    );
+    if (!this.isCurrentTransport(epoch, agent) || sessionId !== this.sessionId) return null;
+    if (read.status === "rejected") {
+      throw read.reason instanceof Error ? read.reason : new Error(String(read.reason));
+    }
+    const [composition, subagents] = await Promise.allSettled([
+      agent.getContextComposition?.(target),
+      agent.listSessionSubagents?.({ ...target, endedLimit: 100 }),
+    ]);
+    if (!this.isCurrentTransport(epoch, agent) || sessionId !== this.sessionId) return null;
+    const insights = normalizeSessionInsights(
+      read.value,
+      composition.status === "fulfilled" ? composition.value : null,
+      sessionId,
+      messageLimit,
+    );
+    if (subagents.status === "fulfilled") insights.subagentSnapshot = subagents.value;
+    return insights;
+  }
+
+  /**
    * The workspace-config topic can be seeded empty when early background
    * subscribers create the publisher before any session exists. The legacy
    * workspace presentation always materializes the builtin catalog from the
@@ -714,11 +799,15 @@ export class ZCodeSessionClient {
     return service.getView();
   }
 
+  /**
+   * 模板 Provider 创建后要拿到 providerId：套餐新模型必须写进同一个 Provider，
+   * 而核心返回的 providerId 可能因同名模板已被占用而与 templateId 不同。
+   */
   async createProvider(input: {
     templateId?: string;
     providerName?: string;
     initialConfig: Record<string, any>;
-  }): Promise<ProviderSettingsView> {
+  }): Promise<{ view: ProviderSettingsView; providerId: string }> {
     const service = this.services?.providerSettingsService;
     if (!service?.createPersonalProvider) throw new Error("Provider 设置服务不可用");
     const result = await service.createPersonalProvider({
@@ -727,7 +816,8 @@ export class ZCodeSessionClient {
       initialConfig: input.initialConfig,
     });
     await this.loadModels();
-    return result?.view ?? this.loadProviderSettings();
+    const view = result?.view ?? (await this.loadProviderSettings());
+    return { view, providerId: String(result?.providerId ?? input.templateId ?? "") };
   }
 
   /**
@@ -884,18 +974,43 @@ export class ZCodeSessionClient {
     }
   }
 
-  async archiveSession(sessionId: string): Promise<void> {
+  async archiveSession(sessionId: string): Promise<ArchivedSession> {
     if (!this.projectRoot) throw new Error("工作区未初始化");
     const service = this.services?.zcodeTaskService;
     if (!service?.archiveTask) throw new Error("会话归档服务不可用");
-    await service.archiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const task = await service.archiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const archived = normalizeArchivedTasks([task])[0];
+    if (!archived) throw new Error("会话归档结果缺少 taskId");
+    this.view = {
+      ...this.view,
+      sessions: this.view.sessions.filter((session: any) => session.sessionId !== sessionId),
+    };
+    this.options.onView(this.view);
+    return archived;
   }
 
-  async unarchiveSession(sessionId: string): Promise<void> {
+  async unarchiveSession(sessionId: string): Promise<ArchivedSession> {
     if (!this.projectRoot) throw new Error("工作区未初始化");
     const service = this.services?.zcodeTaskService;
     if (!service?.unarchiveTask) throw new Error("会话归档服务不可用");
-    await service.unarchiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const task = await service.unarchiveTask({ taskId: sessionId, workspacePath: this.projectRoot });
+    const restored = normalizeArchivedTasks([task])[0];
+    if (!restored) throw new Error("会话恢复结果缺少 taskId");
+    this.view = {
+      ...this.view,
+      sessions: applySessionsDelta(this.view.sessions, [
+        {
+          op: "session.upserted",
+          session: {
+            sessionId: restored.sessionId,
+            title: restored.title,
+            lastActivityAt: restored.updatedAt,
+          },
+        },
+      ]),
+    };
+    this.options.onView(this.view);
+    return restored;
   }
 
   async loadArchivedSessions(): Promise<ArchivedSession[]> {
@@ -1148,7 +1263,7 @@ export class ZCodeSessionClient {
       .catch(() => undefined);
   }
 
-  async resolveInteraction(interactionId: string, optionId: string): Promise<void> {
+  async resolveInteraction(interactionId: string, answer: InteractionAnswer): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
     if (!this.agent) throw new Error("连接未就绪，请等待重连完成");
     const ack = await this.agent.sendConversationCommandV4({
@@ -1156,7 +1271,7 @@ export class ZCodeSessionClient {
       projectId: this.projectId,
       envelope: this.envelope("resolveInteraction", this.sessionId, {
         interactionId,
-        answer: { optionId },
+        answer,
       }),
     });
     if (ack?.status !== "accepted") {

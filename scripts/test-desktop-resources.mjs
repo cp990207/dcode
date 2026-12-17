@@ -16,7 +16,9 @@ import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const APP = join(ROOT, "workbench", ".work", "zcode", "apps", "dcode-desktop");
 const STAGE = process.env.DCODE_STAGE_DIR || join(APP, "stage");
-const UI_PKG = join(ROOT, "workbench", "apps", "dcode-ui", "package.json");
+// Staging is produced from the build working copy, which may intentionally
+// carry a preview version while the source package stays on the release version.
+const UI_PKG = join(APP, "..", "dcode-ui", "package.json");
 const ARTIFACT_DIR = join(ROOT, "artifacts", "p9");
 const RUN_DIR = join(ROOT, "workbench", ".work", `desktop-resource-test-${Date.now()}`);
 const TOKEN = "staging-token";
@@ -47,6 +49,36 @@ function killTree(child) {
   } else {
     child.kill("SIGTERM");
   }
+}
+
+async function waitForExit(child, timeoutMs = 5_000) {
+  if (!child || child.exitCode !== null) return;
+  await new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      child.off("exit", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    child.once("exit", finish);
+  });
+}
+
+async function removeRunDirWithRetry() {
+  let lastError;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      rmSync(RUN_DIR, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt < 5) await sleep(200);
+    }
+  }
+  throw lastError;
 }
 
 async function main() {
@@ -152,8 +184,9 @@ async function main() {
     );
   } finally {
     killTree(child);
+    await waitForExit(child);
     if (log) log.end();
-    rmSync(RUN_DIR, { recursive: true, force: true });
+    await removeRunDirWithRetry();
   }
 }
 

@@ -5,6 +5,9 @@ import { MarkdownView } from "../markdown/MarkdownView";
 import { messageFoldMeta } from "../markdown/messageFold";
 import { PlanPanel } from "./PlanPanel";
 import { ContextMeterButton, ContextPopover } from "./ContextPopover";
+import { SessionInsightsPopover } from "./SessionInsightsPopover";
+import { TaskDock } from "./TaskDock";
+import { ContextTimelineView } from "./ContextTimelineView";
 import { ModelMenu } from "./ModelMenu";
 import { ModeMenu } from "./ModeMenu";
 import { ComposerStatsDock } from "./ComposerStatsDock";
@@ -52,7 +55,7 @@ import {
   mcpToolStatusLabel,
   type ObservedMcpTool,
 } from "../zcode/mcpTools";
-import { filterSessions, type ArchivedSession } from "../zcode/sessions";
+import { excludeArchivedSessions, filterSessions } from "../zcode/sessions";
 import {
   groupTurnBody,
   splitTurns,
@@ -61,6 +64,12 @@ import {
 import { ToolCard, ToolGroup, type ToolControl } from "./ToolCall";
 import { ReasoningMessage } from "./ReasoningMessage";
 import { approvalRisk, approvalShortcut } from "../zcode/approvals";
+import {
+  firstBlockingInteraction,
+  permissionOptions,
+  type InteractionAnswer,
+} from "./interactionModel";
+import { UserInputPanel } from "./UserInputPanel";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
   describeRewindError,
@@ -72,9 +81,17 @@ import {
 } from "../zcode/rewind";
 import {
   normalizeSubagentRow,
+  subagentItems,
   subagentDuration,
   subagentStatusLabel,
 } from "../zcode/subagents";
+import { mergeInsightTodos } from "../zcode/sessionInsights";
+import {
+  DEMO_INSIGHTS,
+  DEMO_INSIGHTS_CONTEXT,
+  DEMO_INSIGHTS_NOW,
+  DEMO_SUBAGENTS,
+} from "./sessionInsightsFixture";
 import {
   compactStatusLabel,
   normalizeCompactMarker,
@@ -128,13 +145,21 @@ export function App() {
     renameSession,
     archiveSession,
     unarchiveSession,
-    loadArchivedSessions,
+    archivedSessions,
+    archivedLoading,
+    archivedError,
+    refreshArchivedSessions,
     previewFileRewind,
     applyFileRewind,
     providerSettings,
     providerSettingsLoading,
     providerSettingsError,
     refreshProviderSettings,
+    insights,
+    insightsLoading,
+    insightsError,
+    refreshInsights,
+    lastRequestMetrics,
     createProvider,
     createCustomProvider,
     addProviderModel,
@@ -207,8 +232,6 @@ export function App() {
   const [archiveTarget, setArchiveTarget] = useState<any>();
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" }>();
-  const [archived, setArchived] = useState<ArchivedSession[]>([]);
-  const [archivedLoading, setArchivedLoading] = useState(false);
   const [sessionActionError, setSessionActionError] = useState<string>();
   const [rewindTarget, setRewindTarget] = useState<Row>();
   const [rewindPreview, setRewindPreview] = useState<FileRewindPreview>();
@@ -217,7 +240,10 @@ export function App() {
   const [rewindError, setRewindError] = useState<string>();
   const [rewindResult, setRewindResult] = useState<string>();
   const [showContext, setShowContext] = useState(false);
+  const [insightsFocus, setInsightsFocus] = useState<"environment" | "context" | "subagents">("context");
   const [contextDemo, setContextDemo] = useState<ContextInfo>();
+  const [timelineDemo, setTimelineDemo] = useState(false);
+  const [tasksDemo, setTasksDemo] = useState(false);
   const [modelDemo, setModelDemo] = useState(false);
   const [modeDemo, setModeDemo] = useState(false);
   const contextAnchorRef = useRef<HTMLButtonElement | null>(null);
@@ -239,15 +265,20 @@ export function App() {
   });
 
   const rows = view.rows;
-  const allSessions = [...(view.sessions ?? [])].sort(
-    (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0),
+  const allSessions = excludeArchivedSessions(
+    [...(view.sessions ?? [])].sort(
+      (a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0),
+    ),
+    archivedSessions,
   );
   const sessions = filterSessions(allSessions, sessionQuery);
-  const archivedFiltered = filterSessions(archived, sessionQuery);
+  const archivedFiltered = filterSessions(archivedSessions, sessionQuery);
   const currentSession = allSessions.find((session) => session.sessionId === view.sessionId);
   const title = view.meta?.title || currentSession?.title || "新会话";
+  const currentIsArchived = archivedSessions.some((session) => session.sessionId === view.sessionId);
   const sidebarSessions =
     view.sessionId &&
+    !currentIsArchived &&
     !sessions.some((session) => session.sessionId === view.sessionId) &&
     (!sessionQuery || title.toLowerCase().includes(sessionQuery.trim().toLowerCase()))
       ? [{ sessionId: view.sessionId, title, lastActivityAt: Date.now() }, ...sessions]
@@ -258,6 +289,15 @@ export function App() {
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
   const contextInfo = contextDemo ?? normalizeContextUsage(view.usage);
+  const subagentList = useMemo(
+    () => subagentItems(insights?.subagentSnapshot ?? view.subagents, rows),
+    [insights?.subagentSnapshot, rows, view.subagents],
+  );
+  const headerSubagents = contextDemo ? DEMO_SUBAGENTS : subagentList;
+  const runningHeaderSubagents = headerSubagents.filter((item) => item.status === "running").length;
+  const todos = mergeInsightTodos(view.plan, insights?.todos ?? []);
+  const panelInsights = contextDemo ? DEMO_INSIGHTS : insights;
+  const panelSubagents = contextDemo ? DEMO_SUBAGENTS : subagentList;
   const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
@@ -266,10 +306,25 @@ export function App() {
     (message: string, tone: "success" | "error" = "success") => setToast({ message, tone }),
     [],
   );
-  const permission = view.pendingInteractions?.find(
-    (interaction: any) => interaction.kind === "permission",
+  const openInsights = useCallback(
+    (section: "environment" | "context" | "subagents" = "context") => {
+      setInsightsFocus(section);
+      setShowContext(true);
+      if (!insights || insightsError) void refreshInsights();
+    },
+    [insights, insightsError, refreshInsights],
   );
+  const interaction = firstBlockingInteraction(view.pendingInteractions);
+  const interactionId = interaction?.interactionId;
+  const interactionKind = interaction?.payload?.kind ?? interaction?.kind;
   const activeMode = normalizeAccessMode(view.config?.mode);
+
+  useEffect(() => {
+    if (!interactionId) return;
+    // 阻塞交互必须优先于移动侧边栏/上下文浮层；否则窄屏下侧边栏会盖住批准按钮。
+    setMobileSidebarOpen(false);
+    setShowContext(false);
+  }, [interactionId]);
 
   const changeAccessMode = useCallback(
     async (next: AccessMode) => {
@@ -409,13 +464,12 @@ export function App() {
         if (!cancelled) setPanelsDemo(DEMO_PANELS);
       });
     }
-    if (params.get("popover") === "context") {
-      void import("./panelsFixture").then(({ DEMO_PANELS }) => {
-        if (!cancelled) {
-          setContextDemo(DEMO_PANELS.context);
-          setShowContext(true);
-        }
-      });
+    if (params.get("popover") === "context" || params.get("popover") === "subagents") {
+      if (!cancelled) {
+        setContextDemo(DEMO_INSIGHTS_CONTEXT);
+        setInsightsFocus(params.get("popover") === "subagents" ? "subagents" : "context");
+        setShowContext(true);
+      }
     }
     if (params.get("popover") === "model") {
       setModelDemo(true);
@@ -424,6 +478,8 @@ export function App() {
       setModeDemo(true);
     }
     const visualMode = params.get("visual");
+    if (visualMode === "timeline") setTimelineDemo(true);
+    if (visualMode === "tasks") setTasksDemo(true);
     if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools" || visualMode === "reasoning" || visualMode === "statusbar" || visualMode === "statusbar-running") {
       void import("./visualFixture").then(
         ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, makeReasoningRows, makeStatusbarFixture, DEMO_VISUAL_USAGE }) => {
@@ -472,6 +528,10 @@ export function App() {
       void refreshCommands();
     }
   }, [tab, connected, refreshMcp, refreshSkills, refreshCommands]);
+
+  useEffect(() => {
+    if (tab === "context" && !insights && !insightsLoading) void refreshInsights();
+  }, [tab, insights, insightsLoading, refreshInsights]);
 
   useEffect(() => {
     // Provider settings are read-only w.r.t. the session. Keep them available
@@ -580,22 +640,10 @@ export function App() {
     }
   };
 
-  const refreshArchived = async () => {
-    setArchivedLoading(true);
-    setSessionActionError(undefined);
-    try {
-      setArchived(await loadArchivedSessions());
-    } catch (cause) {
-      setSessionActionError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setArchivedLoading(false);
-    }
-  };
-
   const toggleArchived = () => {
     const next = !showArchived;
     setShowArchived(next);
-    if (next) void refreshArchived();
+    if (next) void refreshArchivedSessions();
   };
 
   const startRename = (session: any) => {
@@ -629,7 +677,6 @@ export function App() {
         else void startNewSession();
       }
       notify(`已归档「${session.title || "新会话"}」`);
-      if (showArchived) void refreshArchived();
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -671,12 +718,11 @@ export function App() {
   };
 
   const runRestore = async (sessionId: string) => {
-    const item = archived.find((entry) => entry.sessionId === sessionId);
+    const item = archivedSessions.find((entry) => entry.sessionId === sessionId);
     if (!item) return;
     setSessionActionError(undefined);
     try {
       await unarchiveSession(item);
-      setArchived((items) => items.filter((entry) => entry.sessionId !== sessionId));
       notify("已恢复会话");
     } catch (cause) {
       setSessionActionError(cause instanceof Error ? cause.message : String(cause));
@@ -798,6 +844,33 @@ export function App() {
         <main className="main">
           {visualStatusbarOnly ? <div className="conversation" aria-hidden="true" /> : <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />}
           <StatusbarPreview rows={visualRows} usage={visualUsage ?? {}} {...visualStatusbarMeta} />
+        </main>
+      </div>
+    );
+  }
+
+  if (timelineDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <ContextTimelineView
+            insights={DEMO_INSIGHTS}
+            loading={false}
+            error={undefined}
+            now={DEMO_INSIGHTS_NOW}
+            onRetry={() => undefined}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  if (tasksDemo) {
+    return (
+      <div className="app perf-mode">
+        <main className="main">
+          <div className="conversation" aria-hidden="true" />
+          <TaskDock todos={DEMO_INSIGHTS.todos} />
         </main>
       </div>
     );
@@ -968,6 +1041,12 @@ export function App() {
                 轨迹
               </button>
               <button
+                className={tab === "context" ? "view-tab active" : "view-tab"}
+                onClick={() => setTab("context")}
+              >
+                上下文
+              </button>
+              <button
                 className={tab === "mcp" ? "view-tab active" : "view-tab"}
                 onClick={() => setTab("mcp")}
               >
@@ -976,6 +1055,23 @@ export function App() {
             </nav>
           ) : null}
           <div className="topbar-actions">
+            {tab !== "settings" && headerSubagents.length > 0 ? (
+              <button
+                type="button"
+                className={`subagent-entry${runningHeaderSubagents > 0 ? " running" : ""}`}
+                aria-label={`子智能体 ${runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}`}
+                aria-haspopup="dialog"
+                aria-expanded={showContext && insightsFocus === "subagents"}
+                title="查看子智能体"
+                onClick={() => openInsights("subagents")}
+              >
+                <Icon name="agents" size={16} />
+                <span className="subagent-entry-title">子智能体</span>
+                <span className="subagent-entry-count">
+                  {runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}
+                </span>
+              </button>
+            ) : null}
             {tab === "settings" ? (
               <button
                 type="button"
@@ -996,9 +1092,9 @@ export function App() {
           </div>
         </header>
 
-        {sessionActionError || sendError || (status === "error" && error) ? (
+        {sessionActionError || archivedError || sendError || (status === "error" && error) ? (
           <div className="error-banner" role="alert">
-            {sessionActionError ?? sendError ?? error}
+            {sessionActionError ?? sendError ?? archivedError ?? error}
           </div>
         ) : null}
 
@@ -1050,8 +1146,19 @@ export function App() {
           </div>
         ) : null}
 
-        {permission ? (
-          <ApprovalPanel interaction={permission} onResolve={resolveInteraction} />
+        {interaction && interactionKind === "permission" ? (
+          <ApprovalPanel
+            key={interaction.interactionId}
+            interaction={interaction}
+            onResolve={resolveInteraction}
+          />
+        ) : null}
+        {interaction && interactionKind === "userInput" ? (
+          <UserInputPanel
+            key={interaction.interactionId}
+            interaction={interaction}
+            onResolve={resolveInteraction}
+          />
         ) : null}
 
         {view.plan ? <PlanPanel plan={view.plan} /> : null}
@@ -1080,6 +1187,13 @@ export function App() {
           />
         ) : tab === "trace" ? (
           <TraceView rows={rows} />
+        ) : tab === "context" ? (
+          <ContextTimelineView
+            insights={insights}
+            loading={insightsLoading}
+            error={insightsError}
+            onRetry={() => void refreshInsights()}
+          />
         ) : tab === "settings" ? (
           <SettingsPanel
             settings={providerSettings}
@@ -1120,6 +1234,7 @@ export function App() {
 
         {tab !== "settings" ? (
           <>
+            <TaskDock todos={todos} />
             <Composer
               draft={draft}
               sectionRef={composerRef}
@@ -1169,22 +1284,45 @@ export function App() {
         ) : null}
 
         {tab !== "settings" ? <footer className="statusbar" aria-label="会话统计">
-          <ComposerStatsDock key={view.sessionId} view={view} connected={connected} />
+          <ComposerStatsDock
+            key={view.sessionId}
+            view={view}
+            connected={connected}
+            showSubagents={false}
+            requestMetrics={lastRequestMetrics}
+          />
           <span className="statusbar-spacer" />
           <ContextMeterButton
             info={contextInfo}
             open={showContext}
-            onToggle={() => setShowContext((value) => !value)}
+            onToggle={() => (showContext ? setShowContext(false) : openInsights("context"))}
             buttonRef={contextAnchorRef}
           />
         </footer> : null}
       </main>
 
       {showContext ? (
-        <ContextPopover
+        <SessionInsightsPopover
           info={contextInfo}
+          insights={panelInsights}
+          insightsLoading={contextDemo ? false : insightsLoading}
+          insightsError={contextDemo ? undefined : insightsError}
+          subagents={panelSubagents}
+          workspaceLabel={workspaceLabel}
+          workspacePath={workspacePath ?? ""}
           anchorRef={contextAnchorRef}
           onClose={() => setShowContext(false)}
+          onOpenTimeline={() => {
+            setShowContext(false);
+            setTab("context");
+          }}
+          onOpenSubagent={(childSessionId) => {
+            setShowContext(false);
+            openSession(childSessionId);
+          }}
+          onRetry={() => void refreshInsights()}
+          focusSection={insightsFocus}
+          now={contextDemo ? DEMO_INSIGHTS_NOW : undefined}
         />
       ) : null}
       {toast ? <Toast message={toast.message} tone={toast.tone} onClose={closeToast} /> : null}
@@ -1940,11 +2078,11 @@ function ApprovalPanel({
   onResolve,
 }: {
   interaction: any;
-  onResolve: (interactionId: string, optionId: string) => Promise<void>;
+  onResolve: (interactionId: string, answer: InteractionAnswer) => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string>();
   const payload = interaction.payload ?? {};
-  const options = payload.options ?? [];
+  const options = permissionOptions(payload);
   const risk = approvalRisk(payload);
   const allowRef = useRef<HTMLButtonElement>(null);
   const denyRef = useRef<HTMLButtonElement>(null);
@@ -1953,7 +2091,7 @@ function ApprovalPanel({
     if (busy) return;
     setBusy(optionId);
     try {
-      await onResolve(interaction.interactionId, optionId);
+      await onResolve(interaction.interactionId, { optionId });
     } finally {
       setBusy(undefined);
     }
@@ -2002,6 +2140,11 @@ function ApprovalPanel({
     if (kind === "deny") return "D";
     return undefined;
   };
+  const shortcutHints = [
+    options.some((option: any) => option.kind === "allowOnce") ? "A 允许一次" : undefined,
+    options.some((option: any) => option.kind === "allowAlways") ? "Shift+A 总是允许" : undefined,
+    options.some((option: any) => option.kind === "deny") ? "D 拒绝" : undefined,
+  ].filter(Boolean);
 
   return (
     <section className="approval" aria-label="权限审批">
@@ -2044,7 +2187,9 @@ function ApprovalPanel({
         {options.length === 0 ? <span className="approval-summary">没有可用的审批选项。</span> : null}
       </div>
       <div className="approval-hint">
-        A 允许一次 · Shift+A 总是允许 · D 拒绝；输入框内不触发快捷键
+        {shortcutHints.length > 0
+          ? `${shortcutHints.join(" · ")}；输入框内不触发快捷键`
+          : "请选择一个审批选项。"}
       </div>
     </section>
   );

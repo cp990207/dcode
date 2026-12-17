@@ -1,13 +1,13 @@
 {
   "name": "@dcode/desktop",
-  "version": "0.15.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "description": "dcode desktop shell (Electron)",
   "author": "caope",
   "main": "dist/main.cjs",
   "dcode": {
-    "phase": "Phase 19 · 状态栏信息与运行态"
+    "phase": "Phase 22 · MiniMax 套餐新模型适配"
   },
   "scripts": {
     "build": "tsup",

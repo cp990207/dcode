@@ -27,6 +27,13 @@ import {
   resolveProviderPresets,
 } from "../zcode/providerPresets";
 import {
+  missingPlanModels,
+  planModelCatalogFor,
+  planModelConfig,
+  planModelSummary,
+  type PlanModelEntry,
+} from "../zcode/planModelCatalog";
+import {
   levelsForPreset,
   modelContextSummary,
   modelDraftSummary,
@@ -47,7 +54,8 @@ export interface CustomProviderCreateInput {
 }
 
 export interface ProviderFormCallbacks {
-  onCreate: (input: ProviderCreateInput) => Promise<void>;
+  /** 返回新建 Provider 的 providerId：模板同名时它可能与 templateId 不同。 */
+  onCreate: (input: ProviderCreateInput) => Promise<{ providerId: string }>;
   onCreateCustom: (
     input: CustomProviderCreateInput,
   ) => Promise<{ modelErrors: Array<{ modelId: string; error: string }> }>;
@@ -145,7 +153,7 @@ export function ProviderCreateForm({
   templates: readonly any[];
   loading: boolean;
   onClose: () => void;
-} & Pick<ProviderFormCallbacks, "onCreate" | "onCreateCustom">) {
+} & Pick<ProviderFormCallbacks, "onCreate" | "onCreateCustom" | "onAddModel">) {
   const [mode, setMode] = useState<"template" | "custom">(() =>
     templates.length === 0 ? "custom" : "template",
   );
@@ -194,6 +202,7 @@ export function ProviderCreateForm({
             loading={loading}
             onClose={onClose}
             onCreate={callbacks.onCreate}
+            onAddModel={callbacks.onAddModel}
           />
         </div>
         <div className="provider-create-panel" data-mode="custom" hidden={mode !== "custom"}>
@@ -212,11 +221,13 @@ function TemplateProviderForm({
   loading,
   onClose,
   onCreate,
+  onAddModel,
 }: {
   templates: readonly any[];
   loading: boolean;
   onClose: () => void;
   onCreate: ProviderFormCallbacks["onCreate"];
+  onAddModel: ProviderFormCallbacks["onAddModel"];
 }) {
   const [templateId, setTemplateId] = useState("");
   const [providerName, setProviderName] = useState("");
@@ -225,6 +236,8 @@ function TemplateProviderForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [keyError, setKeyError] = useState<string>();
+  const [addPlanModels, setAddPlanModels] = useState(true);
+  const [created, setCreated] = useState(false);
   const keyRef = useRef<HTMLInputElement>(null);
   const { groups, recommendedIds } = useMemo(
     () => resolveProviderPresets(templates),
@@ -240,6 +253,10 @@ function TemplateProviderForm({
   );
   const activeTemplateId = templateId || curated[0]?.templateId || templates[0]?.templateId || "";
   const selectedPreset = curated.find((preset) => preset.templateId === activeTemplateId);
+  const planEntries = useMemo(
+    () => planModelCatalogFor(activeTemplateId),
+    [activeTemplateId],
+  );
 
   const template = templates.find((item: any) => item.templateId === activeTemplateId);
   const apiType = template?.config?.api?.type;
@@ -264,6 +281,11 @@ function TemplateProviderForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // Provider 已经建好时，按钮只负责关闭：重复提交会再建一个同名 Provider。
+    if (created) {
+      onClose();
+      return;
+    }
     setError(undefined);
     setKeyError(undefined);
     if (!apiKey.trim()) {
@@ -274,11 +296,29 @@ function TemplateProviderForm({
     setBusy(true);
     try {
       const initialConfig = buildNewProviderConfig(template, { apiKey, baseUrl });
-      await onCreate({
+      const result = await onCreate({
         templateId: activeTemplateId,
         ...(providerName.trim() ? { providerName: providerName.trim() } : {}),
         initialConfig,
       });
+      setCreated(true);
+      if (planEntries.length > 0 && addPlanModels) {
+        // 逐个添加：一个模型被厂商拒绝不能连累其余模型，失败项留在编辑器里重试。
+        const failures: string[] = [];
+        for (const entry of planEntries) {
+          try {
+            await onAddModel(result.providerId, entry.modelId, planModelConfig(entry));
+          } catch (cause) {
+            failures.push(`${entry.modelId}（${errorText(cause)}）`);
+          }
+        }
+        if (failures.length > 0) {
+          setError(
+            `Provider 已创建，但套餐模型未全部添加：${failures.join("；")}。可在 Provider 编辑里重试。`,
+          );
+          return;
+        }
+      }
       onClose();
     } catch (cause) {
       setError(errorText(cause));
@@ -348,6 +388,26 @@ function TemplateProviderForm({
                 <span key={modelId}>{modelId}</span>
               ))}
               {modelIds.length > 6 ? <span>…</span> : null}
+            </div>
+          ) : null}
+          {planEntries.length > 0 ? (
+            <div className="provider-template-plan">
+              <p className="provider-form-hint">
+                套餐新增模型（内置模板尚未收录，添加后写入你的 Provider 配置）：
+              </p>
+              <div className="provider-template-models">
+                {planEntries.map((entry) => (
+                  <span key={entry.modelId}>{entry.modelId}</span>
+                ))}
+              </div>
+              <label className="provider-template-plan-toggle">
+                <input
+                  type="checkbox"
+                  checked={addPlanModels}
+                  onChange={(event) => setAddPlanModels(event.target.checked)}
+                />
+                <span>同时添加套餐新模型（{planEntries.length}）</span>
+              </label>
             </div>
           ) : null}
           {keyManagementUrl ? (
@@ -423,7 +483,7 @@ function TemplateProviderForm({
           取消
         </button>
         <button type="submit" className="button primary" disabled={busy || !activeTemplateId}>
-          {busy ? "添加中…" : "添加 Provider"}
+          {busy ? "添加中…" : created ? "完成" : "添加 Provider"}
         </button>
       </div>
     </form>
@@ -822,6 +882,52 @@ export function ProviderEditor({
   const hasModels = models.length > 0;
   const keyed = providerKeyConfigured(provider);
   const showSavedKey = keyed && !keyEditing && !clearKey;
+  // 套餐新模型：内置模板还没收录、但厂商已经开放的模型；已有成员按大小写不敏感剔除。
+  const planEntries = useMemo(
+    () =>
+      missingPlanModels(
+        provider?.templateId,
+        models.map((model: any) => String(model?.modelId ?? "")),
+      ),
+    [models, provider?.templateId],
+  );
+  const [planBusy, setPlanBusy] = useState<string>();
+
+  const addPlanModel = async (entry: PlanModelEntry) => {
+    setError(undefined);
+    setNotice(undefined);
+    setPlanBusy(entry.modelId);
+    try {
+      await onAddModel(provider.providerId, entry.modelId, planModelConfig(entry));
+      setNotice(`已添加 ${entry.modelId}。`);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setPlanBusy(undefined);
+    }
+  };
+
+  const addAllPlanModels = async () => {
+    setError(undefined);
+    setNotice(undefined);
+    setPlanBusy("__all__");
+    const failures: string[] = [];
+    let added = 0;
+    for (const entry of planEntries) {
+      try {
+        await onAddModel(provider.providerId, entry.modelId, planModelConfig(entry));
+        added += 1;
+      } catch (cause) {
+        failures.push(`${entry.modelId}（${errorText(cause)}）`);
+      }
+    }
+    setNotice(
+      failures.length > 0
+        ? `已添加 ${added} 个；失败 ${failures.join("；")}`
+        : `已添加 ${added} 个套餐模型。`,
+    );
+    setPlanBusy(undefined);
+  };
 
   const beginReplaceKey = () => {
     setKeyEditing(true);
@@ -1072,6 +1178,44 @@ export function ProviderEditor({
           </button>
         )}
       </div>
+
+      {planEntries.length > 0 ? (
+        <div className="provider-plan-models">
+          <div className="provider-model-list-head">
+            <strong>套餐新模型</strong>
+            <span>{planEntries.length} 个</span>
+          </div>
+          <p className="provider-form-hint">
+            内置模板尚未收录这些模型，但厂商套餐已经开放；添加后会写入你的 Provider 配置。
+          </p>
+          {planEntries.map((entry) => (
+            <div key={entry.modelId} className="provider-plan-model">
+              <div className="provider-plan-model-text">
+                <code>{entry.modelId}</code>
+                <span>{entry.note}</span>
+                <span>{planModelSummary(entry)}</span>
+              </div>
+              <button
+                type="button"
+                className="button"
+                disabled={Boolean(planBusy)}
+                onClick={() => void addPlanModel(entry)}
+              >
+                {planBusy === entry.modelId ? "添加中…" : "添加"}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="button provider-model-add"
+            disabled={Boolean(planBusy)}
+            onClick={() => void addAllPlanModels()}
+          >
+            <Icon name="plus" size={14} />
+            全部添加
+          </button>
+        </div>
+      ) : null}
 
       <details className="provider-editor-danger">
         <summary>删除 Provider</summary>

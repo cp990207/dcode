@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
+import { launchE2EBrowser } from "./lib/launch-browser.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -48,7 +49,10 @@ const TARGETS = [
   { name: "diff-split", path: "/?diff=1", selector: ".diff", mode: "split" },
   { name: "diff-large", path: "/?diff=large", selector: ".diff" },
   { name: "palette", path: "/", selector: ".command-palette", palette: true },
-  { name: "context-popover", path: "/?popover=context", selector: ".context-popover" },
+  { name: "context-popover", path: "/?popover=context", selector: ".session-insights-popover" },
+  { name: "subagents-panel", path: "/?popover=subagents", selector: ".session-insights-popover" },
+  { name: "context-timeline", path: "/?visual=timeline", selector: ".context-timeline-view" },
+  { name: "task-dock", path: "/?visual=tasks", selector: ".task-dock" },
   { name: "model-menu", path: "/?popover=model", selector: ".model-popover", connected: true },
   { name: "slash-menu", path: "/", selector: ".composer-command-menu", slash: true, connected: true },
   { name: "mode-menu", path: "/?popover=mode", selector: ".mode-menu", connected: true },
@@ -108,26 +112,7 @@ async function waitForHttp(url, timeoutMs, label) {
 async function launchBrowser() {
   const requireFromWc = createRequire(pathToFileURL(join(WC, "package.json")));
   const { chromium } = requireFromWc("playwright-core");
-  try {
-    return await chromium.launch({ channel: "msedge", headless: true });
-  } catch (error) {
-    log(`msedge channel 启动失败，尝试本机浏览器路径：${error.message}`);
-  }
-  const candidates = [
-    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-  ];
-  for (const executablePath of candidates) {
-    if (!existsSync(executablePath)) continue;
-    try {
-      return await chromium.launch({ executablePath, headless: true });
-    } catch (error) {
-      log(`浏览器启动失败 ${executablePath}: ${error.message}`);
-    }
-  }
-  throw new Error("找不到可用的 Edge/Chrome");
+  return launchE2EBrowser({ chromium, log });
 }
 
 function mockProviderConfig() {

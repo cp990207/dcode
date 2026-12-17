@@ -25,6 +25,13 @@ describe("layout persistence", () => {
     expect(loadLayout(target)).toEqual(state);
   });
 
+  it("persists the context timeline view", () => {
+    const target = storage();
+    const state: LayoutState = { collapsed: false, tab: "context" };
+    saveLayout(target, state);
+    expect(loadLayout(target)).toEqual(state);
+  });
+
   it("falls back to chat for an invalid view", () => {
     expect(loadLayout(storage(JSON.stringify({ collapsed: true, tab: "unknown" })))).toEqual({
       collapsed: true,

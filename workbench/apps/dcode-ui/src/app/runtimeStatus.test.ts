@@ -34,6 +34,20 @@ describe("deriveRuntimeStatus", () => {
     expect(status?.label).toBe("待审批");
   });
 
+  it("shows pending user input before retry or running state", () => {
+    const status = deriveRuntimeStatus(
+      {
+        control: { phase: "running", apiRetry: { attempt: 2, maxAttempts: 5 } },
+        pendingInteractions: [{ kind: "userInput" }],
+      },
+      true,
+      stats(),
+    );
+    expect(status?.kind).toBe("userInput");
+    expect(status?.label).toBe("待回答");
+    expect(status?.details).toContainEqual({ label: "待回答", value: "1 项" });
+  });
+
   it("formats API retry details", () => {
     const status = deriveRuntimeStatus(
       { control: { phase: "running", apiRetry: { attempt: 2, maxAttempts: 5, reasonCode: "rate_limit" } } },

@@ -82,8 +82,10 @@ export function SettingsPanel({
   }, [openProviderId, providers]);
 
   const wrapCreate = async (input: Parameters<ProviderFormCallbacks["onCreate"]>[0]) => {
-    await callbacks.onCreate(input);
+    const result = await callbacks.onCreate(input);
     setSavedNotice(`已添加 ${input.providerName ?? "Provider"}。`);
+    // 套餐新模型要写进刚建好的 Provider，因此 providerId 必须回到表单。
+    return result;
   };
   const wrapCreateCustom = async (
     input: Parameters<ProviderFormCallbacks["onCreateCustom"]>[0],
@@ -193,6 +195,7 @@ export function SettingsPanel({
                   onClose={() => setAdding(false)}
                   onCreate={wrapCreate}
                   onCreateCustom={wrapCreateCustom}
+                  onAddModel={callbacks.onAddModel}
                 />
               ) : null}
 

@@ -19,9 +19,9 @@ bash scripts/build-desktop.sh dir
 ```
 release/
   win-unpacked/dcode.exe          # 免安装目录版（构建存在时发布）
-  dcode-0.15.0-win-x64.zip         # 便携 zip
-  dcode-0.15.0-win-x64.exe         # NSIS 安装包
-  dcode-0.15.0-portable.exe        # 单文件便携版
+  dcode-0.16.0-win-x64.zip         # 便携 zip
+  dcode-0.16.0-win-x64.exe         # NSIS 安装包
+  dcode-0.16.0-portable.exe        # 单文件便携版
   manifest.json                   # 版本、目标、大小与 SHA-256
 ```
 
@@ -37,8 +37,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击仓库根目录 `release/win-unpacked/dcode.exe`。
-- 便携版：双击仓库根目录 `release/dcode-0.15.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
-- 安装包：双击仓库根目录 `release/dcode-0.15.0-win-x64.exe`，可选安装目录。
+- 便携版：双击仓库根目录 `release/dcode-0.16.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
+- 安装包：双击仓库根目录 `release/dcode-0.16.0-win-x64.exe`，可选安装目录。
 
 启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 
@@ -139,6 +139,7 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 - `test-desktop-lifecycle` 使用 `--auto-quit-ms` 走 `before-quit` 正常退出，验证端口释放；测试环境会移除 `ELECTRON_RUN_AS_NODE`。
 - `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；断言 splash 仍置顶，页面根/body 透明且卡片不透明，避免重新出现双层外框；并从真实 Agent 日志断言官方插件、Skills 与 MCP 已发现，禁止 `Bundled skill pack unavailable`。portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
 - `test-desktop-package` 还会在同一 userData 连续启动两次，第二次验证 workspace 注册表与 activePath 保留，且事实源为 `ui-storage.json`，不依赖两次 origin 相同。
+- `DCODE_SMOKE_OK` 是打包烟测的成功契约；脚本给予 10 秒优雅退出宽限，仅在仍滞留时清理进程树，所有版本、连接、主题、能力与 workspace 断言保持不变。正常退出由 lifecycle 用例单独验证。
 - `test-desktop-startup` 断言 splash 先于 Server 就绪、阶段时序正确、UI 在 8 秒内 connected；win-unpacked 还会在启动中途退出并快照进程，确认不遗留 Server 子进程。结果写 `artifacts/desktop-startup/report.json`。
 - `test-desktop-metadata-isolation` 使用 mock Provider 与伪造 ZCode home 哨兵库，验证 dcode 会话/用量表存在，真实 home 的数据库、Provider、凭据哈希不变。
 - portable 不存在时 `test-desktop.sh` 直接失败，不再跳过却打印 PASS。
@@ -170,7 +171,7 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 
 - 仅 Windows x64 验证；未做 macOS/Linux。
 - 未签名、未写 exe 图标/版本元数据、无自动更新。
-- 包体较大（Electron + Node + 原生依赖 + 官方能力资产；0.15.0 portable 约 201.5 MiB）。
+- 包体较大（Electron + Node + 原生依赖 + 官方能力资产；0.16.0 portable 约 201.5 MiB）。
 - portable 改用 ZIP 直接展开以避免 7z 临时目录 + CopyFiles 双写，独立验收最终复跑实测解压从约 50.0 秒降到 6.82 秒（同版本多次为 6.82–10.61 秒）；官方插件与 bundled-skills 随包后 portable 比较旧版增加约 16.7 MiB。zip/NSIS 也随官方能力资产增加。
 - 数据仍写入 `%APPDATA%\dcode`，不写安装目录。
 - 单实例、单 Server；不支多窗口/多实例并行。

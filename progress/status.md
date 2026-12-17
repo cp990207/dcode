@@ -1,13 +1,20 @@
 # 当前进度
 
-> 更新时间：2026-12-10（Phase 19 已发布 `0.15.0`，独立验收 `passed=true`）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已实现、修复并发布 `0.15.0`，桌面包已重建并通过七项回归与独立验收**
+> 更新时间：2026-12-17（`0.17.0` 发布收尾）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0` 发布收尾**
+> Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
+> 2026-12-10 修复：会话归档成员关系已修正，普通列表按 tasks-index 归档 ID 过滤；UI 57 文件 / 411 单测、构建、UX、smoke 60fps、Lint 与核心边界通过，独立验收 `passed=true`。
 > 2026-12-07 修复：新会话模式恢复快照竞态已提交并随 `v0.14.0` 合并 `main`；UI 389 单测、标准构建、smoke / UX / Provider E2E 通过。
 > 2026-12-09 修复：桌面包补入官方插件与 bundled-skills，能力页不再全空；MCP 目录 fallback 已补齐；最终产物发布到根目录 `release/`。UI 55 文件 / 391 单测、桌面七项、smoke、UX、核心边界均通过。
 > Phase 18 计划：[plans/phase-18-conversation-width.md](../plans/phase-18-conversation-width.md)；调研：[docs/research/conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Gate：[docs/phase-18-gate.md](../docs/phase-18-gate.md)
 > Phase 19 计划：[plans/phase-19-statusbar.md](../plans/phase-19-statusbar.md)；调研：[docs/research/statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)；Gate：[docs/phase-19-gate.md](../docs/phase-19-gate.md)
+> Phase 20 计划：[plans/phase-20-session-insights.md](../plans/phase-20-session-insights.md)；调研：[docs/research/session-insights-2026-12-14.md](../docs/research/session-insights-2026-12-14.md)
+> Phase 20 Gate：[docs/phase-20-gate.md](../docs/phase-20-gate.md)
+> Phase 21 计划：[plans/phase-21-statusbar-token-rate.md](../plans/phase-21-statusbar-token-rate.md)；调研：[docs/research/statusbar-live-token-rate-2026-12-16.md](../docs/research/statusbar-live-token-rate-2026-12-16.md)；Gate：[docs/phase-21-gate.md](../docs/phase-21-gate.md)
+> Phase 22 计划：[plans/phase-22-minimax-plan-models.md](../plans/phase-22-minimax-plan-models.md)；调研：[docs/research/minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)；Gate：[docs/phase-22-gate.md](../docs/phase-22-gate.md)
+> Phase 21.1 计划：[plans/phase-21-1-blocking-interactions.md](../plans/phase-21-1-blocking-interactions.md)；调研：[docs/research/blocking-interactions-2026-12-16.md](../docs/research/blocking-interactions-2026-12-16.md)
 > Phase 17 计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
 > Phase 16 计划：[plans/phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)；调研：[docs/research/desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；Gate：[docs/phase-16-gate.md](../docs/phase-16-gate.md)
 > Phase 15 计划：[plans/phase-15-reasoning-stream.md](../plans/phase-15-reasoning-stream.md)；调研：[docs/research/reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)；Gate：[docs/phase-15-gate.md](../docs/phase-15-gate.md)
@@ -76,6 +83,10 @@
 | Phase 17 启动界面单一表面 | ✅ 已收口 | 分支 `fix/startup-splash-single-surface` 已合并 `main`；透明窗口/透明页面外层/单卡片已实现，UI/契约/smoke/UX/视觉/核心边界/桌面 7×7/独立验收均通过；tag `phase-17-done` |
 | Phase 18 对话内容宽度 | ✅ 已收口 | `1440px` 响应式内容列；正文/Markdown/代码/表格/工具/思考同列宽；55 文件 / 391 单测、构建、smoke、UX、视觉 64、类型/Lint/架构/核心边界通过；Phase 18 当时保持 `0.13.0`，`v0.14.0` 发布包含本修复 |
 | Phase 19 状态栏信息与运行态 | ✅ 已发布 `0.15.0` | DSH 风格四段式 + 运行态/子 Agent + 窗口范围 + portal 浮层 + 390px 降级；56 文件 / 405 单测、构建、smoke 60fps、UX、视觉 68、类型/Lint/架构/核心边界通过；tag `phase-19-done` / `v0.15.0` |
+| Phase 21 状态栏实时 Token 速率 | ✅ 独立验收通过 | 3s 窗口接收速率估算 + TTFT/停顿 + 官方 usage 校准 + 空闲精确请求指标；65 文件 / 471 单测、构建、smoke 60fps、UX、视觉 80、Lint 0 error、核心边界通过 |
+| Phase 21.1 阻塞交互与授权选择 | ✅ 独立验收通过 | userInput 面板、fullAccessOption、完整应答、390px 防遮挡；66 文件 / 480 单测、构建、smoke 60fps、UX、视觉 80、Lint 0 error、核心边界、桌面 7/7、打包成品闭环通过 |
+| Phase 21.2 实时 Token 详情布局 | ✅ 独立验收通过 | 请求模型/统计口径通栏；67 文件 / 489 单测、构建、smoke、UX、视觉 80、桌面 7/7、打包成品与独立验收通过 |
+| Phase 22 MiniMax 套餐新模型 | ✅ 随 `0.17.0` 发布 | 套餐模型目录、个人 Provider 配置补齐、xhigh 档位；67 文件 / 488 单测、构建、smoke、Provider/UX、视觉 80、Lint 0 error、核心边界通过 |
 
 ## Phase 19 状态栏信息与运行态（2026-12-10，独立验收 `passed=true`）
 
@@ -95,6 +106,102 @@
 - 产物：根目录 `release/` 发布 ZIP（207,127,424 bytes）、NSIS（163,071,270 bytes）、portable（211,324,115 bytes）、win-unpacked 与 SHA-256 清单。
 - 构建追溯：`version.json` 为 `version=0.15.0`、`gitCommit=0b4f3a9`、`gitDirty=false`；本轮从干净工作区完整重建。
 - 验证：UI 56 文件 / 405 单测、构建、smoke 500 轮 60fps、UX、Provider、视觉 68、类型检查、Lint（0 error / 549 既有 warning）、架构与核心边界通过；桌面 **7/7**，win-unpacked `total=1352ms`、portable `extraction=10381ms total=3471ms`，均 `connected=true`、`workspace-restart=persisted`；发布独立验收 `passed=true`。
+
+## Phase 20 会话面板、上下文洞察与任务摘要（2026-12-14，通过 Gate）
+
+> 分支：`phase/20-session-insights`；计划：[plans/phase-20-session-insights.md](../plans/phase-20-session-insights.md)；调研：[docs/research/session-insights-2026-12-14.md](../docs/research/session-insights-2026-12-14.md)。
+
+- 参考：DSH 更新至 `bb6cdc38265d`；确认截图是官方 Session Panel/Subagents/Todo 与 `dsh-context@0.92.0` 的组合。
+- 数据：新增 `readSession(existing-only)` 洞察读取，解析持久 `step-finish` usage、工具/命令/技能、todos 与事件；接入 `getContextComposition` 和完整子 Agent 目录。
+- UI：新增 360px 会话浮层（环境、七段组成、20 柱增量、统计、子 Agent）、顶部运行入口、composer 上方任务摘要和上下文时间线标签页。
+- 兼容：修复 PlanPanel 的 `inProgress` 状态映射；底部子 Agent pill 让位顶部入口；ZCode 核心、V4 schema、Server API 零修改。
+- 已验证：UI **63 文件 / 453 单测**、类型检查、Lint 0 error、生产构建、UX、smoke 60fps、视觉 80 张、参考完整性与核心边界通过；独立验收 `passed=true`。
+
+### 2026-12-14 v0.16.0 发布
+
+- 提交：`e711fa3`；版本：UI/桌面 `0.16.0`，阶段 `Phase 20 · 会话面板、上下文洞察与任务摘要`。
+- 产物：ZIP 207,143,049 bytes、NSIS 163,084,335 bytes、portable 211,340,315 bytes、win-unpacked 与 SHA-256 manifest。
+- 构建追溯：`version.json` 为 `0.16.0` / `e711fa3` / `gitDirty=false`。
+- 桌面：七项回归 **7/7**；win-unpacked `total=2900ms`、portable `extraction=9988ms total=3439ms`，均 connected 与 workspace 持久化通过。
+- 打包成品：洞察浮层、上下文时间线、请求详情和关于页版本 E2E 通过；证据在 `artifacts/release-0.16.0/`。
+- 回归稳定性：修复 smoke 结果输出后偶发退出滞留的测试超时；最终版桌面七项回归通过。
+
+## 2026-12-15 上下文摘要布局调整
+
+- 分支：`fix/context-summary-layout`；按用户设计将会话面板保留在上方，截图中的 DSH“上下文已用”摘要卡作为下方独立区块。
+- 实现：抽出 `ContextUsageSummary`，复用三组占用条与图例；快照无 breakdown 时回退 `getContextComposition`，不引入嵌套 dialog，空上下文不渲染摘要。
+- 回归：UI **63 文件 / 455 单测**、正式 UI 构建、类型检查、Lint 0 error、UX、真实会话 smoke 60fps、视觉 **80 张**通过；UX 关于页断言改为动态读取当前版本与阶段。
+
+## Phase 21 底部状态栏 Token 速率与实时读数（2026-12-16，独立验收 `passed=true`）
+
+> 分支：`phase/21-statusbar-token-rate`；计划：[plans/phase-21-statusbar-token-rate.md](../plans/phase-21-statusbar-token-rate.md)；调研：[docs/research/statusbar-live-token-rate-2026-12-16.md](../docs/research/statusbar-live-token-rate-2026-12-16.md)。
+
+- 用户反馈：底部状态栏有效信息不足，希望看到 Token 消耗速率与实时速率，并参考 DSH `dsh-live-token-stats`。
+- 调研：核实运行中 DSH `0.3.0-rc.2` 与插件 `0.4.11`；官方 Activity/Usage/Context 与插件实时窗口语义分离；ZCode V4 无逐 chunk Token/时间，但已有独立 `model.request.metrics`。
+- 实现：UI-only `LiveTokenTracker` 观测行增量，3 秒滑动窗口、300ms 停顿、density 估算；`turnHeader.outputTokens` 增量校准；空闲优先使用精确请求 TPS/输出/TTFT。
+- UI：新增“实时 Token”pill 与详情，生成中/等待首字/停顿/空闲四态；390px 保留速率、隐藏次级输出。
+- 验证：UI **65 文件 / 471 单测**、生产构建、smoke 60fps、UX（真实流式 + 精确空闲指标 + 390px）、视觉 **80 张**、类型检查、Lint 0 error、核心边界 **19,356 文件零差异**通过。
+- 边界：ZCode 核心、V4 schema、Server API、桌面壳与 references 零修改；产品版本保持 `0.16.0`。
+- 独立验收：全新验证者复跑单测、类型检查、smoke、UX、Lint、视觉 exact RGBA 80/80 与核心边界 19,356 文件，`passed=true`；证据 `artifacts/phase21-independent-verification.json`。
+- 桌面预览包：`0.16.1-phase21-preview.1` 已构建并通过桌面七项回归与成品内实时状态栏验证；便携包位于 `artifacts/phase21-preview/`，根目录 `release/0.16.0` 未覆盖。
+- 2026-12-16 详情浮层优化：实时 Token 标签改为单行栅格列，长模型 ID 仅在数值列内换行；保持原有 280px 紧凑宽度，并补充桌面/390px 几何断言与截图。UI 471 单测、构建、smoke、UX、视觉 80、桌面七项与打包成品验证通过；独立验收 `passed=true`，预览包 `0.16.1-phase21-preview.2` 位于 `artifacts/phase21-preview-2/`。
+
+## Phase 21.1 阻塞交互与授权选择修复（2026-12-17，独立验收 `passed=true`）
+
+> 分支：`phase/21-statusbar-token-rate`；计划：[plans/phase-21-1-blocking-interactions.md](../plans/phase-21-1-blocking-interactions.md)；调研：[docs/research/blocking-interactions-2026-12-16.md](../docs/research/blocking-interactions-2026-12-16.md)。
+
+- 用户反馈：完全访问下仍出现授权提示，却没有可点击的选择入口。
+- 根因：主视图只渲染 `permission`，忽略 V4 `userInput`；真实日志中的 `ExitPlanMode` 以 `tool.userInteraction` 等待后被停止取消。另确认 390px 移动侧边栏会盖住审批按钮，且 `fullAccessOption` 未合并进权限选项。
+- 修复：按队列渲染 `permission` / `userInput`；新增计划审批与 AskUserQuestion 面板；贯通 `optionId/freeText/action/content` 应答；合并完全访问选项；阻塞交互出现时收起侧边栏/上下文浮层并提升面板层级；状态栏补“待回答”。
+- 验证：UI **66 文件 / 480 单测**、生产构建、类型检查、Lint 0 error、smoke 60fps、UX（完全访问 + Plan 闸门下真实 ExitPlanMode，桌面/390px 按钮可点且批准后继续）、视觉 **80 张**、核心边界 **19,356 文件零意外差异**通过。
+- 桌面：预览包 `0.16.1-phase21-preview.3` 已构建，七项回归 **7/7**；win-unpacked `total=1624ms`、portable `extraction=12950ms total=3850ms`，均 `connected=true`、`workspace-restart=persisted`。
+- 打包成品：在 portable 所用 win-unpacked 中完成完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环；桌面/390px 所有按钮 `hit=true`，证据 `artifacts/phase21-preview-3/packaged-interaction-verification.json`。
+- 独立验收：全新验证者复跑单测、类型检查、Lint、UX、打包成品交互、产物哈希、桌面七项日志与反证检查，`passed=true`；证据 `artifacts/phase21-preview-3/independent-verification.json`。
+- 产物：`artifacts/phase21-preview-3/`；根目录 `release/0.16.0` 未覆盖。
+- 版本隔离：源码 UI/桌面 package 已恢复 `0.16.0` / Phase 20；构建工作副本保留 `0.16.1-phase21-preview.3`，避免预览版本污染正式源码版本。
+- 边界：ZCode 核心、V4 schema、Server API、桌面壳与 references 零修改。
+
+## Phase 21.2 实时 Token 详情布局优化（2026-12-17）
+
+- 用户反馈：“请求模型”和“统计口径”仍换行过多，希望调整这两行列宽。
+- 根因：共享 `max-content` 标签列为最长标签预留宽度，长模型 ID 与统计说明被压进剩余窄列；仅改共享栅格会让其他标签重新换行。
+- 修复：`DetailRow` 新增 `stacked` 布局，仅这两条长文本行通栏显示，标签保持单行、值使用完整 254px 内容宽度；普通指标维持原两列栅格。
+- 验证：UI **67 文件 / 489 单测**、生产构建、类型检查、Lint 0 error、smoke 500 轮 60fps、UX 桌面/390px、视觉 **80 张**通过；桌面七项回归 **7/7**，win-unpacked `total=1523ms`、portable `extraction=11136ms total=3713ms`。
+- 打包成品：完全访问 + Plan → ExitPlanMode → 批准闭环保持通过；实时 Token 浮层在桌面/390px 下“请求模型”1 行、“统计口径”2 行，所有标签单行、值无横向溢出，证据 `artifacts/phase21-preview-4/packaged-interaction-verification.json`。
+- 测试工具：修复 Windows 进程树终止后立即删除临时目录的 `EPERM` 竞态；staging 与打包 smoke 版本断言改为读取构建工作副本，兼容预览版本与源码版本隔离。
+- 产物：`artifacts/phase21-preview-4/`；根目录 `release/0.16.0` 未覆盖，源码 UI/桌面 package 仍为 `0.16.0` / Phase 20。
+- 独立验收：全新验证者复跑单测、类型检查、UX、脚本语法、产物哈希、打包成品交互/浮层、版本隔离、视觉数量与桌面回归标记，`passed=true`；证据 `artifacts/phase21-preview-4/independent-verification.json`。
+
+## Phase 22 MiniMax 套餐新模型适配（2026-12-17）
+
+> 计划：[plans/phase-22-minimax-plan-models.md](../plans/phase-22-minimax-plan-models.md)；调研：[docs/research/minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)；Gate：[docs/phase-22-gate.md](../docs/phase-22-gate.md)。
+
+- 用户反馈：MiniMax M Plan 已开放 DeepSeek 等新模型，但 dcode 内置 Provider 配置尚未收录。
+- 根因：内置 Provider 配置由上游 CDN 整份下发且核心源码哈希锁定，不能直接修改；核心已开放 `addPersonalModel` 作为持久集成缝。
+- 实现：新增按 `templateId` 的套餐模型目录；创建 Provider 时默认勾选补齐，编辑器支持逐个/全部添加；`createProvider` 透出 `providerId`；补 `xhigh → 极高`。
+- 模型：M Plan `DeepSeek-Flash`（1M / 384K / low·medium·high·xhigh·max）；按量模板另有 `MiniMax-M4-Highspeed`。
+- 验证：UI **67 文件 / 488 单测**、生产构建、类型检查、Lint 0 error、smoke 60fps、Provider E2E、UX E2E、视觉 **80 张**、核心边界通过。
+- 边界：ZCode 核心、内置 Provider 配置、V4 schema、Server API、桌面壳与 references 零修改。
+- 发布：随 `0.17.0` 合并 `main` 并创建 `phase-22-done` / `v0.17.0` tag；桌面包与独立验收结果见 [0.17.0 发布说明](../docs/release-0.17.0.md)。
+
+## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
+
+- 版本：UI 与桌面 package 同步升级为 `0.15.1`，产品阶段为 `Phase 19.1 · 会话归档成员关系修复`；既有 `v0.15.0` 保持不变。
+- 产物：根目录 `release/` 重建 ZIP（207,127,848 bytes）、NSIS（163,071,740 bytes）、portable（211,324,548 bytes）与 win-unpacked，`release/manifest.json` 记录大小与 SHA-256 且已复算通过；旧 `0.15.0` 分发二进制备份到 gitignored `artifacts/release-0.15.1/preflight-0.15.0/`。
+- 构建追溯：打包内 `version.json` 为 `0.15.1` / `Phase 19.1 · 会话归档成员关系修复` / `63d7e71` / `gitDirty=true`，来源为当前工作区，未创建新提交或 tag。
+- 验证：UI **57 文件 / 411 单测**、production build、UX（归档/刷新/恢复）、smoke 500 轮 `fps=60`、Provider、韧性、视觉 68 张、完整 typecheck、Lint 0 error 与核心边界通过；桌面七项回归 **7/7**，win-unpacked `total=3188ms`、portable `extraction=10701ms total=3509ms`，均 `connected=true`、`workspace-restart=persisted`。
+- 真实产物验收：直接运行 `release/win-unpacked/dcode.exe` 完成发送、归档、刷新与恢复；普通列表 0 条、归档列表 1 条，恢复后只回到普通列表；关于页显示 `v0.15.1 / Phase 19.1`。证据：`artifacts/release-0.15.1/packaged-archive-e2e.json` 与截图。
+- 独立验收：全新验证者复跑版本、哈希、桌面七项、UI 411 单测、typecheck、Lint、核心边界与真实打包归档 E2E，10 条标准全部通过，`passed=true`；证据：`artifacts/release-0.15.1/independent-verification.json`。
+- 下一步：向用户交付便携版/安装包路径；如需正式 Git 发布，可另行提交并创建 `v0.15.1` tag 后重建。
+
+## 2026-12-10 会话归档成员关系修复
+
+- 用户反馈：归档后会话同时出现在普通列表与已归档列表。
+- 根因：归档状态由 tasks-index 持有，sessions-index 不含 archived 字段；dcode 普通列表直接使用 sessions-index，且只在打开归档面板时读取归档成员。客户端私有缓存未同步移除，切换会话或刷新会重新带回。
+- 修复：`useZCodeSession` 统一持有归档成员，在连接成功、工作区切换、重连及归档事件后刷新；普通列表与当前会话占位行按归档 ID 排除；归档/恢复同步客户端缓存并用请求代际丢弃旧结果。刷新前通过 `isWorkspaceReady()` 检查真实 project/transport，避免工作区切换时旧 connected 状态误报。
+- 验证：UI **57 文件 / 411 单测**、构建、UX（归档/刷新/恢复）、smoke 500 轮 `fps=60`、Lint 0 error、核心边界均通过；独立验收 `passed=true`。
+- 文档：[调研](../docs/research/session-archive-membership-2026-12-10.md)、EXP-0091。
+- 发布：已按用户要求升级为 `0.15.1` 并重建桌面包，见上方发布记录。
 
 ## Phase 14 工具调用过程与折叠语义（2026-12-07，已收口）
 
@@ -324,6 +431,7 @@
 
 ## 最近完成
 
+- 2026-12-16：**Phase 21 状态栏实时 Token 速率通过独立验收**：3s 窗口接收速率估算、TTFT/停顿、官方 usage 校准与空闲精确请求指标；UI 65 文件 / 471 单测、构建、smoke 60fps、UX、视觉 80、Lint 0 error、核心边界通过。
 - 2026-12-10：**Phase 19 已发布 `0.15.0`**：DSH 风格读数 + 运行态/子 Agent + 统计范围 + 统一浮层 + 窄屏降级；修正 V4 窗口计数后 56 文件 / 405 单测、smoke 60fps、UX、Provider、视觉 68、类型/Lint/架构/核心边界通过；tag `phase-19-done` / `v0.15.0`。
 - 2026-12-10：**v0.14.0 已发布**：会话快照竞态、桌面包能力资产/根目录发布、Phase 18 对话宽度已合并 `main`；UI 391 单测、smoke/UX/视觉 64、桌面 7/7 与核心边界通过。
 - 2026-12-10：**Phase 18 对话内容宽度修复已验证**：`1440px` 内容列统一对话/输入区/状态栏，移除正文 `72ch`、工具 `820px`、思考 `76ch` 二级限制；55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型/Lint/架构/核心边界通过。

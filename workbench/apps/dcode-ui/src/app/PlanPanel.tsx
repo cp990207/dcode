@@ -18,7 +18,9 @@ export function PlanPanel({
   const completed = items.filter((item: any) => item.status === "completed").length;
   const total = items.length;
   const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-  const current = items.find((item: any) => item.status === "in_progress");
+  const current = items.find(
+    (item: any) => item.status === "inProgress" || item.status === "in_progress",
+  );
 
   return (
     <section className={`plan-panel${expanded ? "" : " collapsed"}`} aria-label="计划">
@@ -51,7 +53,10 @@ export function PlanPanel({
           {total > 0 ? (
             <ol className="plan-list">
               {items.map((item: any) => {
-                const status = item.status === "in_progress" ? "inProgress" : item.status;
+                const status =
+                  item.status === "in_progress" || item.status === "inProgress"
+                    ? "inProgress"
+                    : item.status;
                 return (
                   <li key={item.id} className={`plan-item ${status}`}>
                     <span className="plan-dot" />

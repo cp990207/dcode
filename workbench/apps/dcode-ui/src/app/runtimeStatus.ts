@@ -10,7 +10,7 @@ export interface RuntimeStatusDetail {
 }
 
 export interface RuntimeStatus {
-  kind: "disconnected" | "permission" | "retry" | "running";
+  kind: "disconnected" | "permission" | "userInput" | "retry" | "running";
   tone: "neutral" | "warning" | "danger" | "active";
   icon: IconName;
   label: string;
@@ -63,19 +63,38 @@ export function deriveRuntimeStatus(
     };
   }
 
-  const pendingPermissions = (view.pendingInteractions ?? []).filter(
+  const pendingInteractions = view.pendingInteractions ?? [];
+  const pendingPermissions = pendingInteractions.filter(
     (interaction) => interaction?.kind === "permission",
   ).length;
-  if (pendingPermissions > 0) {
+  const pendingUserInputs = pendingInteractions.filter(
+    (interaction) => interaction?.kind === "userInput",
+  ).length;
+  if (pendingPermissions > 0 || pendingUserInputs > 0) {
+    const onlyInput = pendingPermissions === 0;
+    const onlyPermission = pendingUserInputs === 0;
     return {
-      kind: "permission",
+      kind: onlyInput ? "userInput" : "permission",
       tone: "warning",
-      icon: "shield",
-      label: pendingPermissions === 1 ? "待审批" : `${pendingPermissions} 项待审批`,
-      title: "审批状态",
+      icon: onlyInput ? "info" : "shield",
+      label: onlyInput
+        ? pendingUserInputs === 1
+          ? "待回答"
+          : `${pendingUserInputs} 项待回答`
+        : onlyPermission
+          ? pendingPermissions === 1
+            ? "待审批"
+            : `${pendingPermissions} 项待审批`
+          : "待审批与回答",
+      title: onlyInput ? "回答状态" : "交互状态",
       details: [
-        { label: "待审批", value: `${pendingPermissions} 项` },
-        { label: "说明", value: "处理审批后当前任务才会继续" },
+        ...(pendingPermissions > 0
+          ? [{ label: "待审批", value: `${pendingPermissions} 项` }]
+          : []),
+        ...(pendingUserInputs > 0
+          ? [{ label: "待回答", value: `${pendingUserInputs} 项` }]
+          : []),
+        { label: "说明", value: "处理阻塞交互后当前任务才会继续" },
         subagentDetail,
       ],
     };
