@@ -1320,3 +1320,93 @@
 - **预防措施**：复用弹层内容时先分离展示组件与定位/焦点/关闭语义；发布相关 E2E 不应写死版本号。直接运行 package 的 `vite build` 会清掉 `dist/version.json`，回归前应使用 `scripts/build-dcode-ui.sh` 生成追溯文件。
 - **状态**：UI 63 文件 / 455 单测、构建、UX、smoke 60fps、视觉 80 张通过。
 - **关联**：`workbench/apps/dcode-ui/src/app/ContextUsageSummary.tsx`、`src/app/SessionInsightsPopover.tsx`、`src/zcode/contextGroups.ts`、`scripts/e2e-ux.mjs`
+
+## EXP-0096：实时 Token 速率要区分浏览器接收估算与请求结算精确值
+
+- **日期**：2026-12-16
+- **场景**：用户希望底部状态栏显示 Token 消耗速率与实时速率，并参考 DSH `dsh-live-token-stats`。
+- **根因**：Phase 19 只有轮级 `outputTokens/modelDurationMs`，普通 Provider 通常没有 `modelDurationMs`；V4 `row.delta` 只有文本 append，没有 Token 数或逐 chunk 时间；Web replayable 链路拿不到被门禁的 `stream.chunk`，且 `streamPaths.inputText=false`。但核心已有独立 `model.request.metrics` 通知，包含 `durationMs/timeToFirstContentMs/outputTokens/querySource`，可直接订阅。
+- **解决方案**：UI-only `LiveTokenTracker` 观测行文本增长，复用插件的 3 秒窗口、300ms 停顿与 ASCII/非 ASCII density 回退，生成中显示带 `~` 的接收速率估算；`turnHeader.outputTokens` 增量校准输出 Token；空闲优先展示 `model.request.metrics` 的精确 decode TPS、输出与 TTFT。所有时间仅使用浏览器本地接收时钟，不与协议 Timestamp 混算。
+- **预防措施**：先区分 snapshot、live notification 与被门禁的 raw telemetry，再决定指标口径；DeepSeek BPE 词表不能冒充多 Provider 通用分词器；replayable 不支持工具参数流式追加；metrics 是 live-only，必须按 sessionId、`querySource="main_turn"`、eventSeq 过滤并在会话/epoch 切换时清理；无法获得服务端逐 chunk 事实时，实时值必须明确标“浏览器接收速率估算”。
+- **状态**：Phase 21 已通过独立验收：UI 65 文件 / 471 单测、生产构建、smoke 60fps、UX（真实流式 + 精确空闲指标 + 390px）、视觉 80 张、类型检查、Lint 0 error、核心边界 19,356 文件零差异；`passed=true`。
+- **关联**：`workbench/apps/dcode-ui/src/app/liveTokenStats.ts`、`useLiveTokenStats.ts`、`ComposerStatsDock.tsx`、`src/zcode/generationMetrics.ts`、`connection.ts`、`docs/research/statusbar-live-token-rate-2026-12-16.md`
+
+## EXP-0097：详情浮层标签换行要先约束栅格列，而不是压缩文字
+
+- **日期**：2026-12-16
+- **场景**：实时 Token 详情浮层中的“实时速度 / 上次请求 TPS”等标签在窄列内逐字换行，数值列挤占标签空间。
+- **根因**：共享浮层使用 `grid-template-columns: 1fr auto`，`auto` 数值列会按长模型 ID 的最小内容宽度扩张，`1fr` 标签列因此被压到很窄；标签未设置单行约束，长数值也未显式允许换行。
+- **解决方案**：实时 Token 浮层栅格改为 `max-content minmax(0, 1fr)`；标签 `white-space: nowrap`，数值 `min-width: 0` 并 `overflow-wrap: anywhere`。长模型 ID 只在数值列内换行，标签保持单行，浮层仍保持原有 280px 紧凑宽度。
+- **预防措施**：详情浮层的几何验收必须同时检查标签行高/横向溢出、数值溢出和浮层视口边界；桌面与 390px 窄屏都要复跑，不能只靠文本存在性断言。
+- **状态**：UI 65 文件 / 471 单测、生产构建、Lint 0 error、smoke 60fps、UX、视觉 80 张、桌面七项回归与打包成品桌面/390px 验证通过；独立验收 `passed=true`。预览包 `0.16.1-phase21-preview.2` 位于 `artifacts/phase21-preview-2/`，源码 package 版本已恢复 `0.16.0`。
+- **关联**：`workbench/apps/dcode-ui/src/app/StatPopoverButton.tsx`、`src/styles-status.css`、`scripts/e2e-ux.mjs`
+
+## EXP-0098：阻塞交互不能只渲染 permission，userInput 也必须可达
+
+- **日期**：2026-12-16
+- **场景**：用户反馈完全访问下仍出现授权提示，却没有可选择的授权入口。
+- **根因**：dcode 主视图只查找 `pendingInteractions[kind="permission"]`；V4 将 `ExitPlanMode` / `AskUserQuestion` 投影为 `userInput`。用户本机日志证实 `mode="yolo"` 的 `ExitPlanMode` 以 `tool.userInteraction` 等待回答，最终因无 UI 入口被停止任务取消。另有 `payload.fullAccessOption` 未合并进权限选项的协议遗漏；390px 下移动侧边栏 `z-index:45` 还会盖住普通审批按钮。
+- **解决方案**：按原始队列顺序渲染首个 `permission` / `userInput`；权限卡合并完全访问选项；新增内联 userInput 面板，支持计划审批、单选/多选问答、自定义反馈、上下题与跳过，并经 `resolveInteraction` 回传；状态栏补“待回答”。阻塞交互出现时收起移动侧边栏/上下文浮层，并把面板层级提高到侧边栏之上。
+- **预防措施**：阻塞交互验收必须枚举 V4 `pendingInteractionSchema` 的 kind，不能只测 permission；侧栏“等待回答”与主视图操作入口必须同时可达；完全访问不等于跳过需要用户决策的交互，应明确展示选择而不是留白。
+- **状态**：UI 66 文件 / 480 单测、生产构建、类型检查、Lint 0 error、smoke 60fps、UX（完全访问下真实 ExitPlanMode + 390px 可点性）、视觉 80 张、核心边界、桌面 7/7、打包成品闭环与独立验收全部通过；`passed=true`。预览包 `0.16.1-phase21-preview.3` 位于 `artifacts/phase21-preview-3/`。
+- **关联**：`docs/research/blocking-interactions-2026-12-16.md`、`workbench/apps/dcode-ui/src/app/App.tsx`、`src/app/runtimeStatus.ts`、`src/zcode/connection.ts`
+
+## EXP-0099：长文本详情行需要独立于标签列的通栏布局
+
+- **日期**：2026-12-17
+- **场景**：实时 Token 详情中的“请求模型”和“统计口径”仍出现多行换行，用户希望减少换行。
+- **根因**：Phase 21.1 前的 `max-content minmax(0, 1fr)` 栅格必须为最长标签“上次结算 TTFT（客户端观测）”预留宽度，普通数值被压到剩余窄列；模型 ID 与统计说明只能逐段换行。仅调整共享栅格会让其他长标签重新换行。
+- **解决方案**：给 `DetailRow` 增加显式 `stacked` 布局，仅为“请求模型”和“统计口径”通栏渲染：标签保持单行，值使用完整内容宽度；普通读数继续使用原有两列栅格。
+- **预防措施**：长文本行与普通指标行应使用不同布局语义；E2E 同时断言普通标签不换行、长文本值行数受控、数值不溢出，并在桌面与 390px 复跑。
+- **状态**：UI 67 文件 / 489 单测、生产构建、类型检查、Lint 0 error、smoke 500 轮 60fps、UX 桌面/390px、视觉 80 张、桌面七项回归、打包成品验证与独立验收通过；打包成品中“请求模型”1 行、“统计口径”2 行，值宽 254px，无横向溢出。预览包 `0.16.1-phase21-preview.4` 位于 `artifacts/phase21-preview-4/`。
+- **关联**：`workbench/apps/dcode-ui/src/app/StatPopoverButton.tsx`、`src/app/ComposerStatsDock.tsx`、`src/styles-status.css`、`scripts/e2e-ux.mjs`
+
+## EXP-0100：Windows 进程树终止后要等待退出再删除测试目录
+
+- **日期**：2026-12-17
+- **场景**：预览包桌面七项回归连续两次在 `test-desktop-resources.mjs` 清理临时目录时失败。
+- **根因**：`killTree()` 只同步调用 `taskkill /T /F`，未等待子进程 `exit`；Windows 进程句柄和运行时文件仍短暂持有时，`rmSync(RUN_DIR)` 立即执行会报 `EPERM`。这是测试清理竞态，不是 staging 服务断言失败。
+- **解决方案**：终止进程树后等待子进程退出（带超时），并对临时目录删除做有限重试；不改变启动、版本、native require 或 manifest 断言。
+- **预防措施**：Windows E2E 清理必须先确认进程结束，再删除其 cwd/可执行文件所在目录；删除锁定时有限重试，避免把清理竞态误判为产品回归。
+- **状态**：已修复；`test-desktop-resources.mjs` 连续复跑通过，桌面七项回归 7/7。
+- **关联**：`scripts/test-desktop-resources.mjs`、`artifacts/phase21-preview-4/desktop-regression.log`
+
+## EXP-0101：预览包 staging 版本断言应读取构建工作副本
+
+- **日期**：2026-12-17
+- **场景**：源码 package 保持正式 `0.16.0`，构建工作副本使用 `0.16.1-phase21-preview.4`；staging 服务、manifest 与打包 smoke 已是预览版，但测试仍与源码 package 比较。
+- **根因**：`test-desktop-resources.mjs`、`test-desktop-package.mjs` 与 `e2e-ux.mjs` 的版本断言指向 `workbench/apps/*/package.json`，而产物内容与版本来自 `workbench/.work/zcode/apps/*`。预览版本隔离策略下两者故意不同。
+- **解决方案**：staging、打包 smoke 与 UX 的版本断言改为读取构建工作副本的 UI/desktop package；正式版本两者相同，预览版本也不会被迫污染源码版本。
+- **预防措施**：验证构建产物时必须使用该产物的实际构建输入，不能用源仓库版本替代预览工作副本版本。
+- **状态**：已修复；staging 资源测试与 win-unpacked/portable 打包 smoke 均按预览工作副本版本通过。
+- **关联**：`scripts/test-desktop-resources.mjs`、`scripts/test-desktop-package.mjs`、`scripts/e2e-ux.mjs`、`artifacts/phase21-preview-4/`
+
+## EXP-0102：内置 Provider 配置不能打补丁，只能写个人 Provider 配置
+
+- **日期**：2026-12-17
+- **场景**：用户反馈 MiniMax M Plan 已开放 DeepSeek，要求 dcode 适配。
+- **根因**：模型清单来自内置 Provider 配置，但这份配置有两个硬约束：核心源码被 `verify-core-boundary.sh` 逐文件哈希锁定；运行时又会由上游 CDN 整份替换（`ZCodeBuiltinRemoteSynchronizer` 写 active 文件）。因此“改 `config/provider/zcode-builtin.json`”与“往 runtime 配置打补丁”都不可行——前者挂核心边界 Gate，后者几小时内失效。
+- **解决方案**：改走核心已开放的 `addPersonalModel`：写入 `personalModelIds` 与一条精确模型规则，模型即成为核心里的一等公民（模型下拉、连接测试、思考档位、上下文窗口都生效），且不受上游刷新影响。dcode 侧维护「套餐模型目录」，按厂商声明的上下文/输出/思考档位显式写入参数，上游日后收进模板时解析端会去重吸收。
+- **预防措施**：判断“能不能改上游数据源”前先看它的两个属性：是否被哈希锁定、是否会被远端整份替换；两者任一为真就走个人覆盖层这一层持久缝。
+- **状态**：UI 67 文件 / 488 单测、类型检查、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、Lint 0 error 与核心边界全部通过。
+- **关联**：`docs/research/minimax-plan-model-catalog-2026-12-17.md`、`workbench/apps/dcode-ui/src/zcode/planModelCatalog.ts`、`src/app/ProviderForms.tsx`
+
+## EXP-0103：E2E 子进程会继承宿主的服务鉴权 token
+
+- **日期**：2026-12-17
+- **场景**：在 dcode 桌面端内置 Agent 里跑 `bash scripts/e2e-smoke.sh`，server 打印出监听地址却在 30 秒内“未就绪”，日志里没有任何 server 侧错误。
+- **根因**：桌面端主进程给 server 注入 `ZCODE_SERVER_AUTH_TOKEN`；Agent 进程继承了这套环境，E2E 脚本 spawn 的 server 又继承一次，于是 `/api/*` 全部 401，而脚本的就绪探测不带 token。核心的鉴权中间件只保护 `/api/*` 与 `/ws`，所以静态资源仍可访问，症状看起来像“服务器没起来”。
+- **解决方案**：`scripts/lib/desktop-test-env.mjs` 在构造子进程环境时显式剔除 `ZCODE_SERVER_AUTH_TOKEN`——E2E 自带的 server 必须自己决定是否鉴权。
+- **预防措施**：在宿主应用内部跑测试时，审计子进程继承的环境变量：鉴权 token、端点 origin、端口与数据目录都要显式覆盖或剔除，不能靠“默认值”。
+- **状态**：修复后 smoke、Provider、UX 三个 E2E 全部通过。
+- **关联**：`scripts/lib/desktop-test-env.mjs`、`scripts/e2e-smoke.mjs`
+
+## EXP-0104：用户已开着 Edge 时 Playwright 的 launch 会失败，要用独立 profile 的 persistent context
+
+- **日期**：2026-12-17
+- **场景**：本机 22 个 `msedge.exe` 进程在跑时，E2E 报“找不到可用的 Edge/Chrome”，底层错误是 `browserType.launch: Target page, context or browser has been closed`；直接跑 `msedge.exe --headless=new --screenshot=...` 也只建出 profile 目录、不产出截图。
+- **根因**：Edge 单实例——新进程被当成已运行实例的命令转发后立刻退出，Playwright 只看到目标消失。`chromium.launchPersistentContext` 用独立 profile 起进程时不会走这条转发路径，实测可用。
+- **解决方案**：新增 `scripts/lib/launch-browser.mjs`：先按原路径试 `chromium.launch()`，失败后对同一候选改用 `launchPersistentContext` + 独立临时 profile，并把 context 包成脚本使用的 Browser 形状（`newPage`/`contexts`/`close`）；四个 E2E 脚本共用该实现。
+- **预防措施**：不要把“浏览器起不来”直接判成测试失败；先区分是浏览器崩溃、单实例转发还是路径缺失，再决定用哪种启动方式。
+- **状态**：修复后 Provider E2E 与 UX E2E 在用户开着 Edge 的情况下通过。
+- **关联**：`scripts/lib/launch-browser.mjs`、`scripts/e2e-provider.mjs`、`scripts/e2e-ux.mjs`

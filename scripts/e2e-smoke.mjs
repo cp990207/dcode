@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
+import { launchE2EBrowser } from "./lib/launch-browser.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 // 环境变量仅用于升级演练等隔离场景；未设置时保持原有路径与端口。
@@ -183,26 +184,7 @@ async function waitForHttp(url, timeoutMs, label) {
 async function launchBrowser() {
   const requireFromWc = createRequire(pathToFileURL(join(WC, "package.json")));
   const { chromium } = requireFromWc("playwright-core");
-  try {
-    return await chromium.launch({ channel: "msedge", headless: true });
-  } catch (error) {
-    log(`msedge channel 启动失败，尝试本机浏览器路径：${error.message}`);
-  }
-  const candidates = [
-    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-  ];
-  for (const executablePath of candidates) {
-    if (!existsSync(executablePath)) continue;
-    try {
-      return await chromium.launch({ executablePath, headless: true });
-    } catch (error) {
-      log(`浏览器启动失败 ${executablePath}: ${error.message}`);
-    }
-  }
-  throw new Error("找不到可用的 Edge/Chrome");
+  return launchE2EBrowser({ chromium, log });
 }
 
 async function run() {
@@ -323,8 +305,10 @@ async function run() {
       MOCK_TEXT,
       { timeout: 30000 },
     );
+    await page.waitForSelector(".stat-pill.live", { timeout: 10_000 });
     const statusbar = await page.locator(".statusbar").innerText();
     if (!/\d+\s*轮/.test(statusbar)) throw new Error(`轮次统计缺失：${statusbar}`);
+    if (!statusbar.includes("token")) throw new Error(`实时 Token 读数缺失：${statusbar}`);
     log(`收到回复，状态栏：${statusbar.replace(/\s+/g, " ")}`);
 
     log("检查轮次分组与工具组");

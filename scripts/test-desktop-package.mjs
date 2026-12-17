@@ -17,7 +17,8 @@ const APP = join(WC, "apps", "dcode-desktop");
 const EXE = resolve(
   process.env.DCODE_DESKTOP_EXE || join(APP, "release", "win-unpacked", "dcode.exe"),
 );
-const UI_PKG = join(ROOT, "workbench", "apps", "dcode-ui", "package.json");
+const UI_PKG = join(WC, "apps", "dcode-ui", "package.json");
+const DESKTOP_PKG = join(WC, "apps", "dcode-desktop", "package.json");
 const TSX = join(WC, "node_modules", "tsx", "dist", "cli.mjs");
 const MOCK_BIN = join(
   ROOT,
@@ -240,9 +241,7 @@ async function runSmokeProcess(exe, dir, extraEnv = {}) {
 async function main() {
   if (!existsSync(EXE)) throw new Error(`缺少打包产物：${EXE}（先运行 bash scripts/build-desktop.sh）`);
   const uiVersion = JSON.parse(readFileSync(UI_PKG, "utf8")).version;
-  const desktopVersion = JSON.parse(
-    readFileSync(join(ROOT, "workbench", "apps", "dcode-desktop", "package.json"), "utf8"),
-  ).version;
+  const desktopVersion = JSON.parse(readFileSync(DESKTOP_PKG, "utf8")).version;
   if (basename(EXE).toLowerCase() === "dcode.exe") {
     const packageRoot = dirname(EXE);
     const resources = join(packageRoot, "resources");

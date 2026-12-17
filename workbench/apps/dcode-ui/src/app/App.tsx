@@ -64,6 +64,12 @@ import {
 import { ToolCard, ToolGroup, type ToolControl } from "./ToolCall";
 import { ReasoningMessage } from "./ReasoningMessage";
 import { approvalRisk, approvalShortcut } from "../zcode/approvals";
+import {
+  firstBlockingInteraction,
+  permissionOptions,
+  type InteractionAnswer,
+} from "./interactionModel";
+import { UserInputPanel } from "./UserInputPanel";
 import { summarizeCapabilities, type CommandItem, type SkillItem } from "../zcode/capabilities";
 import {
   describeRewindError,
@@ -153,6 +159,7 @@ export function App() {
     insightsLoading,
     insightsError,
     refreshInsights,
+    lastRequestMetrics,
     createProvider,
     createCustomProvider,
     addProviderModel,
@@ -307,10 +314,17 @@ export function App() {
     },
     [insights, insightsError, refreshInsights],
   );
-  const permission = view.pendingInteractions?.find(
-    (interaction: any) => interaction.kind === "permission",
-  );
+  const interaction = firstBlockingInteraction(view.pendingInteractions);
+  const interactionId = interaction?.interactionId;
+  const interactionKind = interaction?.payload?.kind ?? interaction?.kind;
   const activeMode = normalizeAccessMode(view.config?.mode);
+
+  useEffect(() => {
+    if (!interactionId) return;
+    // 阻塞交互必须优先于移动侧边栏/上下文浮层；否则窄屏下侧边栏会盖住批准按钮。
+    setMobileSidebarOpen(false);
+    setShowContext(false);
+  }, [interactionId]);
 
   const changeAccessMode = useCallback(
     async (next: AccessMode) => {
@@ -1132,8 +1146,19 @@ export function App() {
           </div>
         ) : null}
 
-        {permission ? (
-          <ApprovalPanel interaction={permission} onResolve={resolveInteraction} />
+        {interaction && interactionKind === "permission" ? (
+          <ApprovalPanel
+            key={interaction.interactionId}
+            interaction={interaction}
+            onResolve={resolveInteraction}
+          />
+        ) : null}
+        {interaction && interactionKind === "userInput" ? (
+          <UserInputPanel
+            key={interaction.interactionId}
+            interaction={interaction}
+            onResolve={resolveInteraction}
+          />
         ) : null}
 
         {view.plan ? <PlanPanel plan={view.plan} /> : null}
@@ -1264,6 +1289,7 @@ export function App() {
             view={view}
             connected={connected}
             showSubagents={false}
+            requestMetrics={lastRequestMetrics}
           />
           <span className="statusbar-spacer" />
           <ContextMeterButton
@@ -2052,11 +2078,11 @@ function ApprovalPanel({
   onResolve,
 }: {
   interaction: any;
-  onResolve: (interactionId: string, optionId: string) => Promise<void>;
+  onResolve: (interactionId: string, answer: InteractionAnswer) => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string>();
   const payload = interaction.payload ?? {};
-  const options = payload.options ?? [];
+  const options = permissionOptions(payload);
   const risk = approvalRisk(payload);
   const allowRef = useRef<HTMLButtonElement>(null);
   const denyRef = useRef<HTMLButtonElement>(null);
@@ -2065,7 +2091,7 @@ function ApprovalPanel({
     if (busy) return;
     setBusy(optionId);
     try {
-      await onResolve(interaction.interactionId, optionId);
+      await onResolve(interaction.interactionId, { optionId });
     } finally {
       setBusy(undefined);
     }
@@ -2114,6 +2140,11 @@ function ApprovalPanel({
     if (kind === "deny") return "D";
     return undefined;
   };
+  const shortcutHints = [
+    options.some((option: any) => option.kind === "allowOnce") ? "A 允许一次" : undefined,
+    options.some((option: any) => option.kind === "allowAlways") ? "Shift+A 总是允许" : undefined,
+    options.some((option: any) => option.kind === "deny") ? "D 拒绝" : undefined,
+  ].filter(Boolean);
 
   return (
     <section className="approval" aria-label="权限审批">
@@ -2156,7 +2187,9 @@ function ApprovalPanel({
         {options.length === 0 ? <span className="approval-summary">没有可用的审批选项。</span> : null}
       </div>
       <div className="approval-hint">
-        A 允许一次 · Shift+A 总是允许 · D 拒绝；输入框内不触发快捷键
+        {shortcutHints.length > 0
+          ? `${shortcutHints.join(" · ")}；输入框内不触发快捷键`
+          : "请选择一个审批选项。"}
       </div>
     </section>
   );

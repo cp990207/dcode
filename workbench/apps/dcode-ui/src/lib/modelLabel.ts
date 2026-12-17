@@ -26,6 +26,7 @@ const BRANDS: Record<string, string> = {
 
 const THOUGHT_LABELS: Record<string, string> = {
   max: "Max",
+  xhigh: "极高",
   high: "High",
   medium: "Medium",
   low: "Low",

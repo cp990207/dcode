@@ -2,6 +2,7 @@ import { connectViaWebSocket } from "@zcode/client";
 import {
   V4_WIRE_PROTOCOL_VERSION,
   type ClientHello,
+  type ModelRequestMetricsFact,
 } from "@zcode/shared/zcode-protocol-v4";
 import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type Row, type SessionView } from "./rows";
 import { ConversationSnapshotBarrier } from "./conversationSnapshotBarrier";
@@ -33,6 +34,7 @@ import type { ProviderSettingsView } from "@zcode/services";
 import { convertToZCodeAgentMcpServer, type ZCodeAgentMcpServer } from "@zcode/shared";
 import { uiStorage } from "./storage";
 import { normalizeSessionInsights, type SessionInsights } from "./sessionInsights";
+import type { InteractionAnswer } from "./interaction";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
 
@@ -50,6 +52,7 @@ export interface ZCodeSessionOptions {
   onSessionError?: (error: string | undefined) => void;
   onSessionBootstrapState?: (state: "loading" | "ready" | "error") => void;
   onArchiveMembershipChanged?: () => void;
+  onModelRequestMetrics?: (fact: ModelRequestMetricsFact) => void;
   workspacePath?: string;
   wsUrl?: string;
   reconnectPolicy?: Partial<ReconnectPolicy>;
@@ -253,6 +256,23 @@ export class ZCodeSessionClient {
       if (epoch === this.transportEpoch) this.onFrame(frame);
     });
     this.disposers.push(() => dispose?.dispose?.());
+
+    // Model request metrics are an existing independent notification. Unlike
+    // raw telemetry, the public service method is available to replayable Web
+    // clients; older Hosts simply do not expose it.
+    if (typeof this.agent.onDynamicModelRequestMetrics === "function") {
+      try {
+        const dispose = this.agent.onDynamicModelRequestMetrics({
+          workspacePath: this.projectRoot,
+        })((fact: ModelRequestMetricsFact) => {
+          if (epoch !== this.transportEpoch || fact.sessionId !== this.sessionId) return;
+          this.options.onModelRequestMetrics?.(fact);
+        });
+        this.disposers.push(() => dispose?.dispose?.());
+      } catch {
+        /* Old Host/CLI: keep the status bar on row-derived estimates. */
+      }
+    }
 
     const disposeConfig = this.agent.onDynamicWorkspaceConfigFrame({
       workspacePath: this.projectRoot,
@@ -779,11 +799,15 @@ export class ZCodeSessionClient {
     return service.getView();
   }
 
+  /**
+   * 模板 Provider 创建后要拿到 providerId：套餐新模型必须写进同一个 Provider，
+   * 而核心返回的 providerId 可能因同名模板已被占用而与 templateId 不同。
+   */
   async createProvider(input: {
     templateId?: string;
     providerName?: string;
     initialConfig: Record<string, any>;
-  }): Promise<ProviderSettingsView> {
+  }): Promise<{ view: ProviderSettingsView; providerId: string }> {
     const service = this.services?.providerSettingsService;
     if (!service?.createPersonalProvider) throw new Error("Provider 设置服务不可用");
     const result = await service.createPersonalProvider({
@@ -792,7 +816,8 @@ export class ZCodeSessionClient {
       initialConfig: input.initialConfig,
     });
     await this.loadModels();
-    return result?.view ?? this.loadProviderSettings();
+    const view = result?.view ?? (await this.loadProviderSettings());
+    return { view, providerId: String(result?.providerId ?? input.templateId ?? "") };
   }
 
   /**
@@ -1238,7 +1263,7 @@ export class ZCodeSessionClient {
       .catch(() => undefined);
   }
 
-  async resolveInteraction(interactionId: string, optionId: string): Promise<void> {
+  async resolveInteraction(interactionId: string, answer: InteractionAnswer): Promise<void> {
     if (!this.sessionId) throw new Error("会话未创建");
     if (!this.agent) throw new Error("连接未就绪，请等待重连完成");
     const ack = await this.agent.sendConversationCommandV4({
@@ -1246,7 +1271,7 @@ export class ZCodeSessionClient {
       projectId: this.projectId,
       envelope: this.envelope("resolveInteraction", this.sessionId, {
         interactionId,
-        answer: { optionId },
+        answer,
       }),
     });
     if (ack?.status !== "accepted") {

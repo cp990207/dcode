@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ZCodeSessionClient, type ConnectionStatus } from "../zcode/connection";
+import type { InteractionAnswer } from "../zcode/interaction";
 import type { ReconnectState } from "../zcode/reconnect";
 import { emptyView, type Row, type SessionView } from "../zcode/rows";
 import { recordEvent } from "./diagnostics";
@@ -11,6 +12,10 @@ import type { FileRewindPreview } from "../zcode/rewind";
 import type { DirectoryListing } from "../zcode/directories";
 import type { ProviderSettingsView } from "@zcode/services";
 import type { SessionInsights } from "../zcode/sessionInsights";
+import {
+  normalizeGenerationRequestMetrics,
+  type GenerationRequestMetrics,
+} from "../zcode/generationMetrics";
 import {
   addWorkspace as addWorkspaceEntry,
   defaultWorkspaceEntry,
@@ -43,7 +48,7 @@ export interface ZCodeSessionState {
   openSession: (sessionId: string) => void;
   switchModel: (providerId: string, modelId: string, thought?: string) => Promise<void>;
   switchMode: (mode: "plan" | "build" | "guarded" | "yolo") => Promise<void>;
-  resolveInteraction: (interactionId: string, optionId: string) => Promise<void>;
+  resolveInteraction: (interactionId: string, answer: InteractionAnswer) => Promise<void>;
   mcpServers: McpServerItem[];
   mcpLoading: boolean;
   mcpError?: string;
@@ -83,11 +88,12 @@ export interface ZCodeSessionState {
   insightsLoading: boolean;
   insightsError?: string;
   refreshInsights: () => Promise<void>;
+  lastRequestMetrics?: GenerationRequestMetrics;
   createProvider: (input: {
     templateId?: string;
     providerName?: string;
     initialConfig: Record<string, any>;
-  }) => Promise<void>;
+  }) => Promise<{ providerId: string }>;
   createCustomProvider: (input: {
     providerName?: string;
     initialConfig: Record<string, any>;
@@ -153,6 +159,7 @@ export function useZCodeSession(): ZCodeSessionState {
   const [insights, setInsights] = useState<SessionInsights>();
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [insightsError, setInsightsError] = useState<string>();
+  const [lastRequestMetrics, setLastRequestMetrics] = useState<GenerationRequestMetrics>();
   const [sessionError, setSessionError] = useState<string>();
   const [sessionBootstrapping, setSessionBootstrapping] = useState(false);
   const [archivedSessions, setArchivedSessions] = useState<ArchivedSession[]>([]);
@@ -277,6 +284,16 @@ export function useZCodeSession(): ZCodeSessionState {
         setSessionBootstrapping(state === "loading");
       },
       onArchiveMembershipChanged: refreshArchivedSessions,
+      onModelRequestMetrics: (fact) => {
+        const next = normalizeGenerationRequestMetrics(fact, fact.sessionId);
+        if (!next) return;
+        setLastRequestMetrics((current) => {
+          if (current?.sessionId === next.sessionId && current.eventSeq >= next.eventSeq) {
+            return current;
+          }
+          return next;
+        });
+      },
     });
     clientRef.current = client;
     archivedRequestId.current += 1;
@@ -287,6 +304,7 @@ export function useZCodeSession(): ZCodeSessionState {
     setInsights(undefined);
     setInsightsLoading(false);
     setInsightsError(undefined);
+    setLastRequestMetrics(undefined);
     setView(emptyView());
     setStatus("connecting");
     setError(undefined);
@@ -308,7 +326,8 @@ export function useZCodeSession(): ZCodeSessionState {
     setInsights(undefined);
     setInsightsLoading(false);
     setInsightsError(undefined);
-  }, [view.sessionId]);
+    setLastRequestMetrics(undefined);
+  }, [view.sessionId, view.logEpoch]);
 
   useEffect(() => {
     if (status !== "connected" || !activeWorkspace) return;
@@ -412,8 +431,8 @@ export function useZCodeSession(): ZCodeSessionState {
     [],
   );
 
-  const resolveInteraction = useCallback(async (interactionId: string, optionId: string) => {
-    await clientRef.current?.resolveInteraction(interactionId, optionId);
+  const resolveInteraction = useCallback(async (interactionId: string, answer: InteractionAnswer) => {
+    await clientRef.current?.resolveInteraction(interactionId, answer);
   }, []);
 
   const refreshMcp = useCallback(async () => {
@@ -560,10 +579,12 @@ export function useZCodeSession(): ZCodeSessionState {
     }) => {
       const client = clientRef.current;
       if (!client) throw new Error("客户端未连接");
-      setProviderSettings(await client.createProvider(input));
+      const result = await client.createProvider(input);
+      setProviderSettings(result.view);
       // The first Provider changes the app from "no model" to usable; retry
       // the session in place instead of asking the user to reload.
       await client.ensureSession();
+      return { providerId: result.providerId };
     },
     [],
   );
@@ -708,6 +729,7 @@ export function useZCodeSession(): ZCodeSessionState {
     insightsLoading,
     insightsError,
     refreshInsights,
+    lastRequestMetrics,
     createProvider,
     createCustomProvider,
     addProviderModel,

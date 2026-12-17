@@ -14,12 +14,15 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
+import { launchE2EBrowser } from "./lib/launch-browser.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const DIST = join(WC, "apps", "dcode-ui", "dist");
+// The browser under test is served from the build working copy, which may
+// intentionally carry a preview version while the source package stays stable.
 const UI_PACKAGE = JSON.parse(
-  await readFile(join(ROOT, "workbench", "apps", "dcode-ui", "package.json"), "utf8"),
+  await readFile(join(WC, "apps", "dcode-ui", "package.json"), "utf8"),
 );
 const UI_VERSION = UI_PACKAGE.version;
 const UI_PHASE = UI_PACKAGE.dcode.phase;
@@ -51,6 +54,139 @@ function log(line) {
   const text = `[${new Date().toISOString()}] ${line}`;
   logs.push(text);
   console.log(text);
+}
+
+async function assertLiveDetailLayout(page, context) {
+  const layout = await page.locator(".stat-popover-live").evaluate((panel) => {
+    const rows = [...panel.querySelectorAll(".stat-row")].map((row) => {
+      const label = row.querySelector("dt");
+      const value = row.querySelector("dd");
+      if (!label || !value) throw new Error("实时 Token 明细行缺少 dt/dd");
+      const labelStyle = getComputedStyle(label);
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const valueRange = document.createRange();
+      valueRange.selectNodeContents(value);
+      return {
+        label: label.textContent ?? "",
+        labelHeight: label.getBoundingClientRect().height,
+        lineHeight: Number.parseFloat(labelStyle.lineHeight),
+        labelLineRects: range.getClientRects().length,
+        labelWhiteSpace: labelStyle.whiteSpace,
+        labelOverflow: label.scrollWidth - label.clientWidth,
+        stacked: row.classList.contains("stat-row-stacked"),
+        valueWidth: value.getBoundingClientRect().width,
+        valueLineRects: valueRange.getClientRects().length,
+        valueOverflow: value.scrollWidth - value.clientWidth,
+      };
+    });
+    const rect = panel.getBoundingClientRect();
+    const panelStyle = getComputedStyle(panel);
+    return {
+      rows,
+      contentWidth:
+        panel.clientWidth -
+        Number.parseFloat(panelStyle.paddingLeft) -
+        Number.parseFloat(panelStyle.paddingRight),
+      width: rect.width,
+      left: rect.left,
+      right: rect.right,
+      viewportWidth: window.innerWidth,
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  const wrapped = layout.rows.filter(
+    (row) =>
+      row.labelLineRects > 1 ||
+      row.labelWhiteSpace !== "nowrap" ||
+      row.labelHeight > row.lineHeight + 1 ||
+      row.labelOverflow > 1,
+  );
+  if (wrapped.length > 0) {
+    throw new Error(`${context} 实时 Token 标签换行或溢出：${JSON.stringify(wrapped)}`);
+  }
+  const overflowingValues = layout.rows.filter((row) => row.valueOverflow > 1);
+  if (overflowingValues.length > 0) {
+    throw new Error(`${context} 实时 Token 数值溢出：${JSON.stringify(overflowingValues)}`);
+  }
+  const longTextRows = layout.rows.filter(
+    (row) => row.label === "请求模型" || row.label === "统计口径",
+  );
+  if (longTextRows.length !== 2) {
+    throw new Error(`${context} 实时 Token 长文本行缺失：${JSON.stringify(longTextRows)}`);
+  }
+  const crampedLongTextRows = longTextRows.filter(
+    (row) => !row.stacked || row.valueWidth < layout.contentWidth - 1 || row.valueLineRects > 2,
+  );
+  if (crampedLongTextRows.length > 0) {
+    throw new Error(
+      `${context} 实时 Token 长文本行仍过窄或换行过多：${JSON.stringify(crampedLongTextRows)}`,
+    );
+  }
+  if (
+    layout.pageOverflow ||
+    layout.left < 0 ||
+    layout.right > layout.viewportWidth ||
+    layout.width > layout.viewportWidth - 15
+  ) {
+    throw new Error(`${context} 实时 Token 浮层超出视口：${JSON.stringify(layout)}`);
+  }
+  return layout;
+}
+
+async function assertInteractionPanelLayout(page, context) {
+  await page.locator(".sidebar").evaluate(async (sidebar) => {
+    await Promise.all(sidebar.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  await settleLayout(page);
+  const layout = await page.locator(".interaction-panel").evaluate((panel) => {
+    const rect = panel.getBoundingClientRect();
+    const buttons = [...panel.querySelectorAll("button")].map((button) => {
+      const buttonRect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const hit = document.elementFromPoint(
+        buttonRect.left + buttonRect.width / 2,
+        buttonRect.top + buttonRect.height / 2,
+      );
+      return {
+        text: button.textContent ?? "",
+        left: buttonRect.left,
+        right: buttonRect.right,
+        top: buttonRect.top,
+        bottom: buttonRect.bottom,
+        visible:
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          style.pointerEvents !== "none" &&
+          Number(style.opacity) > 0,
+        hit: Boolean(hit && (hit === button || button.contains(hit))),
+      };
+    });
+    return {
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      buttons,
+    };
+  });
+  if (
+    layout.pageOverflow ||
+    layout.left < 0 ||
+    layout.right > layout.viewportWidth ||
+    layout.top < 0 ||
+    layout.bottom > layout.viewportHeight
+  ) {
+    throw new Error(`${context} 阻塞交互面板超出视口：${JSON.stringify(layout)}`);
+  }
+  const blocked = layout.buttons.filter((button) => !button.visible || !button.hit);
+  if (blocked.length > 0) {
+    throw new Error(`${context} 阻塞交互按钮被遮挡或不可点击：${JSON.stringify(blocked)}`);
+  }
+  return layout;
 }
 
 function required(path, hint) {
@@ -180,26 +316,7 @@ async function waitForHttp(url, timeoutMs, label) {
 async function launchBrowser() {
   const requireFromWc = createRequire(pathToFileURL(join(WC, "package.json")));
   const { chromium } = requireFromWc("playwright-core");
-  try {
-    return await chromium.launch({ channel: "msedge", headless: true });
-  } catch (error) {
-    log(`msedge channel 启动失败，尝试本机浏览器路径：${error.message}`);
-  }
-  const candidates = [
-    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-  ];
-  for (const executablePath of candidates) {
-    if (!existsSync(executablePath)) continue;
-    try {
-      return await chromium.launch({ executablePath, headless: true });
-    } catch (error) {
-      log(`浏览器启动失败 ${executablePath}: ${error.message}`);
-    }
-  }
-  throw new Error("找不到可用的 Edge/Chrome");
+  return launchE2EBrowser({ chromium, log });
 }
 
 function pause(milliseconds, response) {
@@ -258,12 +375,23 @@ async function settleLayout(page) {
 }
 
 async function startReasoningMock() {
+  let planApprovalTriggered = false;
+  let planApprovalContinued = false;
   const server = createServer(async (request, response) => {
     if (request.method !== "POST") {
       response.writeHead(405).end();
       return;
     }
-    request.resume();
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const asksForPlanApproval =
+      !planApprovalTriggered && body.includes("__DCODE_PLAN_APPROVAL__");
+    if (asksForPlanApproval) planApprovalTriggered = true;
+    const continuingPlanApproval =
+      planApprovalTriggered && !asksForPlanApproval && !planApprovalContinued;
+    const replyText =
+      continuingPlanApproval ? "Plan approval continued." : "UX mock reply.";
+    if (continuingPlanApproval) planApprovalContinued = true;
     response.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-cache",
@@ -289,6 +417,38 @@ async function startReasoningMock() {
     };
 
     try {
+      if (asksForPlanApproval) {
+        send({
+          type: "message_start",
+          message: {
+            id: "ux-plan-approval-message",
+            type: "message",
+            role: "assistant",
+            model: "mock-model",
+            content: [],
+            usage: { input_tokens: 3, output_tokens: 0 },
+          },
+        });
+        send({
+          type: "content_block_start",
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "toolu_exit_plan_mode",
+            name: "ExitPlanMode",
+            input: { plan: "Implement the approved plan." },
+          },
+        });
+        send({ type: "content_block_stop", index: 0 });
+        send({
+          type: "message_delta",
+          delta: { stop_reason: "tool_use", stop_sequence: null },
+          usage: { output_tokens: 12 },
+        });
+        send({ type: "message_stop" });
+        response.end();
+        return;
+      }
       send({
         type: "message_start",
         message: {
@@ -304,7 +464,7 @@ async function startReasoningMock() {
       await streamText(REASONING_TEXT, 0, "thinking", 24);
       send({ type: "content_block_stop", index: 0 });
       send({ type: "content_block_start", index: 1, content_block: { type: "text", text: "" } });
-      await streamText("UX mock reply.", 1, "text", 8);
+      await streamText(replyText, 1, "text", 8);
       send({ type: "content_block_stop", index: 1 });
       send({
         type: "message_delta",
@@ -422,6 +582,27 @@ async function run() {
     if ((await reasoning.locator(".reasoning-stream-caret").count()) !== 1) {
       throw new Error("运行态思考过程缺少流式光标");
     }
+    await page.waitForSelector('.stat-pill.live .live-reading[data-live-phase="generating"]', {
+      timeout: 10_000,
+    });
+    await page.waitForFunction(
+      () => /tok\/s/.test(document.querySelector(".stat-pill.live .live-rate")?.textContent ?? ""),
+      null,
+      { timeout: 10_000 },
+    );
+    const liveGeneratingText = await page.locator(".stat-pill.live").innerText();
+    if (!liveGeneratingText.includes("token")) {
+      throw new Error(`实时状态栏缺少输出 Token：${liveGeneratingText}`);
+    }
+    await page.locator(".stat-pill.live").click();
+    await page.waitForSelector(".stat-popover", { timeout: 5_000 });
+    const liveGeneratingDetails = await page.locator(".stat-popover").innerText();
+    for (const label of ["实时速度", "平均速度", "首字延迟", "统计口径"]) {
+      if (!liveGeneratingDetails.includes(label)) {
+        throw new Error(`实时 Token 明细缺少：${label}`);
+      }
+    }
+    await page.keyboard.press("Escape");
     const reasoningFont = await reasoning
       .locator(".reasoning-text")
       .evaluate((element) => getComputedStyle(element).fontFamily);
@@ -458,6 +639,19 @@ async function run() {
       "UX mock reply.",
       { timeout: 30000 },
     );
+    await page.waitForSelector('.stat-pill.live .live-reading[data-live-phase="idle"]', {
+      timeout: 10_000,
+    });
+    await page.waitForSelector('.stat-pill.live .live-reading[data-live-exact="true"]', {
+      timeout: 10_000,
+    });
+    await page.locator(".stat-pill.live").click();
+    await page.waitForSelector(".stat-popover", { timeout: 5_000 });
+    const settledLiveDetails = await page.locator(".stat-popover").innerText();
+    if (!settledLiveDetails.includes("上次请求输出")) {
+      throw new Error(`空闲状态未使用精确请求指标：${settledLiveDetails}`);
+    }
+    await page.keyboard.press("Escape");
     const assistantFont = await page
       .locator(".assistant-text")
       .first()
@@ -1195,6 +1389,50 @@ async function run() {
       { timeout: 10000 },
     );
 
+    // V4 的 planEnabled 与权限模式独立：选择“计划模式”会开启计划闸门，但当前
+    // yolo 权限模式保持不变。这正是用户日志中 mode=yolo 仍触发 ExitPlanMode 的状态。
+    await page.locator(".mode-trigger").click();
+    await page.waitForSelector(".mode-menu", { timeout: 10000 });
+    await page.locator(".mode-menu-item", { hasText: "计划模式" }).click();
+    await page.waitForFunction(() => !document.querySelector(".mode-menu"), null, {
+      timeout: 10000,
+    });
+    if ((await page.locator(".mode-trigger-label").innerText()) !== "完全访问") {
+      throw new Error("开启计划闸门后完全访问模式被意外改变");
+    }
+
+    log("完全访问下真实 ExitPlanMode 仍必须提供可点击的计划审批入口");
+    await page.locator(".composer textarea").fill("__DCODE_PLAN_APPROVAL__");
+    await page.locator("button.send-button").click();
+    await page.waitForSelector('.interaction-panel[data-interaction-kind="userInput"]', {
+      timeout: 15000,
+    });
+    if ((await page.locator(".mode-trigger-label").innerText()) !== "完全访问") {
+      throw new Error("计划审批触发前权限模式不是完全访问");
+    }
+    const planPanelText = await page.locator(".interaction-panel").innerText();
+    if (!planPanelText.includes("计划审批") || !planPanelText.includes("批准并退出计划模式")) {
+      throw new Error(`计划审批入口缺失：${planPanelText}`);
+    }
+    await assertInteractionPanelLayout(page, "桌面完全访问计划审批");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "plan-approval.png") });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertInteractionPanelLayout(page, "390px 完全访问计划审批");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "plan-approval-390.png") });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.getByTestId("user-input-option-approve").click();
+    await page.waitForFunction(() => !document.querySelector(".interaction-panel"), null, {
+      timeout: 10000,
+    });
+    await page.waitForFunction(
+      () => document.body.innerText.includes("Plan approval continued."),
+      null,
+      { timeout: 30000 },
+    );
+    log("计划审批批准后任务继续，面板正常收场");
+
     log("新会话继承工作区最近模式");
     await page.locator(".mode-trigger").click();
     await page.waitForSelector(".mode-menu", { timeout: 10000 });
@@ -1259,7 +1497,7 @@ async function run() {
     log("DSH 风格状态栏读数、运行态与明细");
     await page.goto(`${SERVER_BASE}/?visual=statusbar`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".statusbar .stat-pill", { timeout: 30000 });
-    const statusReadings = ["7 轮 159 步", "117 tok/s", "68.2M tok", "缓存命中 99%", "69 tok/s", "1,248 token", "71%"];
+    const statusReadings = ["7 轮 159 步", "117 tok/s", "68.2M tok", "缓存命中 99%", "68.7 tok/s", "1,248 token", "71%"];
     await page.waitForFunction(
       (readings) => {
         const text = document.querySelector(".statusbar")?.innerText ?? "";
@@ -1290,13 +1528,28 @@ async function run() {
     for (const label of ["缓存命中", "未缓存输入", "缓存读", "缓存写", "输出", "总计"]) {
       if (!usageDetails.includes(label)) throw new Error(`用量明细缺少：${label}`);
     }
+    await page.locator(".stat-pill.live").click();
+    await page.waitForFunction(() => document.querySelectorAll(".stat-popover").length === 1, null, {
+      timeout: 5000,
+    });
+    const liveDetails = await page.locator(".stat-popover").innerText();
+    for (const label of ["上次请求 TPS（精确）", "上次请求输出", "上次请求 TTFT", "请求模型", "统计口径"]) {
+      if (!liveDetails.includes(label)) throw new Error(`实时 Token 明细缺少：${label}`);
+    }
+    await assertLiveDetailLayout(page, "桌面");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "statusbar-live-details.png") });
     await page.keyboard.press("Escape");
     await page.screenshot({ path: join(ARTIFACT_DIR, "statusbar-stats.png") });
 
     await page.goto(`${SERVER_BASE}/?visual=statusbar-running`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".statusbar .stat-pill.runtime", { timeout: 30000 });
     const runtimeText = await page.locator(".statusbar").innerText();
-    if (!runtimeText.includes("Read · 24.0s") || !runtimeText.includes("子 Agent 2 运行 / 3 结束")) {
+    if (
+      !runtimeText.includes("Read · 24.0s") ||
+      !runtimeText.includes("子 Agent 2 运行 / 3 结束") ||
+      !runtimeText.includes("~53 tok/s") ||
+      !runtimeText.includes("~2,123 token")
+    ) {
       throw new Error(`运行态状态栏缺少数值：${runtimeText.replace(/\n/g, " | ")}`);
     }
     await page.locator(".stat-pill.runtime").click();
@@ -1327,6 +1580,12 @@ async function run() {
         runtimeWidth: Math.round(runtime?.getBoundingClientRect().width ?? 0),
         subagentWidth: Math.round(document.querySelector(".stat-pill.subagents")?.getBoundingClientRect().width ?? 0),
         readingHidden: reading ? getComputedStyle(reading).display === "none" : false,
+        liveRateVisible: Boolean(
+          document.querySelector(".stat-pill.live .live-rate")?.getBoundingClientRect().width,
+        ),
+        liveOutputHidden: getComputedStyle(
+          document.querySelector(".stat-pill.live .live-output-group") ?? document.body,
+        ).display === "none",
         runtimeLabel: runtime?.getAttribute("aria-label") ?? "",
       };
     });
@@ -1337,6 +1596,14 @@ async function run() {
     if (narrow.runtimeWidth < 24 || narrow.subagentWidth < 24) {
       throw new Error(`390px 图标按钮点击目标过小：${JSON.stringify(narrow)}`);
     }
+    if (!narrow.liveRateVisible || !narrow.liveOutputHidden) {
+      throw new Error(`390px 实时速率降级异常：${JSON.stringify(narrow)}`);
+    }
+    await page.locator(".stat-pill.live").click();
+    await page.waitForSelector(".stat-popover-live", { timeout: 5000 });
+    await assertLiveDetailLayout(page, "390px");
+    await page.screenshot({ path: join(ARTIFACT_DIR, "statusbar-live-details-390.png") });
+    await page.keyboard.press("Escape");
 
     for (const width of [1100, 1024, 901]) {
       await page.setViewportSize({ width, height: 800 });

@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.30（2026-12-14）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；G4 待 2026-12-17
+> 状态：v0.34（2026-12-17）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；G4 待 2026-12-17
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -19,6 +19,9 @@
 > Phase 15 详细计划：[phase-15-reasoning-stream.md](phase-15-reasoning-stream.md)；调研：[reasoning-stream-ux-2026-12-07.md](../docs/research/reasoning-stream-ux-2026-12-07.md)
 > Phase 16 详细计划：[phase-16-desktop-shell-scroll-splash.md](phase-16-desktop-shell-scroll-splash.md)；Phase 17 详细计划：[phase-17-startup-splash-single-surface.md](phase-17-startup-splash-single-surface.md)；Phase 18 详细计划：[phase-18-conversation-width.md](phase-18-conversation-width.md)；调研：[conversation-width-ux-2026-12-10.md](../docs/research/conversation-width-ux-2026-12-10.md)；Phase 19 详细计划：[phase-19-statusbar.md](phase-19-statusbar.md)；调研：[statusbar-observability-2026-12-10.md](../docs/research/statusbar-observability-2026-12-10.md)
 > Phase 20 详细计划：[phase-20-session-insights.md](phase-20-session-insights.md)；调研：[session-insights-2026-12-14.md](../docs/research/session-insights-2026-12-14.md)
+> Phase 21 详细计划：[phase-21-statusbar-token-rate.md](phase-21-statusbar-token-rate.md)；调研：[statusbar-live-token-rate-2026-12-16.md](../docs/research/statusbar-live-token-rate-2026-12-16.md)
+> Phase 21.1 详细计划：[phase-21-1-blocking-interactions.md](phase-21-1-blocking-interactions.md)；调研：[blocking-interactions-2026-12-16.md](../docs/research/blocking-interactions-2026-12-16.md)
+> Phase 22 详细计划：[phase-22-minimax-plan-models.md](phase-22-minimax-plan-models.md)；调研：[minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -46,6 +49,10 @@
 | Phase 18 | 对话内容宽度与留白 | 1440px 响应式内容列、正文/代码/表格/工具/思考同列宽、几何与视觉回归 | G18 |
 | Phase 19 | 状态栏信息与运行态 | DSH 风格读数、运行态/子 Agent、窗口范围、统一浮层与窄屏降级 | G19 |
 | Phase 20 | 会话面板、上下文洞察与任务摘要 | 环境/组成/增量/子 Agent 浮层、顶部入口、Todo 摘要、上下文时间线 | G20 |
+| Phase 21 | 状态栏 Token 速率与实时读数 | 3s 窗口 TPS、TTFT、停顿、usage 校准、空闲精确请求指标 | G21 |
+| Phase 21.1 | 阻塞交互与授权选择 | userInput 面板、fullAccessOption、窄屏防遮挡、完整应答 | G21.1 |
+| Phase 21.2 | 实时 Token 详情布局 | 长文本行通栏、标签单行、桌面/390px 几何回归 | G21.2 |
+| Phase 22 | MiniMax 套餐新模型 | 套餐模型目录、个人 Provider 配置补齐、思考档位 | G22 |
 
 ```mermaid
 flowchart LR
@@ -72,7 +79,11 @@ flowchart LR
   P16 --> P17[Phase 17 启动界面单一表面]
   P17 --> P18[Phase 18 对话内容宽度]
   P18 --> P19[Phase 19 状态栏信息与运行态]
-  P19 --> P20[Phase 20 会话面板与上下文洞察]
+   P19 --> P20[Phase 20 会话面板与上下文洞察]
+    P20 --> P21[Phase 21 状态栏实时 Token 速率]
+    P21 --> P21_1[Phase 21.1 阻塞交互与授权选择]
+    P21_1 --> P21_2[Phase 21.2 实时 Token 详情布局]
+    P21_2 --> P22[Phase 22 MiniMax 套餐新模型]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -377,6 +388,42 @@ flowchart LR
 - 通过现有 `readSession(existing-only)` 的 `step-finish` 持久 usage 还原真实请求序列，不修改 ZCode 核心、V4 schema 或 Server API。
 - 验证：UI 63 文件 / 453 单测、类型检查、Lint 0 error、构建、UX、smoke 60fps、视觉 80 张、参考完整性与核心边界通过；独立验收 `passed=true`。Gate：[phase-20-gate.md](../docs/phase-20-gate.md)。
 
+## Phase 21：状态栏 Token 速率与实时读数（独立验收通过）
+
+> 计划：[phase-21-statusbar-token-rate.md](phase-21-statusbar-token-rate.md)；调研：[statusbar-live-token-rate-2026-12-16.md](../docs/research/statusbar-live-token-rate-2026-12-16.md)；分支：`phase/21-statusbar-token-rate`。
+
+- 对齐 DSH `0.3.0-rc.2` 与 `dsh-live-token-stats@0.4.11` 的真实窗口、停顿、TTFT 与空闲结算语义。
+- UI-only 观测 V4 行增量，3 秒窗口 density 估算；官方 `turnHeader.outputTokens` 校准；订阅现有 `model.request.metrics` 提供空闲精确 TPS。
+- 新增实时 Token pill 与详情，390px 优先保留速率；不改核心、V4、Server API 或桌面壳。
+- 验证：UI 65 文件 / 471 单测、构建、smoke 60fps、UX、视觉 80、Lint 0 error、核心边界通过；独立验收 `passed=true`。
+
+## Phase 21.1：阻塞交互与授权选择修复（独立验收通过）
+
+> 计划：[phase-21-1-blocking-interactions.md](phase-21-1-blocking-interactions.md)；调研：[blocking-interactions-2026-12-16.md](../docs/research/blocking-interactions-2026-12-16.md)；Gate：[phase-21-1-gate.md](../docs/phase-21-1-gate.md)。
+
+- 主视图按原始队列渲染 `permission` / `userInput`，修复完全访问下 `ExitPlanMode` / `AskUserQuestion` 无入口。
+- 新增计划审批与问答面板，贯通完整 `resolveInteraction` 应答，合并 `fullAccessOption`。
+- 阻塞交互出现时收起移动侧边栏和上下文浮层，390px 按钮不被遮挡。
+- UI 66 文件 / 480 单测、构建、smoke、UX、视觉 80、桌面七项与打包成品闭环通过；独立验收 `passed=true`。
+
+## Phase 21.2：实时 Token 详情布局优化（独立验收通过）
+
+> Gate：[phase-21-2-gate.md](../docs/phase-21-2-gate.md)。
+
+- “请求模型”和“统计口径”使用通栏布局，标签单行、值占满 254px 内容宽度。
+- 桌面与 390px 下长模型 ID 1 行、统计说明 2 行，无横向溢出。
+- UI 67 文件 / 489 单测、构建、smoke、UX、视觉 80、桌面七项、打包成品与独立验收通过。
+
+## Phase 22：MiniMax 套餐新模型（DeepSeek）适配
+
+> 计划：[phase-22-minimax-plan-models.md](phase-22-minimax-plan-models.md)；调研：[minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)；Gate：[phase-22-gate.md](../docs/phase-22-gate.md)。
+
+- 内置 Provider 配置由上游 CDN 整份下发且核心哈希锁定，不能打补丁；改走核心已开放的 `addPersonalModel`，模型写进个人 Provider 配置。
+- dcode UI 侧新增「套餐模型目录」：MiniMax M Plan 补齐 `DeepSeek-Flash`（1M 上下文 / 384K 输出 / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`。
+- 创建 Provider 时默认勾选补齐，编辑器提供「套餐新模型」区块逐个/全部添加；上游日后收进模板后条目自动消失。
+- 验证：UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80、Lint 0 error、核心边界通过；随 `0.17.0` 发布。
+- 顺带修复 E2E 装置：剔除继承的 `ZCODE_SERVER_AUTH_TOKEN`；Edge 单实例转发时改用独立 profile 的 persistent context。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -402,10 +449,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–19 已整合，Phase 20 已发布；当前发布 tag `v0.16.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–22 已整合；当前发布 tag `v0.17.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

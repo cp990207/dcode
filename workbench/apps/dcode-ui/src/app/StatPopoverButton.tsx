@@ -7,6 +7,8 @@ import { usePopoverPosition } from "../components/usePopoverPosition";
 export interface DetailRow {
   label: string;
   value: string;
+  /** Long notes use the full panel width instead of the shared label/value columns. */
+  stacked?: boolean;
 }
 
 export interface StatPopoverButtonProps {
@@ -67,7 +69,7 @@ export function StatPopoverButton({
   const panel = open ? (
     <div
       ref={panelRef}
-      className="stat-popover"
+      className={`stat-popover${className ? ` stat-popover-${className}` : ""}`}
       role="dialog"
       aria-label={title}
       tabIndex={-1}
@@ -78,7 +80,7 @@ export function StatPopoverButton({
       </div>
       <dl>
         {rows.map((row) => (
-          <div key={row.label} className="stat-row">
+          <div key={row.label} className={`stat-row${row.stacked ? " stat-row-stacked" : ""}`}>
             <dt>{row.label}</dt>
             <dd>{row.value}</dd>
           </div>
