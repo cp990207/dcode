@@ -57,6 +57,11 @@ export function AnimatedDisclosure({
       {
         duration: 260,
         easing: "cubic-bezier(0.2, 0, 0, 1)",
+        // A finished animation normally stops affecting computed styles. Keep
+        // the zero-height closing frame until React commits the unmount;
+        // otherwise the natural-height body can flash for one paint. Opening
+        // stays unfilled so streamed content can keep growing after the motion.
+        fill: open ? "none" : "forwards",
       },
     );
     void animation.finished.catch(() => undefined);

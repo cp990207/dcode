@@ -239,6 +239,163 @@ async function assertTokenPopoverLayout(page, context) {
   return layout;
 }
 
+async function assertOverlayGeometry(page, panelSelector, triggerSelector, context) {
+  await page.waitForSelector(panelSelector, { timeout: 10_000 });
+  await page.waitForTimeout(400);
+  const geometry = await page.evaluate(
+    ({ panelSelector, triggerSelector }) => {
+      const panel = document.querySelector(panelSelector);
+      const trigger = document.querySelector(triggerSelector);
+      if (!panel || !trigger) throw new Error(`${context} overlay or trigger missing`);
+      const panelRect = panel.getBoundingClientRect();
+      const triggerRect = trigger.getBoundingClientRect();
+      return {
+        parentIsBody: panel.parentElement === document.body,
+        gap: triggerRect.top - panelRect.bottom,
+        left: panelRect.left,
+        right: panelRect.right,
+        top: panelRect.top,
+        bottom: panelRect.bottom,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      };
+    },
+    { panelSelector, triggerSelector },
+  );
+  if (
+    !geometry.parentIsBody ||
+    Math.abs(geometry.gap - 8) > 2 ||
+    geometry.left < -1 ||
+    geometry.right > geometry.viewportWidth + 1 ||
+    geometry.top < -1 ||
+    geometry.bottom > geometry.viewportHeight + 1
+  ) {
+    throw new Error(`${context} overlay geometry invalid: ${JSON.stringify(geometry)}`);
+  }
+  return geometry;
+}
+
+async function assertModalBackdrop(page, context) {
+  await page.waitForSelector(".modal-backdrop", { timeout: 10_000 });
+  const geometry = await page.locator(".modal-backdrop").evaluate((backdrop) => {
+    const rect = backdrop.getBoundingClientRect();
+    return {
+      parentIsBody: backdrop.parentElement === document.body,
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  if (
+    !geometry.parentIsBody ||
+    geometry.left < -1 ||
+    geometry.right > geometry.viewportWidth + 1 ||
+    geometry.top < -1 ||
+    geometry.bottom > geometry.viewportHeight + 1
+  ) {
+    throw new Error(`${context} modal backdrop invalid: ${JSON.stringify(geometry)}`);
+  }
+  return geometry;
+}
+
+async function assertPackagedDisclosureClose(page, rootSelector, toggleSelector, context) {
+  const toggle = page.locator(rootSelector).first().locator(toggleSelector).first();
+  await toggle.evaluate((element) => {
+    if (element.getAttribute("aria-expanded") !== "true") element.click();
+  });
+  await page.waitForFunction(
+    ({ selector }) => {
+      const disclosure = document.querySelector(selector)?.querySelector(".animated-disclosure");
+      return Boolean(
+        disclosure &&
+          disclosure.getAttribute("data-open") === "true" &&
+          !disclosure.hasAttribute("data-animating"),
+      );
+    },
+    { selector: rootSelector },
+    { timeout: 5000 },
+  );
+  await page.evaluate(
+    ({ selector, toggleSelector }) => {
+      const root = document.querySelector(selector);
+      const toggle = root?.querySelector(toggleSelector);
+      if (!root || !toggle) throw new Error("packaged disclosure toggle missing");
+      const trace = { samples: [], done: false };
+      window.__dcodePackagedDisclosureTrace = trace;
+      const originalAnimate = Element.prototype.animate;
+      window.__dcodePackagedDisclosureRestore = () => {
+        Element.prototype.animate = originalAnimate;
+      };
+      Element.prototype.animate = function (...args) {
+        const animation = originalAnimate.apply(this, args);
+        if (this.classList.contains("animated-disclosure")) {
+          animation.addEventListener(
+            "finish",
+            () => {
+              if (!this.isConnected) return;
+              trace.samples.push({
+                open: this.getAttribute("data-open"),
+                animating: this.getAttribute("data-animating"),
+                height: this.getBoundingClientRect().height,
+                opacity: Number(getComputedStyle(this).opacity),
+                animations: this.getAnimations().length,
+                finished: true,
+              });
+            },
+            { once: true },
+          );
+        }
+        return animation;
+      };
+      const sample = () => {
+        const disclosure = root.querySelector(".animated-disclosure");
+        if (!disclosure) {
+          trace.done = trace.samples.length > 0;
+          return;
+        }
+        trace.samples.push({
+          open: disclosure.getAttribute("data-open"),
+          animating: disclosure.getAttribute("data-animating"),
+          height: disclosure.getBoundingClientRect().height,
+          opacity: Number(getComputedStyle(disclosure).opacity),
+          animations: disclosure.getAnimations().length,
+        });
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+      toggle.click();
+    },
+    { selector: rootSelector, toggleSelector },
+  );
+  await page.waitForFunction(() => window.__dcodePackagedDisclosureTrace?.done === true, null, {
+    timeout: 5000,
+  });
+  const trace = await page.evaluate(() => {
+    window.__dcodePackagedDisclosureRestore?.();
+    const value = window.__dcodePackagedDisclosureTrace;
+    delete window.__dcodePackagedDisclosureTrace;
+    delete window.__dcodePackagedDisclosureRestore;
+    return value;
+  });
+  const firstActiveClose = trace.samples.findIndex(
+    (sample) => sample.open === "false" && sample.animating === "true" && sample.animations > 0,
+  );
+  if (firstActiveClose < 0) throw new Error(`${context} close animation missing`);
+  const flashed = trace.samples.slice(firstActiveClose).filter(
+    (sample) =>
+      sample.open === "false" &&
+      (sample.animations === 0 || sample.finished === true) &&
+      (sample.height > 1 || sample.opacity > 0.01),
+  );
+  if (flashed.length > 0) {
+    throw new Error(`${context} flashed before unmount: ${JSON.stringify(flashed)}`);
+  }
+  return { frames: trace.samples.length };
+}
+
 async function main() {
   if (!existsSync(EXE)) throw new Error(`missing packaged app: ${EXE}`);
   await mkdir(OUT, { recursive: true });
@@ -336,8 +493,15 @@ async function main() {
 
     await page.locator(".mode-trigger").click();
     await page.waitForSelector(".mode-menu", { timeout: 10_000 });
+    const packagedModeLayout = await assertOverlayGeometry(
+      page,
+      ".mode-menu",
+      ".mode-trigger",
+      "packaged mode menu",
+    );
     await page.locator(".mode-menu-item", { hasText: "完全访问" }).click();
     await page.waitForSelector(".dialog-confirm", { timeout: 10_000 });
+    const packagedBackdropLayout = await assertModalBackdrop(page, "packaged full-access confirmation");
     await page.locator(".dialog-ack input").check();
     await page.getByRole("button", { name: "确认启用", exact: true }).click();
     await page.waitForFunction(
@@ -425,6 +589,33 @@ async function main() {
     });
     await page.keyboard.press("Escape");
 
+    const toolsVisualUrl = new URL("/?visual=tools", page.url()).toString();
+    await page.goto(toolsVisualUrl, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".tool-group-body", { timeout: 30_000 });
+    const packagedToolCardClose = await assertPackagedDisclosureClose(
+      page,
+      ".tool-card",
+      ".tool-head",
+      "packaged tool card",
+    );
+    const packagedToolGroupClose = await assertPackagedDisclosureClose(
+      page,
+      ".tool-group",
+      ".tool-group-head",
+      "packaged tool group",
+    );
+    await page.locator(".model-trigger").evaluate((element) => {
+      element.focus();
+      element.click();
+    });
+    const packagedModelLayout = await assertOverlayGeometry(
+      page,
+      ".model-popover",
+      ".model-trigger",
+      "packaged model menu",
+    );
+    await page.keyboard.press("Escape");
+
     const result = {
       passed: true,
       exe: EXE,
@@ -438,6 +629,15 @@ async function main() {
       tokenPopover: {
         desktop: desktopTokenLayout,
         narrow: narrowTokenLayout,
+      },
+      overlays: {
+        mode: packagedModeLayout,
+        model: packagedModelLayout,
+        backdrop: packagedBackdropLayout,
+      },
+      disclosureClose: {
+        toolCard: packagedToolCardClose,
+        toolGroup: packagedToolGroupClose,
       },
       desktopScreenshot,
       narrowScreenshot,

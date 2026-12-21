@@ -37,7 +37,7 @@ export function StatPopoverButton({
 }: StatPopoverButtonProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const position = usePopoverPosition(triggerRef, 280, "left", 8, label);
+  const position = usePopoverPosition(triggerRef, 280, "left", 8, `${label}:${open}`);
 
   useEffect(() => {
     if (!open) return;

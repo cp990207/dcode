@@ -52,3 +52,13 @@
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮均 `hit=true`；实时 Token 浮层在桌面/390px 下标签单行、长模型 ID 1 行、统计口径 2 行、无横向溢出。
 - 产物位于根目录 `release/`；旧 `0.17.0` 已备份到 `artifacts/release-0.18.0/preflight-0.17.0/`。
 - 独立验收：全新验证者复跑 9 条标准，`passed=true`，evidence 非空；证据 `artifacts/release-0.18.0/independent-verification.json`。
+
+## 6. Phase 24.1 披露与浮层交互修复（2026-12-21）
+
+- 根因：`AnimatedDisclosure` 关闭动画默认 `fill:none`，`finish` 后终态不再影响计算样式，React 卸载前恢复自然高度/透明度，导致整块正文回闪一帧。
+- 修复：关闭动画保留 `forwards` 终态到卸载，展开继续 `none`；新增 `OverlayPortal` 与动画锚点跟踪，修复模型/模式菜单、确认框和侧栏窗口的 fixed 包含块偏移。
+- UI 单测：70 文件 / 536 测试通过；类型检查与生产构建通过。
+- UX E2E：思考手动/自动收起、工具卡、嵌套工具组、快速反切、reduced motion、浮层锚点与确认框遮罩全部通过。
+- smoke：`load=439ms nodes=21757 folds=50 fps=60`；视觉基线 96 张通过，仅模型/模式菜单 8 张预期更新。
+- Lint：0 error / 10 条既有 warning；架构 0 violation；核心边界 19,356 文件哈希一致。
+- 桌面回归、打包成品与独立验收在 `0.18.1` 构建完成后补充；调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](release-0.18.1.md)。

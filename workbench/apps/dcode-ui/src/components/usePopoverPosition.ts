@@ -46,11 +46,28 @@ export function usePopoverPosition(
 
   useEffect(() => {
     if (!anchorRef) return;
+    let disposed = false;
+    let frame = 0;
     const update = () => {
       const next = computePosition(anchorRef.current, width, align, gap);
-      if (next) setPosition(next);
+      if (!next) return;
+      setPosition((current) =>
+        current &&
+        current.left === next.left &&
+        current.bottom === next.bottom &&
+        current.width === next.width
+          ? current
+          : next,
+      );
     };
     update();
+    const startedAt = performance.now();
+    const trackAnimatedAnchor = () => {
+      if (disposed) return;
+      update();
+      if (performance.now() - startedAt < 360) frame = requestAnimationFrame(trackAnimatedAnchor);
+    };
+    frame = requestAnimationFrame(trackAnimatedAnchor);
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
     let current = anchorRef.current;
     while (current) {
@@ -61,6 +78,8 @@ export function usePopoverPosition(
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);

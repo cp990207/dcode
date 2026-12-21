@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../components/Icon";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
+import { OverlayPortal } from "../components/OverlayPortal";
 import { copyText } from "../lib/clipboard";
 import { formatRelativeTime } from "../lib/format";
 import { DirectoryPicker } from "./DirectoryPicker";
@@ -677,6 +678,7 @@ function AddWorkspaceDialog({
   };
 
   return (
+    <OverlayPortal>
     <div className="modal-backdrop">
       <div
         className={browsing ? "dialog workspace-dialog browsing" : "dialog workspace-dialog"}
@@ -773,5 +775,6 @@ function AddWorkspaceDialog({
         )}
       </div>
     </div>
+    </OverlayPortal>
   );
 }

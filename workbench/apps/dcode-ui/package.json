@@ -1,10 +1,10 @@
 {
   "name": "@dcode/ui",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "private": true,
   "type": "module",
   "dcode": {
-    "phase": "Phase 24 · UI 视觉与交互现代化"
+    "phase": "Phase 24.1 · 披露与浮层交互修复"
   },
   "scripts": {
     "dev": "vite --port 5174",

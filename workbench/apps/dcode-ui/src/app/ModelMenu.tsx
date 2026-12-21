@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../components/Icon";
+import { OverlayPortal } from "../components/OverlayPortal";
 import { usePopoverPosition } from "../components/usePopoverPosition";
 import { formatModelLabel, formatThoughtLevel } from "../lib/modelLabel";
 
@@ -59,7 +60,7 @@ export function ModelMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const autoOpened = useRef(false);
-  const position = usePopoverPosition(triggerRef, 264, "right");
+  const position = usePopoverPosition(triggerRef, 264, "right", 8, open);
 
   const groups = visibleProviders(providers);
   const providerId = String(config?.modelSelection?.providerId ?? config?.provider ?? "");
@@ -208,115 +209,117 @@ export function ModelMenu({
       </button>
 
       {open ? (
-        <div
-          ref={rootRef}
-          className="model-popover"
-          style={position}
-          role="menu"
-          aria-label="模型设置"
-          tabIndex={-1}
-          onKeyDown={onPopoverKeyDown}
-        >
-          {pane === "root" ? (
-            <div className="mp-root">
-              <button type="button" role="menuitem" className="mp-cell" onClick={() => setPane("model")}>
-                <span className="mp-cell-label">模型</span>
-                <span className="mp-cell-value">{modelLabel}</span>
-                <Icon name="chevron-right" size={12} className="mp-cell-chevron" />
-              </button>
-              {thoughtLevels.length > 0 ? (
-                <button type="button" role="menuitem" className="mp-cell" onClick={() => setPane("effort")}>
-                  <span className="mp-cell-label">推理等级</span>
-                  <span className="mp-cell-value">{levelLabel || "—"}</span>
+        <OverlayPortal>
+          <div
+            ref={rootRef}
+            className="model-popover"
+            style={position}
+            role="menu"
+            aria-label="模型设置"
+            tabIndex={-1}
+            onKeyDown={onPopoverKeyDown}
+          >
+            {pane === "root" ? (
+              <div className="mp-root">
+                <button type="button" role="menuitem" className="mp-cell" onClick={() => setPane("model")}>
+                  <span className="mp-cell-label">模型</span>
+                  <span className="mp-cell-value">{modelLabel}</span>
                   <Icon name="chevron-right" size={12} className="mp-cell-chevron" />
                 </button>
-              ) : null}
-            </div>
-          ) : (
-            <div className="mp-pane">
-              <div className="mp-pane-head">
-                <button
-                  type="button"
-                  className="mp-back"
-                  aria-label="返回"
-                  onClick={() => setPane("root")}
-                >
-                  <Icon name="arrow-left" size={14} />
-                </button>
-                <span>{pane === "model" ? "模型" : "推理等级"}</span>
+                {thoughtLevels.length > 0 ? (
+                  <button type="button" role="menuitem" className="mp-cell" onClick={() => setPane("effort")}>
+                    <span className="mp-cell-label">推理等级</span>
+                    <span className="mp-cell-value">{levelLabel || "—"}</span>
+                    <Icon name="chevron-right" size={12} className="mp-cell-chevron" />
+                  </button>
+                ) : null}
               </div>
-
-              {pane === "model" ? (
-                <div className="mp-list" role="group" aria-label="模型列表">
-                  {groups.length === 0 ? (
-                    <div className="mp-empty">暂无可用模型。</div>
-                  ) : (
-                    groups.map((group) => (
-                      <div className="mp-group" key={group.providerId}>
-                        <div className="mp-group-label">{group.providerName ?? group.providerId}</div>
-                        {group.models.map((model) => {
-                          const selected =
-                            group.providerId === providerId && model.modelId === modelId;
-                          const key = `${group.providerId}/${model.modelId}`;
-                          return (
-                            <button
-                              key={key}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={selected}
-                              className={selected ? "mp-option selected" : "mp-option"}
-                              disabled={busy !== undefined}
-                              onClick={() => void chooseModel(group.providerId, model.modelId)}
-                            >
-                              <span className="mp-option-name">{formatModelLabel(model.modelId)}</span>
-                              {busy === key ? (
-                                <span className="mp-option-busy">切换中</span>
-                              ) : selected ? (
-                                <Icon name="check" size={14} className="mp-check" />
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))
-                  )}
+            ) : (
+              <div className="mp-pane">
+                <div className="mp-pane-head">
+                  <button
+                    type="button"
+                    className="mp-back"
+                    aria-label="返回"
+                    onClick={() => setPane("root")}
+                  >
+                    <Icon name="arrow-left" size={14} />
+                  </button>
+                  <span>{pane === "model" ? "模型" : "推理等级"}</span>
                 </div>
-              ) : (
-                <div className="mp-list" role="group" aria-label="推理等级列表">
-                  {thoughtLevels.length === 0 ? (
-                    <div className="mp-empty">当前模型未提供推理等级。</div>
-                  ) : (
-                    thoughtLevels.map((level) => (
-                      <button
-                        key={level}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={level === thought}
-                        className={level === thought ? "mp-option selected" : "mp-option"}
-                        disabled={busy !== undefined}
-                        onClick={() => void chooseThought(level)}
-                      >
-                        <span className="mp-option-name">{formatThoughtLevel(level)}</span>
-                        {busy === `thought:${level}` ? (
-                          <span className="mp-option-busy">切换中</span>
-                        ) : level === thought ? (
-                          <Icon name="check" size={14} className="mp-check" />
-                        ) : null}
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          )}
 
-          {error ? (
-            <div className="mp-error" role="alert">
-              <Icon name="alert" size={12} />
-              <span>{error}</span>
-            </div>
-          ) : null}
-        </div>
+                {pane === "model" ? (
+                  <div className="mp-list" role="group" aria-label="模型列表">
+                    {groups.length === 0 ? (
+                      <div className="mp-empty">暂无可用模型。</div>
+                    ) : (
+                      groups.map((group) => (
+                        <div className="mp-group" key={group.providerId}>
+                          <div className="mp-group-label">{group.providerName ?? group.providerId}</div>
+                          {group.models.map((model) => {
+                            const selected =
+                              group.providerId === providerId && model.modelId === modelId;
+                            const key = `${group.providerId}/${model.modelId}`;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={selected}
+                                className={selected ? "mp-option selected" : "mp-option"}
+                                disabled={busy !== undefined}
+                                onClick={() => void chooseModel(group.providerId, model.modelId)}
+                              >
+                                <span className="mp-option-name">{formatModelLabel(model.modelId)}</span>
+                                {busy === key ? (
+                                  <span className="mp-option-busy">切换中</span>
+                                ) : selected ? (
+                                  <Icon name="check" size={14} className="mp-check" />
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : (
+                  <div className="mp-list" role="group" aria-label="推理等级列表">
+                    {thoughtLevels.length === 0 ? (
+                      <div className="mp-empty">当前模型未提供推理等级。</div>
+                    ) : (
+                      thoughtLevels.map((level) => (
+                        <button
+                          key={level}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={level === thought}
+                          className={level === thought ? "mp-option selected" : "mp-option"}
+                          disabled={busy !== undefined}
+                          onClick={() => void chooseThought(level)}
+                        >
+                          <span className="mp-option-name">{formatThoughtLevel(level)}</span>
+                          {busy === `thought:${level}` ? (
+                            <span className="mp-option-busy">切换中</span>
+                          ) : level === thought ? (
+                            <Icon name="check" size={14} className="mp-check" />
+                          ) : null}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {error ? (
+              <div className="mp-error" role="alert">
+                <Icon name="alert" size={12} />
+                <span>{error}</span>
+              </div>
+            ) : null}
+          </div>
+        </OverlayPortal>
       ) : null}
     </div>
   );

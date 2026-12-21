@@ -5,6 +5,7 @@ import { PlanPanel } from "./PlanPanel";
 import { ComposerStatsDock } from "./ComposerStatsDock";
 import { StatPopoverButton } from "./StatPopoverButton";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { OverlayPortal } from "../components/OverlayPortal";
 import type { ContextInfo } from "../zcode/context";
 import type { GenerationRequestMetrics } from "../zcode/generationMetrics";
 import type { Row } from "../zcode/rows";
@@ -84,6 +85,17 @@ describe("ConfirmDialog", () => {
     );
     expect(html).toContain("我已了解风险");
     expect(html).toContain("disabled");
+  });
+});
+
+describe("OverlayPortal", () => {
+  it("keeps static markup available without a browser document", () => {
+    const html = renderToStaticMarkup(
+      <OverlayPortal>
+        <span>overlay content</span>
+      </OverlayPortal>,
+    );
+    expect(html).toContain("overlay content");
   });
 });
 

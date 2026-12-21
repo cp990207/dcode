@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.36（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化已收口，独立验收 `passed=true`，产品版本 `0.18.0`
+> 状态：v0.36（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化已收口，独立验收 `passed=true`，产品版本 `0.18.1`（Phase 24.1 披露与浮层交互修复）
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -57,6 +57,7 @@
 | Phase 22 | MiniMax 套餐新模型 | 套餐模型目录、个人 Provider 配置补齐、思考档位 | G22 |
 | Phase 23 | 工具长时间运行可感知性 | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与停止 | G23 |
 | Phase 24 | UI 视觉与交互现代化 | 石墨灰表面、语义色、滑动页签、披露与状态动效 | G24 |
+| Phase 24.1 | 披露与浮层交互修复 | 关闭回闪、transform 包含块、portal 与动画锚点 | G24.1 |
 
 ```mermaid
 flowchart LR
