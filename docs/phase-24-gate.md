@@ -59,6 +59,8 @@
 - 修复：关闭动画保留 `forwards` 终态到卸载，展开继续 `none`；新增 `OverlayPortal` 与动画锚点跟踪，修复模型/模式菜单、确认框和侧栏窗口的 fixed 包含块偏移。
 - UI 单测：70 文件 / 536 测试通过；类型检查与生产构建通过。
 - UX E2E：思考手动/自动收起、工具卡、嵌套工具组、快速反切、reduced motion、浮层锚点与确认框遮罩全部通过。
-- smoke：`load=439ms nodes=21757 folds=50 fps=60`；视觉基线 96 张通过，仅模型/模式菜单 8 张预期更新。
+- smoke：`load=374ms nodes=21757 folds=50 fps=60`；视觉基线 96 张通过，仅模型/模式菜单 8 张预期更新。
 - Lint：0 error / 10 条既有 warning；架构 0 violation；核心边界 19,356 文件哈希一致。
-- 桌面回归、打包成品与独立验收在 `0.18.1` 构建完成后补充；调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](release-0.18.1.md)。
+- 桌面：`0.18.1` ZIP、NSIS、portable 与 win-unpacked 已生成，打包内 `gitDirty=false`；七项回归 **7/7**，win-unpacked `total=1588ms`、portable `extraction=10018ms total=3269ms`，均 connected 与 workspace 持久化通过。
+- 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮 `hit=true`，模型/模式菜单锚点、确认框遮罩、工具卡/工具组关闭逐帧采样通过。
+- 独立验收在最终复跑后补充；调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](release-0.18.1.md)。

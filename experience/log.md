@@ -1458,5 +1458,5 @@
 - **根因**：`AnimatedDisclosure` 的 WAAPI 默认 `fill:none`，`onfinish` 后最后一帧不再影响计算样式；React state 卸载尚未提交时，元素回到 `height:auto/opacity:1`，`overflow:hidden` 无法限制 auto 高度，导致整块内容回闪一帧。工具组、工具卡、思考手动/自动收起共用该组件。另发现 composer 聚焦上浮的 `transform` 为 fixed 菜单/确认框建立包含块，模型菜单实测右边界超出视口。
 - **解决方案**：关闭动画使用 `fill:"forwards"` 保持 `height:0/opacity:0` 到卸载，展开继续 `fill:"none"` 以免冻结流式高度；新增 `OverlayPortal`，将模型/模式菜单、确认框、侧栏右键菜单和添加工作区对话框挂载到 body，SSR 保留内联回退。
 - **预防措施**：延迟卸载的动画必须在 `finish` 事件中同步采样，不能只等 detached 或截终态图；回归需覆盖手动/自动收起、嵌套工具组、快速反切和 reduced motion。`transform` 祖先内的 fixed 浮层应默认 portal，或用真实几何断言验证锚点与视口边界。
-- **状态**：修复前逐帧捕获 `height=224.515625/opacity=1` 的回闪帧；修复后思考、工具卡、工具组与快速反切均通过，模型/模式浮层锚定与确认框居中纳入 UX E2E。
+- **状态**：修复前逐帧捕获 `height=224.515625/opacity=1` 的回闪帧；修复后 UI 70 文件 / 536 单测、思考自动/手动收起、工具卡、嵌套工具组与快速反切均通过，模型/模式浮层锚定与确认框全屏遮罩纳入 UX 与打包成品验收；桌面七项 7/7。
 - **关联**：`workbench/apps/dcode-ui/src/app/AnimatedDisclosure.tsx`、`src/components/OverlayPortal.tsx`、`src/app/ModelMenu.tsx`、`src/app/ModeMenu.tsx`、`src/components/ConfirmDialog.tsx`、`src/components/ContextMenu.tsx`、`src/app/Sidebar.tsx`、`scripts/e2e-ux.mjs`、`docs/research/ui-disclosure-close-flash-2026-12-21.md`

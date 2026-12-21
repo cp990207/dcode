@@ -3,6 +3,7 @@
 > 日期：2026-12-21
 > 阶段：Phase 24.1 · 披露与浮层交互修复
 > 分支：`phase/24-ui-modernization`
+> 源码提交：`f60088d`
 > 范围：UI-only 交互修复；ZCode 核心、V4、Server API 与桌面生命周期零修改。
 
 ## 修复内容
@@ -17,12 +18,18 @@
 - UI 单测：70 文件 / 536 测试通过。
 - 类型检查与生产构建：通过。
 - UX E2E：全部通过，包含披露 `finish` 同步采样、快速反切、reduced motion、浮层锚点和确认框遮罩几何。
-- 跨进程 smoke：`load=439ms nodes=21757 folds=50 fps=60`。
+- 跨进程 smoke：`load=374ms nodes=21757 folds=50 fps=60`。
 - 视觉基线：96 张通过；仅更新模型/模式菜单的 8 张预期变化图。
 - UI Lint：0 error / 10 条既有 warning；脚本 Lint 0 warning / 0 error。
 - 架构检查：0 violation；核心边界 19,356 个参考文件哈希一致。
 
 ## 桌面发布
 
-- 正在重建 `0.18.1` ZIP、NSIS、portable 与 win-unpacked；旧 `0.18.0` 已校验并备份到 `artifacts/release-0.18.1/preflight-0.18.0/`。
-- 桌面七项回归、打包成品交互与独立验收结果将在构建完成后补充。
+- `0.18.1` ZIP、NSIS、portable 与 win-unpacked 已生成；打包内 `version.json` 为 `gitCommit=f60088df8fc583c07aa8fbc9164dbd5e7c5c38fd`、`gitDirty=false`。
+- ZIP：207,161,045 bytes，SHA-256 `7299e0ca6ce99bb448e5a216421cf5aa01aee9034c3e9d37fb14868eb7175f45`。
+- NSIS：163,098,939 bytes，SHA-256 `68c465bea057d40e8565cd8f062e5b782b1bdebcb48d5ce4f4966278c836d04f`。
+- Portable：211,358,944 bytes，SHA-256 `efe561163ff997382ac23d7cd17615ddb7b9e55f7f3ee77913b35a2b77a7a831`。
+- 旧 `0.18.0` 已校验并备份到 `artifacts/release-0.18.1/preflight-0.18.0/`。
+- 桌面七项回归 **7/7**；win-unpacked `total=1588ms`，portable `extraction=10018ms total=3269ms`，均 `connected=true`、`workspace-restart=persisted`，plugins=11、skills=9、commands=1、mcp=6。
+- 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮均 `hit=true`。模型/模式菜单锚点、确认框全屏遮罩、工具卡/工具组关闭逐帧采样均通过。
+- 独立验收结果在最终复跑后补充。
