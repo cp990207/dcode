@@ -33,3 +33,11 @@
 - 桌面七项回归 **7/7**；win-unpacked `total=1588ms`，portable `extraction=10018ms total=3269ms`，均 `connected=true`、`workspace-restart=persisted`，plugins=11、skills=9、commands=1、mcp=6。
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮均 `hit=true`。模型/模式菜单锚点、确认框全屏遮罩、工具卡/工具组关闭逐帧采样均通过。
 - 独立验收：全新验证者复跑 10 项标准，`passed=true`，evidence 非空；证据 `artifacts/release-0.18.1/independent-verification.json`。
+
+## 仓库发布与清理
+
+- 发布分支：`phase/24-ui-modernization`；远端：[GitHub 发布分支](https://github.com/cp990207/dcode/tree/phase/24-ui-modernization)。
+- 代码提交：`f60088d`；桌面验收记录：`0f96eed`；独立验收记录：`d639cad`。发布说明、进度与清理记录随本分支一起推送。
+- 未合并 `main`，未创建 `v0.18.1` tag；当前正式版本 tag 仍为 `v0.17.0`。
+- 保留：根目录 `release/` 下的 `0.18.1` ZIP、NSIS、portable、win-unpacked 与 manifest；`artifacts/release-0.18.1/` 的验收 JSON、截图和 `0.18.0` 回滚备份。
+- 清理：移除 electron-builder 内部 release、UI/Server/CLI 编译输出、过期工具 E2E 与桌面临时目录、Phase 21 预览包二进制和 win-unpacked，以及根目录旧 `0.18.0` 安装包；共移除 20 个目标、约 8.3 GiB。对应预览验收 JSON、截图、日志与 README 均保留。

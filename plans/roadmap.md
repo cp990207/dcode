@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.36（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化已收口，独立验收 `passed=true`，产品版本 `0.18.1`（Phase 24.1 披露与浮层交互修复）
+> 状态：v0.37（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化已收口，Phase 24.1 披露与浮层交互修复已发布 `0.18.1`、独立验收 `passed=true`，发布分支已推送
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -451,6 +451,16 @@ flowchart LR
 - 产品版本升级为 `0.18.0`，桌面壳背景色与新主题同步。
 - 验证：UI 70 文件 / 535 单测、类型检查、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项、打包成品交互与独立验收通过；证据 `artifacts/release-0.18.0/independent-verification.json`。
 
+## Phase 24.1：披露与浮层交互修复（2026-12-21，已发布 `0.18.1`）
+
+> 计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-disclosure-close-flash-2026-12-21.md](../docs/research/ui-disclosure-close-flash-2026-12-21.md)；发布说明：[release-0.18.1.md](../docs/release-0.18.1.md)。
+
+- 修复工具组、工具卡与思考关闭时 WAAPI 终态回退造成的整块回闪；关闭终态保持到 React 卸载，展开动画继续允许流式内容增长。
+- 新增统一 `OverlayPortal` 与浮层动画锚点跟踪，修复模型/模式菜单、确认框、侧栏右键菜单和工作区对话框的 fixed 包含块偏移。
+- UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品交互与独立验收 `passed=true`。
+- 发布分支 `phase/24-ui-modernization` 已推送；未合并 `main`、未创建 `v0.18.1` tag。
+- 发布收尾清理约 8.3 GiB 可再生产物，保留 `0.18.1` 正式分发包、`0.18.0` 回滚备份与验收证据。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -476,10 +486,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–22 已整合，Phase 23 已提交但尚未合并/打 tag，Phase 24 已构建 `0.18.0` 预览包；当前发布 tag `v0.17.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–22 已整合，Phase 23 已提交但尚未合并/打 tag，Phase 24/24.1 已构建并推送 `0.18.1` 发布分支；当前正式版本 tag 仍为 `v0.17.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；`0.18.1` 当前以发布分支交付，尚未创建 `v0.18.1` tag；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

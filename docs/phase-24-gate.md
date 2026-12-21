@@ -64,3 +64,10 @@
 - 桌面：`0.18.1` ZIP、NSIS、portable 与 win-unpacked 已生成，打包内 `gitDirty=false`；七项回归 **7/7**，win-unpacked `total=1588ms`、portable `extraction=10018ms total=3269ms`，均 connected 与 workspace 持久化通过。
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮 `hit=true`，模型/模式菜单锚点、确认框遮罩、工具卡/工具组关闭逐帧采样通过。
 - 独立验收：全新验证者复跑 10 项标准，`passed=true`，evidence 非空；证据 `artifacts/release-0.18.1/independent-verification.json`。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](release-0.18.1.md)。
+
+## 7. 发布收尾与仓库状态（2026-12-21）
+
+- 发布分支 `phase/24-ui-modernization` 已推送至 [origin](https://github.com/cp990207/dcode/tree/phase/24-ui-modernization)；代码提交 `f60088d`，桌面验收 `0f96eed`，独立验收 `d639cad`。
+- 未合并 `main`，未创建 `v0.18.1` tag；`0.18.1` 以发布分支和根目录 `release/` 正式成品交付。
+- 清理 20 个可再生产物目标，共约 8.3 GiB：electron-builder 内部 release、UI/Server/CLI dist、过期工具 E2E 与桌面临时目录、Phase 21 预览包二进制/win-unpacked、根目录旧 `0.18.0` 安装包。
+- 保留 `0.18.1` 三个分发包、win-unpacked、manifest、`0.18.0` 回滚备份及全部验收 JSON/截图/日志；下次构建会自动重建已清理的中间产物。

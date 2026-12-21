@@ -1460,3 +1460,13 @@
 - **预防措施**：延迟卸载的动画必须在 `finish` 事件中同步采样，不能只等 detached 或截终态图；回归需覆盖手动/自动收起、嵌套工具组、快速反切和 reduced motion。`transform` 祖先内的 fixed 浮层应默认 portal，或用真实几何断言验证锚点与视口边界。
 - **状态**：修复前逐帧捕获 `height=224.515625/opacity=1` 的回闪帧；修复后 UI 70 文件 / 536 单测、思考自动/手动收起、工具卡、嵌套工具组与快速反切均通过，模型/模式浮层锚定与确认框全屏遮罩纳入 UX 与打包成品验收；桌面七项 7/7。
 - **关联**：`workbench/apps/dcode-ui/src/app/AnimatedDisclosure.tsx`、`src/components/OverlayPortal.tsx`、`src/app/ModelMenu.tsx`、`src/app/ModeMenu.tsx`、`src/components/ConfirmDialog.tsx`、`src/components/ContextMenu.tsx`、`src/app/Sidebar.tsx`、`scripts/e2e-ux.mjs`、`docs/research/ui-disclosure-close-flash-2026-12-21.md`
+
+## EXP-0110：发布清理要区分正式成品、验收证据与可再生产物
+
+- **日期**：2026-12-21
+- **场景**：`0.18.1` 验收完成后，工作副本与历史预览包累计保留约 8.3 GiB 可再生产物，根目录还同时存在 `0.18.0` 与 `0.18.1` 安装包，容易误分发旧版。
+- **根因**：electron-builder 内部 release、UI/Server/CLI dist、E2E 工作区、桌面临时目录与 Phase 21 预览二进制都位于 gitignored 目录，Git 状态不会显示，发布收尾时容易遗漏。
+- **解决方案**：按明确允许清单清理：删除内部 release/dist、过期测试临时目录、预览包二进制与 win-unpacked、根目录旧版安装包；保留当前 `0.18.1` 三个分发包、win-unpacked、manifest、旧版回滚备份，以及 JSON/截图/日志/README 证据。删除前逐一解析并核对绝对路径，清理后复算正式产物哈希。
+- **预防措施**：发布收尾至少检查 `workbench/.work/zcode/apps/dcode-desktop/release`、`workbench/.work/*` 与 `artifacts/phase*-preview*`；不要把“gitignored”误认为“已经清理”，也不要把验收证据和历史回滚备份当作编译垃圾。
+- **状态**：20 个目标清理完成，共 8,939,739,045 bytes（约 8.3 GiB）；`0.18.1` 正式成品与验收证据保留。
+- **关联**：`docs/release-0.18.1.md`、`docs/desktop-runbook.md`、`progress/status.md`
