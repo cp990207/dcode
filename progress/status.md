@@ -1,7 +1,10 @@
 # 当前进度
 
-> 更新时间：2026-12-17（`0.17.0` 已发布）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布**
+> 更新时间：2026-12-21（`0.18.1` 正式发布：合并 `main`、版本 tag、main 桌面包重建）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性已随 Phase 24.1 合并 `main`；Phase 24 UI 视觉与交互现代化已收口；Phase 24.1 披露回闪与浮层包含块修复已正式发布 `0.18.1`，独立验收 `passed=true`**
+> Phase 23（2026-12-18，已收口）：工具长时间运行反馈已区分输入中/等待开始/审批/执行/等待结果/后台运行，新增真实耗时、Bash 尾部预览、诚实超时边界、后台输出与两按停止；UI 69 文件 / 532 单测、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash E2E、Lint 0 error 与核心边界通过，独立验收 `passed=true`；已随 Phase 24.1 合并 `main`，未单独创建 Phase 23 tag。
+> Phase 24（2026-12-21，已收口，独立验收 `passed=true`）：参考 Cheso 设计稿引入冷调石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏平滑折叠、工具/思考披露动画与工具成功一次高亮；保留 Phase 23 真实状态，支持 reduced motion。UI 70 文件 / 535 单测、构建、smoke、UX、视觉 96、Lint、核心边界、桌面七项、打包成品交互与独立验收通过，版本升级为 `0.18.0`。
+> Phase 24.1（2026-12-21，已正式发布 `0.18.1`，独立验收 `passed=true`）：修复工具组/工具卡/思考关闭终态回退造成的整块回闪，统一 portal 模型/模式菜单、确认框、侧栏右键菜单与工作区对话框，并补浮层动画锚点跟踪。UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过。发布分支已以 `--no-ff` 合并 `main`，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交，正式桌面包由 `main` 重建并随 GitHub Release 发布；清理约 8.3 GiB 可再生产物，保留正式成品、回滚备份与验收证据。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](docs/research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](docs/release-0.18.1.md)。
 > Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
@@ -14,6 +17,7 @@
 > Phase 20 Gate：[docs/phase-20-gate.md](../docs/phase-20-gate.md)
 > Phase 21 计划：[plans/phase-21-statusbar-token-rate.md](../plans/phase-21-statusbar-token-rate.md)；调研：[docs/research/statusbar-live-token-rate-2026-12-16.md](../docs/research/statusbar-live-token-rate-2026-12-16.md)；Gate：[docs/phase-21-gate.md](../docs/phase-21-gate.md)
 > Phase 22 计划：[plans/phase-22-minimax-plan-models.md](../plans/phase-22-minimax-plan-models.md)；调研：[docs/research/minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)；Gate：[docs/phase-22-gate.md](../docs/phase-22-gate.md)
+> Phase 23 计划：[plans/phase-23-tool-liveness.md](../plans/phase-23-tool-liveness.md)；调研：[docs/research/tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)；Gate：[docs/phase-23-gate.md](../docs/phase-23-gate.md)
 > Phase 21.1 计划：[plans/phase-21-1-blocking-interactions.md](../plans/phase-21-1-blocking-interactions.md)；调研：[docs/research/blocking-interactions-2026-12-16.md](../docs/research/blocking-interactions-2026-12-16.md)
 > Phase 17 计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
 > Phase 16 计划：[plans/phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)；调研：[docs/research/desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；Gate：[docs/phase-16-gate.md](../docs/phase-16-gate.md)
@@ -87,6 +91,9 @@
 | Phase 21.1 阻塞交互与授权选择 | ✅ 独立验收通过 | userInput 面板、fullAccessOption、完整应答、390px 防遮挡；66 文件 / 480 单测、构建、smoke 60fps、UX、视觉 80、Lint 0 error、核心边界、桌面 7/7、打包成品闭环通过 |
 | Phase 21.2 实时 Token 详情布局 | ✅ 独立验收通过 | 请求模型/统计口径通栏；67 文件 / 489 单测、构建、smoke、UX、视觉 80、桌面 7/7、打包成品与独立验收通过 |
 | Phase 22 MiniMax 套餐新模型 | ✅ 随 `0.17.0` 发布 | 套餐模型目录、个人 Provider 配置补齐、xhigh 档位；67 文件 / 488 单测、构建、smoke、Provider/UX、视觉 80、Lint 0 error、核心边界通过 |
+| Phase 23 工具长时间运行可感知性 | ✅ 随 Phase 24.1 合并 `main` | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与两按停止；69 文件 / 532 单测、构建、smoke、UX×2、视觉 88、真实 Bash、Lint 0 error、核心边界通过；未单独打 tag |
+| Phase 24 UI 视觉与交互现代化 | ✅ 已收口 | 石墨灰表面、语义色、滑动页签、输入上浮、侧栏折叠、披露与状态动效；70 文件 / 535 单测、构建、smoke、UX、视觉 96、桌面七项与独立验收通过 |
+| Phase 24.1 披露与浮层交互修复 | ✅ 已正式发布 `0.18.1` | 关闭回闪与 fixed 包含块修复；70 文件 / 536 单测、逐帧 UX、视觉 96、桌面 7/7、打包成品与独立验收通过；已合并 `main`，tag `phase-24-done` / `v0.18.1` |
 
 ## Phase 19 状态栏信息与运行态（2026-12-10，独立验收 `passed=true`）
 
@@ -193,6 +200,40 @@
 - 桌面：七项回归 **7/7**；win-unpacked `total=1630ms`、portable `extraction=10097ms total=3989ms`，均 connected 与 workspace 持久化通过。
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮 `hit=true`，实时 Token 浮层布局无溢出。
 - 独立验收：全新验证者复跑 tag/提交、包元数据、489 单测、类型检查、Lint、UX、产物哈希、ZIP 完整性、桌面七项日志、打包成品交互/浮层与旧版备份，12 项验收命令全部通过，`passed=true`；证据 `artifacts/release-0.17.0/independent-verification.json`。
+
+## Phase 23 工具长时间运行的可感知性（2026-12-18，独立验收 `passed=true`）
+
+> 分支：`phase/23-tool-liveness`（基于 `main` @ `7834152`）；计划：[plans/phase-23-tool-liveness.md](../plans/phase-23-tool-liveness.md)；调研：[docs/research/tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)；决策：[ADR-009](../docs/adr/ADR-009-tool-liveness.md)；Gate：[docs/phase-23-gate.md](../docs/phase-23-gate.md)。
+
+- 用户反馈：Bash/工具长时间运行像卡死，界面只有 `0/4` 与“4 运行中”，无法判断仍在执行、等待结果还是已经转后台。
+- 根因：`0/4` 是已结束/总数；旧汇总把 `inputStreaming` 全部计为 running。V4 `ToolCallScheduled` 已写完整 input，但要等 `ToolCallStarted` 才变 running；运行中又没有计时、输出预览、超时说明，并忽略 `backgroundWorks`。
+- 实现：新增 UI-only 阶段模型与 live strip，区分输入中/等待开始/审批/启动/执行/等待结果/后台运行；显示校准后的真实活跃耗时、Bash 有界尾部、MCP 真实 progress、30s/120s 陈旧提醒与诚实超时边界。保留 V4 `backgroundWorks`，按需读取后台输出并两按确认停止；断线、未知状态、空输出与停止失败均有明确文案。
+- 设计对照：调研 DSH `0.3.0-rc.3` 的 Job/Activity/终端/停止设计，以及 Claude Code、Codex、Cursor/Grok Build、Gemini CLI、OpenCode、Aider；只复用可验证事实，不引入假百分比、ETA 或完成承诺。
+- 验证：UI **69 文件 / 532 单测**、类型检查、生产构建、smoke、UX 连续两次（含 390px）、视觉 **88 张**、真实 Bash 前台长命令/超时转后台/输出读取/两按停止、Lint 0 error、核心边界通过。独立验收补充复跑构建并确认根仓状态前后一致，`passed=true`；证据 `artifacts/phase23-tool-liveness/independent-verification.json`。
+- 边界：ZCode 核心、V4 schema、Server API、桌面壳与 references 零修改。已提交到 `phase/23-tool-liveness`，并随 Phase 24.1 合并 `main`；未单独创建 Phase 23 tag，Phase 23 当时产品版本保持 `0.17.0`。
+
+## Phase 24 UI 视觉与交互现代化（2026-12-21，已收口，独立验收 `passed=true`）
+
+> 分支：`phase/24-ui-modernization`（基于 Phase 23 @ `7948c93`）；计划：[plans/phase-24-ui-modernization.md](../plans/phase-24-ui-modernization.md)；调研：[docs/research/ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)；Gate：[docs/phase-24-gate.md](../docs/phase-24-gate.md)。
+
+- 参考用户认可的 Cheso 设计稿，保留现有信息架构、明暗主题与 Phase 23 工具真实状态；新增冷调石墨灰表面、薄荷绿/蓝紫语义色、12px 卡片与统一数字排版。
+- 新增 `styles-modern.css` 最终样式层与 `AnimatedDisclosure`：滑动页签、输入焦点上浮、侧栏/移动遮罩过渡、工具/思考 260ms 高度披露、工具成功一次高亮、复制与回到底部反馈；reduced motion 完整降级。
+- 修复审查发现的入场动画层叠上下文、暗色运行态覆盖、禁用发送按钮、页签指示条点击死区/宽度漂移与复制定时器边界。
+- 验证：UI **70 文件 / 535 单测**、类型检查、生产构建、smoke（`load=270ms nodes=21757 fps=60`）、UX E2E、视觉 96 张、Lint 0 error、架构、核心边界、桌面七项、打包成品交互与独立验收均通过；证据 `artifacts/release-0.18.0/independent-verification.json`。
+- 版本：UI 与桌面 package 升级为 `0.18.0`，阶段 `Phase 24 · UI 视觉与交互现代化`。
+- 产物：根目录 `release/` 发布 ZIP、NSIS、portable 与 win-unpacked；旧 `0.17.0` 已备份到 `artifacts/release-0.18.0/preflight-0.17.0/`。发布说明见 [docs/release-0.18.0.md](../docs/release-0.18.0.md)。
+- 仓库：`phase/23-tool-liveness` 与 `phase/24-ui-modernization` 已推送到 `origin`，并随 Phase 24.1 以 `--no-ff` 合并 `main`；annotated tag `phase-24-done` / `v0.18.1` 指向合并提交。
+
+## Phase 24.1 披露与浮层交互修复（2026-12-21，已正式发布 `0.18.1`）
+
+> 分支：`phase/24-ui-modernization`；计划：[plans/phase-24-ui-modernization.md](../plans/phase-24-ui-modernization.md)；调研：[docs/research/ui-disclosure-close-flash-2026-12-21.md](../docs/research/ui-disclosure-close-flash-2026-12-21.md)；发布说明：[docs/release-0.18.1.md](../docs/release-0.18.1.md)。
+
+- 根因：`AnimatedDisclosure` 关闭动画默认 `fill:none`，`finish` 后终态不再影响计算样式，React 卸载前恢复自然高度/透明度，导致整块正文回闪一帧。
+- 修复：关闭动画保留 `forwards` 终态到卸载，展开继续 `none`；新增 `OverlayPortal` 与动画锚点跟踪，修复模型/模式菜单、确认框、侧栏右键菜单和工作区对话框的 fixed 包含块偏移。
+- 验证：UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过；独立验收 `passed=true`。
+- 仓库：代码提交 `f60088d`，桌面验收 `0f96eed`，独立验收 `d639cad`；发布分支已以 `--no-ff` 合并 [main](https://github.com/cp990207/dcode/tree/main)，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交。
+- 产物：根目录 `release/` 的 `0.18.1` ZIP、NSIS、portable、win-unpacked 与 manifest 由合并后的 `main` 重建；旧 `0.18.0` 保留在 `artifacts/release-0.18.1/preflight-0.18.0/`。
+- 清理：移除 20 个可再生产物目标，共约 8.3 GiB；包含 electron-builder 内部 release、UI/Server/CLI dist、过期工具 E2E 与桌面临时目录、Phase 21 预览包二进制/win-unpacked、根目录旧 `0.18.0` 安装包。验收 JSON、截图、日志与 README 均保留。
 
 ## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Icon, type IconName } from "./Icon";
+import { OverlayPortal } from "./OverlayPortal";
 
 export interface ContextMenuItem {
   id: string;
@@ -49,6 +50,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   const top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
 
   return (
+    <OverlayPortal>
     <div
       ref={menu}
       className="context-menu"
@@ -84,5 +86,6 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
         </button>
       ))}
     </div>
+    </OverlayPortal>
   );
 }

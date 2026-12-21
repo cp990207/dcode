@@ -116,6 +116,12 @@ describe("toolResultText", () => {
   it("returns an empty string without output", () => {
     expect(toolResultText(row())).toBe("");
   });
+
+  it("does not present a live output preview as the final result", () => {
+    expect(
+      toolResultText(row({ status: "running", outputPreview: { text: "partial output" } })),
+    ).toBe("");
+  });
 });
 
 describe("tool status and duration", () => {

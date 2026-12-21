@@ -112,22 +112,55 @@ describe("summarizeToolRun", () => {
     ];
     expect(summarizeToolRun(rows)).toEqual({
       total: 8,
-      running: 3,
+      input: 1,
+      queued: 0,
+      approval: 1,
+      starting: 1,
+      running: 0,
+      resultPending: 1,
       succeeded: 1,
       failed: 2,
       cancelled: 1,
-      pending: 1,
+      unknown: 0,
+      backgroundUnknown: 0,
+      returned: 4,
+      active: 4,
+    });
+  });
+
+  it("separates scheduled calls from parameter streaming and execution", () => {
+    const rows = [
+      row(1, "toolCall", { status: "inputStreaming" }),
+      row(2, "toolCall", { status: "inputStreaming", input: { command: "pnpm test" } }),
+      row(3, "toolCall", { status: "running", startedAt: 1000 }),
+    ];
+    expect(summarizeToolRun(rows)).toMatchObject({
+      total: 3,
+      input: 1,
+      queued: 1,
+      running: 1,
+      starting: 0,
+      active: 3,
+      returned: 0,
     });
   });
 
   it("returns zero counts for an empty run", () => {
     expect(summarizeToolRun([])).toEqual({
       total: 0,
+      input: 0,
+      queued: 0,
+      approval: 0,
+      starting: 0,
       running: 0,
+      resultPending: 0,
       succeeded: 0,
       failed: 0,
       cancelled: 0,
-      pending: 0,
+      unknown: 0,
+      backgroundUnknown: 0,
+      returned: 0,
+      active: 0,
     });
   });
 });

@@ -56,6 +56,11 @@ function log(line) {
   console.log(text);
 }
 
+async function waitForSessionReady(page, timeout = 30000) {
+  await page.waitForSelector('.app[data-session-state="ready"]', { timeout });
+  await page.waitForSelector(".mode-trigger:not([disabled])", { timeout });
+}
+
 async function assertLiveDetailLayout(page, context) {
   const layout = await page.locator(".stat-popover-live").evaluate((panel) => {
     const rows = [...panel.querySelectorAll(".stat-row")].map((row) => {
@@ -187,6 +192,82 @@ async function assertInteractionPanelLayout(page, context) {
     throw new Error(`${context} 阻塞交互按钮被遮挡或不可点击：${JSON.stringify(blocked)}`);
   }
   return layout;
+}
+
+async function assertPopoverAnchored(page, panelSelector, triggerSelector, context) {
+  await page.waitForSelector(panelSelector, { timeout: 5000 });
+  await settleLayout(page);
+  const geometry = await page.evaluate(
+    ({ panelSelector, triggerSelector }) => {
+      const panel = document.querySelector(panelSelector);
+      const trigger = document.querySelector(triggerSelector);
+      if (!panel || !trigger) throw new Error(`${context} 缺少浮层或触发器`);
+      const panelRect = panel.getBoundingClientRect();
+      const triggerRect = trigger.getBoundingClientRect();
+      return {
+        gap: triggerRect.top - panelRect.bottom,
+        panelLeft: panelRect.left,
+        panelRight: panelRect.right,
+        panelTop: panelRect.top,
+        panelBottom: panelRect.bottom,
+        triggerLeft: triggerRect.left,
+        triggerRight: triggerRect.right,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      };
+    },
+    { panelSelector, triggerSelector },
+  );
+  if (
+    Math.abs(geometry.gap - 8) > 2 ||
+    geometry.panelLeft < -1 ||
+    geometry.panelRight > geometry.viewportWidth + 1 ||
+    geometry.panelTop < -1 ||
+    geometry.panelBottom > geometry.viewportHeight + 1 ||
+    geometry.panelRight < geometry.triggerLeft - 1 ||
+    geometry.panelLeft > geometry.triggerRight + 1
+  ) {
+    throw new Error(`${context} 浮层未锚定在触发器上方：${JSON.stringify(geometry)}`);
+  }
+}
+
+async function assertDialogLayout(page, dialogSelector, context) {
+  await page.waitForSelector(dialogSelector, { timeout: 5000 });
+  await settleLayout(page);
+  const geometry = await page.evaluate((selector) => {
+    const dialog = document.querySelector(selector);
+    if (!dialog) throw new Error(`${context} 缺少对话框`);
+    const backdrop = dialog.closest(".modal-backdrop");
+    if (!backdrop) throw new Error(`${context} 缺少全屏遮罩`);
+    const rect = dialog.getBoundingClientRect();
+    const backdropRect = backdrop.getBoundingClientRect();
+    return {
+      centerX: rect.left + rect.width / 2,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+      backdropLeft: backdropRect.left,
+      backdropRight: backdropRect.right,
+      backdropTop: backdropRect.top,
+      backdropBottom: backdropRect.bottom,
+    };
+  }, dialogSelector);
+  if (
+    Math.abs(geometry.centerX - geometry.viewportWidth / 2) > 2 ||
+    geometry.left < -1 ||
+    geometry.right > geometry.viewportWidth + 1 ||
+    geometry.top < -1 ||
+    geometry.bottom > geometry.viewportHeight + 1 ||
+    geometry.backdropLeft < -1 ||
+    geometry.backdropRight > geometry.viewportWidth + 1 ||
+    geometry.backdropTop < -1 ||
+    geometry.backdropBottom > geometry.viewportHeight + 1
+  ) {
+    throw new Error(`${context} 对话框或遮罩未覆盖视口：${JSON.stringify(geometry)}`);
+  }
 }
 
 function required(path, hint) {
@@ -374,6 +455,140 @@ async function settleLayout(page) {
   );
 }
 
+async function beginDisclosureTrace(page, rootSelector) {
+  await page.evaluate((selector) => {
+    const root = document.querySelector(selector);
+    if (!root) throw new Error(`披露追踪缺少根节点：${selector}`);
+    const trace = { samples: [], done: false };
+    window.__dcodeDisclosureTrace = trace;
+    const originalAnimate = Element.prototype.animate;
+    window.__dcodeDisclosureRestore = () => {
+      Element.prototype.animate = originalAnimate;
+    };
+    Element.prototype.animate = function (...args) {
+      const animation = originalAnimate.apply(this, args);
+      if (this.classList.contains("animated-disclosure")) {
+        animation.addEventListener(
+          "finish",
+          () => {
+            if (!this.isConnected) return;
+            const style = getComputedStyle(this);
+            trace.samples.push({
+              at: performance.now(),
+              open: this.getAttribute("data-open"),
+              animating: this.getAttribute("data-animating"),
+              inert: this.hasAttribute("inert"),
+              ariaHidden: this.getAttribute("aria-hidden"),
+              overflow: style.overflow,
+              opacity: Number(style.opacity),
+              height: this.getBoundingClientRect().height,
+              animations: this.getAnimations().length,
+              finished: true,
+            });
+          },
+          { once: true },
+        );
+      }
+      return animation;
+    };
+    const sample = () => {
+      const disclosure = root.querySelector(".animated-disclosure");
+      if (!disclosure) {
+        trace.done = trace.samples.length > 0;
+        return;
+      }
+      const style = getComputedStyle(disclosure);
+      const rect = disclosure.getBoundingClientRect();
+      trace.samples.push({
+        at: performance.now(),
+        open: disclosure.getAttribute("data-open"),
+        animating: disclosure.getAttribute("data-animating"),
+        inert: disclosure.hasAttribute("inert"),
+        ariaHidden: disclosure.getAttribute("aria-hidden"),
+        overflow: style.overflow,
+        opacity: Number(style.opacity),
+        height: rect.height,
+        animations: disclosure.getAnimations().length,
+      });
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }, rootSelector);
+}
+
+async function endDisclosureTrace(page, label) {
+  await page.waitForFunction(() => window.__dcodeDisclosureTrace?.done === true, null, {
+    timeout: 4000,
+  });
+  const trace = await page.evaluate(() => {
+    window.__dcodeDisclosureRestore?.();
+    const value = window.__dcodeDisclosureTrace;
+    delete window.__dcodeDisclosureTrace;
+    delete window.__dcodeDisclosureRestore;
+    return value;
+  });
+  const firstActiveClose = trace.samples.findIndex(
+    (sample) => sample.open === "false" && sample.animating === "true" && sample.animations > 0,
+  );
+  if (firstActiveClose < 0) {
+    throw new Error(`${label} 未观察到有效退场动画：${JSON.stringify(trace.samples)}`);
+  }
+  const closingSamples = trace.samples.slice(firstActiveClose);
+  const isolated = closingSamples.some(
+    (sample) => sample.inert && sample.ariaHidden === "true" && sample.overflow === "hidden",
+  );
+  if (!isolated) {
+    throw new Error(`${label} 退场期间缺少 inert/aria-hidden/overflow:hidden`);
+  }
+  const flashed = closingSamples.filter(
+    (sample) =>
+      sample.open === "false" &&
+      (sample.animations === 0 || sample.finished === true) &&
+      (sample.height > 1 || sample.opacity > 0.01),
+  );
+  if (flashed.length > 0) {
+    throw new Error(`${label} 卸载前出现整窗回闪：${JSON.stringify(flashed)}`);
+  }
+  log(`${label} 逐帧退场无回闪通过（${trace.samples.length} 帧）`);
+}
+
+async function waitForDisclosureState(page, rootSelector, open, animating = false) {
+  await page.waitForFunction(
+    ({ selector, expectedOpen, expectedAnimating }) => {
+      const disclosure = document.querySelector(selector)?.querySelector(".animated-disclosure");
+      return Boolean(
+        disclosure &&
+          disclosure.getAttribute("data-open") === String(expectedOpen) &&
+          disclosure.hasAttribute("data-animating") === expectedAnimating,
+      );
+    },
+    { selector: rootSelector, expectedOpen: open, expectedAnimating: animating },
+    { timeout: 4000 },
+  );
+}
+
+async function assertDisclosureClose(page, rootSelector, toggleSelector, label) {
+  const toggle = page.locator(rootSelector).first().locator(toggleSelector).first();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await waitForDisclosureState(page, rootSelector, true, false);
+  await beginDisclosureTrace(page, rootSelector);
+  await toggle.click();
+  await endDisclosureTrace(page, label);
+}
+
+async function assertDisclosureRapidReopen(page, rootSelector, toggleSelector, label) {
+  const toggle = page.locator(rootSelector).first().locator(toggleSelector).first();
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await waitForDisclosureState(page, rootSelector, true, false);
+  await beginDisclosureTrace(page, rootSelector);
+  await toggle.click();
+  await waitForDisclosureState(page, rootSelector, false, true);
+  await toggle.click();
+  await waitForDisclosureState(page, rootSelector, true, false);
+  await toggle.click();
+  await endDisclosureTrace(page, label);
+}
+
 async function startReasoningMock() {
   let planApprovalTriggered = false;
   let planApprovalContinued = false;
@@ -527,7 +742,7 @@ async function run() {
     page.setDefaultTimeout(10000);
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
-    await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
+    await waitForSessionReady(page);
     const connectedState = await page.evaluate(() => ({
       topbar: document.querySelector(".subtitle")?.textContent ?? "",
       state: document.querySelector(".conn-state")?.textContent ?? "",
@@ -606,11 +821,13 @@ async function run() {
     const reasoningFont = await reasoning
       .locator(".reasoning-text")
       .evaluate((element) => getComputedStyle(element).fontFamily);
+    await beginDisclosureTrace(page, ".reasoning");
     await page.waitForFunction(
       () => document.querySelector(".reasoning")?.getAttribute("data-state") === "complete",
       null,
       { timeout: 10000 },
     );
+    await endDisclosureTrace(page, "思考自动收起");
     await page.waitForFunction(
       () => document.querySelector(".reasoning")?.getAttribute("data-expanded") === "false",
       null,
@@ -632,7 +849,56 @@ async function run() {
     if (expandedReasoning.length !== canonicalReasoningLength) {
       throw new Error(`展开后的思考长度不一致：${expandedReasoning.length}/${canonicalReasoningLength}`);
     }
+    await assertDisclosureClose(page, ".reasoning", ".reasoning-toggle", "思考披露");
     await reasoning.locator(".reasoning-toggle").click();
+    await page.waitForSelector(
+      '.reasoning .animated-disclosure[data-open="true"][data-animating="true"]',
+      { timeout: 2000 },
+    );
+    await page.waitForFunction(
+      () => {
+        const disclosure = document.querySelector(".reasoning .animated-disclosure");
+        return Boolean(
+          disclosure &&
+            !disclosure.hasAttribute("data-animating") &&
+            getComputedStyle(disclosure).overflow === "visible",
+        );
+      },
+      null,
+      { timeout: 2000 },
+    );
+    log("思考披露动画、退场隔离与焦点溢出恢复通过");
+
+    log("检查工具组、工具卡与快速反切的逐帧退场");
+    const motionPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    motionPage.setDefaultTimeout(10000);
+    try {
+      await motionPage.goto(`${SERVER_BASE}/?visual=tools`, { waitUntil: "domcontentloaded" });
+      await motionPage.waitForSelector(".tool-group-body", { timeout: 10000 });
+      await assertDisclosureClose(motionPage, ".tool-card", ".tool-head", "工具卡披露");
+      await assertDisclosureRapidReopen(motionPage, ".tool-card", ".tool-head", "工具卡快速反切");
+      const nestedToolToggle = motionPage.locator(".tool-card").first().locator(".tool-head");
+      if ((await nestedToolToggle.getAttribute("aria-expanded")) !== "true") await nestedToolToggle.click();
+      await waitForDisclosureState(motionPage, ".tool-card", true, false);
+      await assertDisclosureClose(motionPage, ".tool-group", ".tool-group-head", "工具组披露");
+
+      await motionPage.locator(".tool-group-head").first().click();
+      await waitForDisclosureState(motionPage, ".tool-group", true, false);
+      await motionPage.emulateMedia({ reducedMotion: "reduce" });
+      const reducedToolToggle = motionPage.locator(".tool-card").first().locator(".tool-head");
+      if ((await reducedToolToggle.getAttribute("aria-expanded")) !== "true") await reducedToolToggle.click();
+      await waitForDisclosureState(motionPage, ".tool-card", true, false);
+      await reducedToolToggle.click();
+      await motionPage
+        .locator(".tool-card")
+        .first()
+        .locator(".animated-disclosure")
+        .waitFor({ state: "detached", timeout: 1000 });
+      await motionPage.emulateMedia({ reducedMotion: "no-preference" });
+      log("工具披露 reduced motion 立即展开/卸载通过");
+    } finally {
+      await motionPage.close().catch(() => undefined);
+    }
 
     await page.waitForFunction(
       (text) => document.body.innerText.includes(text),
@@ -818,7 +1084,7 @@ async function run() {
     const sessionTitle = await page.locator(".workspace-sessions .session.active .session-title").innerText();
     log(`会话标题：${sessionTitle}`);
 
-    log("中性气泡、输入聚焦与加号几何");
+    log("中性气泡、输入聚焦反馈与加号几何");
     const surface = await page.evaluate(() => {
       const bubble = document.querySelector(".bubble");
       const composer = document.querySelector(".composer");
@@ -856,23 +1122,50 @@ async function run() {
     }
     const composerBeforeFocus = await page.evaluate(() => {
       const style = getComputedStyle(document.querySelector(".composer"));
-      return { border: style.borderColor, shadow: style.boxShadow };
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      return {
+        border: style.borderColor,
+        shadow: style.boxShadow,
+        translateY: matrix.m42,
+      };
     });
     await page.locator(".composer textarea").click();
     await page.waitForTimeout(300);
     const composerAfterFocus = await page.evaluate(() => {
       const style = getComputedStyle(document.querySelector(".composer"));
-      return { border: style.borderColor, shadow: style.boxShadow };
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      return {
+        border: style.borderColor,
+        shadow: style.boxShadow,
+        translateY: matrix.m42,
+      };
     });
     if (
-      composerAfterFocus.border !== composerBeforeFocus.border ||
-      composerAfterFocus.shadow !== composerBeforeFocus.shadow
+      composerAfterFocus.border === composerBeforeFocus.border ||
+      composerAfterFocus.shadow === composerBeforeFocus.shadow ||
+      composerAfterFocus.translateY >= -1
     ) {
       throw new Error(
-        `输入区聚焦改变了表面：before=${JSON.stringify(composerBeforeFocus)} after=${JSON.stringify(composerAfterFocus)}`,
+        `输入区聚焦缺少边框、柔光或上浮反馈：before=${JSON.stringify(composerBeforeFocus)} after=${JSON.stringify(composerAfterFocus)}`,
       );
     }
     await page.locator(".conversation").click({ position: { x: 20, y: 20 } });
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator(".composer textarea").focus();
+    const reducedComposer = await page.locator(".composer").evaluate((composer) => {
+      const style = getComputedStyle(composer);
+      return { transform: style.transform, transition: style.transitionDuration };
+    });
+    const reducedTransitionSeconds = Number.parseFloat(reducedComposer.transition);
+    if (
+      reducedComposer.transform !== "none" ||
+      !Number.isFinite(reducedTransitionSeconds) ||
+      reducedTransitionSeconds > 0.001
+    ) {
+      throw new Error(`reduced motion 下输入区仍有位移或过渡：${JSON.stringify(reducedComposer)}`);
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
 
     log("输入区斜杠命令面板");
     const composerInput = page.locator(".composer textarea");
@@ -967,6 +1260,7 @@ async function run() {
     log("模型两级菜单");
     await page.locator(".model-trigger").click();
     await page.waitForSelector(".model-popover", { timeout: 10000 });
+    await assertPopoverAnchored(page, ".model-popover", ".model-trigger", "模型菜单");
     const modelRootText = await page.locator(".model-popover").innerText();
     for (const label of ["模型", "推理等级"]) {
       if (!modelRootText.includes(label)) throw new Error(`模型根面板缺少：${label}`);
@@ -1057,6 +1351,7 @@ async function run() {
     log("刷新后归档会话仍只出现在归档分区");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.waitForFunction(
       (title) => {
         const normal = document.querySelector(".workspace-sessions > ul.session-list");
@@ -1140,6 +1435,7 @@ async function run() {
       { timeout: 20000 },
     );
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.screenshot({ path: join(ARTIFACT_DIR, "workspace-two.png") });
 
     await page.locator(".workspace-row:not(.active) .workspace-main").first().click();
@@ -1149,6 +1445,7 @@ async function run() {
       { timeout: 20000 },
     );
     await page.waitForSelector(".workspace-sessions .session", { timeout: 15000 });
+    await waitForSessionReady(page);
 
     await page.locator('button[aria-label="第二工作区 工作区操作"]').click();
     await page.getByRole("menuitem", { name: "移除工作区" }).click();
@@ -1305,6 +1602,7 @@ async function run() {
 
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     log("快捷键 Ctrl+B 折叠侧边栏");
     await page.keyboard.press("Control+b");
     await page.waitForFunction(
@@ -1333,8 +1631,10 @@ async function run() {
     log("四档模式菜单与完全访问确认");
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.locator(".mode-trigger").click();
     await page.waitForSelector(".mode-menu", { timeout: 10000 });
+    await assertPopoverAnchored(page, ".mode-menu", ".mode-trigger", "模式菜单");
     const modeMenuText = await page.locator(".mode-menu").innerText();
     for (const label of ["计划模式", "变更前确认", "自主模式", "完全访问"]) {
       if (!modeMenuText.includes(label)) throw new Error(`模式菜单缺少：${label}`);
@@ -1351,6 +1651,7 @@ async function run() {
     log("模式持久化：刷新后仍是自主模式");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.waitForFunction(
       () => document.querySelector(".mode-trigger-label")?.textContent === "自主模式",
       null,
@@ -1362,6 +1663,7 @@ async function run() {
     await page.waitForSelector(".mode-menu", { timeout: 10000 });
     await page.locator(".mode-menu-item", { hasText: "完全访问" }).click();
     await page.waitForSelector(".dialog-confirm", { timeout: 10000 });
+    await assertDialogLayout(page, ".dialog-confirm", "完全访问确认");
     const fullAccessTitle = await page.locator(".dialog-confirm .dialog-head h2").innerText();
     if (!fullAccessTitle.includes("完全访问")) {
       throw new Error(`完全访问确认标题异常：${fullAccessTitle}`);
@@ -1762,6 +2064,47 @@ async function run() {
       );
     }
     log("768px 内容列保持完整且无横向溢出");
+
+    log("检查 390px 工具运行态与停止按钮可达性");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${SERVER_BASE}/?visual=tool-liveness`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".tool-live-strip", { timeout: 30000 });
+    await settleLayout(page);
+    const toolLivenessLayout = await page.evaluate(() => {
+      const strip = document.querySelector(".tool-live-strip");
+      const stop = document.querySelector(".tool-live-stop");
+      if (!strip || !stop) throw new Error("390px 工具运行态或停止按钮缺失");
+      const stripRect = strip.getBoundingClientRect();
+      const stopRect = stop.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        stopRect.left + stopRect.width / 2,
+        stopRect.top + stopRect.height / 2,
+      );
+      return {
+        documentScrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        stripLeft: stripRect.left,
+        stripRight: stripRect.right,
+        stopVisible:
+          getComputedStyle(stop).display !== "none" &&
+          getComputedStyle(stop).visibility !== "hidden" &&
+          stopRect.width > 0 &&
+          stopRect.height > 0,
+        stopHit: Boolean(hit && (hit === stop || stop.contains(hit))),
+      };
+    });
+    if (
+      toolLivenessLayout.documentScrollWidth > toolLivenessLayout.viewportWidth ||
+      toolLivenessLayout.stripLeft < 0 ||
+      toolLivenessLayout.stripRight > toolLivenessLayout.viewportWidth
+    ) {
+      throw new Error(`390px 工具运行态横向溢出：${JSON.stringify(toolLivenessLayout)}`);
+    }
+    if (!toolLivenessLayout.stopVisible || !toolLivenessLayout.stopHit) {
+      throw new Error(`390px 停止按钮不可见或被遮挡：${JSON.stringify(toolLivenessLayout)}`);
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "tool-liveness-390.png") });
+    log("390px 工具运行态无横向溢出，停止按钮可点击");
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });

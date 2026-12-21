@@ -19,13 +19,15 @@ bash scripts/build-desktop.sh dir
 ```
 release/
   win-unpacked/dcode.exe          # 免安装目录版（构建存在时发布）
-  dcode-0.17.0-win-x64.zip         # 便携 zip
-  dcode-0.17.0-win-x64.exe         # NSIS 安装包
-  dcode-0.17.0-portable.exe        # 单文件便携版
+  dcode-0.18.1-win-x64.zip         # 便携 zip
+  dcode-0.18.1-win-x64.exe         # NSIS 安装包
+  dcode-0.18.1-portable.exe        # 单文件便携版
   manifest.json                   # 版本、目标、大小与 SHA-256
 ```
 
 electron-builder 的内部工作目录仍为 `workbench/.work/zcode/apps/dcode-desktop/release/`；构建脚本在完成后把产物发布到根目录 `release/`，避免破坏现有测试路径。
+
+发布收尾只保留当前版本的正式分发文件；内部 `release/`、Server/UI/CLI `dist/`、过期 E2E 与桌面临时目录均可在验收后清理，下次构建会重新生成。验收 JSON、截图、README 与旧版回滚备份继续保留在 gitignored 的 `artifacts/` 中。
 
 国内网络构建 electron-builder 时可加镜像：
 
@@ -37,8 +39,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击仓库根目录 `release/win-unpacked/dcode.exe`。
-- 便携版：双击仓库根目录 `release/dcode-0.17.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
-- 安装包：双击仓库根目录 `release/dcode-0.17.0-win-x64.exe`，可选安装目录。
+- 便携版：双击仓库根目录 `release/dcode-0.18.1-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
+- 安装包：双击仓库根目录 `release/dcode-0.18.1-win-x64.exe`，可选安装目录。
 
 启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 
@@ -171,7 +173,7 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 
 - 仅 Windows x64 验证；未做 macOS/Linux。
 - 未签名、未写 exe 图标/版本元数据、无自动更新。
-- 包体较大（Electron + Node + 原生依赖 + 官方能力资产；0.17.0 portable 约 201.5 MiB）。
+- 包体较大（Electron + Node + 原生依赖 + 官方能力资产；0.18.1 portable 约 201.6 MiB）。
 - portable 改用 ZIP 直接展开以避免 7z 临时目录 + CopyFiles 双写，独立验收最终复跑实测解压从约 50.0 秒降到 6.82 秒（同版本多次为 6.82–10.61 秒）；官方插件与 bundled-skills 随包后 portable 比较旧版增加约 16.7 MiB。zip/NSIS 也随官方能力资产增加。
 - 数据仍写入 `%APPDATA%\dcode`，不写安装目录。
 - 单实例、单 Server；不支多窗口/多实例并行。

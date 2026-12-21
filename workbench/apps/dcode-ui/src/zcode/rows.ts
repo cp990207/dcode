@@ -1,3 +1,5 @@
+import type { BackgroundWorkSummary } from "@zcode/shared/zcode-protocol-v4";
+
 export type Row = Record<string, any> & {
   rowId: number;
   kind: string;
@@ -10,6 +12,14 @@ export interface RowsWindowInfo {
   firstRowId: number | null;
 }
 
+/** UI-only clock calibration; never written back to the V4 projection. */
+export interface ServerClockView {
+  offsetMs: number;
+  errorMs: number;
+  measuredAt: number;
+  expiresAt: number;
+}
+
 export interface SessionView {
   rows: Row[];
   rowsWindow: RowsWindowInfo;
@@ -20,6 +30,8 @@ export interface SessionView {
   availability: Record<string, any>;
   plan: any;
   subagents: any;
+  backgroundWorks: BackgroundWorkSummary[];
+  serverClock?: ServerClockView;
   pendingInteractions: any[];
   sessions: any[];
   providers: any[];
@@ -40,6 +52,7 @@ export function emptyView(): SessionView {
     availability: {},
     plan: null,
     subagents: null,
+    backgroundWorks: [],
     pendingInteractions: [],
     sessions: [],
     providers: [],
@@ -55,7 +68,12 @@ function sortRows(rows: Row[]): Row[] {
 
 export function applySnapshot(
   snapshot: any,
-  context?: { sessions?: any[]; sessionId?: string; providers?: any[] },
+  context?: {
+    sessions?: any[];
+    sessionId?: string;
+    providers?: any[];
+    serverClock?: ServerClockView;
+  },
 ): SessionView {
   const rows = sortRows((snapshot?.rows?.window ?? []) as Row[]);
   const totalCount = Number.isFinite(snapshot?.rows?.totalCount)
@@ -74,6 +92,8 @@ export function applySnapshot(
     availability: snapshot?.availability ?? {},
     plan: snapshot?.plan ?? null,
     subagents: snapshot?.subagents ?? null,
+    backgroundWorks: Array.isArray(snapshot?.backgroundWorks) ? snapshot.backgroundWorks : [],
+    ...(context?.serverClock ? { serverClock: context.serverClock } : {}),
     pendingInteractions: snapshot?.pendingInteractions ?? [],
     sessions: context?.sessions ?? [],
     providers: context?.providers ?? [],
@@ -96,6 +116,9 @@ function mergeState(view: SessionView, patch: any): SessionView {
       : view.availability,
     plan: patch.plan !== undefined ? patch.plan : view.plan,
     subagents: patch.subagents !== undefined ? patch.subagents : view.subagents,
+    backgroundWorks: Array.isArray(patch.backgroundWorks)
+      ? patch.backgroundWorks
+      : view.backgroundWorks,
     pendingInteractions: patch.pendingInteractions
       ? patch.pendingInteractions
       : view.pendingInteractions,

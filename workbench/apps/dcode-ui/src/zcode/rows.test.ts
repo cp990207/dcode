@@ -21,6 +21,66 @@ describe("conversation projection", () => {
     expect(view.logEpoch).toBe("epoch-a");
   });
 
+  it("preserves background works and the UI clock calibration", () => {
+    const backgroundWorks = [
+      {
+        workId: "work-1",
+        kind: "bash",
+        title: "tests",
+        status: "running",
+        startedAt: 1000,
+        cancellable: true,
+        anchorRowId: null,
+      },
+    ];
+    const serverClock = { offsetMs: 12, errorMs: 1, measuredAt: 2000, expiresAt: 62_000 };
+    const view = applySnapshot(
+      { rows: { window: [] }, backgroundWorks },
+      { serverClock },
+    );
+
+    expect(view.backgroundWorks).toEqual(backgroundWorks);
+    expect(view.serverClock).toEqual(serverClock);
+  });
+
+  it("replaces and clears background works through state updates", () => {
+    let view = applySnapshot({
+      rows: { window: [] },
+      backgroundWorks: [
+        {
+          workId: "work-1",
+          kind: "bash",
+          title: "tests",
+          status: "running",
+          startedAt: 1000,
+          anchorRowId: null,
+        },
+      ],
+    });
+    view = applyDeltas(view, [
+      {
+        op: "state.updated",
+        patch: {
+          backgroundWorks: [
+            {
+              workId: "work-1",
+              kind: "bash",
+              title: "tests",
+              status: "resultPending",
+              startedAt: 1000,
+              endedAt: 2000,
+              anchorRowId: null,
+            },
+          ],
+        },
+      },
+    ]);
+    expect(view.backgroundWorks[0].status).toBe("resultPending");
+
+    view = applyDeltas(view, [{ op: "state.updated", patch: { backgroundWorks: [] } }]);
+    expect(view.backgroundWorks).toEqual([]);
+  });
+
   it("counts newly appended rows without double-counting upserts", () => {
     let view = applySnapshot({
       rows: { totalCount: 5, firstRowId: 4, window: [{ rowId: 4, kind: "userInput" }] },

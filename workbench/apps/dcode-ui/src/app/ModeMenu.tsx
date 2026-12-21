@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
+import { OverlayPortal } from "../components/OverlayPortal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { usePopoverPosition } from "../components/usePopoverPosition";
 import {
@@ -36,7 +37,7 @@ export function ModeMenu({ mode, disabled, autoOpen, onSelect }: ModeMenuProps) 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const autoOpened = useRef(false);
-  const position = usePopoverPosition(triggerRef, 264, "left");
+  const position = usePopoverPosition(triggerRef, 264, "left", 8, open);
   const info = accessModeInfo(mode);
 
   const close = (restoreFocus = false) => {
@@ -150,46 +151,48 @@ export function ModeMenu({ mode, disabled, autoOpen, onSelect }: ModeMenuProps) 
       </button>
 
       {open ? (
-        <div
-          ref={rootRef}
-          className="model-popover mode-menu"
-          role="menu"
-          aria-label="权限模式"
-          tabIndex={-1}
-          style={position}
-        >
-          <div className="mode-menu-head">权限模式</div>
-          {ACCESS_MODES.map((item) => {
-            const selected = item.id === mode;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={selected}
-                className={`mode-menu-item${selected ? " selected" : ""}`}
-                disabled={Boolean(busy)}
-                onClick={() => void choose(item.id)}
-              >
-                <span className="mode-menu-icon">
-                  <Icon name={item.icon} size={15} />
-                </span>
-                <span className="mode-menu-main">
-                  <span className="mode-menu-title">{item.label}</span>
-                  <span className="mode-menu-desc">{item.description}</span>
-                </span>
-                <span className="mode-menu-check" aria-hidden="true">
-                  {busy === item.id ? "…" : selected ? <Icon name="check" size={13} /> : null}
-                </span>
-              </button>
-            );
-          })}
-          {error ? (
-            <div className="mode-menu-error" role="alert">
-              {error}
-            </div>
-          ) : null}
-        </div>
+        <OverlayPortal>
+          <div
+            ref={rootRef}
+            className="model-popover mode-menu"
+            role="menu"
+            aria-label="权限模式"
+            tabIndex={-1}
+            style={position}
+          >
+            <div className="mode-menu-head">权限模式</div>
+            {ACCESS_MODES.map((item) => {
+              const selected = item.id === mode;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  className={`mode-menu-item${selected ? " selected" : ""}`}
+                  disabled={Boolean(busy)}
+                  onClick={() => void choose(item.id)}
+                >
+                  <span className="mode-menu-icon">
+                    <Icon name={item.icon} size={15} />
+                  </span>
+                  <span className="mode-menu-main">
+                    <span className="mode-menu-title">{item.label}</span>
+                    <span className="mode-menu-desc">{item.description}</span>
+                  </span>
+                  <span className="mode-menu-check" aria-hidden="true">
+                    {busy === item.id ? "…" : selected ? <Icon name="check" size={13} /> : null}
+                  </span>
+                </button>
+              );
+            })}
+            {error ? (
+              <div className="mode-menu-error" role="alert">
+                {error}
+              </div>
+            ) : null}
+          </div>
+        </OverlayPortal>
       ) : null}
 
       {confirmMode ? (

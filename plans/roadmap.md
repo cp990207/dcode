@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.34（2026-12-17）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；G4 待 2026-12-17
+> 状态：v0.38（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已合并 `main`，正式发布 `0.18.1`，独立验收 `passed=true`
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -22,6 +22,8 @@
 > Phase 21 详细计划：[phase-21-statusbar-token-rate.md](phase-21-statusbar-token-rate.md)；调研：[statusbar-live-token-rate-2026-12-16.md](../docs/research/statusbar-live-token-rate-2026-12-16.md)
 > Phase 21.1 详细计划：[phase-21-1-blocking-interactions.md](phase-21-1-blocking-interactions.md)；调研：[blocking-interactions-2026-12-16.md](../docs/research/blocking-interactions-2026-12-16.md)
 > Phase 22 详细计划：[phase-22-minimax-plan-models.md](phase-22-minimax-plan-models.md)；调研：[minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)
+> Phase 23 详细计划：[phase-23-tool-liveness.md](phase-23-tool-liveness.md)；调研：[tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)
+> Phase 24 详细计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -53,6 +55,9 @@
 | Phase 21.1 | 阻塞交互与授权选择 | userInput 面板、fullAccessOption、窄屏防遮挡、完整应答 | G21.1 |
 | Phase 21.2 | 实时 Token 详情布局 | 长文本行通栏、标签单行、桌面/390px 几何回归 | G21.2 |
 | Phase 22 | MiniMax 套餐新模型 | 套餐模型目录、个人 Provider 配置补齐、思考档位 | G22 |
+| Phase 23 | 工具长时间运行可感知性 | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与停止 | G23 |
+| Phase 24 | UI 视觉与交互现代化 | 石墨灰表面、语义色、滑动页签、披露与状态动效 | G24 |
+| Phase 24.1 | 披露与浮层交互修复 | 关闭回闪、transform 包含块、portal 与动画锚点 | G24.1 |
 
 ```mermaid
 flowchart LR
@@ -83,7 +88,9 @@ flowchart LR
     P20 --> P21[Phase 21 状态栏实时 Token 速率]
     P21 --> P21_1[Phase 21.1 阻塞交互与授权选择]
     P21_1 --> P21_2[Phase 21.2 实时 Token 详情布局]
-    P21_2 --> P22[Phase 22 MiniMax 套餐新模型]
+     P21_2 --> P22[Phase 22 MiniMax 套餐新模型]
+      P22 --> P23[Phase 23 工具长时间运行可感知性]
+     P23 --> P24[Phase 24 UI 视觉与交互现代化]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -424,6 +431,36 @@ flowchart LR
 - 验证：UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80、Lint 0 error、核心边界通过；随 `0.17.0` 发布。
 - 顺带修复 E2E 装置：剔除继承的 `ZCODE_SERVER_AUTH_TOKEN`；Edge 单实例转发时改用独立 profile 的 persistent context。
 
+## Phase 23：工具长时间运行的可感知性（已收口，随 Phase 24.1 合并 `main`）
+
+> 计划：[phase-23-tool-liveness.md](phase-23-tool-liveness.md)；调研：[tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)；决策：[ADR-009](../docs/adr/ADR-009-tool-liveness.md)；Gate：[phase-23-gate.md](../docs/phase-23-gate.md)。
+
+- 修正工具组把 `inputStreaming` 全部计为 running 的语义，区分输入中、等待开始、审批、正在启动、执行、等待结果与后台运行。
+- 新增真实活跃计时、Bash 有界尾部、MCP 真实 progress、诚实超时边界、陈旧提醒与断线待确认。
+- 保留 V4 `backgroundWorks`，按需读取后台输出并两按确认停止；不改核心、V4 schema 或 Server API。
+- 验证：UI 69 文件 / 532 单测、类型检查、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash/超时转后台 E2E、Lint 0 error、核心边界通过；独立验收 `passed=true`，evidence 非空。
+
+## Phase 24：UI 视觉与交互现代化（2026-12-21，已收口，独立验收 `passed=true`）
+
+> 计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)；Gate：[phase-24-gate.md](../docs/phase-24-gate.md)。
+
+- 参考用户认可的 Cheso 设计稿，保留现有信息架构、明暗主题与 Phase 23 工具真实状态。
+- 新增冷调石墨灰表面、发丝边框、薄荷绿/蓝紫语义色、12px 卡片与统一数字排版。
+- 加入应用/消息入场、滑动页签、输入焦点上浮、侧栏折叠、工具/思考高度披露、工具成功一次高亮、复制与回到底部反馈。
+- `AnimatedDisclosure` 保持收起后卸载语义；reduced motion 下关闭循环和位移。
+- 产品版本升级为 `0.18.0`，桌面壳背景色与新主题同步。
+- 验证：UI 70 文件 / 535 单测、类型检查、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项、打包成品交互与独立验收通过；证据 `artifacts/release-0.18.0/independent-verification.json`。
+
+## Phase 24.1：披露与浮层交互修复（2026-12-21，已正式发布 `0.18.1`）
+
+> 计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-disclosure-close-flash-2026-12-21.md](../docs/research/ui-disclosure-close-flash-2026-12-21.md)；发布说明：[release-0.18.1.md](../docs/release-0.18.1.md)。
+
+- 修复工具组、工具卡与思考关闭时 WAAPI 终态回退造成的整块回闪；关闭终态保持到 React 卸载，展开动画继续允许流式内容增长。
+- 新增统一 `OverlayPortal` 与浮层动画锚点跟踪，修复模型/模式菜单、确认框、侧栏右键菜单和工作区对话框的 fixed 包含块偏移。
+- UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品交互与独立验收 `passed=true`。
+- 发布分支 `phase/24-ui-modernization` 已以 `--no-ff` 合并 `main`；annotated tag `phase-24-done` / `v0.18.1` 指向合并提交，正式桌面包由 `main` 重建并随 GitHub Release 发布。
+- 发布收尾清理约 8.3 GiB 可再生产物，保留 `0.18.1` 正式分发包、`0.18.0` 回滚备份与验收证据。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -449,10 +486,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–22 已整合；当前发布 tag `v0.17.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–24.1 已整合，当前正式版本为 `0.18.1`，版本 tag `v0.18.1`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；Phase 24.1 后发布 `v0.18.1`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
+import { OverlayPortal } from "./OverlayPortal";
 
 export interface ConfirmDialogProps {
   title: string;
@@ -39,6 +40,7 @@ export function ConfirmDialog({
   }, [acknowledgement, busy, onCancel]);
 
   return (
+    <OverlayPortal>
     <div className="modal-backdrop">
       <div className="dialog dialog-confirm" role="dialog" aria-modal="true" aria-label={title}>
         <div className="dialog-head">
@@ -76,5 +78,6 @@ export function ConfirmDialog({
         </div>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

@@ -20,6 +20,7 @@ describe("ReasoningMessage", () => {
     expect(html).toContain("正在组织思路…");
     expect(html).toContain("reasoning-stream-caret");
     expect(html).toContain('data-text-length="0"');
+    expect(html).toContain('data-open="true"');
     expect(html).toContain('role="region"');
     expect(html).toContain('tabindex="0"');
   });
@@ -35,6 +36,7 @@ describe("ReasoningMessage", () => {
     expect(html).toContain('data-expanded="false"');
     expect(html).toContain("First line");
     expect(html).toContain("思考完成");
+    expect(html).not.toContain("animated-disclosure");
     expect(html).not.toContain("reasoning-body");
     expect(html).not.toContain("reasoning-stream-caret");
   });

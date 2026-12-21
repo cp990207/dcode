@@ -3,6 +3,8 @@ import type { SessionInsights } from "../zcode/sessionInsights";
 import type { SubagentListItem } from "../zcode/subagents";
 
 export const DEMO_INSIGHTS_NOW = 1_700_000_000_000;
+export const DEMO_WORKSPACE_LABEL = "workspace";
+export const DEMO_WORKSPACE_PATH = "D:/workspace/dcode";
 
 export const DEMO_INSIGHTS_CONTEXT: ContextInfo = {
   used: 235_800,

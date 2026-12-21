@@ -1,10 +1,21 @@
 import { connectViaWebSocket } from "@zcode/client";
 import {
   V4_WIRE_PROTOCOL_VERSION,
+  calibrateLocalTtftClock,
+  localTtftNow,
+  type BackgroundBashOutputResult,
   type ClientHello,
   type ModelRequestMetricsFact,
 } from "@zcode/shared/zcode-protocol-v4";
-import { applyDeltas, applySessionsDelta, applySnapshot, emptyView, type Row, type SessionView } from "./rows";
+import {
+  applyDeltas,
+  applySessionsDelta,
+  applySnapshot,
+  emptyView,
+  type Row,
+  type ServerClockView,
+  type SessionView,
+} from "./rows";
 import { ConversationSnapshotBarrier } from "./conversationSnapshotBarrier";
 import { directoryListing, type DirectoryListing } from "./directories";
 import { normalizeMcpStatuses, type McpServerItem } from "./mcp";
@@ -108,6 +119,10 @@ export class ZCodeSessionClient {
   private sessionBootstrapPromise?: Promise<boolean>;
   private transportEpoch = 0;
   private readonly snapshotBarrier = new ConversationSnapshotBarrier();
+  private serverClock?: ServerClockView;
+  private clockCalibrationFlight?: Promise<void>;
+  private clockCalibratedAt = 0;
+  private nextClockCalibrationAt = 0;
 
   constructor(options: ZCodeSessionOptions) {
     this.options = options;
@@ -149,6 +164,7 @@ export class ZCodeSessionClient {
       sessions: this.view.sessions,
       providers: this.view.providers,
       sessionId,
+      serverClock: this.serverClock,
     });
     this.options.onView(this.view);
   }
@@ -249,6 +265,7 @@ export class ZCodeSessionClient {
     this.assertOpenEpoch(epoch);
     this.projectRoot = project.roots?.[0]?.rootPath ?? workspacePath;
     this.projectId = project.id;
+    void this.calibrateServerClock();
 
     const dispose = this.agent.onDynamicConversationFrame({
       workspacePath: this.projectRoot,
@@ -362,6 +379,7 @@ export class ZCodeSessionClient {
       ...emptyView(),
       sessions: this.view.sessions,
       providers: this.view.providers,
+      serverClock: this.serverClock,
     };
     this.options.onView(this.view);
   }
@@ -374,6 +392,10 @@ export class ZCodeSessionClient {
 
   private teardownTransport(): void {
     this.transportEpoch += 1;
+    this.serverClock = undefined;
+    this.clockCalibrationFlight = undefined;
+    this.clockCalibratedAt = 0;
+    this.nextClockCalibrationAt = 0;
     this.sessionBootstrapPromise = undefined;
     this.snapshotBarrier.cancelAll(new StaleTransportError());
     for (const dispose of this.disposers.splice(0)) {
@@ -389,6 +411,65 @@ export class ZCodeSessionClient {
     this.agent = undefined;
     this.services = undefined;
     this.closeSocket();
+  }
+
+  /**
+   * Calibrate the display clock through the existing read-only V4 query. The
+   * protocol rejects high-error samples; those keep the UI on observed time.
+   */
+  private calibrateServerClock(): void {
+    const agent = this.agent;
+    if (!agent || !this.projectRoot || typeof agent.queryConversationCommandsV4 !== "function") return;
+    if (this.clockCalibrationFlight) return;
+    if (localTtftNow() < this.nextClockCalibrationAt) return;
+    if (this.serverClock && localTtftNow() < this.serverClock.expiresAt) return;
+    const epoch = this.transportEpoch;
+    const startedAt = localTtftNow();
+    this.clockCalibrationFlight = (async () => {
+      try {
+        const result = await agent.queryConversationCommandsV4({
+          workspacePath: this.projectRoot,
+          commands: [{ sessionId: null, commandId: `dcode-clock-${crypto.randomUUID()}` }],
+          clock: true,
+        });
+        const calibration = result.clock
+          ? calibrateLocalTtftClock(startedAt, localTtftNow(), result.clock)
+          : undefined;
+        if (!this.isCurrentTransport(epoch, agent)) return;
+        if (!calibration) {
+          this.nextClockCalibrationAt = localTtftNow() + 60_000;
+          if (this.serverClock) {
+            this.serverClock = undefined;
+            this.clockCalibratedAt = 0;
+            this.view = { ...this.view, serverClock: undefined };
+            if (this.view.sessionId) this.options.onView(this.view);
+          }
+          return;
+        }
+        this.serverClock = {
+          offsetMs: calibration.offsetMs,
+          errorMs: calibration.errorMs,
+          measuredAt: calibration.measuredAt,
+          expiresAt: calibration.measuredAt + 60_000,
+        };
+        this.clockCalibratedAt = calibration.measuredAt;
+        this.nextClockCalibrationAt = 0;
+        this.view = { ...this.view, serverClock: this.serverClock };
+        if (this.view.sessionId) this.options.onView(this.view);
+      } catch {
+        if (this.isCurrentTransport(epoch, agent)) {
+          this.nextClockCalibrationAt = localTtftNow() + 60_000;
+          if (this.serverClock) {
+            this.serverClock = undefined;
+            this.clockCalibratedAt = 0;
+            this.view = { ...this.view, serverClock: undefined };
+            if (this.view.sessionId) this.options.onView(this.view);
+          }
+        }
+      }
+    })().finally(() => {
+      if (epoch === this.transportEpoch) this.clockCalibrationFlight = undefined;
+    });
   }
 
   private closeSocket(): void {
@@ -544,6 +625,7 @@ export class ZCodeSessionClient {
         sessions: this.view.sessions,
         providers: this.view.providers,
         sessionId,
+        serverClock: this.serverClock,
       };
       this.options.onView(this.view);
 
@@ -1178,6 +1260,7 @@ export class ZCodeSessionClient {
       sessions: this.view.sessions,
       providers: this.view.providers,
       sessionId,
+      serverClock: this.serverClock,
     };
     this.options.onView(this.view);
     await this.subscribeSession(epoch, agent, sessionId);
@@ -1196,6 +1279,7 @@ export class ZCodeSessionClient {
       sessions: this.view.sessions,
       providers: this.view.providers,
       sessionId: saved,
+      serverClock: this.serverClock,
     };
     this.options.onView(this.view);
     try {
@@ -1254,13 +1338,42 @@ export class ZCodeSessionClient {
 
   async stop(): Promise<void> {
     if (!this.sessionId || !this.agent) return;
-    await this.agent
-      .sendConversationCommandV4({
-        workspacePath: this.projectRoot,
-        projectId: this.projectId,
-        envelope: this.envelope("stop", this.sessionId, {}),
-      })
-      .catch(() => undefined);
+    const ack = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("stop", this.sessionId, {}),
+    });
+    if (ack?.status !== "accepted" && ack?.status !== "duplicate" && ack?.status !== "noop") {
+      throw new Error(ack?.message || `停止本轮失败：${ack?.reasonCode ?? ack?.status ?? "unknown"}`);
+    }
+  }
+
+  /** Cancel one authoritative background task through the existing V4 command. */
+  async cancelBackgroundWork(workId: string): Promise<void> {
+    if (!this.sessionId || !this.agent) throw new Error("连接未就绪，无法停止后台任务");
+    const ack = await this.agent.sendConversationCommandV4({
+      workspacePath: this.projectRoot,
+      projectId: this.projectId,
+      envelope: this.envelope("cancelBackgroundWork", this.sessionId, { workId }),
+    });
+    if (ack?.status !== "accepted" && ack?.status !== "duplicate" && ack?.status !== "noop") {
+      throw new Error(
+        ack?.message || `停止后台任务失败：${ack?.reasonCode ?? ack?.status ?? "unknown"}`,
+      );
+    }
+  }
+
+  /** Read one bounded background Bash output snapshot without starting a runtime. */
+  async readBackgroundBashOutput(workId: string): Promise<BackgroundBashOutputResult> {
+    if (!this.sessionId || !this.agent) throw new Error("连接未就绪，无法读取后台输出");
+    if (typeof this.agent.backgroundBashOutputV4 !== "function") {
+      return { kind: "unsupported", workId };
+    }
+    return this.agent.backgroundBashOutputV4({
+      workspacePath: this.projectRoot,
+      sessionId: this.sessionId,
+      workId,
+    });
   }
 
   async resolveInteraction(interactionId: string, answer: InteractionAnswer): Promise<void> {
@@ -1338,6 +1451,9 @@ export class ZCodeSessionClient {
 
   private onFrame(frame: any): void {
     if (this.closed) return;
+    if (!this.serverClock || localTtftNow() - this.clockCalibratedAt >= 60_000) {
+      this.calibrateServerClock();
+    }
     const payload = frame?.frame?.payload;
     if (!payload) return;
     const topic = frame?.topic;

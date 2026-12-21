@@ -1410,3 +1410,63 @@
 - **预防措施**：不要把“浏览器起不来”直接判成测试失败；先区分是浏览器崩溃、单实例转发还是路径缺失，再决定用哪种启动方式。
 - **状态**：修复后 Provider E2E 与 UX E2E 在用户开着 Edge 的情况下通过。
 - **关联**：`scripts/lib/launch-browser.mjs`、`scripts/e2e-provider.mjs`、`scripts/e2e-ux.mjs`
+
+## EXP-0105：工具“运行中”必须拆阶段，计时与超时只能使用可验证事实
+
+- **日期**：2026-12-18
+- **场景**：用户截图显示 4 条 Bash 为“0/4 · 4 运行中”，其中 3 条仍是“输入中”，长时间没有结果，感觉任务卡死。
+- **根因**：`summarizeToolRun` 把 `inputStreaming`、`running`、`resultPending` 全部计入 running；V4 `ToolCallScheduled` 已写入完整 input 但状态仍为 `inputStreaming`，直到 `ToolCallStarted` 才改成 running。UI 运行中没有计时、输出预览或超时说明，并完全忽略 `backgroundWorks`，因此前台超时转后台后看起来像普通成功。
+- **解决方案**：新增 UI-only `toolActivity` 阶段模型，区分输入中、等待开始、审批、正在启动、执行中、等待结果与后台运行；工具组显示“已返回 N/T”、分阶段数量和最长活跃耗时。工具卡常驻 live strip，展示校准后的活跃计时、Bash 有界尾部、真实 MCP progress 与诚实的前台时限。保留 V4 `backgroundWorks`，按需查询 `backgroundBashOutputV4`，通过 `cancelBackgroundWork` 两按确认停止。时钟复用 `queryConversationCommandsV4({clock:true})` + `calibrateLocalTtftClock`，高误差或旧 Host 退化为页面观察时长。
+- **预防措施**：不能把参数流式输入当进程执行；不能把 `yield_time_ms`/API timeout/前台上限当绝对完成 deadline；不能解析模型结果文案猜后台任务身份；无事件只说明 UI 未收到更新，不宣称进程卡死。工具行与后台任务是两个生命周期对象，组计数不能重复累计同一操作。
+- **状态**：UI 69 文件 / 532 单测、类型检查、生产构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash 与超时转后台 E2E、Lint 0 error、核心边界均通过；独立验收 `passed=true`，evidence 非空。
+- **关联**：`docs/research/tool-liveness-ux-2026-12-18.md`、`workbench/apps/dcode-ui/src/zcode/toolActivity.ts`、`src/app/ToolCall.tsx`、`src/app/BackgroundBashTasks.tsx`、`src/zcode/connection.ts`、`scripts/e2e-tool-liveness.mjs`
+
+## EXP-0106：connected 不等于会话快照就绪，E2E 不能只等连接灯
+
+- **日期**：2026-12-18
+- **场景**：Phase 23 独立验收首次运行 UX E2E 时，页面刷新后已显示 connected，但模式切换报“会话快照尚未就绪，请稍后重试”；同命令复跑才通过。
+- **根因**：`openSession` 会先写入新的 `sessionId` 并清空视图，再异步等待订阅 ACK 与首个 snapshot；这段时间连接状态仍是 connected，旧 `data-session-state` 也只要看到 `sessionId` 就标为 ready。模式菜单因此可在 CAS 水位（`revision/logEpoch`）到达前被点击，E2E 只等 `.conn-state.connected` 会命中这个窗口。
+- **解决方案**：`data-session-state=ready` 改为同时要求 `sessionId` 与 `logEpoch`；快照未到时保持 loading，并禁用 composer 的模式/模型控制。UX E2E 统一等待 ready 且模式触发器可用，覆盖刷新、工作区切换和后续模式操作，不放宽任何业务断言。
+- **预防措施**：连接、订阅 ACK、首个 snapshot 是三个不同就绪阶段；依赖 CAS 水位或会话投影的 E2E 必须等待最终快照阶段，不能只等 connected 或 sessionId。对瞬时竞态应修门控与测试前置条件，不能靠复跑碰运气。
+- **状态**：修复后 UX E2E 连续两次通过；UI 69 文件 / 532 单测、类型检查、生产构建、smoke、视觉 88 张、真实长 Bash 与后台取消 E2E、Lint 0 error、核心边界均通过。
+- **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`scripts/e2e-ux.mjs`、`docs/phase-23-gate.md`
+
+## EXP-0107：大规模视觉改版用最终 token 层，披露动画要延迟卸载而不是常驻隐藏内容
+
+- **日期**：2026-12-21
+- **场景**：Phase 24 参考 Cheso 设计改造 dcode 表面、语义色与动效；现有 `styles.css` 已有 5,663 行和多次后置覆盖，工具卡/思考正文的单测与 E2E 又依赖“收起后 DOM 不存在”。
+- **根因**：直接重排旧样式容易打破媒体查询顺序；简单把正文常驻 DOM 再隐藏会破坏既有契约，并让隐藏控件继续进入 Tab 顺序。Web Animations 开合如果只测量自然高度，从关闭状态重新挂载时会看不到从 0 展开的过程。
+- **解决方案**：新增最终导入的 `styles-modern.css`，只覆盖令牌与明确组件细节；新增 `AnimatedDisclosure`，初始 SSR 保持原契约，浏览器展开时从 0 动画到自然高度，关闭时动画到 0 后再卸载，退场期间用 `inert`/`aria-hidden` 隔离焦点。reduced motion 直接切换。工具成功脉冲只响应阶段转换，历史成功卡不闪动。
+- **预防措施**：视觉改版不要继续堆叠随机全局规则；优先“换值不换名”的 token 层。披露动画必须同时验证初始 SSR、展开中途、关闭完成、快速反切和 reduced motion，不能只截图最终态；`overflow:hidden` 只能存在于动画期间，否则会裁剪键盘焦点环。入场动画避免用 `both` 保留结束后的层叠上下文，指示条等装饰伪元素必须 `pointer-events:none`。改 token 后要同步桌面壳背景色，避免启动/缩放边缘出现旧底色。
+- **状态**：UI 70 文件 / 535 单测、类型检查、生产构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构与核心边界通过；桌面回归随 Phase 24 Gate 记录。
+- **关联**：`workbench/apps/dcode-ui/src/styles-modern.css`、`src/app/AnimatedDisclosure.tsx`、`src/app/ToolCall.tsx`、`src/app/ReasoningMessage.tsx`、`workbench/apps/dcode-desktop/src/themeState.ts`、`docs/research/ui-modernization-2026-12-21.md`
+
+## EXP-0108：隐藏 Electron 窗口的 CDP 指针点击可能不触发页脚按钮
+
+- **日期**：2026-12-21
+- **场景**：Phase 24 打包成品验收中，`page.goto('/?visual=statusbar')` 后 Playwright 对 `.stat-pill.live` 的真实 click 不改变 `aria-expanded`，但 DOM `element.click()` 能打开浮层；浮层节点、尺寸、计算样式与 `isVisible()` 均正常。
+- **根因**：隐藏/无前台 Electron 窗口经 CDP 注入的指针事件路由不稳定；`waitForSelector({state:'visible'})` 也会在节点稳定可见时超时。属于测试装置问题，不是 UI 事件处理器缺失。
+- **解决方案**：打包成品状态栏验收改用 DOM click 触发同一 React 处理器，并用 `waitForFunction(..., {polling:100})` 等待 portal 节点；继续执行真实布局断言与截图，不放宽几何、换行或溢出检查。
+- **预防措施**：桌面 E2E 要区分产品交互故障与隐藏窗口输入路由问题；可用 DOM 事件、键盘或前台激活做交叉验证，但必须保留真实布局/截图验收。
+- **状态**：`verify-packaged-interactions.mjs` 复跑通过，桌面/390px 计划审批与实时 Token 浮层均正常。
+- **关联**：`scripts/verify-packaged-interactions.mjs`、`docs/release-0.18.0.md`
+
+## EXP-0109：披露关闭动画必须保留终态到卸载，fixed 浮层要避开 transform 包含块
+
+- **日期**：2026-12-21
+- **场景**：Phase 24 工具调用/思考过程展开后再关闭，卸载前会闪现完整正文；用户要求检查其他按钮/窗口并统一修复。
+- **根因**：`AnimatedDisclosure` 的 WAAPI 默认 `fill:none`，`onfinish` 后最后一帧不再影响计算样式；React state 卸载尚未提交时，元素回到 `height:auto/opacity:1`，`overflow:hidden` 无法限制 auto 高度，导致整块内容回闪一帧。工具组、工具卡、思考手动/自动收起共用该组件。另发现 composer 聚焦上浮的 `transform` 为 fixed 菜单/确认框建立包含块，模型菜单实测右边界超出视口。
+- **解决方案**：关闭动画使用 `fill:"forwards"` 保持 `height:0/opacity:0` 到卸载，展开继续 `fill:"none"` 以免冻结流式高度；新增 `OverlayPortal`，将模型/模式菜单、确认框、侧栏右键菜单和添加工作区对话框挂载到 body，SSR 保留内联回退。
+- **预防措施**：延迟卸载的动画必须在 `finish` 事件中同步采样，不能只等 detached 或截终态图；回归需覆盖手动/自动收起、嵌套工具组、快速反切和 reduced motion。`transform` 祖先内的 fixed 浮层应默认 portal，或用真实几何断言验证锚点与视口边界。
+- **状态**：修复前逐帧捕获 `height=224.515625/opacity=1` 的回闪帧；修复后 UI 70 文件 / 536 单测、思考自动/手动收起、工具卡、嵌套工具组与快速反切均通过，模型/模式浮层锚定与确认框全屏遮罩纳入 UX 与打包成品验收；桌面七项 7/7。
+- **关联**：`workbench/apps/dcode-ui/src/app/AnimatedDisclosure.tsx`、`src/components/OverlayPortal.tsx`、`src/app/ModelMenu.tsx`、`src/app/ModeMenu.tsx`、`src/components/ConfirmDialog.tsx`、`src/components/ContextMenu.tsx`、`src/app/Sidebar.tsx`、`scripts/e2e-ux.mjs`、`docs/research/ui-disclosure-close-flash-2026-12-21.md`
+
+## EXP-0110：发布清理要区分正式成品、验收证据与可再生产物
+
+- **日期**：2026-12-21
+- **场景**：`0.18.1` 验收完成后，工作副本与历史预览包累计保留约 8.3 GiB 可再生产物，根目录还同时存在 `0.18.0` 与 `0.18.1` 安装包，容易误分发旧版。
+- **根因**：electron-builder 内部 release、UI/Server/CLI dist、E2E 工作区、桌面临时目录与 Phase 21 预览二进制都位于 gitignored 目录，Git 状态不会显示，发布收尾时容易遗漏。
+- **解决方案**：按明确允许清单清理：删除内部 release/dist、过期测试临时目录、预览包二进制与 win-unpacked、根目录旧版安装包；保留当前 `0.18.1` 三个分发包、win-unpacked、manifest、旧版回滚备份，以及 JSON/截图/日志/README 证据。删除前逐一解析并核对绝对路径，清理后复算正式产物哈希。
+- **预防措施**：发布收尾至少检查 `workbench/.work/zcode/apps/dcode-desktop/release`、`workbench/.work/*` 与 `artifacts/phase*-preview*`；不要把“gitignored”误认为“已经清理”，也不要把验收证据和历史回滚备份当作编译垃圾。
+- **状态**：20 个目标清理完成，共 8,939,739,045 bytes（约 8.3 GiB）；`0.18.1` 正式成品与验收证据保留。
+- **关联**：`docs/release-0.18.1.md`、`docs/desktop-runbook.md`、`progress/status.md`

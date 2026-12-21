@@ -4,10 +4,11 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Web 与桌面均可运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态与 Phase 24 UI 视觉与交互现代化已收口，Phase 24.1 披露与浮层交互修复已正式发布 `0.18.1`、合并 `main` 并创建版本 tag；Web 与桌面均可运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)、[ADR-006](docs/adr/ADR-006-desktop-startup-storage-isolation.md)）。
 > Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；Phase 10：[plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)；Phase 11：[plans/phase-11-provider-config.md](plans/phase-11-provider-config.md)；Phase 12：[plans/phase-12-provider-ux.md](plans/phase-12-provider-ux.md)；Phase 13：[plans/desktop-startup-workspace-isolation.md](plans/desktop-startup-workspace-isolation.md)；Phase 18：[plans/phase-18-conversation-width.md](plans/phase-18-conversation-width.md)；Phase 19：[plans/phase-19-statusbar.md](plans/phase-19-statusbar.md)；Phase 20：[plans/phase-20-session-insights.md](plans/phase-20-session-insights.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 > Phase 21–22：[实时 Token 速率](plans/phase-21-statusbar-token-rate.md)、[阻塞交互修复](plans/phase-21-1-blocking-interactions.md)、[MiniMax 套餐模型目录](plans/phase-22-minimax-plan-models.md)、[0.17.0 发布说明](docs/release-0.17.0.md)。
+> Phase 23–24：[工具长时间运行可感知性](plans/phase-23-tool-liveness.md)、[UI 视觉与交互现代化](plans/phase-24-ui-modernization.md)、[Cheso 设计调研](docs/research/ui-modernization-2026-12-21.md)、[0.18.1 发布说明](docs/release-0.18.1.md)。
 
 ## 运行 dcode（Web）
 
@@ -24,10 +25,10 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 ```bash
 bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳 → staging → zip/nsis/portable
 # 产物：release/
-#   win-unpacked/dcode.exe / dcode-0.17.0-portable.exe / dcode-0.17.0-win-x64.exe / dcode-0.17.0-win-x64.zip
+#   win-unpacked/dcode.exe / dcode-0.18.1-portable.exe / dcode-0.18.1-win-x64.exe / dcode-0.18.1-win-x64.zip
 ```
 
-桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.17.0 延续 ZIP 直接展开，将 portable 解压约 50s → 8–13s，并保留单个高优先级 Electron 启动提示；splash 原生窗口与页面外层透明，只显示一张初始化卡片，不再出现双层外框。workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
+桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.18.1 延续 ZIP 直接展开与单个高优先级 Electron 启动提示；splash 原生窗口与页面外层透明，只显示一张初始化卡片。workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
 
 ## 0.17.0 发布
 
@@ -35,6 +36,16 @@ bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳
 - 修复完全访问下 `ExitPlanMode` / `AskUserQuestion` 无操作入口，以及窄屏侧边栏遮挡审批按钮。
 - 新增 MiniMax「套餐模型目录」，可在创建 Provider 时或编辑器里补齐 `DeepSeek-Flash` / `MiniMax-M4-Highspeed`，模型写入个人 Provider 配置。
 - 完整范围、产物哈希与验收证据见 [0.17.0 发布说明](docs/release-0.17.0.md)。
+
+## 0.18.1 UI 视觉与交互现代化
+
+- 参考 Cheso 设计稿引入冷调石墨灰表面、发丝边框、薄荷绿/蓝紫语义色与 12px 卡片。
+- 新增滑动页签、输入焦点上浮、侧栏平滑折叠、工具/思考高度动画、工具成功一次高亮与复制/回到底部反馈。
+- 修复工具组、工具卡与思考关闭时的整块回闪，并统一模型/模式菜单、确认框、侧栏右键菜单和工作区对话框的浮层定位。
+- 保留 Phase 23 工具真实状态、现有信息架构和明暗主题；支持 reduced motion。
+- 计划与设计说明见 [Phase 24 计划](plans/phase-24-ui-modernization.md) 和 [设计调研](docs/research/ui-modernization-2026-12-21.md)。
+- 源码验收：UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；详见 [Phase 24 Gate](docs/phase-24-gate.md)。
+- 桌面验收：七项回归 7/7、打包成品计划审批、浮层几何与披露逐帧验收通过；产物见 [0.18.1 发布说明](docs/release-0.18.1.md)。
 
 ## 目录导航
 
@@ -65,7 +76,7 @@ bash scripts/rehearse-upgrade.sh    # 无网络升级流水线演练
 bash scripts/e2e-smoke.sh           # 跨进程冒烟：mock LLM + 隔离 Server + 本机浏览器
 bash scripts/e2e-ux.sh              # UX E2E：目录选择/归档/工作区/设置/输入/上下文/模型
 bash scripts/e2e-provider.sh        # Provider E2E：空数据首启/自定义端点/思考/测试连接/编辑
-bash scripts/e2e-visual.sh          # 视觉基线：80 张确定性截图（像素比较 + AA 容差）
+bash scripts/e2e-visual.sh          # 视觉基线：96 张确定性截图（像素比较 + AA 容差）
 bash scripts/test-desktop.sh       # 桌面专项：工程契约/staging/生命周期/win-unpacked/portable/workspace 持久化/元数据隔离
 bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 ```
@@ -121,3 +132,5 @@ bash scripts/e2e-resilience.sh      # 崩溃兜底 + 断线重连 + 会话恢复
 - dogfooding 记录：[progress/dogfooding.md](progress/dogfooding.md)
 - 0.17.0 发布说明：[docs/release-0.17.0.md](docs/release-0.17.0.md)
 - Phase 22 Gate：[docs/phase-22-gate.md](docs/phase-22-gate.md)
+- Phase 24 计划：[plans/phase-24-ui-modernization.md](plans/phase-24-ui-modernization.md)
+- Phase 24 调研：[docs/research/ui-modernization-2026-12-21.md](docs/research/ui-modernization-2026-12-21.md)

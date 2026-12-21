@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 export type DesktopTheme = "light" | "dark";
 
-export const LIGHT_BACKGROUND = "#f6f5f2";
-export const DARK_BACKGROUND = "#141517";
+export const LIGHT_BACKGROUND = "#f3f5f7";
+export const DARK_BACKGROUND = "#0f1115";
 
 export function themeFilePath(userData: string): string {
   return join(userData, "theme.json");
