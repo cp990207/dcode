@@ -59,7 +59,7 @@
 - 脚本/UI Lint 0 error（5 条既有 warning）；静态反证未发现测试改弱、伪造进度/ETA、阶段误计、后台取消缺少 `workId`/两按确认、matched work 重复计数或未校准计时共享观察起点。
 - 生产构建通过；主 chunk 大于 500 kB 的既有提示不影响结果。
 
-证据：`artifacts/phase23-tool-liveness/independent-verification.json`（gitignored）。截至本 Gate，Phase 23 尚未合并 `main`，尚未创建提交或 tag。
+证据：`artifacts/phase23-tool-liveness/independent-verification.json`（gitignored）。Phase 23 已提交为 `7948c93`，截至本 Gate 尚未合并 `main`，尚未创建 tag。
 
 ## 6. 独立审查修复
 

@@ -1,0 +1,49 @@
+# Phase 24 Gate：UI 视觉与交互现代化
+
+> 日期：2026-12-21
+> 计划：[plans/phase-24-ui-modernization.md](../plans/phase-24-ui-modernization.md)
+> 调研：[docs/research/ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)
+> 设计稿：[Cheso 项目](https://cheso.ai/agent/project_01mab8j6ase28vprse0vhze7kk)
+
+## 1. 交付范围
+
+- 保留现有信息架构、明暗主题与 Phase 23 工具真实状态，新增最终样式层 `styles-modern.css`。
+- 冷调石墨灰表面、1px 发丝边框、薄荷绿/蓝紫语义色、12px 卡片、16px 顶栏标题与等宽数字。
+- 应用/最新轮消息入场、滑动页签、侧栏与移动遮罩过渡、输入焦点上浮、工具/思考 260ms 高度披露、工具成功一次高亮、复制与回到底部反馈。
+- `AnimatedDisclosure` 保持 SSR 与收起卸载契约；退场期间 `inert`/`aria-hidden`，动画结束恢复 `overflow:visible`，快速反切从真实中断点继续。
+- 桌面壳背景色与新主题同步；产品版本升级为 `0.18.0`。
+- ZCode 核心、V4 schema、Server API、桌面生命周期与 `references/` 零修改。
+
+## 2. 命令与结果
+
+| 验收项 | 命令 | 结果 |
+| --- | --- | --- |
+| UI 单测 | 工作副本 `pnpm --filter @dcode/ui test` | ✅ 70 文件 / 535 测试通过 |
+| 类型检查 | 工作副本 `pnpm --filter @dcode/ui exec tsc -p tsconfig.json --noEmit` | ✅ 0 error |
+| 生产构建 | `bash scripts/build-dcode-ui.sh` | ✅ Vite build 通过，`version.json` 已生成 |
+| 跨进程 smoke | `bash scripts/e2e-smoke.sh` | ✅ `load=270ms nodes=21757 folds=50 fps=60` |
+| UX E2E | `bash scripts/e2e-ux.sh` | ✅ 全部通过，含披露动画、reduced motion、390px 工具停止与计划审批 |
+| 视觉基线更新 | `bash scripts/e2e-visual.sh --update` | ✅ 96 张更新 |
+| 视觉基线复跑 | `bash scripts/e2e-visual.sh` | ✅ 96 张通过（±2 AA 容差，≤0.1% 像素） |
+| UI Lint | 工作副本 `pnpm exec oxlint apps/dcode-ui/src` | ✅ 0 error；10 条既有 warning |
+| 脚本 Lint | 根目录 `oxlint scripts/e2e-ux.mjs scripts/e2e-visual.mjs` | ✅ 0 warning / 0 error |
+| 架构检查 | 工作副本 `pnpm architecture:check --changed` | ✅ 0 violation |
+| 核心边界 | `bash scripts/verify-core-boundary.sh` | ✅ 工作副本核心源码与参考快照一致 |
+
+## 3. 关键证据
+
+- 浅色主题文字与语义色对比度：正文 15.65:1、辅助文字 4.52:1、强调色 4.92:1、成功 4.78:1、警告 4.89:1、危险 4.85:1。
+- UX E2E 验证输入聚焦确实改变边框/阴影并上浮 2px，reduced motion 下位移与过渡关闭。
+- UX E2E 验证思考披露退场时 `inert`、`aria-hidden=true`、`overflow:hidden`，完成后 DOM 卸载；展开结束恢复 `overflow:visible`，不裁剪键盘焦点环。
+- 视觉目标新增 `modern-shell` 与 `composer-focus`，覆盖完整外壳和输入焦点终态；人工抽查暗色桌面、工具运行、思考与浅色窄屏。
+- 代码审查无 P0/P1 运行时问题；修复了入场动画层叠上下文、暗色运行态覆盖、禁用发送按钮、页签指示条死区/宽度漂移、复制定时器与披露焦点裁剪。
+
+## 4. 已知限制
+
+- 视觉基线依赖当前 Windows 字体与 Chromium 渲染；跨机器需重新生成。
+- 未修改 ZCode 核心、V4、Server API 或桌面生命周期。
+- 桌面构建、七项回归、打包成品与独立验收结果见下方发布记录。
+
+## 5. 桌面发布
+
+待 Phase 24 桌面构建与回归完成后补充。

@@ -57,4 +57,12 @@ describe("desktop theme state", () => {
     expect(backgroundForTheme("light")).toBe(LIGHT_BACKGROUND);
     expect(backgroundForTheme("dark")).toBe(DARK_BACKGROUND);
   });
+
+  it("keeps desktop window backgrounds aligned with the UI theme tokens", () => {
+    const css = readFileSync(new URL("../styles-modern.css", import.meta.url), "utf8");
+    const light = css.match(/:root\s*\{[^}]*--bg:\s*(#[0-9a-f]{6})/i)?.[1];
+    const dark = css.match(/:root\[data-theme="dark"\]\s*\{[^}]*--bg:\s*(#[0-9a-f]{6})/i)?.[1];
+    expect(light).toBe(LIGHT_BACKGROUND);
+    expect(dark).toBe(DARK_BACKGROUND);
+  });
 });

@@ -224,6 +224,7 @@ describe("ToolCard", () => {
 
     expect(html).toContain('data-status="failed"');
     expect(html).toContain("is-error");
+    expect(html).toContain('data-phase="error"');
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain("permission denied");
     expect(html).toContain("复制工具结果");
@@ -243,6 +244,8 @@ describe("ToolCard", () => {
     );
 
     expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('data-phase="success"');
+    expect(html).not.toContain("data-completed");
     expect(html).toContain(path);
     expect(html).toContain("important-file.ts");
     expect(html).not.toContain("tool-body");
@@ -280,6 +283,8 @@ describe("ToolCard", () => {
     );
 
     expect(html).toContain("tool-live-strip");
+    expect(html).toContain('data-phase="running"');
+    expect(html).toContain('data-active="true"');
     expect(html).toContain("已运行 12.0s");
     expect(html).toContain("请求时限 30s");
     expect(html).toContain("11 tests passed");

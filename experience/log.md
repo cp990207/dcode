@@ -1430,3 +1430,13 @@
 - **预防措施**：连接、订阅 ACK、首个 snapshot 是三个不同就绪阶段；依赖 CAS 水位或会话投影的 E2E 必须等待最终快照阶段，不能只等 connected 或 sessionId。对瞬时竞态应修门控与测试前置条件，不能靠复跑碰运气。
 - **状态**：修复后 UX E2E 连续两次通过；UI 69 文件 / 532 单测、类型检查、生产构建、smoke、视觉 88 张、真实长 Bash 与后台取消 E2E、Lint 0 error、核心边界均通过。
 - **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`scripts/e2e-ux.mjs`、`docs/phase-23-gate.md`
+
+## EXP-0107：大规模视觉改版用最终 token 层，披露动画要延迟卸载而不是常驻隐藏内容
+
+- **日期**：2026-12-21
+- **场景**：Phase 24 参考 Cheso 设计改造 dcode 表面、语义色与动效；现有 `styles.css` 已有 5,663 行和多次后置覆盖，工具卡/思考正文的单测与 E2E 又依赖“收起后 DOM 不存在”。
+- **根因**：直接重排旧样式容易打破媒体查询顺序；简单把正文常驻 DOM 再隐藏会破坏既有契约，并让隐藏控件继续进入 Tab 顺序。Web Animations 开合如果只测量自然高度，从关闭状态重新挂载时会看不到从 0 展开的过程。
+- **解决方案**：新增最终导入的 `styles-modern.css`，只覆盖令牌与明确组件细节；新增 `AnimatedDisclosure`，初始 SSR 保持原契约，浏览器展开时从 0 动画到自然高度，关闭时动画到 0 后再卸载，退场期间用 `inert`/`aria-hidden` 隔离焦点。reduced motion 直接切换。工具成功脉冲只响应阶段转换，历史成功卡不闪动。
+- **预防措施**：视觉改版不要继续堆叠随机全局规则；优先“换值不换名”的 token 层。披露动画必须同时验证初始 SSR、展开中途、关闭完成、快速反切和 reduced motion，不能只截图最终态；`overflow:hidden` 只能存在于动画期间，否则会裁剪键盘焦点环。入场动画避免用 `both` 保留结束后的层叠上下文，指示条等装饰伪元素必须 `pointer-events:none`。改 token 后要同步桌面壳背景色，避免启动/缩放边缘出现旧底色。
+- **状态**：UI 70 文件 / 535 单测、类型检查、生产构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构与核心边界通过；桌面回归随 Phase 24 Gate 记录。
+- **关联**：`workbench/apps/dcode-ui/src/styles-modern.css`、`src/app/AnimatedDisclosure.tsx`、`src/app/ToolCall.tsx`、`src/app/ReasoningMessage.tsx`、`workbench/apps/dcode-desktop/src/themeState.ts`、`docs/research/ui-modernization-2026-12-21.md`

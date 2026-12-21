@@ -1,4 +1,4 @@
-# 视觉基线（Phase 3 → Phase 19）
+# 视觉基线（Phase 3 → Phase 24）
 
 > 基线清单：[visual-baseline.json](visual-baseline.json)（入库）
 > 截图产物：`artifacts/visual/baseline/`、`artifacts/visual/current/`（gitignored）
@@ -12,8 +12,12 @@
 
 | 目标 | URL/夹具 | 截图元素 | 主题 | 视口 |
 | --- | --- | --- | --- | --- |
+| 现代应用外壳 | `/` + 等待会话就绪 | `.app` | light/dark | 1280×800、768×900 |
+| 输入区聚焦 | `/` + 聚焦 composer | `.composer` | light/dark | 1280×800、768×900 |
 | 对话 | `/?visual=1` | `.conversation` | light/dark | 1280×800、768×900 |
 | 工具过程 | `/?visual=tools` | `.conversation` | light/dark | 1280×800、768×900 |
+| 工具长时间运行 | `/?visual=tool-liveness` + 展开首个工具 | `.conversation` | light/dark | 1280×800、768×900 |
+| 工具后台任务 | `/?visual=tool-background` + 展开工具/后台输出 | `.conversation` | light/dark | 1280×800、768×900 |
 | 工具错误态 | `/?visual=tool-error` + 展开工具组 | `.conversation` | light/dark | 1280×800、768×900 |
 | 思考过程 | `/?visual=reasoning` + 展开思考 | `.conversation` | light/dark | 1280×800、768×900 |
 | 计划 + 上下文浮层预览 | `/?panels=1` | `.main` | light/dark | 1280×800、768×900 |
@@ -25,12 +29,15 @@
 | 模型菜单 | `/?popover=model` | `.model-popover` | light/dark | 1280×800、768×900 |
 | 斜杠命令面板 | `/` + 输入 `/` | `.composer-command-menu` | light/dark | 1280×800、768×900 |
 | 模式菜单 | `/?popover=mode` | `.mode-menu` | light/dark | 1280×800、768×900 |
+| 子 Agent 面板 | `/?popover=subagents` | `.session-insights-popover` | light/dark | 1280×800、768×900 |
+| 上下文时间线 | `/?visual=timeline` | `.context-timeline-view` | light/dark | 1280×800、768×900 |
+| 任务摘要 | `/?visual=tasks` | `.task-dock` | light/dark | 1280×800、768×900 |
 | 计划（收起） | `/?panels=1` | `.plan-panel` | light/dark | 1280×800、768×900 |
 | 计划（展开） | `/?panels=1&expanded=1` | `.plan-panel` | light/dark | 1280×800、768×900 |
 | 状态栏读数 | `/?visual=statusbar` | `.statusbar` | light/dark | 1280×800、768×900 |
 | 状态栏运行态 | `/?visual=statusbar-running` | `.statusbar` | light/dark | 1280×800、768×900 |
 
-共 68 张（17 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数 4 个目标；Phase 9 只增加桌面壳，未改变 UI 视觉；Phase 10 新增斜杠命令面板 `slash-menu`；Phase 14 新增工具过程 `tool-process` 与错误态 `tool-error`；Phase 15 新增思考过程 `reasoning`；Phase 18 将对话内容列扩大到 `1440px`，正文、代码、表格、工具与思考过程改为占满同一内容列；Phase 19 将状态栏拆为独立 idle/running 夹具，覆盖运行态与子 Agent。夹具内容固定，不含时间戳、随机数据或真实模型输出。
+共 96 张（24 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数；Phase 10 新增斜杠命令面板；Phase 14 新增工具过程与错误态；Phase 15 新增思考过程；Phase 18 将对话内容列扩大到 `1440px`；Phase 19 将状态栏拆为独立 idle/running 夹具；Phase 20 补齐子 Agent、上下文时间线与任务摘要；Phase 23 新增工具长时间运行与后台任务；Phase 24 新增现代应用外壳与输入区聚焦，并更新全部视觉令牌。夹具内容固定，不含时间戳、随机数据或真实模型输出。
 
 ## 3. 命令
 

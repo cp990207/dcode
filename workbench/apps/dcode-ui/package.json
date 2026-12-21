@@ -1,10 +1,10 @@
 {
   "name": "@dcode/ui",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "dcode": {
-    "phase": "Phase 22 · MiniMax 套餐新模型适配"
+    "phase": "Phase 24 · UI 视觉与交互现代化"
   },
   "scripts": {
     "dev": "vite --port 5174",

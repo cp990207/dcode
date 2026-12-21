@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BackgroundWorkSummary } from "@zcode/shared/zcode-protocol-v4";
 import { localTtftNow } from "@zcode/shared/zcode-protocol-v4";
 import type { Row } from "../zcode/rows";
@@ -26,6 +26,7 @@ import { DiffView } from "./DiffView";
 import { BackgroundBashTasks } from "./BackgroundBashTasks";
 import type { ReadBackgroundBashOutput } from "./useBackgroundBashOutput";
 import { useRowToolTiming, useToolTiming } from "./useToolTiming";
+import { AnimatedDisclosure } from "./AnimatedDisclosure";
 
 export type ToolControl = {
   action: "expand" | "collapse";
@@ -242,7 +243,7 @@ export function ToolGroup({
       <span className="sr-only" role="status">
         {statusText}，{returnedLabel}
       </span>
-      {open ? (
+      <AnimatedDisclosure open={open}>
         <div className="tool-group-body">
           {rows.map((row) => (
             <ToolCard
@@ -263,7 +264,7 @@ export function ToolGroup({
             onCancel={actions.onCancelBackground}
           />
         </div>
-      ) : null}
+      </AnimatedDisclosure>
     </div>
   );
 }
@@ -310,8 +311,10 @@ export function ToolCard({
   const [open, setOpen] = useState(() => classifyToolStage(row, work) === "error");
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string>();
+  const [completedPulse, setCompletedPulse] = useState(false);
   const connected = actions.connected !== false;
   const activity = toolActivity(row, timing, work, lastActivityAt);
+  const previousPhase = useRef(activity.phase);
   const name = row.toolName ?? "tool";
   const summary = toolSummary(row);
   const fullSummary = toolSummary(row, 2_000);
@@ -334,6 +337,15 @@ export function ToolCard({
 
   useEffect(() => {
     if (activity.phase === "error") setOpen(true);
+  }, [activity.phase]);
+
+  useEffect(() => {
+    const previous = previousPhase.current;
+    previousPhase.current = activity.phase;
+    if (activity.phase !== "success" || previous === "success" || previous === "error") return;
+    setCompletedPulse(true);
+    const timer = window.setTimeout(() => setCompletedPulse(false), 600);
+    return () => window.clearTimeout(timer);
   }, [activity.phase]);
 
   useEffect(() => {
@@ -366,6 +378,9 @@ export function ToolCard({
       data-stage={activity.stage}
       data-stale={activity.staleLevel}
       data-connected={connected ? "true" : "false"}
+      data-completed={completedPulse ? "true" : undefined}
+      data-phase={activity.phase}
+      data-active={activity.active ? "true" : undefined}
       aria-label={`工具调用 ${name}`}
       aria-busy={activity.active || undefined}
     >
@@ -443,7 +458,7 @@ export function ToolCard({
           ) : null}
         </div>
       ) : null}
-      {open ? (
+      <AnimatedDisclosure open={open}>
         <div className="tool-body">
           <div className="tool-io">
             {activity.active || activity.stage === "backgroundUnknown" || stopError ? (
@@ -530,7 +545,7 @@ export function ToolCard({
             ) : null}
           </div>
         </div>
-      ) : null}
+      </AnimatedDisclosure>
     </article>
   );
 }

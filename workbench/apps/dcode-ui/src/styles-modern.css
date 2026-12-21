@@ -1,0 +1,598 @@
+/* Phase 24: modern graphite surfaces and state-driven motion.
+   This final layer changes token values and targeted details without replacing
+   the established Phase 5–23 layout or component contracts. */
+
+:root {
+  color-scheme: light;
+
+  --bg: #f3f5f7;
+  --panel: #edf0f3;
+  --panel-strong: #e3e7eb;
+  --surface: #fafbfc;
+  --surface-raised: #ffffff;
+  --border: #dce1e6;
+  --border-strong: #c6cdd5;
+  --text: #181c22;
+  --muted: #68717d;
+  --accent: #5a5fc8;
+  --accent-soft: #ececff;
+  --accent-contrast: #ffffff;
+  --success: #287a5a;
+  --danger: #b74640;
+  --warning: #8f621b;
+  --focus-ring: rgba(90, 95, 200, 0.42);
+  --focus-halo: rgba(90, 95, 200, 0.12);
+  --shadow-color: rgba(15, 23, 42, 0.1);
+  --border-control: #cfd5dd;
+  --control-bg: #f7f8fa;
+  --control-hover: #eef0f4;
+  --bubble-bg: #f7f8fa;
+  --bubble-border: #e1e5ea;
+  --selection: #e7e8ff;
+  --selected: color-mix(in srgb, var(--accent) 10%, transparent);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --border-hairline: color-mix(in srgb, var(--border) 82%, transparent);
+
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+
+  --motion-fast: 140ms;
+  --motion: 220ms;
+  --motion-slow: 260ms;
+  --motion-entrance: 280ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0f1115;
+  --panel: #14171c;
+  --panel-strong: #1d222a;
+  --surface: #191d23;
+  --surface-raised: #21262e;
+  --border: #2a3039;
+  --border-strong: #3a424e;
+  --text: #e8ebf0;
+  --muted: #98a2b1;
+  --accent: #9aa4ff;
+  --accent-soft: #25294a;
+  --accent-contrast: #11132b;
+  --success: #79c9a8;
+  --danger: #f08a82;
+  --warning: #d8b26a;
+  --focus-ring: rgba(154, 164, 255, 0.55);
+  --focus-halo: rgba(154, 164, 255, 0.14);
+  --shadow-color: rgba(0, 0, 0, 0.42);
+  --border-control: #3a424e;
+  --control-bg: #1d222a;
+  --control-hover: #262c35;
+  --bubble-bg: #1b2027;
+  --bubble-border: #2b323c;
+  --selection: #282d52;
+}
+
+body {
+  font-feature-settings: "kern" 1, "liga" 1, "tnum" 0;
+}
+
+/* Shell entrance is deliberately short and runs only on initial mount. */
+.app > .sidebar {
+  animation: modern-fade-in var(--motion-entrance) var(--ease) backwards;
+}
+
+.app > .main {
+  animation: modern-main-in var(--motion-entrance) var(--ease) backwards;
+}
+
+.topbar {
+  background: color-mix(in srgb, var(--bg) 82%, var(--surface));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.title-block h1 {
+  font-size: 16px;
+  letter-spacing: -0.015em;
+}
+
+.subtitle,
+.statusbar,
+.tool-duration,
+.tool-group-progress,
+.tool-group-elapsed,
+.tool-live-timing,
+.session-time,
+.workspace-branch {
+  font-variant-numeric: tabular-nums;
+}
+
+.bubble {
+  border-radius: 16px;
+}
+
+.brand-mark {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 82%, white),
+    var(--accent)
+  );
+  color: var(--accent-contrast);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.new-session {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-color) 65%, transparent);
+}
+
+.new-session:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  background: var(--surface-raised);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--shadow-color) 55%, transparent);
+}
+
+.workspace-row.active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 72%, transparent);
+}
+
+.workspace-sessions .session.active {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 68%, transparent);
+}
+
+.workspace-sessions .session {
+  transition:
+    background-color var(--motion-fast) var(--ease),
+    box-shadow var(--motion-fast) var(--ease);
+}
+
+.session-dot.running,
+.subagent-entry.running,
+.subagent-status.running,
+.plan-item.inProgress .plan-dot,
+.compact-marker.running,
+.stat-pill.active {
+  color: var(--accent);
+}
+
+.session-dot.running {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.subagent-entry.running {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.subagent-status.running {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+:root[data-theme="dark"] .subagent-status.running {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+}
+
+.plan-item.inProgress .plan-dot {
+  background: var(--accent);
+}
+
+.compact-marker.running {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+}
+
+:root[data-theme="dark"] .compact-marker.running {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  color: var(--accent);
+}
+
+/* Sliding tab indicator: four equal tracks keep the motion deterministic. */
+.view-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  height: 32px;
+  padding: 3px;
+  border: 1px solid var(--border-hairline);
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--shadow-color) 45%, transparent);
+}
+
+.view-tabs::after {
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  width: calc((100% - 12px) / 4);
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 38%, transparent);
+  content: "";
+  pointer-events: none;
+  transition: transform var(--motion-slow) var(--ease);
+}
+
+.view-tabs[data-active-index="0"]::after {
+  transform: translateX(0);
+}
+
+.view-tabs[data-active-index="1"]::after {
+  transform: translateX(calc(100% + 2px));
+}
+
+.view-tabs[data-active-index="2"]::after {
+  transform: translateX(calc(200% + 4px));
+}
+
+.view-tabs[data-active-index="3"]::after {
+  transform: translateX(calc(300% + 6px));
+}
+
+.view-tab {
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+}
+
+.view-tab.active {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-shadow: none;
+}
+
+/* Only the newest turn animates new rows; long historical sessions stay calm. */
+.conversation > .message,
+.conversation > .tool-group,
+.conversation > .reasoning,
+.turn.latest .turn-body > .message,
+.turn.latest .turn-body > .tool-group,
+.turn.latest .turn-body > .reasoning {
+  animation: modern-row-in var(--motion) var(--ease) backwards;
+}
+
+.tool-group,
+.tool-card {
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) 94%, var(--bg)),
+    color-mix(in srgb, var(--surface) 82%, var(--bg))
+  );
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--shadow-color) 45%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 3%, transparent);
+}
+
+.tool-group[data-state="running"],
+.tool-card.is-running {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+}
+
+.tool-group[data-state="success"] {
+  border-color: color-mix(in srgb, var(--success) 26%, var(--border));
+}
+
+.tool-head:hover,
+.tool-group-head:hover {
+  background: color-mix(in srgb, var(--accent) 4%, var(--panel));
+}
+
+.tool-group-current,
+.tool-group-status.is-running,
+.tool-group-running {
+  color: var(--accent);
+}
+
+.tool-icon[data-tone="running"],
+.tool-state.running {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .tool-state.running {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+}
+
+.tool-live-strip {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 58%, transparent);
+}
+
+.tool-live-dot {
+  background: var(--accent);
+  animation: modern-breathe 1.6s ease-in-out infinite;
+}
+
+.tool-progress > span {
+  background: var(--accent);
+}
+
+.tool-card[data-completed="true"] {
+  animation: modern-success-flash 600ms var(--ease);
+}
+
+.reasoning {
+  border-left-color: var(--border);
+}
+
+.reasoning[data-state="streaming"] {
+  border-left-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+}
+
+.reasoning[data-state="streaming"] .reasoning-title {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 18%,
+    var(--accent) 50%,
+    var(--muted) 82%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: modern-shimmer 2.8s linear infinite;
+}
+
+.reasoning[data-state="streaming"] .reasoning-status {
+  color: var(--accent);
+}
+
+.animated-disclosure {
+  overflow: visible;
+}
+
+.animated-disclosure[data-animating="true"] {
+  overflow: hidden;
+}
+
+.animated-disclosure[data-open="false"] {
+  pointer-events: none;
+}
+
+.copy-button {
+  min-width: 44px;
+  text-align: center;
+}
+
+.composer {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface-raised) 96%, var(--bg)),
+    var(--surface-raised)
+  );
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--shadow-color) 55%, transparent),
+    0 8px 24px color-mix(in srgb, var(--shadow-color) 22%, transparent);
+  transition:
+    transform var(--motion) var(--ease),
+    border-color var(--motion-fast) var(--ease),
+    box-shadow var(--motion) var(--ease),
+    background-color var(--motion) var(--ease);
+}
+
+/* Phase 24 intentionally supersedes Phase 7's zero-highlight composer rule. */
+.composer:focus-within {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  box-shadow:
+    0 0 0 3px var(--focus-halo),
+    0 14px 36px color-mix(in srgb, var(--shadow-color) 32%, transparent);
+}
+
+.composer textarea::placeholder {
+  color: color-mix(in srgb, var(--muted) 76%, transparent);
+}
+
+.send-button:not(.stop):not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.send-button:not(.stop):not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.send-button:not(.stop):not(:disabled):active {
+  transform: scale(0.96);
+}
+
+[data-copy-state="copied"] {
+  color: var(--success);
+  animation: modern-copy-pop var(--motion) var(--ease);
+}
+
+[data-copy-state="failed"] {
+  color: var(--danger);
+}
+
+.jump-to-bottom {
+  animation: modern-jump-in var(--motion) var(--ease) backwards;
+}
+
+@media (min-width: 901px) {
+  .app {
+    transition: grid-template-columns var(--motion-slow) var(--ease);
+  }
+
+  .sidebar {
+    min-width: var(--sidebar-width);
+    visibility: visible;
+    transition:
+      opacity var(--motion) var(--ease),
+      transform var(--motion-slow) var(--ease),
+      visibility 0s linear 0s;
+  }
+
+  .sidebar-collapsed .sidebar {
+    opacity: 0;
+    transform: translateX(-12px);
+    pointer-events: none;
+    visibility: hidden;
+    padding: 14px 10px 10px;
+    border-right: 1px solid var(--border-hairline);
+    transition:
+      opacity var(--motion) var(--ease),
+      transform var(--motion-slow) var(--ease),
+      visibility 0s linear var(--motion-slow);
+  }
+}
+
+@media (max-width: 900px) {
+  .mobile-sidebar-backdrop {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity var(--motion-slow) var(--ease),
+      visibility 0s linear var(--motion-slow);
+  }
+
+  .app.mobile-sidebar-open .mobile-sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      opacity var(--motion-slow) var(--ease),
+      visibility 0s linear 0s;
+  }
+}
+
+@media (max-width: 640px) {
+  .reasoning-preview {
+    display: block;
+    flex: 1 1 auto;
+  }
+
+  .reasoning-title,
+  .reasoning-status {
+    flex: none;
+  }
+}
+
+@keyframes modern-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modern-main-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modern-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modern-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+@keyframes modern-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes modern-success-flash {
+  0% {
+    border-color: color-mix(in srgb, var(--success) 70%, var(--border));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 16%, transparent);
+  }
+  100% {
+    border-color: color-mix(in srgb, var(--success) 26%, var(--border));
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--shadow-color) 45%, transparent),
+      inset 0 1px 0 color-mix(in srgb, white 3%, transparent);
+  }
+}
+
+@keyframes modern-copy-pop {
+  0% {
+    transform: scale(0.94);
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes modern-jump-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app > .sidebar,
+  .app > .main,
+  .conversation > .message,
+  .conversation > .tool-group,
+  .conversation > .reasoning,
+  .turn.latest .turn-body > .message,
+  .turn.latest .turn-body > .tool-group,
+  .turn.latest .turn-body > .reasoning,
+  .tool-live-dot,
+  .reasoning[data-state="streaming"] .reasoning-title,
+  .tool-card[data-completed="true"],
+  [data-copy-state="copied"],
+  .jump-to-bottom {
+    animation: none;
+  }
+
+  .composer,
+  .composer:focus-within,
+  .new-session:hover,
+  .view-tabs::after {
+    transform: none;
+    transition: none;
+  }
+
+  .reasoning[data-state="streaming"] .reasoning-title {
+    background: none;
+    color: var(--text);
+  }
+}

@@ -48,6 +48,8 @@ const VIEWPORTS = [
 ];
 const THEMES = ["light", "dark"];
 const TARGETS = [
+  { name: "modern-shell", path: "/", selector: ".app", connected: true },
+  { name: "composer-focus", path: "/", selector: ".composer", connected: true, focusComposer: true },
   { name: "chat", path: "/?visual=1", selector: ".conversation", readyText: "请检查 README", scrollTop: 0 },
   { name: "tool-process", path: "/?visual=tools", selector: ".conversation", readyText: "测试正在运行", scrollTop: 0 },
   { name: "tool-liveness", path: "/?visual=tool-liveness", selector: ".conversation", readyText: "并行检查发布状态", scrollTop: 0, expandFirstTool: true },
@@ -216,6 +218,10 @@ async function capture(page, target, theme, viewport, directory) {
   }, theme);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
+  if (target.focusComposer) {
+    await page.locator(".composer textarea").focus();
+    await page.waitForTimeout(220);
+  }
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { copyText } from "../lib/clipboard";
 
 export function CopyButton({
@@ -13,19 +13,38 @@ export function CopyButton({
   title?: string;
 }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const timerRef = useRef<number | undefined>(undefined);
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    setState("idle");
+    return () => {
+      requestRef.current += 1;
+      window.clearTimeout(timerRef.current);
+    };
+  }, [text]);
 
   const copy = async () => {
+    window.clearTimeout(timerRef.current);
+    setState("idle");
+    const request = ++requestRef.current;
     const copied = await copyText(text);
+    if (request !== requestRef.current) return;
     setState(copied ? "copied" : "failed");
-    window.setTimeout(() => setState("idle"), 1500);
+    timerRef.current = window.setTimeout(() => setState("idle"), 1500);
   };
 
   return (
     <button
       type="button"
-      className={className}
+      className={className ? `copy-button ${className}` : "copy-button"}
+      data-copy-state={state}
+      aria-live="polite"
+      aria-atomic="true"
       disabled={disabled || !text}
-      aria-label={title}
+      aria-label={
+        state === "copied" ? `${title}，已复制` : state === "failed" ? `${title}，复制失败` : title
+      }
       onClick={() => void copy()}
     >
       {state === "copied" ? "已复制" : state === "failed" ? "复制失败" : "复制"}

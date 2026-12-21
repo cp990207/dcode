@@ -13,6 +13,7 @@ import "./styles-tools.css";
 import "./styles-reasoning.css";
 import "./app/styles-session-insights.css";
 import "./app/styles-session-timeline.css";
+import "./styles-modern.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("root element missing");

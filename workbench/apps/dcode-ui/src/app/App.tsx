@@ -1014,9 +1014,12 @@ export function App() {
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      {mobileSidebarOpen ? (
-        <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
-      ) : null}
+      <div
+        className="mobile-sidebar-backdrop"
+        data-open={mobileSidebarOpen ? "true" : "false"}
+        aria-hidden="true"
+        onClick={() => setMobileSidebarOpen(false)}
+      />
 
       <main className="main">
         <header className="topbar">
@@ -1062,7 +1065,11 @@ export function App() {
             </span>
           </div>
           {tab !== "settings" ? (
-            <nav className="view-tabs" aria-label="会话视图">
+            <nav
+              className="view-tabs"
+              aria-label="会话视图"
+              data-active-index={{ chat: 0, trace: 1, context: 2, mcp: 3 }[tab] ?? 0}
+            >
               <button
                 className={tab === "chat" ? "view-tab active" : "view-tab"}
                 onClick={() => setTab("chat")}

@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon";
 import { formatDuration } from "../lib/format";
 import { reasoningState, reasoningSummary } from "./reasoningDisplay";
 import { useReasoningReveal } from "./useReasoningReveal";
+import { AnimatedDisclosure } from "./AnimatedDisclosure";
 
 export function ReasoningMessage({ row }: { row: Row }) {
   const text = typeof row.text === "string" ? row.text : "";
@@ -80,7 +81,7 @@ export function ReasoningMessage({ row }: { row: Row }) {
       <span className="sr-only" role="status">
         {statusLabel}
       </span>
-      {open ? (
+      <AnimatedDisclosure open={open}>
         <div
           className="reasoning-body"
           ref={bodyRef}
@@ -102,7 +103,7 @@ export function ReasoningMessage({ row }: { row: Row }) {
             ) : null}
           </div>
         </div>
-      ) : null}
+      </AnimatedDisclosure>
     </section>
   );
 }

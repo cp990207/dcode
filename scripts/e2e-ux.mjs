@@ -638,6 +638,37 @@ async function run() {
       throw new Error(`展开后的思考长度不一致：${expandedReasoning.length}/${canonicalReasoningLength}`);
     }
     await reasoning.locator(".reasoning-toggle").click();
+    await page.waitForSelector(
+      '.reasoning .animated-disclosure[data-open="false"][data-animating="true"]',
+      { timeout: 2000 },
+    );
+    const closingDisclosure = await reasoning.locator(".animated-disclosure").evaluate((element) => ({
+      inert: element.hasAttribute("inert"),
+      ariaHidden: element.getAttribute("aria-hidden"),
+      overflow: getComputedStyle(element).overflow,
+    }));
+    if (!closingDisclosure.inert || closingDisclosure.ariaHidden !== "true" || closingDisclosure.overflow !== "hidden") {
+      throw new Error(`披露退场缺少 inert/aria-hidden/overflow:hidden：${JSON.stringify(closingDisclosure)}`);
+    }
+    await reasoning.locator(".animated-disclosure").waitFor({ state: "detached", timeout: 2000 });
+    await reasoning.locator(".reasoning-toggle").click();
+    await page.waitForSelector(
+      '.reasoning .animated-disclosure[data-open="true"][data-animating="true"]',
+      { timeout: 2000 },
+    );
+    await page.waitForFunction(
+      () => {
+        const disclosure = document.querySelector(".reasoning .animated-disclosure");
+        return Boolean(
+          disclosure &&
+            !disclosure.hasAttribute("data-animating") &&
+            getComputedStyle(disclosure).overflow === "visible",
+        );
+      },
+      null,
+      { timeout: 2000 },
+    );
+    log("思考披露动画、退场隔离与焦点溢出恢复通过");
 
     await page.waitForFunction(
       (text) => document.body.innerText.includes(text),
@@ -823,7 +854,7 @@ async function run() {
     const sessionTitle = await page.locator(".workspace-sessions .session.active .session-title").innerText();
     log(`会话标题：${sessionTitle}`);
 
-    log("中性气泡、输入聚焦与加号几何");
+    log("中性气泡、输入聚焦反馈与加号几何");
     const surface = await page.evaluate(() => {
       const bubble = document.querySelector(".bubble");
       const composer = document.querySelector(".composer");
@@ -861,23 +892,50 @@ async function run() {
     }
     const composerBeforeFocus = await page.evaluate(() => {
       const style = getComputedStyle(document.querySelector(".composer"));
-      return { border: style.borderColor, shadow: style.boxShadow };
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      return {
+        border: style.borderColor,
+        shadow: style.boxShadow,
+        translateY: matrix.m42,
+      };
     });
     await page.locator(".composer textarea").click();
     await page.waitForTimeout(300);
     const composerAfterFocus = await page.evaluate(() => {
       const style = getComputedStyle(document.querySelector(".composer"));
-      return { border: style.borderColor, shadow: style.boxShadow };
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      return {
+        border: style.borderColor,
+        shadow: style.boxShadow,
+        translateY: matrix.m42,
+      };
     });
     if (
-      composerAfterFocus.border !== composerBeforeFocus.border ||
-      composerAfterFocus.shadow !== composerBeforeFocus.shadow
+      composerAfterFocus.border === composerBeforeFocus.border ||
+      composerAfterFocus.shadow === composerBeforeFocus.shadow ||
+      composerAfterFocus.translateY >= -1
     ) {
       throw new Error(
-        `输入区聚焦改变了表面：before=${JSON.stringify(composerBeforeFocus)} after=${JSON.stringify(composerAfterFocus)}`,
+        `输入区聚焦缺少边框、柔光或上浮反馈：before=${JSON.stringify(composerBeforeFocus)} after=${JSON.stringify(composerAfterFocus)}`,
       );
     }
     await page.locator(".conversation").click({ position: { x: 20, y: 20 } });
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator(".composer textarea").focus();
+    const reducedComposer = await page.locator(".composer").evaluate((composer) => {
+      const style = getComputedStyle(composer);
+      return { transform: style.transform, transition: style.transitionDuration };
+    });
+    const reducedTransitionSeconds = Number.parseFloat(reducedComposer.transition);
+    if (
+      reducedComposer.transform !== "none" ||
+      !Number.isFinite(reducedTransitionSeconds) ||
+      reducedTransitionSeconds > 0.001
+    ) {
+      throw new Error(`reduced motion 下输入区仍有位移或过渡：${JSON.stringify(reducedComposer)}`);
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
 
     log("输入区斜杠命令面板");
     const composerInput = page.locator(".composer textarea");
