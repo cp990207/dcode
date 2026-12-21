@@ -202,6 +202,154 @@ describe("conversation snapshot readiness", () => {
     );
   });
 
+  it("cancels one background work through the existing V4 command", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    const send = installAgent(client, vi.fn());
+    send.mockResolvedValue({ status: "accepted" });
+
+    await client.cancelBackgroundWork("work-1");
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        envelope: expect.objectContaining({
+          type: "cancelBackgroundWork",
+          sessionId: "session",
+          payload: { workId: "work-1" },
+        }),
+      }),
+    );
+  });
+
+  it("surfaces a rejected turn stop instead of silently succeeding", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    const send = installAgent(client, vi.fn());
+    send.mockImplementation(async () => ({
+      status: "rejected",
+      reasonCode: "fault.command.stopRejected",
+      message: "turn is not stoppable",
+    }) as any);
+
+    await expect(client.stop()).rejects.toThrow("turn is not stoppable");
+  });
+
+  it("surfaces a rejected background cancellation", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    const send = installAgent(client, vi.fn());
+    send.mockImplementation(async () => ({
+      status: "rejected",
+      reasonCode: "fault.command.backgroundWorkCancelRejected.not_running",
+      message: "background work is not running",
+    }) as any);
+
+    await expect(client.cancelBackgroundWork("work-1")).rejects.toThrow(
+      "background work is not running",
+    );
+  });
+
+  it("reads bounded background Bash output by work id", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    installAgent(client, vi.fn());
+    const result = {
+      kind: "output" as const,
+      workId: "work-1",
+      status: "running" as const,
+      output: "latest output",
+      truncated: false,
+      outputPath: "/tmp/output.log",
+    };
+    client.agent.backgroundBashOutputV4 = vi.fn(async () => result);
+
+    await expect(client.readBackgroundBashOutput("work-1")).resolves.toEqual(result);
+    expect(client.agent.backgroundBashOutputV4).toHaveBeenCalledWith({
+      workspacePath: "d:/workspace",
+      sessionId: "session",
+      workId: "work-1",
+    });
+  });
+
+  it("returns unsupported when the host has no background output query", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    installAgent(client, vi.fn());
+
+    await expect(client.readBackgroundBashOutput("work-1")).resolves.toEqual({
+      kind: "unsupported",
+      workId: "work-1",
+    });
+  });
+
+  it("calibrates the display clock through the read-only V4 probe", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    installAgent(client, vi.fn());
+    const query = vi.fn(async () => {
+      const now = performance.timeOrigin + performance.now();
+      return {
+        results: [],
+        clock: { instanceId: "cli-1", receivedAt: now, sentAt: now },
+      };
+    });
+    client.agent.queryConversationCommandsV4 = query;
+
+    (client as any).calibrateServerClock();
+
+    await vi.waitFor(() => expect((client as any).serverClock).toBeDefined());
+    expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspacePath: "d:/workspace",
+        clock: true,
+        commands: [expect.objectContaining({ sessionId: null })],
+      }),
+    );
+    expect((client as any).serverClock.errorMs).toBeLessThanOrEqual(10);
+  });
+
+  it("keeps observational time when the clock sample exceeds the error budget", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    installAgent(client, vi.fn());
+    const started = performance.timeOrigin + performance.now();
+    client.agent.queryConversationCommandsV4 = vi.fn(async () => ({
+      results: [],
+      clock: { instanceId: "cli-1", receivedAt: started, sentAt: started + 1000 },
+    }));
+
+    (client as any).calibrateServerClock();
+    await vi.waitFor(() => expect((client as any).clockCalibrationFlight).toBeUndefined());
+
+    expect((client as any).serverClock).toBeUndefined();
+  });
+
+  it("drops an expired calibration when refresh fails", async () => {
+    const client = setupClient();
+    client.sessionId = "session";
+    installAgent(client, vi.fn());
+    client.agent.queryConversationCommandsV4 = vi.fn(async () => {
+      const now = performance.timeOrigin + performance.now();
+      return {
+        results: [],
+        clock: { instanceId: "cli-1", receivedAt: now, sentAt: now },
+      };
+    });
+    (client as any).calibrateServerClock();
+    await vi.waitFor(() => expect((client as any).serverClock).toBeDefined());
+
+    const started = performance.timeOrigin + performance.now();
+    client.agent.queryConversationCommandsV4 = vi.fn(async () => ({
+      results: [],
+      clock: { instanceId: "cli-1", receivedAt: started, sentAt: started + 1000 },
+    }));
+    (client as any).serverClock.expiresAt = started - 1;
+    (client as any).calibrateServerClock();
+
+    await vi.waitFor(() => expect((client as any).serverClock).toBeUndefined());
+    expect(client.view.serverClock).toBeUndefined();
+  });
+
   it("does not mark a restored session ready until its snapshot arrives", async () => {
     const client = setupClient();
     const values = installStorage();

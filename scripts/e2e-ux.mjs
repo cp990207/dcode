@@ -56,6 +56,11 @@ function log(line) {
   console.log(text);
 }
 
+async function waitForSessionReady(page, timeout = 30000) {
+  await page.waitForSelector('.app[data-session-state="ready"]', { timeout });
+  await page.waitForSelector(".mode-trigger:not([disabled])", { timeout });
+}
+
 async function assertLiveDetailLayout(page, context) {
   const layout = await page.locator(".stat-popover-live").evaluate((panel) => {
     const rows = [...panel.querySelectorAll(".stat-row")].map((row) => {
@@ -527,7 +532,7 @@ async function run() {
     page.setDefaultTimeout(10000);
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
-    await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
+    await waitForSessionReady(page);
     const connectedState = await page.evaluate(() => ({
       topbar: document.querySelector(".subtitle")?.textContent ?? "",
       state: document.querySelector(".conn-state")?.textContent ?? "",
@@ -1057,6 +1062,7 @@ async function run() {
     log("刷新后归档会话仍只出现在归档分区");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.waitForFunction(
       (title) => {
         const normal = document.querySelector(".workspace-sessions > ul.session-list");
@@ -1140,6 +1146,7 @@ async function run() {
       { timeout: 20000 },
     );
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.screenshot({ path: join(ARTIFACT_DIR, "workspace-two.png") });
 
     await page.locator(".workspace-row:not(.active) .workspace-main").first().click();
@@ -1149,6 +1156,7 @@ async function run() {
       { timeout: 20000 },
     );
     await page.waitForSelector(".workspace-sessions .session", { timeout: 15000 });
+    await waitForSessionReady(page);
 
     await page.locator('button[aria-label="第二工作区 工作区操作"]').click();
     await page.getByRole("menuitem", { name: "移除工作区" }).click();
@@ -1305,6 +1313,7 @@ async function run() {
 
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     log("快捷键 Ctrl+B 折叠侧边栏");
     await page.keyboard.press("Control+b");
     await page.waitForFunction(
@@ -1333,6 +1342,7 @@ async function run() {
     log("四档模式菜单与完全访问确认");
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.locator(".mode-trigger").click();
     await page.waitForSelector(".mode-menu", { timeout: 10000 });
     const modeMenuText = await page.locator(".mode-menu").innerText();
@@ -1351,6 +1361,7 @@ async function run() {
     log("模式持久化：刷新后仍是自主模式");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await waitForSessionReady(page);
     await page.waitForFunction(
       () => document.querySelector(".mode-trigger-label")?.textContent === "自主模式",
       null,
@@ -1762,6 +1773,47 @@ async function run() {
       );
     }
     log("768px 内容列保持完整且无横向溢出");
+
+    log("检查 390px 工具运行态与停止按钮可达性");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${SERVER_BASE}/?visual=tool-liveness`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".tool-live-strip", { timeout: 30000 });
+    await settleLayout(page);
+    const toolLivenessLayout = await page.evaluate(() => {
+      const strip = document.querySelector(".tool-live-strip");
+      const stop = document.querySelector(".tool-live-stop");
+      if (!strip || !stop) throw new Error("390px 工具运行态或停止按钮缺失");
+      const stripRect = strip.getBoundingClientRect();
+      const stopRect = stop.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        stopRect.left + stopRect.width / 2,
+        stopRect.top + stopRect.height / 2,
+      );
+      return {
+        documentScrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        stripLeft: stripRect.left,
+        stripRight: stripRect.right,
+        stopVisible:
+          getComputedStyle(stop).display !== "none" &&
+          getComputedStyle(stop).visibility !== "hidden" &&
+          stopRect.width > 0 &&
+          stopRect.height > 0,
+        stopHit: Boolean(hit && (hit === stop || stop.contains(hit))),
+      };
+    });
+    if (
+      toolLivenessLayout.documentScrollWidth > toolLivenessLayout.viewportWidth ||
+      toolLivenessLayout.stripLeft < 0 ||
+      toolLivenessLayout.stripRight > toolLivenessLayout.viewportWidth
+    ) {
+      throw new Error(`390px 工具运行态横向溢出：${JSON.stringify(toolLivenessLayout)}`);
+    }
+    if (!toolLivenessLayout.stopVisible || !toolLivenessLayout.stopHit) {
+      throw new Error(`390px 停止按钮不可见或被遮挡：${JSON.stringify(toolLivenessLayout)}`);
+    }
+    await page.screenshot({ path: join(ARTIFACT_DIR, "tool-liveness-390.png") });
+    log("390px 工具运行态无横向溢出，停止按钮可点击");
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });

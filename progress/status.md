@@ -1,7 +1,8 @@
 # 当前进度
 
-> 更新时间：2026-12-17（`0.17.0` 已发布）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布**
+> 更新时间：2026-12-18（`0.17.0` 已发布；Phase 23 已收口，未合并/未打 tag）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性独立验收通过**
+> Phase 23（2026-12-18，已收口）：工具长时间运行反馈已区分输入中/等待开始/审批/执行/等待结果/后台运行，新增真实耗时、Bash 尾部预览、诚实超时边界、后台输出与两按停止；UI 69 文件 / 532 单测、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash E2E、Lint 0 error 与核心边界通过，独立验收 `passed=true`；尚未合并 `main` 或打 tag。
 > Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
@@ -14,6 +15,7 @@
 > Phase 20 Gate：[docs/phase-20-gate.md](../docs/phase-20-gate.md)
 > Phase 21 计划：[plans/phase-21-statusbar-token-rate.md](../plans/phase-21-statusbar-token-rate.md)；调研：[docs/research/statusbar-live-token-rate-2026-12-16.md](../docs/research/statusbar-live-token-rate-2026-12-16.md)；Gate：[docs/phase-21-gate.md](../docs/phase-21-gate.md)
 > Phase 22 计划：[plans/phase-22-minimax-plan-models.md](../plans/phase-22-minimax-plan-models.md)；调研：[docs/research/minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)；Gate：[docs/phase-22-gate.md](../docs/phase-22-gate.md)
+> Phase 23 计划：[plans/phase-23-tool-liveness.md](../plans/phase-23-tool-liveness.md)；调研：[docs/research/tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)；Gate：[docs/phase-23-gate.md](../docs/phase-23-gate.md)
 > Phase 21.1 计划：[plans/phase-21-1-blocking-interactions.md](../plans/phase-21-1-blocking-interactions.md)；调研：[docs/research/blocking-interactions-2026-12-16.md](../docs/research/blocking-interactions-2026-12-16.md)
 > Phase 17 计划：[plans/phase-17-startup-splash-single-surface.md](../plans/phase-17-startup-splash-single-surface.md)；调研：[docs/research/startup-splash-single-surface-2026-12-07.md](../docs/research/startup-splash-single-surface-2026-12-07.md)
 > Phase 16 计划：[plans/phase-16-desktop-shell-scroll-splash.md](../plans/phase-16-desktop-shell-scroll-splash.md)；调研：[docs/research/desktop-shell-scroll-splash-2026-12-07.md](../docs/research/desktop-shell-scroll-splash-2026-12-07.md)；Gate：[docs/phase-16-gate.md](../docs/phase-16-gate.md)
@@ -87,6 +89,7 @@
 | Phase 21.1 阻塞交互与授权选择 | ✅ 独立验收通过 | userInput 面板、fullAccessOption、完整应答、390px 防遮挡；66 文件 / 480 单测、构建、smoke 60fps、UX、视觉 80、Lint 0 error、核心边界、桌面 7/7、打包成品闭环通过 |
 | Phase 21.2 实时 Token 详情布局 | ✅ 独立验收通过 | 请求模型/统计口径通栏；67 文件 / 489 单测、构建、smoke、UX、视觉 80、桌面 7/7、打包成品与独立验收通过 |
 | Phase 22 MiniMax 套餐新模型 | ✅ 随 `0.17.0` 发布 | 套餐模型目录、个人 Provider 配置补齐、xhigh 档位；67 文件 / 488 单测、构建、smoke、Provider/UX、视觉 80、Lint 0 error、核心边界通过 |
+| Phase 23 工具长时间运行可感知性 | ✅ 独立验收通过 | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与两按停止；69 文件 / 532 单测、构建、smoke、UX×2、视觉 88、真实 Bash、Lint 0 error、核心边界通过；未合并/未打 tag |
 
 ## Phase 19 状态栏信息与运行态（2026-12-10，独立验收 `passed=true`）
 
@@ -193,6 +196,17 @@
 - 桌面：七项回归 **7/7**；win-unpacked `total=1630ms`、portable `extraction=10097ms total=3989ms`，均 connected 与 workspace 持久化通过。
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮 `hit=true`，实时 Token 浮层布局无溢出。
 - 独立验收：全新验证者复跑 tag/提交、包元数据、489 单测、类型检查、Lint、UX、产物哈希、ZIP 完整性、桌面七项日志、打包成品交互/浮层与旧版备份，12 项验收命令全部通过，`passed=true`；证据 `artifacts/release-0.17.0/independent-verification.json`。
+
+## Phase 23 工具长时间运行的可感知性（2026-12-18，独立验收 `passed=true`）
+
+> 分支：`phase/23-tool-liveness`（基于 `main` @ `7834152`）；计划：[plans/phase-23-tool-liveness.md](../plans/phase-23-tool-liveness.md)；调研：[docs/research/tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)；决策：[ADR-009](../docs/adr/ADR-009-tool-liveness.md)；Gate：[docs/phase-23-gate.md](../docs/phase-23-gate.md)。
+
+- 用户反馈：Bash/工具长时间运行像卡死，界面只有 `0/4` 与“4 运行中”，无法判断仍在执行、等待结果还是已经转后台。
+- 根因：`0/4` 是已结束/总数；旧汇总把 `inputStreaming` 全部计为 running。V4 `ToolCallScheduled` 已写完整 input，但要等 `ToolCallStarted` 才变 running；运行中又没有计时、输出预览、超时说明，并忽略 `backgroundWorks`。
+- 实现：新增 UI-only 阶段模型与 live strip，区分输入中/等待开始/审批/启动/执行/等待结果/后台运行；显示校准后的真实活跃耗时、Bash 有界尾部、MCP 真实 progress、30s/120s 陈旧提醒与诚实超时边界。保留 V4 `backgroundWorks`，按需读取后台输出并两按确认停止；断线、未知状态、空输出与停止失败均有明确文案。
+- 设计对照：调研 DSH `0.3.0-rc.3` 的 Job/Activity/终端/停止设计，以及 Claude Code、Codex、Cursor/Grok Build、Gemini CLI、OpenCode、Aider；只复用可验证事实，不引入假百分比、ETA 或完成承诺。
+- 验证：UI **69 文件 / 532 单测**、类型检查、生产构建、smoke、UX 连续两次（含 390px）、视觉 **88 张**、真实 Bash 前台长命令/超时转后台/输出读取/两按停止、Lint 0 error、核心边界通过。独立验收补充复跑构建并确认根仓状态前后一致，`passed=true`；证据 `artifacts/phase23-tool-liveness/independent-verification.json`。
+- 边界：ZCode 核心、V4 schema、Server API、桌面壳与 references 零修改。已提交到 `phase/23-tool-liveness`，尚未合并 `main` 或创建 tag；产品版本保持 `0.17.0`。
 
 ## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
 

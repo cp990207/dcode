@@ -48,7 +48,12 @@ import type { PanelsFixture } from "./panelsFixture";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
 import type { FileDiffDisplay } from "./diff";
-import type { Row } from "../zcode/rows";
+import type { Row, ServerClockView } from "../zcode/rows";
+import { unmatchedBackgroundWorks } from "../zcode/toolActivity";
+import type {
+  BackgroundBashOutput,
+  BackgroundWorkSummary,
+} from "@zcode/shared/zcode-protocol-v4";
 import { summarizeMcp, type McpServerItem } from "../zcode/mcp";
 import {
   collectObservedMcpTools,
@@ -61,7 +66,8 @@ import {
   splitTurns,
   type TurnGroup,
 } from "../zcode/turns";
-import { ToolCard, ToolGroup, type ToolControl } from "./ToolCall";
+import { ToolCard, ToolGroup, type ToolActions, type ToolControl } from "./ToolCall";
+import { StandaloneBackgroundBashTasks } from "./BackgroundBashTasks";
 import { ReasoningMessage } from "./ReasoningMessage";
 import { approvalRisk, approvalShortcut } from "../zcode/approvals";
 import {
@@ -90,6 +96,8 @@ import {
   DEMO_INSIGHTS,
   DEMO_INSIGHTS_CONTEXT,
   DEMO_INSIGHTS_NOW,
+  DEMO_WORKSPACE_LABEL,
+  DEMO_WORKSPACE_PATH,
   DEMO_SUBAGENTS,
 } from "./sessionInsightsFixture";
 import {
@@ -121,6 +129,8 @@ export function App() {
     reconnect,
     send,
     stop,
+    cancelBackgroundWork,
+    readBackgroundBashOutput,
     newSession,
     openSession,
     switchModel,
@@ -251,6 +261,9 @@ export function App() {
   const [diffDemo, setDiffDemo] = useState<FileDiffDisplay>();
   const [panelsDemo, setPanelsDemo] = useState<PanelsFixture>();
   const [visualRows, setVisualRows] = useState<Row[]>();
+  const [visualBackgroundWorks, setVisualBackgroundWorks] = useState<BackgroundWorkSummary[]>();
+  const [visualBackgroundOutput, setVisualBackgroundOutput] = useState<BackgroundBashOutput>();
+  const [visualNow, setVisualNow] = useState<number>();
   const [visualUsage, setVisualUsage] = useState<Record<string, any>>();
   const [visualStatusbarOnly, setVisualStatusbarOnly] = useState(false);
   const [visualStatusbarMeta, setVisualStatusbarMeta] = useState<Record<string, any>>();
@@ -301,6 +314,7 @@ export function App() {
   const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
+  const sessionSnapshotReady = Boolean(view.sessionId && view.logEpoch);
   const closeToast = useCallback(() => setToast(undefined), []);
   const notify = useCallback(
     (message: string, tone: "success" | "error" = "success") => setToast({ message, tone }),
@@ -480,9 +494,9 @@ export function App() {
     const visualMode = params.get("visual");
     if (visualMode === "timeline") setTimelineDemo(true);
     if (visualMode === "tasks") setTasksDemo(true);
-    if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-error" || visualMode === "leading-tools" || visualMode === "reasoning" || visualMode === "statusbar" || visualMode === "statusbar-running") {
+    if (visualMode === "1" || visualMode === "tools" || visualMode === "tool-liveness" || visualMode === "tool-background" || visualMode === "tool-error" || visualMode === "leading-tools" || visualMode === "reasoning" || visualMode === "statusbar" || visualMode === "statusbar-running") {
       void import("./visualFixture").then(
-        ({ makeVisualRows, makeToolProcessRows, makeToolErrorRows, makeLeadingToolRows, makeReasoningRows, makeStatusbarFixture, DEMO_VISUAL_USAGE }) => {
+        ({ makeVisualRows, makeToolProcessRows, makeToolLivenessRows, makeToolErrorRows, makeLeadingToolRows, makeReasoningRows, makeStatusbarFixture, makeToolBackgroundWorks, DEMO_BACKGROUND_OUTPUT, DEMO_VISUAL_USAGE, DEMO_TOOL_NOW }) => {
           if (cancelled) return;
           if (visualMode === "statusbar" || visualMode === "statusbar-running") {
             const fixture = makeStatusbarFixture(visualMode === "statusbar-running");
@@ -493,7 +507,9 @@ export function App() {
             return;
           }
           setVisualRows(
-            visualMode === "tools"
+            visualMode === "tool-liveness" || visualMode === "tool-background"
+              ? makeToolLivenessRows()
+              : visualMode === "tools"
               ? makeToolProcessRows()
               : visualMode === "tool-error"
                 ? makeToolErrorRows()
@@ -504,6 +520,17 @@ export function App() {
                     : makeVisualRows(),
           );
           setVisualUsage(DEMO_VISUAL_USAGE);
+          if (visualMode === "tools" || visualMode === "tool-liveness" || visualMode === "tool-background") {
+            setVisualNow(DEMO_TOOL_NOW);
+          }
+          if (visualMode === "tool-liveness" || visualMode === "tool-background") {
+            setVisualBackgroundWorks(
+              visualMode === "tool-background" ? makeToolBackgroundWorks() : [],
+            );
+            setVisualBackgroundOutput(
+              visualMode === "tool-background" ? DEMO_BACKGROUND_OUTPUT : undefined,
+            );
+          }
         },
       );
     }
@@ -842,7 +869,7 @@ export function App() {
     return (
       <div className="app perf-mode">
         <main className="main">
-          {visualStatusbarOnly ? <div className="conversation" aria-hidden="true" /> : <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} />}
+          {visualStatusbarOnly ? <div className="conversation" aria-hidden="true" /> : <ChatView rows={visualRows} availability={{}} onRewind={() => undefined} backgroundWorks={visualBackgroundWorks} fixedNow={visualNow} toolActions={visualBackgroundWorks ? { connected: true, onStop: async () => undefined, ...(visualBackgroundOutput ? { onReadBackgroundOutput: async () => visualBackgroundOutput, onCancelBackground: async () => undefined } : {}) } : {}} />}
           <StatusbarPreview rows={visualRows} usage={visualUsage ?? {}} {...visualStatusbarMeta} />
         </main>
       </div>
@@ -923,7 +950,15 @@ export function App() {
   return (
     <div
       className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}
-      data-session-state={sessionBootstrapping ? "loading" : sessionError ? "error" : view.sessionId ? "ready" : "idle"}
+      data-session-state={
+        sessionBootstrapping || (view.sessionId && !sessionSnapshotReady)
+          ? "loading"
+          : sessionError
+            ? "error"
+            : sessionSnapshotReady
+              ? "ready"
+              : "idle"
+      }
     >
       <Sidebar
         workspaces={workspaces}
@@ -1181,6 +1216,14 @@ export function App() {
             key={view.sessionId}
             rows={rows}
             availability={view.availability}
+            backgroundWorks={view.backgroundWorks}
+            serverClock={view.serverClock}
+            toolActions={{
+              onStop: stop,
+              onCancelBackground: cancelBackgroundWork,
+              onReadBackgroundOutput: readBackgroundBashOutput,
+              connected,
+            }}
             onRewind={(row) => void openRewind(row)}
             sessionId={view.sessionId}
             followRequest={followRequest}
@@ -1250,7 +1293,7 @@ export function App() {
               slashActiveId={
                 slashOpen && slashItems.length > 0 ? composerCommandOptionId(slashIndex) : undefined
               }
-              disabled={!connected || sending || !view.sessionId}
+              disabled={!connected || sending || !sessionSnapshotReady}
               running={running}
               providers={view.providers}
               config={view.config}
@@ -1262,7 +1305,11 @@ export function App() {
               autoOpenModel={modelDemo}
               onKeyDown={onComposerKeyDown}
               onSend={() => void submit()}
-              onStop={stop}
+              onStop={() =>
+                void stop().catch((cause: unknown) => {
+                  setSendError(cause instanceof Error ? cause.message : String(cause));
+                })
+              }
             />
             {slashOpen ? (
               <ComposerCommandMenu
@@ -1308,8 +1355,8 @@ export function App() {
           insightsLoading={contextDemo ? false : insightsLoading}
           insightsError={contextDemo ? undefined : insightsError}
           subagents={panelSubagents}
-          workspaceLabel={workspaceLabel}
-          workspacePath={workspacePath ?? ""}
+          workspaceLabel={contextDemo ? DEMO_WORKSPACE_LABEL : workspaceLabel}
+          workspacePath={contextDemo ? DEMO_WORKSPACE_PATH : workspacePath ?? ""}
           anchorRef={contextAnchorRef}
           onClose={() => setShowContext(false)}
           onOpenTimeline={() => {
@@ -1380,12 +1427,20 @@ function pinToBottom(element: HTMLElement): () => void {
 function ChatView({
   rows,
   availability,
+  backgroundWorks = [],
+  serverClock,
+  toolActions = {},
+  fixedNow,
   onRewind,
   sessionId,
   followRequest,
 }: {
   rows: Row[];
   availability: Record<string, any>;
+  backgroundWorks?: readonly BackgroundWorkSummary[];
+  serverClock?: ServerClockView;
+  toolActions?: ToolActions;
+  fixedNow?: number;
   onRewind: (row: Row) => void;
   sessionId?: string;
   followRequest?: number;
@@ -1412,6 +1467,7 @@ function ChatView({
         count + groupTurnBody(turn.body).filter((item) => item.type === "tools").length,
       0,
     );
+  const sessionBackgroundWorks = unmatchedBackgroundWorks(rows, backgroundWorks);
 
   useEffect(() => {
     if (toolControl.nonce === 0) return;
@@ -1478,6 +1534,16 @@ function ChatView({
   if (rows.length === 0) {
     return (
       <section className="conversation empty" aria-label="对话">
+        {sessionBackgroundWorks.some((work) => work.kind === "bash") ? (
+          <StandaloneBackgroundBashTasks
+            works={sessionBackgroundWorks}
+            serverClock={serverClock}
+            fixedNow={fixedNow}
+            connected={toolActions.connected !== false}
+            onReadOutput={toolActions.onReadBackgroundOutput}
+            onCancel={toolActions.onCancelBackground}
+          />
+        ) : null}
         <div className="empty-state">
           <div className="empty-title">探索未至之境</div>
           <p>输入一条消息，开始使用 ZCode 核心。</p>
@@ -1532,6 +1598,10 @@ function ChatView({
           <ToolGroup
             key={`leading-tools-${item.rows[0].rowId}`}
             rows={item.rows}
+            backgroundWorks={backgroundWorks}
+            serverClock={serverClock}
+            fixedNow={fixedNow}
+            actions={toolActions}
             open={
               leadingToolGroupOpen[item.rows[0].rowId] ?? toolRowsActive(item.rows)
             }
@@ -1565,8 +1635,22 @@ function ChatView({
           onRewind={onRewind}
           control={toolControl}
           latest={index === turns.length - 1}
+          backgroundWorks={backgroundWorks}
+          serverClock={serverClock}
+          toolActions={toolActions}
+          fixedNow={fixedNow}
         />
       ))}
+      {sessionBackgroundWorks.some((work) => work.kind === "bash") ? (
+        <StandaloneBackgroundBashTasks
+          works={sessionBackgroundWorks}
+          serverClock={serverClock}
+          fixedNow={fixedNow}
+          connected={toolActions.connected !== false}
+          onReadOutput={toolActions.onReadBackgroundOutput}
+          onCancel={toolActions.onCancelBackground}
+        />
+      ) : null}
       {offerJump ? (
         <button type="button" className="jump-to-bottom" onClick={jumpToBottom}>
           <Icon name="chevron-down" size={14} />
@@ -1645,12 +1729,20 @@ function AssistantMessage({ row }: { row: Row }) {
 function TurnBlock({
   turn,
   availability,
+  backgroundWorks,
+  serverClock,
+  toolActions,
+  fixedNow,
   onRewind,
   control,
   latest,
 }: {
   turn: TurnGroup;
   availability: Record<string, any>;
+  backgroundWorks: readonly BackgroundWorkSummary[];
+  serverClock?: ServerClockView;
+  toolActions: ToolActions;
+  fixedNow?: number;
   onRewind: (row: Row) => void;
   control: ToolControl;
   latest?: boolean;
@@ -1701,6 +1793,10 @@ function TurnBlock({
               <ToolGroup
                 key={`tools-${item.rows[0].rowId}`}
                 rows={item.rows}
+                backgroundWorks={backgroundWorks}
+                serverClock={serverClock}
+                fixedNow={fixedNow}
+                actions={toolActions}
                 open={toolGroupOpen[item.rows[0].rowId] ?? defaultToolsOpen}
                 onToggle={() =>
                   setToolGroupOpen((current) => ({

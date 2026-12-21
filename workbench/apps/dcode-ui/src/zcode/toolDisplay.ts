@@ -90,8 +90,9 @@ export function toolArgsText(row: Row): string {
 export function toolResultText(row: Row): string {
   if (row.error?.message) return String(row.error.message);
 
+  const active = ["inputStreaming", "pendingApproval", "running", "resultPending"].includes(row.status);
   const raw =
-    row.outputPreview?.text ??
+    (!active ? row.outputPreview?.text : undefined) ??
     (row.output !== undefined ? JSON.stringify(row.output) : "");
   if (typeof raw !== "string" || !raw) return "";
 
@@ -122,7 +123,7 @@ export function toolStatusLabel(status: string): string {
     case "pendingApproval":
       return "待审批";
     case "resultPending":
-      return "处理中";
+      return "等待结果";
     case "error":
     case "failed":
       return "失败";

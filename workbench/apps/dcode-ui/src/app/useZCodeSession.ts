@@ -11,6 +11,7 @@ import type { AgentItem, CommandItem, SkillItem, WorkspaceSlashCommandItem } fro
 import type { FileRewindPreview } from "../zcode/rewind";
 import type { DirectoryListing } from "../zcode/directories";
 import type { ProviderSettingsView } from "@zcode/services";
+import type { BackgroundBashOutputResult } from "@zcode/shared/zcode-protocol-v4";
 import type { SessionInsights } from "../zcode/sessionInsights";
 import {
   normalizeGenerationRequestMetrics,
@@ -44,6 +45,8 @@ export interface ZCodeSessionState {
   switchWorkspace: (path: string) => void;
   send: (text: string) => Promise<void>;
   stop: () => Promise<void>;
+  cancelBackgroundWork: (workId: string) => Promise<void>;
+  readBackgroundBashOutput: (workId: string) => Promise<BackgroundBashOutputResult>;
   newSession: () => Promise<boolean>;
   openSession: (sessionId: string) => void;
   switchModel: (providerId: string, modelId: string, thought?: string) => Promise<void>;
@@ -345,6 +348,18 @@ export function useZCodeSession(): ZCodeSessionState {
 
   const stop = useCallback(async () => {
     await clientRef.current?.stop();
+  }, []);
+
+  const cancelBackgroundWork = useCallback(async (workId: string) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    await client.cancelBackgroundWork(workId);
+  }, []);
+
+  const readBackgroundBashOutput = useCallback(async (workId: string) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("客户端未连接");
+    return client.readBackgroundBashOutput(workId);
   }, []);
 
   const newSession = useCallback(async () => {
@@ -689,6 +704,8 @@ export function useZCodeSession(): ZCodeSessionState {
     switchWorkspace,
     send,
     stop,
+    cancelBackgroundWork,
+    readBackgroundBashOutput,
     newSession,
     openSession,
     switchModel,

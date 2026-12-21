@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
@@ -20,13 +20,21 @@ import { launchE2EBrowser } from "./lib/launch-browser.mjs";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
 const DIST = join(WC, "apps", "dcode-ui", "dist");
-const VISUAL_ROOT = join(ROOT, "workbench", ".work", "visual");
+const VISUAL_ROOT = process.env.DCODE_VISUAL_RUN_ROOT
+  ? resolve(process.env.DCODE_VISUAL_RUN_ROOT)
+  : join(ROOT, "workbench", ".work", "visual");
 const RUN_DIR = join(VISUAL_ROOT, `run-${Date.now()}`);
 const DATA_DIR = join(RUN_DIR, "data");
 const WORKSPACE_DIR = join(RUN_DIR, "workspace");
-const ARTIFACT_ROOT = join(ROOT, "artifacts", "visual");
-const BASELINE_DIR = join(ARTIFACT_ROOT, "baseline");
-const CURRENT_DIR = join(ARTIFACT_ROOT, "current");
+const ARTIFACT_ROOT = process.env.DCODE_VISUAL_ARTIFACT_ROOT
+  ? resolve(process.env.DCODE_VISUAL_ARTIFACT_ROOT)
+  : join(ROOT, "artifacts", "visual");
+const BASELINE_DIR = process.env.DCODE_VISUAL_BASELINE_DIR
+  ? resolve(process.env.DCODE_VISUAL_BASELINE_DIR)
+  : join(ARTIFACT_ROOT, "baseline");
+const CURRENT_DIR = process.env.DCODE_VISUAL_CURRENT_DIR
+  ? resolve(process.env.DCODE_VISUAL_CURRENT_DIR)
+  : join(ARTIFACT_ROOT, "current");
 const MANIFEST_PATH = join(ROOT, "docs", "visual-baseline.json");
 const SERVER_PORT = 18031;
 const SERVER_BASE = `http://127.0.0.1:${SERVER_PORT}`;
@@ -42,6 +50,8 @@ const THEMES = ["light", "dark"];
 const TARGETS = [
   { name: "chat", path: "/?visual=1", selector: ".conversation", readyText: "请检查 README", scrollTop: 0 },
   { name: "tool-process", path: "/?visual=tools", selector: ".conversation", readyText: "测试正在运行", scrollTop: 0 },
+  { name: "tool-liveness", path: "/?visual=tool-liveness", selector: ".conversation", readyText: "并行检查发布状态", scrollTop: 0, expandFirstTool: true },
+  { name: "tool-background", path: "/?visual=tool-background", selector: ".conversation", readyText: "后台 Bash", scrollTop: 0, expandFirstTool: true, expandFirstBackground: true },
   { name: "tool-error", path: "/?visual=tool-error", selector: ".conversation", readyText: "写入失败", scrollTop: 0, expandTools: true },
   { name: "reasoning", path: "/?visual=reasoning", selector: ".conversation", readyText: "为什么思考过程会突然出现", scrollTop: 0, expandReasoning: true },
   { name: "panels", path: "/?panels=1", selector: ".main" },
@@ -348,6 +358,16 @@ async function run() {
       if (target.expandTools) {
         await page.locator(".tool-group-head").first().click();
         await page.waitForSelector(".tool-group-body", { timeout: 5000 });
+      }
+      if (target.expandFirstTool) {
+        const head = page.locator(".tool-group-body .tool-head").first();
+        if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
+        await page.waitForSelector(".tool-group-body .tool-body", { timeout: 5000 });
+      }
+      if (target.expandFirstBackground) {
+        const head = page.locator(".tool-background-head").first();
+        if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
+        await page.waitForSelector(".tool-background-output-text", { timeout: 5000 });
       }
       if (target.expandReasoning) {
         const toggle = page.locator(".reasoning-toggle").first();

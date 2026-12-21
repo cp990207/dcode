@@ -1,4 +1,5 @@
 import type { Row } from "../zcode/rows";
+import type { BackgroundWorkSummary } from "@zcode/shared/zcode-protocol-v4";
 import type { GenerationRequestMetrics } from "../zcode/generationMetrics";
 import type { LiveTokenSnapshot } from "./liveTokenStats";
 
@@ -16,6 +17,8 @@ export const DEMO_VISUAL_USAGE = {
     cacheWriteTokens: 12_000,
   },
 };
+
+export const DEMO_TOOL_NOW = 1_800_000_000_000;
 
 /**
  * Deterministic rows for the visual baseline. No timestamps, random data or
@@ -70,7 +73,16 @@ export function makeToolProcessRows(): Row[] {
       kind: "toolCall",
       toolName: "Bash",
       status: "running",
+      createdAt: DEMO_TOOL_NOW - 12_000,
+      startedAt: DEMO_TOOL_NOW - 12_000,
       input: { description: "run UI tests", command: "pnpm --filter @dcode/ui test" },
+      outputPreview: {
+        text: "running UI tests…\n12 tests passed",
+        fullText: "running UI tests…\n10 tests passed\n11 tests passed\n12 tests passed",
+        totalBytes: 2048,
+        totalLines: 12,
+        linesEstimated: false,
+      },
     } as Row,
     {
       rowId: 7,
@@ -80,6 +92,101 @@ export function makeToolProcessRows(): Row[] {
     } as Row,
   ];
 }
+
+/** Deterministic reproduction of the reported 1 running + 3 queued Bash group. */
+export function makeToolLivenessRows(): Row[] {
+  return [
+    {
+      rowId: 1,
+      kind: "turnHeader",
+      state: "running",
+      activeMs: 12_000,
+      outputTokens: 420,
+      modelDurationMs: 1_860,
+      toolDurationMs: 620,
+    } as Row,
+    {
+      rowId: 2,
+      kind: "userInput",
+      text: "并行检查发布状态、仓库大小与 README 链接。",
+    } as Row,
+    {
+      rowId: 3,
+      kind: "toolCall",
+      toolName: "Bash",
+      status: "running",
+      createdAt: DEMO_TOOL_NOW - 12_000,
+      startedAt: DEMO_TOOL_NOW - 12_000,
+      input: {
+        description: "Check release references and repository size",
+        command: "git tag --list && du -sh .",
+      },
+      outputPreview: {
+        text: "v0.17.0\nrepository size: 184.8 MiB",
+        fullText: "v0.17.0\nrepository size: 184.8 MiB",
+        totalBytes: 1024,
+        totalLines: 2,
+        linesEstimated: false,
+      },
+    } as Row,
+    {
+      rowId: 4,
+      kind: "toolCall",
+      toolName: "Bash",
+      status: "inputStreaming",
+      createdAt: DEMO_TOOL_NOW - 10_000,
+      input: {
+        description: "Verify untracked state and README links",
+        command: "git status --short && grep -n 'README' README.md",
+      },
+    } as Row,
+    {
+      rowId: 5,
+      kind: "toolCall",
+      toolName: "Bash",
+      status: "inputStreaming",
+      createdAt: DEMO_TOOL_NOW - 9_000,
+      input: {
+        description: "List GitHub repositories and commit dates",
+        command: "gh repo list --json name,updatedAt",
+      },
+    } as Row,
+    {
+      rowId: 6,
+      kind: "toolCall",
+      toolName: "Bash",
+      status: "inputStreaming",
+      createdAt: DEMO_TOOL_NOW - 8_000,
+      input: {
+        description: "Check fixture usage and status report header",
+        command: "grep -R 'fixture' scripts && head -n 5 progress/status.md",
+      },
+    } as Row,
+  ];
+}
+
+export function makeToolBackgroundWorks(): BackgroundWorkSummary[] {
+  return [
+    {
+      workId: "background-visual-1",
+      kind: "bash",
+      title: "Run integration tests in background",
+      status: "running",
+      startedAt: DEMO_TOOL_NOW - 45_000,
+      cancellable: true,
+      anchorRowId: null,
+    },
+  ];
+}
+
+export const DEMO_BACKGROUND_OUTPUT = {
+  kind: "output" as const,
+  workId: "background-visual-1",
+  status: "running" as const,
+  output: "integration tests started\n12 passed\n13 passed\nwaiting for final suite…",
+  truncated: false,
+  outputPath: "/tmp/dcode-visual-background.log",
+};
 
 export function makeToolErrorRows(): Row[] {
   return [

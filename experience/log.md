@@ -1410,3 +1410,23 @@
 - **预防措施**：不要把“浏览器起不来”直接判成测试失败；先区分是浏览器崩溃、单实例转发还是路径缺失，再决定用哪种启动方式。
 - **状态**：修复后 Provider E2E 与 UX E2E 在用户开着 Edge 的情况下通过。
 - **关联**：`scripts/lib/launch-browser.mjs`、`scripts/e2e-provider.mjs`、`scripts/e2e-ux.mjs`
+
+## EXP-0105：工具“运行中”必须拆阶段，计时与超时只能使用可验证事实
+
+- **日期**：2026-12-18
+- **场景**：用户截图显示 4 条 Bash 为“0/4 · 4 运行中”，其中 3 条仍是“输入中”，长时间没有结果，感觉任务卡死。
+- **根因**：`summarizeToolRun` 把 `inputStreaming`、`running`、`resultPending` 全部计入 running；V4 `ToolCallScheduled` 已写入完整 input 但状态仍为 `inputStreaming`，直到 `ToolCallStarted` 才改成 running。UI 运行中没有计时、输出预览或超时说明，并完全忽略 `backgroundWorks`，因此前台超时转后台后看起来像普通成功。
+- **解决方案**：新增 UI-only `toolActivity` 阶段模型，区分输入中、等待开始、审批、正在启动、执行中、等待结果与后台运行；工具组显示“已返回 N/T”、分阶段数量和最长活跃耗时。工具卡常驻 live strip，展示校准后的活跃计时、Bash 有界尾部、真实 MCP progress 与诚实的前台时限。保留 V4 `backgroundWorks`，按需查询 `backgroundBashOutputV4`，通过 `cancelBackgroundWork` 两按确认停止。时钟复用 `queryConversationCommandsV4({clock:true})` + `calibrateLocalTtftClock`，高误差或旧 Host 退化为页面观察时长。
+- **预防措施**：不能把参数流式输入当进程执行；不能把 `yield_time_ms`/API timeout/前台上限当绝对完成 deadline；不能解析模型结果文案猜后台任务身份；无事件只说明 UI 未收到更新，不宣称进程卡死。工具行与后台任务是两个生命周期对象，组计数不能重复累计同一操作。
+- **状态**：UI 69 文件 / 532 单测、类型检查、生产构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash 与超时转后台 E2E、Lint 0 error、核心边界均通过；独立验收 `passed=true`，evidence 非空。
+- **关联**：`docs/research/tool-liveness-ux-2026-12-18.md`、`workbench/apps/dcode-ui/src/zcode/toolActivity.ts`、`src/app/ToolCall.tsx`、`src/app/BackgroundBashTasks.tsx`、`src/zcode/connection.ts`、`scripts/e2e-tool-liveness.mjs`
+
+## EXP-0106：connected 不等于会话快照就绪，E2E 不能只等连接灯
+
+- **日期**：2026-12-18
+- **场景**：Phase 23 独立验收首次运行 UX E2E 时，页面刷新后已显示 connected，但模式切换报“会话快照尚未就绪，请稍后重试”；同命令复跑才通过。
+- **根因**：`openSession` 会先写入新的 `sessionId` 并清空视图，再异步等待订阅 ACK 与首个 snapshot；这段时间连接状态仍是 connected，旧 `data-session-state` 也只要看到 `sessionId` 就标为 ready。模式菜单因此可在 CAS 水位（`revision/logEpoch`）到达前被点击，E2E 只等 `.conn-state.connected` 会命中这个窗口。
+- **解决方案**：`data-session-state=ready` 改为同时要求 `sessionId` 与 `logEpoch`；快照未到时保持 loading，并禁用 composer 的模式/模型控制。UX E2E 统一等待 ready 且模式触发器可用，覆盖刷新、工作区切换和后续模式操作，不放宽任何业务断言。
+- **预防措施**：连接、订阅 ACK、首个 snapshot 是三个不同就绪阶段；依赖 CAS 水位或会话投影的 E2E 必须等待最终快照阶段，不能只等 connected 或 sessionId。对瞬时竞态应修门控与测试前置条件，不能靠复跑碰运气。
+- **状态**：修复后 UX E2E 连续两次通过；UI 69 文件 / 532 单测、类型检查、生产构建、smoke、视觉 88 张、真实长 Bash 与后台取消 E2E、Lint 0 error、核心边界均通过。
+- **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`scripts/e2e-ux.mjs`、`docs/phase-23-gate.md`
