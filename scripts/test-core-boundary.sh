@@ -6,6 +6,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHECKER="$ROOT/scripts/verify-core-boundary.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+PATCH_MANIFEST="$TMP/core-patches.sha256"
+: > "$PATCH_MANIFEST"
 
 REF="$TMP/reference"
 WORK="$TMP/work"
@@ -35,6 +37,7 @@ run_check() {
     --work "$WORK" \
     --reference "$REF" \
     --manifest "$REF/.dcode-manifest.sha256" \
+    --patch-manifest "$PATCH_MANIFEST" \
     --lock "$REF/LOCK.md" \
     --no-source-check
 }
@@ -98,5 +101,22 @@ expect_fail "workspace 出现额外差异" "pnpm-workspace.yaml"
 reset_work
 printf 'unexpected\n' > "$WORK/apps/dcode-ui/README.md"
 expect_pass "UI 目录新增文件不影响核心边界"
+
+reset_work
+patched_hash="$(printf 'patched\n' | sha256sum | cut -d' ' -f1)"
+printf '%s  sub/keep.txt\n' "$patched_hash" > "$PATCH_MANIFEST"
+expect_fail "核心补丁未应用" "sub/keep.txt"
+
+reset_work
+printf 'patched\n' > "$WORK/sub/keep.txt"
+patched_hash="$(sha256sum "$WORK/sub/keep.txt" | cut -d' ' -f1)"
+printf '%s  sub/keep.txt\n' "$patched_hash" > "$PATCH_MANIFEST"
+expect_pass "精确哈希的核心补丁"
+
+printf 'tampered\n' > "$WORK/sub/keep.txt"
+expect_fail "核心补丁哈希不符" "sub/keep.txt"
+
+rm -f "$PATCH_MANIFEST"
+expect_fail "核心补丁缺少清单" "核心补丁清单"
 
 echo "核心边界自测全部通过。"

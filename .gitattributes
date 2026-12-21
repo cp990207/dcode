@@ -5,6 +5,8 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+# Unified diff context lines use a single leading space; do not treat them as source trailing whitespace.
+workbench/patches/*.patch -whitespace
 
 *.png binary
 *.jpg binary

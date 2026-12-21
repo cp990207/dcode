@@ -77,6 +77,40 @@ describe("ToolGroup", () => {
     expect(html).not.toContain("4 运行中");
   });
 
+  it("shows multiple executing calls without a singular current summary", () => {
+    const html = renderToStaticMarkup(
+      <ToolGroup
+        open={false}
+        onToggle={() => undefined}
+        fixedNow={DEMO_TOOL_NOW}
+        rows={[
+          row(1, {
+            toolName: "Bash",
+            status: "running",
+            startedAt: DEMO_TOOL_NOW - 12_000,
+            input: { command: "ls -la" },
+          }),
+          row(2, {
+            toolName: "Bash",
+            status: "running",
+            startedAt: DEMO_TOOL_NOW - 10_000,
+            input: { command: "du -sh ." },
+          }),
+          row(3, {
+            toolName: "Bash",
+            status: "inputStreaming",
+            input: { command: "touch out.txt" },
+          }),
+        ]}
+      />,
+    );
+
+    expect(html).toContain("2 执行中");
+    expect(html).toContain("1 等待开始");
+    expect(html).toContain("0/3 已返回");
+    expect(html).not.toContain("当前 Bash");
+  });
+
   it("surfaces failures while collapsed", () => {
     const html = renderToStaticMarkup(
       <ToolGroup

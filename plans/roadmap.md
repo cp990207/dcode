@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.38（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已合并 `main`，正式发布 `0.18.1`，独立验收 `passed=true`
+> 状态：v0.39（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已合并 `main`，正式发布 `0.18.1`；Phase 25 安全工具并发已在 `phase/25-safe-tool-concurrency` 通过独立验收
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -24,6 +24,7 @@
 > Phase 22 详细计划：[phase-22-minimax-plan-models.md](phase-22-minimax-plan-models.md)；调研：[minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)
 > Phase 23 详细计划：[phase-23-tool-liveness.md](phase-23-tool-liveness.md)；调研：[tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)
 > Phase 24 详细计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)
+> Phase 25 详细计划：[phase-25-safe-tool-concurrency.md](phase-25-safe-tool-concurrency.md)；调研：[tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)；决策：[ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 ## 总览
@@ -58,6 +59,7 @@
 | Phase 23 | 工具长时间运行可感知性 | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与停止 | G23 |
 | Phase 24 | UI 视觉与交互现代化 | 石墨灰表面、语义色、滑动页签、披露与状态动效 | G24 |
 | Phase 24.1 | 披露与浮层交互修复 | 关闭回闪、transform 包含块、portal 与动画锚点 | G24.1 |
+| Phase 25 | 安全工具并发 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁 | G25 |
 
 ```mermaid
 flowchart LR
@@ -90,7 +92,8 @@ flowchart LR
     P21_1 --> P21_2[Phase 21.2 实时 Token 详情布局]
      P21_2 --> P22[Phase 22 MiniMax 套餐新模型]
       P22 --> P23[Phase 23 工具长时间运行可感知性]
-     P23 --> P24[Phase 24 UI 视觉与交互现代化]
+      P23 --> P24[Phase 24 UI 视觉与交互现代化]
+      P24 --> P25[Phase 25 安全工具并发]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -462,6 +465,16 @@ flowchart LR
 - 发布回归修复元数据隔离与 portable 启动探针的成功报告后退出滞留处理，所有断言不变；修复提交 `19dbcc8` 已推送 `main`。
 - 发布收尾清理约 8.3 GiB 可再生产物，保留 `0.18.1` 正式分发包、`0.18.0` 回滚备份与验收证据。
 
+## Phase 25：安全工具并发（2026-12-21，独立验收 `passed=true`）
+
+> 分支：`phase/25-safe-tool-concurrency`；计划：[phase-25-safe-tool-concurrency.md](phase-25-safe-tool-concurrency.md)；调研：[tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)；决策：[ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)。
+
+- 根因：UI 忠实投影核心调度；Bash 静态 `concurrentSafe:false` 导致多个只读命令也串行。
+- 实现：Bash 动态只读能力返回 `concurrentSafe`；scheduler 复用实际 shell/cwd/mode 与项目规则，只在无匹配 `PreToolUse` hook 且权限有效判定 `allow` 时启用动态并发。
+- 安全：写前台 Bash、有效 ask/deny、hook、目录变更、显式后台、规则读取失败与 `maxConcurrency=1` 保持串行；同组调用禁用自动转后台，结果顺序与取消链不变。
+- 工程：核心修改以 `workbench/patches/zcode-safe-tool-concurrency.patch` 版本化应用；核心边界校验同时验证补丁后哈希；升级演练补齐 dcode Desktop 源码复制。
+- 验证：核心类型检查、CLI 全量类型检查、核心 Lint 0 error、UI 70 文件 / 537 单测、UI 构建、smoke 60fps、视觉 96、根 Lint 0 error、架构检查、核心边界自测 9/9、实际边界、doctor deep 与无网络升级演练通过；独立验收 `passed=true`，见 [Gate](../docs/phase-25-gate.md)。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -487,7 +500,7 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–24.1 已整合，当前正式版本为 `0.18.1`，版本 tag `v0.18.1`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–24.1 已整合，当前正式版本为 `0.18.1`，版本 tag `v0.18.1`；Phase 25 已在 `phase/25-safe-tool-concurrency` 通过独立验收，待按用户决定合并/发布。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
 - 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；Phase 24.1 后发布 `v0.18.1`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dcode": {
-    "phase": "Phase 24.1 · 披露与浮层交互修复"
+    "phase": "Phase 25 · 安全工具并发"
   },
   "scripts": {
     "dev": "vite --port 5174",

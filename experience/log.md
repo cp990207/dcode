@@ -1470,3 +1470,13 @@
 - **预防措施**：发布收尾至少检查 `workbench/.work/zcode/apps/dcode-desktop/release`、`workbench/.work/*` 与 `artifacts/phase*-preview*`；不要把“gitignored”误认为“已经清理”，也不要把验收证据和历史回滚备份当作编译垃圾。
 - **状态**：20 个目标清理完成，共 8,939,739,045 bytes（约 8.3 GiB）；`0.18.1` 正式成品与验收证据保留。正式发布时另将分支验收包备份到 `artifacts/release-0.18.1/preflight-main-release/`，再从合并后的 `main` 重建并发布 GitHub Release。
 - **关联**：`docs/release-0.18.1.md`、`docs/desktop-runbook.md`、`progress/status.md`
+
+## EXP-0111：工具并行瓶颈可能在静态安全元数据，不在 UI 队列
+
+- **日期**：2026-12-21
+- **场景**：用户看到多个互不依赖的 Bash 命令一组组等待，希望 dcode 自动并行。
+- **根因**：核心已有 `parallelGroups` 与组内 `Promise.all`，但 Bash 静态声明 `concurrentSafe:false`；已有动态只读判定只用于权限能力，没有接入 scheduler。UI 按 `ToolCallScheduled`/`ToolCallStarted` 忠实显示“等待开始/执行中”，没有单任务锁。
+- **解决方案**：在 ADR 批准下把动态只读能力接入 scheduler；只有无匹配 `PreToolUse` hook、权限规则可读取且权限服务有效判定 `allow` 时才启用动态并发。写前台命令、有效 ask/deny、hook、目录变更、显式后台、规则读取失败与并发上限继续保守串行；同组调用禁用自动转后台。
+- **预防措施**：遇到“界面像串行”先区分投影与执行事实；动态安全判定必须使用最终输入、实际 shell/cwd/mode，且考虑 hook/审批改写。核心补丁要版本化、幂等应用并按补丁后哈希校验，不能直接改 gitignored 工作副本。升级演练必须复制完整 dcode UI/Desktop 源码，否则 UI 对 Desktop 源码的类型导入会失败。
+- **状态**：Phase 25 实现完成；UI 537 单测、CLI 类型检查、smoke、视觉 96、Lint 0 error、核心边界与无网络升级演练通过；独立验收 `passed=true`。
+- **关联**：`docs/research/tool-concurrency-2026-12-21.md`、`docs/adr/ADR-010-safe-tool-concurrency.md`、`workbench/patches/`、`workbench/scripts/apply-core-patches.sh`
