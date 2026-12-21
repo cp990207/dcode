@@ -67,7 +67,9 @@
 
 ## 7. 正式发布与仓库状态（2026-12-21）
 
-- 发布分支 `phase/24-ui-modernization` 已以 `--no-ff` 合并 [main](https://github.com/cp990207/dcode/tree/main)；代码提交 `f60088d`，桌面验收 `0f96eed`，独立验收 `d639cad`。
-- annotated tag `phase-24-done` / `v0.18.1` 指向合并提交；正式桌面包由 `main` 重建，GitHub Release 随标签发布。
+- 发布分支 `phase/24-ui-modernization` 已以 `--no-ff` 合并 [main](https://github.com/cp990207/dcode/tree/main)，合并提交 `bc84c2b`；代码提交 `f60088d`，桌面验收 `0f96eed`，独立验收 `d639cad`。
+- annotated tag `phase-24-done` / `v0.18.1` 指向合并提交 `bc84c2b`；正式桌面包由 `main` 重建，GitHub Release：[dcode 0.18.1](https://github.com/cp990207/dcode/releases/tag/v0.18.1)。
+- 正式包 `version.json` 为 `version=0.18.1`、`gitCommit=bc84c2b`、`gitBranch=main`、`gitDirty=false`；桌面七项复跑 **7/7**，win-unpacked `total=2450ms`、portable `extraction=18325ms total=4412ms`。
+- 发布复跑修复元数据隔离与 portable 启动探针的成功报告后退出滞留处理，10 秒宽限后清理进程树，所有业务断言不变；修复提交 `19dbcc8` 已推送 `main`。
 - 清理 20 个可再生产物目标，共约 8.3 GiB：electron-builder 内部 release、UI/Server/CLI dist、过期工具 E2E 与桌面临时目录、Phase 21 预览包二进制/win-unpacked、根目录旧 `0.18.0` 安装包。
 - 保留 `0.18.1` 三个分发包、win-unpacked、manifest、`0.18.0` 回滚备份及全部验收 JSON/截图/日志；下次构建会自动重建已清理的中间产物。

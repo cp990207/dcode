@@ -414,9 +414,9 @@ bash scripts/start-dcode.sh
 
 ## 26. v0.18.1 披露与浮层交互修复（2026-12-21，正式发布）
 
-- **版本**：UI 与桌面 package 均为 `0.18.1`，产品阶段为 `Phase 24.1 · 披露与浮层交互修复`；分支 `phase/24-ui-modernization` → `main`，代码提交 `f60088d`，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交。
+- **版本**：UI 与桌面 package 均为 `0.18.1`，产品阶段为 `Phase 24.1 · 披露与浮层交互修复`；分支 `phase/24-ui-modernization` → `main`，代码提交 `f60088d`，合并提交 `bc84c2b`，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交。
 - **范围**：修复工具组、工具卡与思考关闭时的整块回闪；统一模型/模式菜单、确认框、侧栏右键菜单和工作区对话框的 portal 定位，并补浮层动画锚点跟踪。
-- **源码验证**：70 文件 / 536 单测、类型检查、生产构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过。
-- **桌面验证**：七项回归 7/7；win-unpacked `total=1588ms`、portable `extraction=10018ms total=3269ms`，均 connected 与 workspace 持久化通过；打包成品计划审批、浮层几何与披露逐帧验收通过。
+- **源码验证**：70 文件 / 536 单测、类型检查、生产构建、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；分支 smoke 60fps，main 正式发布复跑 PASS（`load=695ms fps=52.7`，当前环境）。
+- **桌面验证**：七项回归 7/7；win-unpacked `total=2450ms`、portable `extraction=18325ms total=4412ms`，均 connected 与 workspace 持久化通过；打包成品计划审批、浮层几何与披露逐帧验收通过。
 - **产物**：根目录 `release/` 的 `0.18.1` ZIP、NSIS、portable、win-unpacked 与 manifest 由合并后的 `main` 重建；旧 `0.18.0` 备份到 `artifacts/release-0.18.1/preflight-0.18.0/`。完整哈希与说明见 [release-0.18.1.md](release-0.18.1.md)。
-- **仓库与清理**：发布分支已以 `--no-ff` 合并 [main](https://github.com/cp990207/dcode/tree/main)，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交，GitHub Release 随标签发布；清理 20 个可再生产物目标、约 8.3 GiB，保留正式成品、回滚备份与验收证据。
+- **仓库与清理**：发布分支已以 `--no-ff` 合并 [main](https://github.com/cp990207/dcode/tree/main)，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交；[GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1) 已上传三个分发包，远端 digest 与本地 SHA-256 一致。发布回归修复提交 `19dbcc8` 已推送 `main`；清理 20 个可再生产物目标、约 8.3 GiB，保留正式成品、回滚备份与验收证据。

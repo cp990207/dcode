@@ -458,7 +458,8 @@ flowchart LR
 - 修复工具组、工具卡与思考关闭时 WAAPI 终态回退造成的整块回闪；关闭终态保持到 React 卸载，展开动画继续允许流式内容增长。
 - 新增统一 `OverlayPortal` 与浮层动画锚点跟踪，修复模型/模式菜单、确认框、侧栏右键菜单和工作区对话框的 fixed 包含块偏移。
 - UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品交互与独立验收 `passed=true`。
-- 发布分支 `phase/24-ui-modernization` 已以 `--no-ff` 合并 `main`；annotated tag `phase-24-done` / `v0.18.1` 指向合并提交，正式桌面包由 `main` 重建并随 GitHub Release 发布。
+- 发布分支 `phase/24-ui-modernization` 已以 `--no-ff` 合并 `main`，合并提交 `bc84c2b`；annotated tag `phase-24-done` / `v0.18.1` 指向该提交，正式桌面包由 `main` 重建并发布到 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1)。
+- 发布回归修复元数据隔离与 portable 启动探针的成功报告后退出滞留处理，所有断言不变；修复提交 `19dbcc8` 已推送 `main`。
 - 发布收尾清理约 8.3 GiB 可再生产物，保留 `0.18.1` 正式分发包、`0.18.0` 回滚备份与验收证据。
 
 ## 横向工作流

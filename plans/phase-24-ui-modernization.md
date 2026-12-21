@@ -71,6 +71,8 @@
 - [x] 清理约 8.3 GiB 可再生产物，保留正式分发包、回滚备份与验收证据。
 - [x] 将发布分支推送到 `origin/phase/24-ui-modernization`，经用户 review 后以 `--no-ff` 合并 `main`。
 - [x] 从 `main` 重建正式桌面包，创建并推送 annotated tag `phase-24-done` / `v0.18.1`。
+- [x] 发布 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1)，上传 ZIP、NSIS、portable 并核对远端 digest。
+- [x] 修复发布回归中元数据隔离与 portable 启动探针的退出滞留处理，桌面七项复跑 7/7。
 
 ## 2. 验收标准
 

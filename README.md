@@ -46,6 +46,7 @@ bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳
 - 计划与设计说明见 [Phase 24 计划](plans/phase-24-ui-modernization.md) 和 [设计调研](docs/research/ui-modernization-2026-12-21.md)。
 - 源码验收：UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；详见 [Phase 24 Gate](docs/phase-24-gate.md)。
 - 桌面验收：七项回归 7/7、打包成品计划审批、浮层几何与披露逐帧验收通过；产物见 [0.18.1 发布说明](docs/release-0.18.1.md)。
+- 正式发布：已合并 `main` 并创建 `v0.18.1` / `phase-24-done` tag；[GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1) 已上传 ZIP、NSIS 与 portable。
 
 ## 目录导航
 

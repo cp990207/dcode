@@ -1,10 +1,10 @@
 # 当前进度
 
-> 更新时间：2026-12-21（`0.18.1` 正式发布：合并 `main`、版本 tag、main 桌面包重建）
+> 更新时间：2026-12-21（`0.18.1` 正式发布完成：合并 `main`、版本 tag、main 桌面包重建、GitHub Release  Assets 上传）
 > 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性已随 Phase 24.1 合并 `main`；Phase 24 UI 视觉与交互现代化已收口；Phase 24.1 披露回闪与浮层包含块修复已正式发布 `0.18.1`，独立验收 `passed=true`**
 > Phase 23（2026-12-18，已收口）：工具长时间运行反馈已区分输入中/等待开始/审批/执行/等待结果/后台运行，新增真实耗时、Bash 尾部预览、诚实超时边界、后台输出与两按停止；UI 69 文件 / 532 单测、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash E2E、Lint 0 error 与核心边界通过，独立验收 `passed=true`；已随 Phase 24.1 合并 `main`，未单独创建 Phase 23 tag。
 > Phase 24（2026-12-21，已收口，独立验收 `passed=true`）：参考 Cheso 设计稿引入冷调石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏平滑折叠、工具/思考披露动画与工具成功一次高亮；保留 Phase 23 真实状态，支持 reduced motion。UI 70 文件 / 535 单测、构建、smoke、UX、视觉 96、Lint、核心边界、桌面七项、打包成品交互与独立验收通过，版本升级为 `0.18.0`。
-> Phase 24.1（2026-12-21，已正式发布 `0.18.1`，独立验收 `passed=true`）：修复工具组/工具卡/思考关闭终态回退造成的整块回闪，统一 portal 模型/模式菜单、确认框、侧栏右键菜单与工作区对话框，并补浮层动画锚点跟踪。UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过。发布分支已以 `--no-ff` 合并 `main`，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交，正式桌面包由 `main` 重建并随 GitHub Release 发布；清理约 8.3 GiB 可再生产物，保留正式成品、回滚备份与验收证据。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](docs/research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](docs/release-0.18.1.md)。
+> Phase 24.1（2026-12-21，已正式发布 `0.18.1`，独立验收 `passed=true`）：修复工具组/工具卡/思考关闭终态回退造成的整块回闪，统一 portal 模型/模式菜单、确认框、侧栏右键菜单与工作区对话框，并补浮层动画锚点跟踪。UI 70 文件 / 536 单测、构建、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过。发布分支已以 `--no-ff` 合并 `main`，合并提交 `bc84c2b`，annotated tag `phase-24-done` / `v0.18.1` 指向该提交；正式桌面包由 `main` 重建并发布到 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1)。清理约 8.3 GiB 可再生产物，保留正式成品、回滚备份与验收证据。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](docs/research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](docs/release-0.18.1.md)。
 > Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
@@ -230,8 +230,10 @@
 
 - 根因：`AnimatedDisclosure` 关闭动画默认 `fill:none`，`finish` 后终态不再影响计算样式，React 卸载前恢复自然高度/透明度，导致整块正文回闪一帧。
 - 修复：关闭动画保留 `forwards` 终态到卸载，展开继续 `none`；新增 `OverlayPortal` 与动画锚点跟踪，修复模型/模式菜单、确认框、侧栏右键菜单和工作区对话框的 fixed 包含块偏移。
-- 验证：UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过；独立验收 `passed=true`。
-- 仓库：代码提交 `f60088d`，桌面验收 `0f96eed`，独立验收 `d639cad`；发布分支已以 `--no-ff` 合并 [main](https://github.com/cp990207/dcode/tree/main)，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交。
+- 验证：UI 70 文件 / 536 单测、构建、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；分支 smoke 60fps，main 正式发布复跑 PASS（`load=695ms fps=52.7`，当前环境）；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过；独立验收 `passed=true`。
+- 仓库：代码提交 `f60088d`，桌面验收 `0f96eed`，独立验收 `d639cad`；发布分支已以 `--no-ff` 合并 [main](https://github.com/cp990207/dcode/tree/main)，合并提交 `bc84c2b`，annotated tag `phase-24-done` / `v0.18.1` 指向该提交。
+- GitHub Release：[dcode 0.18.1](https://github.com/cp990207/dcode/releases/tag/v0.18.1)；三个分发包已上传，远端 digest 与本地 SHA-256 一致。
+- 发布回归：修复元数据隔离与 portable 启动探针在成功报告后的退出滞留处理，所有断言不变；修复提交 `19dbcc8` 已推送 `main`。
 - 产物：根目录 `release/` 的 `0.18.1` ZIP、NSIS、portable、win-unpacked 与 manifest 由合并后的 `main` 重建；旧 `0.18.0` 保留在 `artifacts/release-0.18.1/preflight-0.18.0/`。
 - 清理：移除 20 个可再生产物目标，共约 8.3 GiB；包含 electron-builder 内部 release、UI/Server/CLI dist、过期工具 E2E 与桌面临时目录、Phase 21 预览包二进制/win-unpacked、根目录旧 `0.18.0` 安装包。验收 JSON、截图、日志与 README 均保留。
 

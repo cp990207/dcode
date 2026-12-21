@@ -1468,5 +1468,5 @@
 - **根因**：electron-builder 内部 release、UI/Server/CLI dist、E2E 工作区、桌面临时目录与 Phase 21 预览二进制都位于 gitignored 目录，Git 状态不会显示，发布收尾时容易遗漏。
 - **解决方案**：按明确允许清单清理：删除内部 release/dist、过期测试临时目录、预览包二进制与 win-unpacked、根目录旧版安装包；保留当前 `0.18.1` 三个分发包、win-unpacked、manifest、旧版回滚备份，以及 JSON/截图/日志/README 证据。删除前逐一解析并核对绝对路径，清理后复算正式产物哈希。
 - **预防措施**：发布收尾至少检查 `workbench/.work/zcode/apps/dcode-desktop/release`、`workbench/.work/*` 与 `artifacts/phase*-preview*`；不要把“gitignored”误认为“已经清理”，也不要把验收证据和历史回滚备份当作编译垃圾。
-- **状态**：20 个目标清理完成，共 8,939,739,045 bytes（约 8.3 GiB）；`0.18.1` 正式成品与验收证据保留。
+- **状态**：20 个目标清理完成，共 8,939,739,045 bytes（约 8.3 GiB）；`0.18.1` 正式成品与验收证据保留。正式发布时另将分支验收包备份到 `artifacts/release-0.18.1/preflight-main-release/`，再从合并后的 `main` 重建并发布 GitHub Release。
 - **关联**：`docs/release-0.18.1.md`、`docs/desktop-runbook.md`、`progress/status.md`
