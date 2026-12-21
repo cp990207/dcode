@@ -63,4 +63,4 @@
 - Lint：0 error / 10 条既有 warning；架构 0 violation；核心边界 19,356 文件哈希一致。
 - 桌面：`0.18.1` ZIP、NSIS、portable 与 win-unpacked 已生成，打包内 `gitDirty=false`；七项回归 **7/7**，win-unpacked `total=1588ms`、portable `extraction=10018ms total=3269ms`，均 connected 与 workspace 持久化通过。
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮 `hit=true`，模型/模式菜单锚点、确认框遮罩、工具卡/工具组关闭逐帧采样通过。
-- 独立验收在最终复跑后补充；调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](release-0.18.1.md)。
+- 独立验收：全新验证者复跑 10 项标准，`passed=true`，evidence 非空；证据 `artifacts/release-0.18.1/independent-verification.json`。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](release-0.18.1.md)。

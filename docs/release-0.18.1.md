@@ -32,4 +32,4 @@
 - 旧 `0.18.0` 已校验并备份到 `artifacts/release-0.18.1/preflight-0.18.0/`。
 - 桌面七项回归 **7/7**；win-unpacked `total=1588ms`，portable `extraction=10018ms total=3269ms`，均 `connected=true`、`workspace-restart=persisted`，plugins=11、skills=9、commands=1、mcp=6。
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮均 `hit=true`。模型/模式菜单锚点、确认框全屏遮罩、工具卡/工具组关闭逐帧采样均通过。
-- 独立验收结果在最终复跑后补充。
+- 独立验收：全新验证者复跑 10 项标准，`passed=true`，evidence 非空；证据 `artifacts/release-0.18.1/independent-verification.json`。
