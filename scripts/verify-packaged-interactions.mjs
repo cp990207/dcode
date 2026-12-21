@@ -388,8 +388,15 @@ async function main() {
     const tokenVisualUrl = new URL("/?visual=statusbar", page.url()).toString();
     await page.goto(tokenVisualUrl, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".statusbar .stat-pill.live", { timeout: 30_000 });
-    await page.locator(".stat-pill.live").click();
-    await page.waitForSelector(".stat-popover-live", { timeout: 5_000 });
+    // Hidden Electron windows do not consistently route CDP pointer clicks to
+    // the footer. Dispatch the same DOM click so the React handler, portaled
+    // layout and screenshots are still exercised deterministically.
+    await page.locator(".stat-pill.live").evaluate((element) => element.click());
+    await page.waitForFunction(
+      () => document.querySelector(".stat-popover-live") !== null,
+      null,
+      { timeout: 5_000, polling: 100 },
+    );
     const desktopTokenLayout = await assertTokenPopoverLayout(page, "packaged desktop");
     const tokenScreenshot = join(OUT, "packaged-token-popover.png");
     await page.locator(".stat-popover-live").screenshot({
@@ -402,8 +409,13 @@ async function main() {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(tokenVisualUrl, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".statusbar .stat-pill.live", { timeout: 30_000 });
-    await page.locator(".stat-pill.live").click();
-    await page.waitForSelector(".stat-popover-live", { timeout: 5_000 });
+    // See the desktop note above.
+    await page.locator(".stat-pill.live").evaluate((element) => element.click());
+    await page.waitForFunction(
+      () => document.querySelector(".stat-popover-live") !== null,
+      null,
+      { timeout: 5_000, polling: 100 },
+    );
     const narrowTokenLayout = await assertTokenPopoverLayout(page, "packaged 390px");
     const narrowTokenScreenshot = join(OUT, "packaged-token-popover-390.png");
     await page.locator(".stat-popover-live").screenshot({

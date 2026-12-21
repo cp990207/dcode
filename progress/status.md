@@ -1,9 +1,9 @@
 # 当前进度
 
-> 更新时间：2026-12-21（`0.18.0` Phase 24 UI 视觉与交互现代化源码验收通过，桌面发布进行中）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性独立验收通过并提交 `7948c93`；Phase 24 UI 视觉与交互现代化源码验收通过，桌面发布进行中**
+> 更新时间：2026-12-21（`0.18.0` Phase 24 UI 视觉与交互现代化源码与桌面验收通过，独立验收进行中）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性独立验收通过并提交 `7948c93`；Phase 24 UI 视觉与交互现代化源码与桌面验收通过，独立验收进行中**
 > Phase 23（2026-12-18，已收口）：工具长时间运行反馈已区分输入中/等待开始/审批/执行/等待结果/后台运行，新增真实耗时、Bash 尾部预览、诚实超时边界、后台输出与两按停止；UI 69 文件 / 532 单测、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash E2E、Lint 0 error 与核心边界通过，独立验收 `passed=true`；尚未合并 `main` 或打 tag。
-> Phase 24（2026-12-21，源码验收通过，桌面发布进行中）：参考 Cheso 设计稿引入冷调石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏平滑折叠、工具/思考披露动画与工具成功一次高亮；保留 Phase 23 真实状态，支持 reduced motion。UI 70 文件 / 535 单测、构建、smoke、UX、视觉 96、Lint 与核心边界通过，版本升级为 `0.18.0`。
+> Phase 24（2026-12-21，源码与桌面验收通过，独立验收进行中）：参考 Cheso 设计稿引入冷调石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏平滑折叠、工具/思考披露动画与工具成功一次高亮；保留 Phase 23 真实状态，支持 reduced motion。UI 70 文件 / 535 单测、构建、smoke、UX、视觉 96、Lint、核心边界、桌面七项与打包成品交互通过，版本升级为 `0.18.0`。
 > Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
@@ -209,15 +209,16 @@
 - 验证：UI **69 文件 / 532 单测**、类型检查、生产构建、smoke、UX 连续两次（含 390px）、视觉 **88 张**、真实 Bash 前台长命令/超时转后台/输出读取/两按停止、Lint 0 error、核心边界通过。独立验收补充复跑构建并确认根仓状态前后一致，`passed=true`；证据 `artifacts/phase23-tool-liveness/independent-verification.json`。
 - 边界：ZCode 核心、V4 schema、Server API、桌面壳与 references 零修改。已提交到 `phase/23-tool-liveness`，尚未合并 `main` 或创建 tag；产品版本保持 `0.17.0`。
 
-## Phase 24 UI 视觉与交互现代化（2026-12-21，源码验收通过，桌面发布进行中）
+## Phase 24 UI 视觉与交互现代化（2026-12-21，源码与桌面验收通过，独立验收进行中）
 
 > 分支：`phase/24-ui-modernization`（基于 Phase 23 @ `7948c93`）；计划：[plans/phase-24-ui-modernization.md](../plans/phase-24-ui-modernization.md)；调研：[docs/research/ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)；Gate：[docs/phase-24-gate.md](../docs/phase-24-gate.md)。
 
 - 参考用户认可的 Cheso 设计稿，保留现有信息架构、明暗主题与 Phase 23 工具真实状态；新增冷调石墨灰表面、薄荷绿/蓝紫语义色、12px 卡片与统一数字排版。
 - 新增 `styles-modern.css` 最终样式层与 `AnimatedDisclosure`：滑动页签、输入焦点上浮、侧栏/移动遮罩过渡、工具/思考 260ms 高度披露、工具成功一次高亮、复制与回到底部反馈；reduced motion 完整降级。
 - 修复审查发现的入场动画层叠上下文、暗色运行态覆盖、禁用发送按钮、页签指示条点击死区/宽度漂移与复制定时器边界。
-- 验证：UI **70 文件 / 535 单测**、类型检查、生产构建、smoke（`load=270ms nodes=21757 fps=60`）、UX E2E、视觉 96 张、Lint 0 error、架构与核心边界均通过；桌面七项与独立验收进行中。
+- 验证：UI **70 文件 / 535 单测**、类型检查、生产构建、smoke（`load=270ms nodes=21757 fps=60`）、UX E2E、视觉 96 张、Lint 0 error、架构、核心边界、桌面七项与打包成品交互均通过；独立验收进行中。
 - 版本：UI 与桌面 package 升级为 `0.18.0`，阶段 `Phase 24 · UI 视觉与交互现代化`。
+- 产物：根目录 `release/` 发布 ZIP、NSIS、portable 与 win-unpacked；旧 `0.17.0` 已备份到 `artifacts/release-0.18.0/preflight-0.17.0/`。发布说明见 [docs/release-0.18.0.md](../docs/release-0.18.0.md)。
 
 ## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
 

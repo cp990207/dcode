@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.36（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化源码验收通过，桌面发布进行中，产品版本 `0.18.0`
+> 状态：v0.36（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化源码与桌面验收通过，独立验收进行中，产品版本 `0.18.0`
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -439,7 +439,7 @@ flowchart LR
 - 保留 V4 `backgroundWorks`，按需读取后台输出并两按确认停止；不改核心、V4 schema 或 Server API。
 - 验证：UI 69 文件 / 532 单测、类型检查、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash/超时转后台 E2E、Lint 0 error、核心边界通过；独立验收 `passed=true`，evidence 非空。
 
-## Phase 24：UI 视觉与交互现代化（2026-12-21，源码验收通过，桌面发布进行中）
+## Phase 24：UI 视觉与交互现代化（2026-12-21，源码与桌面验收通过，独立验收进行中）
 
 > 计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)；Gate：[phase-24-gate.md](../docs/phase-24-gate.md)。
 
@@ -448,7 +448,7 @@ flowchart LR
 - 加入应用/消息入场、滑动页签、输入焦点上浮、侧栏折叠、工具/思考高度披露、工具成功一次高亮、复制与回到底部反馈。
 - `AnimatedDisclosure` 保持收起后卸载语义；reduced motion 下关闭循环和位移。
 - 产品版本升级为 `0.18.0`，桌面壳背景色与新主题同步。
-- 验证：UI 70 文件 / 535 单测、类型检查、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项与独立验收进行中。
+- 验证：UI 70 文件 / 535 单测、类型检查、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项与打包成品交互通过；独立验收进行中。
 
 ## 横向工作流
 
@@ -475,7 +475,7 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–22 已整合，Phase 23 已提交但尚未合并/打 tag，Phase 24 进行中；当前发布 tag `v0.17.0`，下一版本 `0.18.0`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–22 已整合，Phase 23 已提交但尚未合并/打 tag，Phase 24 已构建 `0.18.0` 预览包；当前发布 tag `v0.17.0`。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
 - 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。

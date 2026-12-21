@@ -1440,3 +1440,13 @@
 - **预防措施**：视觉改版不要继续堆叠随机全局规则；优先“换值不换名”的 token 层。披露动画必须同时验证初始 SSR、展开中途、关闭完成、快速反切和 reduced motion，不能只截图最终态；`overflow:hidden` 只能存在于动画期间，否则会裁剪键盘焦点环。入场动画避免用 `both` 保留结束后的层叠上下文，指示条等装饰伪元素必须 `pointer-events:none`。改 token 后要同步桌面壳背景色，避免启动/缩放边缘出现旧底色。
 - **状态**：UI 70 文件 / 535 单测、类型检查、生产构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构与核心边界通过；桌面回归随 Phase 24 Gate 记录。
 - **关联**：`workbench/apps/dcode-ui/src/styles-modern.css`、`src/app/AnimatedDisclosure.tsx`、`src/app/ToolCall.tsx`、`src/app/ReasoningMessage.tsx`、`workbench/apps/dcode-desktop/src/themeState.ts`、`docs/research/ui-modernization-2026-12-21.md`
+
+## EXP-0108：隐藏 Electron 窗口的 CDP 指针点击可能不触发页脚按钮
+
+- **日期**：2026-12-21
+- **场景**：Phase 24 打包成品验收中，`page.goto('/?visual=statusbar')` 后 Playwright 对 `.stat-pill.live` 的真实 click 不改变 `aria-expanded`，但 DOM `element.click()` 能打开浮层；浮层节点、尺寸、计算样式与 `isVisible()` 均正常。
+- **根因**：隐藏/无前台 Electron 窗口经 CDP 注入的指针事件路由不稳定；`waitForSelector({state:'visible'})` 也会在节点稳定可见时超时。属于测试装置问题，不是 UI 事件处理器缺失。
+- **解决方案**：打包成品状态栏验收改用 DOM click 触发同一 React 处理器，并用 `waitForFunction(..., {polling:100})` 等待 portal 节点；继续执行真实布局断言与截图，不放宽几何、换行或溢出检查。
+- **预防措施**：桌面 E2E 要区分产品交互故障与隐藏窗口输入路由问题；可用 DOM 事件、键盘或前台激活做交叉验证，但必须保留真实布局/截图验收。
+- **状态**：`verify-packaged-interactions.mjs` 复跑通过，桌面/390px 计划审批与实时 Token 浮层均正常。
+- **关联**：`scripts/verify-packaged-interactions.mjs`、`docs/release-0.18.0.md`
