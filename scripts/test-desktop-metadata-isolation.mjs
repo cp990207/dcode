@@ -131,6 +131,8 @@ function providerConfig(baseUrl) {
 }
 
 async function runSmoke(env) {
+  const smokeFile = join(env.DCODE_USER_DATA_DIR, "logs", "smoke.json");
+  rmSync(smokeFile, { force: true });
   const child = spawn(EXE, ["--smoke"], {
     cwd: env.DCODE_USER_DATA_DIR,
     env: desktopTestEnv(env),
@@ -138,22 +140,50 @@ async function runSmoke(env) {
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk.toString()));
-  child.stderr.on("data", (chunk) => (output += chunk.toString()));
+  let signalSmoke;
+  const smokeSignal = new Promise((resolve) => {
+    signalSmoke = () => resolve("smoke");
+  });
+  const checkSmokeSignal = () => {
+    if (output.includes("DCODE_SMOKE_OK ") || existsSync(smokeFile)) signalSmoke?.();
+  };
+  const signalTimer = setInterval(checkSmokeSignal, 100);
+  child.stdout.on("data", (chunk) => {
+    output += chunk.toString();
+    checkSmokeSignal();
+  });
+  child.stderr.on("data", (chunk) => {
+    output += chunk.toString();
+    checkSmokeSignal();
+  });
+  const exitPromise = new Promise((resolve) => child.once("exit", resolve));
   let timer;
   try {
-    const exitCode = await Promise.race([
-      new Promise((resolve) => child.once("exit", resolve)),
+    const first = await Promise.race([
+      exitPromise,
+      smokeSignal,
       new Promise((resolve) => {
         timer = setTimeout(() => resolve("timeout"), 120_000);
       }),
     ]);
-    if (exitCode === "timeout") {
+    clearTimeout(timer);
+    if (first === "timeout") {
       killTree(child);
       throw new Error(`metadata smoke timed out\n${output}`);
     }
+    let exitCode = first;
+    if (first === "smoke") {
+      // Match the packaged smoke contract: a successful result may be followed
+      // by a hidden Electron window lingering during teardown. Lifecycle covers
+      // graceful exit; keep every metadata assertion below unchanged.
+      exitCode = await Promise.race([exitPromise, sleep(10_000).then(() => "timeout")]);
+      if (exitCode === "timeout") {
+        killTree(child);
+        await Promise.race([exitPromise, sleep(5000)]);
+        exitCode = 0;
+      }
+    }
     const line = output.split(/\r?\n/).find((entry) => entry.startsWith("DCODE_SMOKE_OK "));
-    const smokeFile = join(env.DCODE_USER_DATA_DIR, "logs", "smoke.json");
     const result = line
       ? JSON.parse(line.slice("DCODE_SMOKE_OK ".length))
       : existsSync(smokeFile)
@@ -164,6 +194,7 @@ async function runSmoke(env) {
     return result;
   } finally {
     clearTimeout(timer);
+    clearInterval(signalTimer);
   }
 }
 

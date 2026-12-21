@@ -1308,8 +1308,8 @@
 - **根因**：Electron 隐藏 smoke 窗口在极少数情况下完成结果输出后滞留于 tearDown；正常桌面 lifecycle 的优雅退出用例通过，说明不是稳定的产品退出故障。原脚本只等待进程 exit，最长 120 秒，导致发布回归被偶发卡死。
 - **解决方案**：烟测以 `DCODE_SMOKE_OK` 或 `logs/smoke.json` 为成功信号，给予 10 秒优雅退出宽限；仍滞留才清理进程树，并在 PASS 行标记 `smoke-exit=forced-after-result`。所有版本、连接、主题、能力和 workspace 断言不变，正常退出继续由 lifecycle 用例覆盖。
 - **预防措施**：测试超时要区分“未产生结果”和“结果已成功但进程清理滞留”；不能直接放宽结果断言或跳过用例。发布回归应保留失败日志并单独复跑，确认是偶发还是稳定缺陷。
-- **状态**：最终版桌面七项回归通过；独立发布验收待复验。
-- **关联**：`scripts/test-desktop-package.mjs`、`artifacts/release-0.16.0/test-desktop-final2.log`
+- **状态**：最终版桌面七项回归通过；`0.18.1` 正式发布复跑发现元数据隔离与 portable 启动探针仍只等待进程退出，已对齐同一 10 秒宽限与进程树清理逻辑，并在结果中标记 `forcedExit`；所有启动、连接、元数据与隔离断言保持不变，优雅退出继续由 lifecycle 用例覆盖。
+- **关联**：`scripts/test-desktop-package.mjs`、`scripts/test-desktop-metadata-isolation.mjs`、`scripts/test-desktop-startup.mjs`、`artifacts/release-0.16.0/test-desktop-final2.log`
 
 ## EXP-0095：复用上下文摘要时避免嵌套对话框，并让发布断言跟随版本
 
