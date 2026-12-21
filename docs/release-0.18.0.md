@@ -30,6 +30,7 @@
 - 打包成品完成完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环；桌面/390px 审批按钮均 `hit=true`。
 - 实时 Token 浮层在桌面/390px 下标签单行、请求模型 1 行、统计口径 2 行、无横向溢出。
 - 证据：`artifacts/release-0.18.0/packaged-interaction-verification.json` 与对应截图。
+- 独立验收：全新验证者复跑单测、类型检查、Lint、核心边界、视觉 96、桌面七项、产物哈希/版本与打包交互证据，9 条标准全部通过，`passed=true`；证据 `artifacts/release-0.18.0/independent-verification.json`。
 
 ## 4. 产物
 

@@ -51,4 +51,4 @@
 - `bash scripts/test-desktop.sh`：七项回归 **7/7**；win-unpacked `total=3035ms`，portable `extraction=9479ms total=3378ms`，均 `connected=true`、`workspace-restart=persisted`，plugins=11、skills=9、commands=1、mcp=6。
 - 打包成品：完全访问 + Plan → ExitPlanMode → 批准 → 继续闭环通过；桌面/390px 审批按钮均 `hit=true`；实时 Token 浮层在桌面/390px 下标签单行、长模型 ID 1 行、统计口径 2 行、无横向溢出。
 - 产物位于根目录 `release/`；旧 `0.17.0` 已备份到 `artifacts/release-0.18.0/preflight-0.17.0/`。
-- 独立验收结果见发布说明与最终验收记录。
+- 独立验收：全新验证者复跑 9 条标准，`passed=true`，evidence 非空；证据 `artifacts/release-0.18.0/independent-verification.json`。

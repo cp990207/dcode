@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.36（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化源码与桌面验收通过，独立验收进行中，产品版本 `0.18.0`
+> 状态：v0.36（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态已提交（未合并 `main` / 未打 tag）；Phase 24 UI 视觉与交互现代化已收口，独立验收 `passed=true`，产品版本 `0.18.0`
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -439,7 +439,7 @@ flowchart LR
 - 保留 V4 `backgroundWorks`，按需读取后台输出并两按确认停止；不改核心、V4 schema 或 Server API。
 - 验证：UI 69 文件 / 532 单测、类型检查、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash/超时转后台 E2E、Lint 0 error、核心边界通过；独立验收 `passed=true`，evidence 非空。
 
-## Phase 24：UI 视觉与交互现代化（2026-12-21，源码与桌面验收通过，独立验收进行中）
+## Phase 24：UI 视觉与交互现代化（2026-12-21，已收口，独立验收 `passed=true`）
 
 > 计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)；Gate：[phase-24-gate.md](../docs/phase-24-gate.md)。
 
@@ -448,7 +448,7 @@ flowchart LR
 - 加入应用/消息入场、滑动页签、输入焦点上浮、侧栏折叠、工具/思考高度披露、工具成功一次高亮、复制与回到底部反馈。
 - `AnimatedDisclosure` 保持收起后卸载语义；reduced motion 下关闭循环和位移。
 - 产品版本升级为 `0.18.0`，桌面壳背景色与新主题同步。
-- 验证：UI 70 文件 / 535 单测、类型检查、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项与打包成品交互通过；独立验收进行中。
+- 验证：UI 70 文件 / 535 单测、类型检查、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项、打包成品交互与独立验收通过；证据 `artifacts/release-0.18.0/independent-verification.json`。
 
 ## 横向工作流
 

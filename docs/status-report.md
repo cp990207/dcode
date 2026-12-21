@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-21，v0.18.0 UI 现代化预览包）
+# dcode 状态报告（2026-12-21，v0.18.0 UI 现代化已收口）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -27,7 +27,7 @@
 - **G21.2（Phase 21.2 实时 Token 详情布局）**：✅ 已通过并随 `0.17.0` 发布（请求模型/统计口径通栏，标签单行、值占满内容宽度；桌面/390px 无横向溢出；UI 67 文件 / 489 单测、构建、smoke、UX、视觉 80、桌面七项、打包成品与独立验收通过）。Gate 见 [phase-21-2-gate.md](phase-21-2-gate.md)。
 - **G22（Phase 22 MiniMax 套餐新模型）**：✅ 已通过并随 `0.17.0` 发布（套餐模型目录、个人 Provider 配置补齐、`DeepSeek-Flash` / `MiniMax-M4-Highspeed`、`xhigh` 档位；Phase 22 当时 67 文件 / 488 单测，`0.17.0` 合计 489 单测；构建、smoke、Provider/UX、视觉 80、Lint 0 error、核心边界通过）。计划见 [phase-22-minimax-plan-models.md](../plans/phase-22-minimax-plan-models.md)，调研见 [minimax-plan-model-catalog-2026-12-17.md](research/minimax-plan-model-catalog-2026-12-17.md)，Gate 见 [phase-22-gate.md](phase-22-gate.md)。
 - **G23（Phase 23 工具长时间运行可感知性）**：✅ 独立验收通过，已提交 `7948c93`，尚未合并 `main`/打 tag（阶段拆分、真实计时/输出、诚实超时、后台任务与停止；UI 69 文件 / 532 单测、构建、smoke、UX×2、视觉 88、真实 Bash、Lint 0 error、核心边界通过）。计划见 [phase-23-tool-liveness.md](../plans/phase-23-tool-liveness.md)，Gate 见 [phase-23-gate.md](phase-23-gate.md)。
-- **G24（Phase 24 UI 视觉与交互现代化）**：🟡 源码与桌面验收通过，独立验收进行中（石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏折叠、披露动画、工具成功脉冲与 reduced motion；UI 70 文件 / 535 单测、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项与打包成品交互通过）。计划见 [phase-24-ui-modernization.md](../plans/phase-24-ui-modernization.md)，调研见 [ui-modernization-2026-12-21.md](research/ui-modernization-2026-12-21.md)，Gate 见 [phase-24-gate.md](phase-24-gate.md)，发布说明见 [release-0.18.0.md](release-0.18.0.md)。
+- **G24（Phase 24 UI 视觉与交互现代化）**：✅ 已收口，独立验收 `passed=true`（石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏折叠、披露动画、工具成功脉冲与 reduced motion；UI 70 文件 / 535 单测、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项、打包成品交互与独立验收通过）。计划见 [phase-24-ui-modernization.md](../plans/phase-24-ui-modernization.md)，调研见 [ui-modernization-2026-12-21.md](research/ui-modernization-2026-12-21.md)，Gate 见 [phase-24-gate.md](phase-24-gate.md)，发布说明见 [release-0.18.0.md](release-0.18.0.md)。
 
 **可运行产物**：
 
@@ -73,7 +73,7 @@
 | 计划/上下文面板 | ✅ | 进度条/状态点、上下文空态一行、明暗一致；flex 主布局修复 |
 | 命令面板/快捷键 | ✅ | Ctrl+K 面板、过滤/执行、? 帮助、Esc 关闭、会话命令 |
 | 布局记忆/响应式 | ✅ | 侧栏/视图持久化；≤900 抽屉；状态栏精简 |
-| UI 视觉与交互现代化 | 🟡 | Phase 24：`styles-modern.css`、`AnimatedDisclosure`、滑动页签、输入焦点、侧栏/工具/思考动效；70 文件 / 535 单测、构建、smoke、UX、Lint、核心边界、桌面七项与打包成品交互通过 |
+| UI 视觉与交互现代化 | ✅ | Phase 24：`styles-modern.css`、`AnimatedDisclosure`、滑动页签、输入焦点、侧栏/工具/思考动效；70 文件 / 535 单测、构建、smoke、UX、Lint、核心边界、桌面七项、打包成品交互与独立验收通过 |
 | 视觉基线 | ✅ | `scripts/e2e-visual.sh`：96 张（24 目标 × 明暗 × 1280/768），Phase 24 更新后复跑通过 |
 | 对话内容宽度 | ✅ | Phase 18：`1440px` 内容列，正文/Markdown/代码/表格/工具/思考占满同列；用户气泡保持 72% 右对齐；UX 几何断言覆盖 1280/1600/768 |
 | 斜杠命令面板 | ✅ | `/` 触发命令/技能/智能体三组；键盘/IME；`workspace-config` + `readWorkspacePresentation`；UX E2E 覆盖 |
