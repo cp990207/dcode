@@ -85,3 +85,9 @@
 - UI 无 `rem` 尺寸、无全局 `zoom`、无页面级 `transform: scale`。
 - Electron 启动未设置 `zoomFactor`；`visualViewport.scale=1`、根与应用 `zoom=1`、应用 `transform=none`。
 - 2560×1440 已由浏览器矩阵以真实 CSS 视口验证。Electron 窗口在当前显示器工作区下会被 OS 限制为 2496px 宽，因此桌面 DPI 探针固定使用 1366×768，避免把 OS 约束误报为 UI 溢出。
+
+### 0.19.0 发布收尾（2026-12-24）
+
+- 产品构建提交 `2435b96`，annotated tag `phase-26-done` / `v0.19.0`；正式 ZIP、NSIS、portable 与 win-unpacked 已生成。
+- 19 项 release 矩阵、83 项 pipeline 契约、桌面七项、打包成品交互与独立验收通过；最终证据 `artifacts/release-0.19.0/verification-final.json`。
+- 独立验收发现的运行时资产缓存、验证计划分类、命令解析、无 Provider 引导与测试环境问题均已修复并补回归测试。

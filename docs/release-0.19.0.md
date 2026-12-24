@@ -3,7 +3,8 @@
 > 日期：2026-12-24
 > 阶段：Phase 25 安全工具并发 + Phase 26 / 26.3 三栏 UI 改版与紧凑密度
 > 分支：`phase/26-ui-redesign` → `main`
-> 版本 tag：`phase-26-done` / `v0.19.0`（annotated，指向合并提交）
+> 版本 tag：`phase-26-done` / `v0.19.0`（annotated，指向产品构建提交 `2435b96`）
+> 产品构建提交：`2435b96235b940b62569dbe789004aaa4df5ee88`；Phase 26 源码提交：`f772fb6`
 > 范围：产品 UI、桌面壳、经 ADR 批准的版本化核心补丁与验证/构建链。
 
 ## 主要变化
@@ -23,18 +24,25 @@
 - 视觉：96 张基线更新后复跑通过。
 - 真实会话 smoke：60fps。
 - 核心边界：仅放行 ADR 批准且哈希精确匹配的版本化补丁；调度、Bash 权限与 Hook 生命周期聚焦回归通过。
-- 验证链：pipeline 契约测试通过；release 矩阵共 19 项，覆盖构建、缓存、UI、核心行为、UX、视觉、Provider、韧性、真实 Bash 与桌面七项。
+- 验证链：83 项 pipeline 契约测试通过；release 矩阵共 19 项，覆盖构建、缓存、UI、核心行为、UX、视觉、Provider、韧性、真实 Bash 与桌面七项。完整 UX 曾因 10 秒等待超时，断言不变放宽到 20 秒后通过；最终证据见 `artifacts/release-0.19.0/verification-final.json`。
 - 桌面：工程契约、staging、生命周期、win-unpacked、portable、workspace 双启动与元数据隔离七项回归通过。
 - 独立验收：`passed=true`；证据目录 `artifacts/release-0.19.0/`。独立审查发现的缓存资产覆盖与验证计划遗漏已在发布前修复并补回归测试。
 
 ## 桌面发布
 
-- 正式 `0.19.0` ZIP、NSIS、portable 与 win-unpacked 由合并后的 `main` 重建；打包内 `version.json` 记录合并提交、`gitBranch=main`、`gitDirty=false`。
-- ZIP：待发布构建后填写。
-- NSIS：待发布构建后填写。
-- Portable：待发布构建后填写。
+- 正式 `0.19.0` ZIP、NSIS、portable 与 win-unpacked 由产品构建提交 `2435b96` 的 `main` 重建；打包内 `version.json` 记录 `gitBranch=main`、`gitDirty=false`。
+- ZIP：207,177,792 bytes，SHA-256 `c53e9b01fed86406b2461ed3fecb8023263529d5e075cec32ba57501622acd8d`。
+- NSIS：163,113,934 bytes，SHA-256 `d23a8237a8fb9bc4ab4fcb01be1d06ce9498883ce1b8c5e15505b198bf5acd26`。
+- Portable：211,376,646 bytes，SHA-256 `c4132dcb4777238386368d2677c9e827098597f5a20f7da5285c7af52fd310ab`。
 - 旧 `0.18.1` 正式成品备份到 `artifacts/release-0.19.0/preflight-0.18.1/`。
-- 打包成品交互、浮层几何、快速开始布局与桌面七项验收结果在发布收尾时补充。
+- 桌面七项 7/7；portable `extraction=10141ms total=3152ms`，`connected=true`、`workspace-restart=persisted`，plugins=11、skills=9、commands=1、mcp=6。
+- 打包成品交互通过：完全访问 + Plan → ExitPlanMode → 批准 → 继续、桌面/390px 审批按钮可点、模型/模式浮层锚点、Token 详情与工具披露逐帧；证据 `artifacts/release-0.19.0/packaged-ui/packaged-interaction-verification.json`。
+
+## 仓库发布
+
+- annotated tag `phase-26-done` / `v0.19.0` 指向产品构建提交 `2435b96`；GitHub Release：[dcode 0.19.0](https://github.com/cp990207/dcode/releases/tag/v0.19.0)。
+- 发布后仅合入测试稳定性修订：完整 UX 等待窗口、韧性 E2E 测试凭据隔离、打包模型菜单可用态等待；不改产品源码或正式包字节。
+- 保留当前正式包、`0.18.1` 回滚备份与验收证据；清理记录在发布收尾后补充。
 
 ## 已知限制
 
