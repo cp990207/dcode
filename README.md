@@ -56,6 +56,7 @@ bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳
 - Phase 25 在 ADR 批准下把已有 Bash 动态只读结论接入核心 scheduler；满足权限与 hook 安全边界的前台只读调用同组并行，其他场景保守串行。
 - 构建链新增运行时哈希复用、UX 场景选择、portable 解压缓存与验证证据账本，减少重复构建和验收成本。
 - UI 84 文件 / 623 单测、完整 UX、96 张视觉基线、真实会话 smoke、桌面七项与打包成品验收通过；详见 [0.19.0 发布说明](docs/release-0.19.0.md)。
+- 正式发布：已合并 `main` 并创建 `v0.19.0` / `phase-26-done` tag；[GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.19.0) 已上传 ZIP、NSIS 与 portable。
 
 ## 目录导航
 

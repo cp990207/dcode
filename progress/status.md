@@ -1,6 +1,6 @@
 # 当前进度
 
-> 更新时间：2026-12-24（Phase 26.3 紧凑密度 UI 与快速开始等宽同行布局已验收；`0.19.0` 发布收尾）
+> 更新时间：2026-12-24（Phase 26.3 紧凑密度 UI 与快速开始等宽同行布局已验收；`0.19.0` 已合并 `main` 并创建 `phase-26-done` / `v0.19.0` tag）
 > 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性已随 Phase 24.1 合并 `main`；Phase 24 UI 视觉与交互现代化已收口；Phase 24.1 披露回闪与浮层包含块修复已正式发布 `0.18.1`，独立验收 `passed=true`；Phase 25 安全工具并发独立验收 `passed=true`；Phase 26 三栏 UI 改版与 Phase 26.3 紧凑密度独立验收 `passed=true`，随 `0.19.0` 发布**
 > Phase 26（2026-12-22，独立验收 `passed=true`）：按用户设计文档新增最左侧 Code/对话/工作模式栏、920px Code 首页、品牌 SVG/桌面图标、详情抽屉、@ 文件引用、快速开始与命令中心；旧文件/编辑/视图/帮助菜单迁移到设置，桌面移除常驻菜单并接自定义窗口控制。三模式草稿与侧栏状态独立持久化；对话/工作明确未接入，不调用 Code。UI 82 文件 / 597 单测、生产构建、完整类型检查、Lint 0 error、架构、核心边界、smoke 60fps、UX、视觉 96、Provider、韧性、长任务工具与桌面七项回归通过；win-unpacked/portable/NSIS/ZIP 已构建，未覆盖正式 release 目录。
 > 新会话首页复现修复（2026-12-23，独立验收 `passed=true`）：按用户第二张图修正首页 Composer/上下文/快速开始同宽同左边缘，恢复 196px Composer 与 40/12/56/24px 区块间距；首页输入框和侧栏搜索改为中性焦点，保留会话输入框聚焦反馈及设计稿已有的模式/工作区弱选中。UI 82 文件 / 597 单测、生产构建、redesign + composer-model UX、smoke 60fps、视觉 96、A08 边界回归通过；证据 `artifacts/phase26-home-fix/`。
@@ -10,6 +10,7 @@
 > 首页密度收敛与便携预览包（2026-12-23，独立验收 `passed=true`）：按用户反馈将 Code 首页内容列收敛为 820px，标题/Logo/Composer 调整为 30/64/176px，正文与占位 15/14px，工具栏与发送按钮 38px，快速开始卡 50px，区块间距 28/8/32px；UI 84 文件 / 622 单测、完整 UX、UX 场景保全 11/11、5 尺寸 × 3 DPR、视觉 96、smoke 60fps、类型检查、Lint 0 error、架构 0 violation、桌面 53 项契约与真实 Electron 三档 DPI 通过。新便携包 211,376,662 bytes，SHA-256 `aa83c3dead3068345284ad4d5194501e958e6d125c59d258178072758b8537cf`，交付目录 `artifacts/phase26-home-density/desktop-preview/`，未覆盖正式 release。
 > Phase 26.3 紧凑密度 UI 重构（2026-12-23）：按用户新一轮要求重建尺寸体系，根字号 13px、正文 14px、模式栏 60px、侧栏默认 240px（200–360px 可拖动）、顶栏 42px、底栏 24px、首页内容列 780px、Logo/标题/Composer 40/24/120px、工具栏 28px、发送 32px、快速开始 32px；启用精确暗色 token 与 4px 间距体系，保留三栏、三模式和全部业务能力。UI 84 文件 / 623 单测、生产构建、完整 UX、6 尺寸 × 3 DPR 浏览器矩阵、视觉 96、smoke 60fps、Lint 0 error、架构 0 violation、桌面 53 项契约与 win-unpacked 启动/包烟测、真实 Electron 1366×768 三档 DPI 均通过；证据 `artifacts/phase26-ui-refinement/compact-density/`。
 > 快速开始等宽同行（2026-12-24）：三个按钮改为三等分网格，桌面端同一行等宽铺满 780px 内容列、间距 8px，390px 单列间距 10px；UI 84 文件 / 623 单测、6 尺寸 × 3 DPR、390px 几何与视觉 96 张通过，证据 `artifacts/phase26-quick-start-distribution/`。
+> `0.19.0` 发布（2026-12-24）：Phase 25 安全工具并发与 Phase 26 三栏 UI 改版合并 `main`，产品构建提交 `2435b96`，annotated tag `phase-26-done` / `v0.19.0`。UI 84 文件 / 623 单测、83 项 pipeline 契约、19 项 release 矩阵、桌面七项、打包成品交互与独立验收通过；正式 ZIP/NSIS/portable 已发布到 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.19.0)。证据 `artifacts/release-0.19.0/verification-final.json`。
 > 验证流水线审计（2026-12-22）：确认主要慢点是桌面运行时全量重建、打包压缩和多层验收重复，而非 597 项单测。新增按改动面/阶段选择的 `verification-plan.mjs`、Server/CLI 哈希复用、单次 server staging、tree hash 复用、桌面 `--fast` 回归和跳过根目录发布选项；同输入 `dir` 构建从 203s 降至 55s（约 -73%），缓存命中后 portable 构建 142s。调研与执行纪律见 [docs/research/validation-pipeline-audit-2026-12-22.md](../docs/research/validation-pipeline-audit-2026-12-22.md)。
 > 验证流水线第二轮优化（2026-12-22）：ADR-011 补丁消除 9 个官方插件 runtime 双构建与同平台 Agent 重复 staging，冷 `dir` 构建 203s → 184s；portable package 复用真实解压树，full 解压 4 次 → 2 次；UX 拆为五个可选场景并保留 full/legacy 断言哈希；新增 `verify.mjs` 证据账本与同输入复用。80 项新增集成契约测试通过。
 > Phase 23（2026-12-18，已收口）：工具长时间运行反馈已区分输入中/等待开始/审批/执行/等待结果/后台运行，新增真实耗时、Bash 尾部预览、诚实超时边界、后台输出与两按停止；UI 69 文件 / 532 单测、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash E2E、Lint 0 error 与核心边界通过，独立验收 `passed=true`；已随 Phase 24.1 合并 `main`，未单独创建 Phase 23 tag。
@@ -105,7 +106,8 @@
 | Phase 23 工具长时间运行可感知性 | ✅ 随 Phase 24.1 合并 `main` | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与两按停止；69 文件 / 532 单测、构建、smoke、UX×2、视觉 88、真实 Bash、Lint 0 error、核心边界通过；未单独打 tag |
 | Phase 24 UI 视觉与交互现代化 | ✅ 已收口 | 石墨灰表面、语义色、滑动页签、输入上浮、侧栏折叠、披露与状态动效；70 文件 / 535 单测、构建、smoke、UX、视觉 96、桌面七项与独立验收通过 |
 | Phase 24.1 披露与浮层交互修复 | ✅ 已正式发布 `0.18.1` | 关闭回闪与 fixed 包含块修复；70 文件 / 536 单测、逐帧 UX、视觉 96、桌面 7/7、打包成品与独立验收通过；已合并 `main`，tag `phase-24-done` / `v0.18.1` |
-| Phase 25 安全工具并发 | ✅ 独立验收通过 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁；UI 537 单测、CLI 类型检查、smoke、视觉 96、架构、核心边界与升级演练通过 |
+| Phase 25 安全工具并发 | ✅ 随 `0.19.0` 发布 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁；UI 537 单测、CLI 类型检查、smoke、视觉 96、架构、核心边界与升级演练通过 |
+| Phase 26 三栏 UI 改版与紧凑密度 | ✅ 随 `0.19.0` 发布 | Code/对话/工作三模式、60/240/42/24px 外壳、780px 首页、快速开始等宽同行；UI 84 文件 / 623 单测、完整 UX、视觉 96、桌面七项与独立验收通过 |
 
 ## Phase 19 状态栏信息与运行态（2026-12-10，独立验收 `passed=true`）
 
