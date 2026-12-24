@@ -515,10 +515,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–24.1 已整合，当前正式版本为 `0.18.1`，版本 tag `v0.18.1`；Phase 25 已在 `phase/25-safe-tool-concurrency` 通过独立验收，待按用户决定合并/发布。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–26 已整合，当前正式版本为 `0.19.0`，版本 tag `v0.19.0`；Phase 25 安全工具并发与 Phase 26 三栏 UI 改版已合并发布。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；Phase 24.1 后发布 `v0.18.1`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；Phase 24.1 后发布 `v0.18.1`；Phase 26 后发布 `v0.19.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。
