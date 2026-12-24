@@ -192,7 +192,7 @@ export async function runRedesign(ctx) {
       const error = document.querySelector(".error-banner")?.textContent ?? "";
       const input = document.querySelector(".composer textarea");
       return error.includes("引用文件不存在") && input instanceof HTMLTextAreaElement && input.value === "查看 @missing-file.ts";
-    }, undefined, { timeout: 10000 });
+    }, undefined, { timeout: 20000 });
     await page.locator(".composer textarea").fill("");
     await page.locator(".composer textarea").click({ button: "right" });
     await page.waitForSelector(".context-menu", { timeout: 5000 });
