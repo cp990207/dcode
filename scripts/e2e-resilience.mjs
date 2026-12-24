@@ -15,6 +15,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
+import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -113,13 +114,13 @@ async function writeProviderConfig() {
 }
 
 function serverEnv() {
-  return {
+  return desktopTestEnv({
     ...buildDcodeRuntimeEnv({ dataDir: DATA_DIR, env: process.env, realHome: DATA_DIR }).env,
     PORT: String(PORT),
     ZCODE_SERVER_WORKSPACE: WORKSPACE_DIR,
     ZCODE_WEB_STATIC_ROOT: DIST,
     ZCODE_RUNTIME_HOST_PATH: RUNTIME_HOST,
-  };
+  });
 }
 
 function startMock() {

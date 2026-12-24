@@ -1589,3 +1589,13 @@
 - **预防措施**：首页改版要分别覆盖无 Provider、有 Provider 无会话、有会话空行和历史会话四种状态；引导可见性不能只依赖 sessionId。
 - **状态**：Provider E2E、无模型 A08 专项与 UI 84 文件 / 623 单测通过。
 - **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`scripts/e2e-provider.mjs`、`scripts/e2e-ui-redesign.mjs`
+
+## EXP-0123：韧性 E2E 必须显式注入测试凭据，不能依赖开发机 credential store
+
+- **日期**：2026-12-24
+- **场景**：`0.19.0` 发布矩阵的韧性用例在隔离 Server 启动阶段失败，报 `CREDENTIAL_SECURE_STORAGE_UNAVAILABLE`。
+- **根因**：`e2e-resilience.mjs` 的 `serverEnv()` 没有使用 `desktopTestEnv()`，与其他桌面/Provider 测试不同，未注入测试专用 `ZCODE_CREDENTIAL_SECRET`，从而依赖当前 Windows 用户的 OS credential store。
+- **解决方案**：用 `desktopTestEnv()` 包装韧性 Server 环境，保留原有数据目录、端口、workspace 与 runtime host 设置；测试凭据仅为固定 mock 值，不读取或写入真实凭据。
+- **预防措施**：新增隔离 Server E2E 时统一复用 `desktopTestEnv()`，并检查启动日志是否出现 credential store 依赖；不得通过关闭凭据保护或放宽产品校验来让测试通过。
+- **状态**：韧性 E2E 复跑通过。
+- **关联**：`scripts/e2e-resilience.mjs`、`scripts/lib/desktop-test-env.mjs`
