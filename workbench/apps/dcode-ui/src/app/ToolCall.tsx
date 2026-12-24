@@ -135,9 +135,14 @@ export function ToolGroup({
     },
     {} as Partial<Record<ToolStage, number>>,
   );
-  const currentActivity = activities.find((item) =>
+  const executingActivities = activities.filter((item) =>
     ["running", "starting", "backgroundRunning", "backgroundResult"].includes(item.stage),
-  ) ?? activities.find((item) => item.active);
+  );
+  // 多并发时计数已经由状态摘要表达，折叠摘要不再只取第一个任务冒充“当前”。
+  const currentActivity =
+    executingActivities.length > 1
+      ? undefined
+      : (executingActivities[0] ?? activities.find((item) => item.active));
   const currentRow = currentActivity
     ? rows[activities.indexOf(currentActivity)]
     : undefined;
@@ -145,9 +150,12 @@ export function ToolGroup({
     (work) => work.status === "running" || work.status === "resultPending",
   );
   const currentSummary = currentRow ? toolSummary(currentRow, 120) : currentBackground?.title ?? "";
-  const current = currentRow
-    ? `${currentRow.toolName ?? "tool"}${currentSummary ? ` · ${currentSummary}` : ""}`
-    : currentBackground?.title ?? "";
+  const current =
+    executingActivities.length > 1
+      ? ""
+      : currentRow
+        ? `${currentRow.toolName ?? "tool"}${currentSummary ? ` · ${currentSummary}` : ""}`
+        : (currentBackground?.title ?? "");
   const longestActiveMs = timing.aligned
     ? Math.max(
         0,

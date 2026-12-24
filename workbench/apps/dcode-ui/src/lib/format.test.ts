@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   formatCompactTokens,
   formatDuration,
+  formatFullTimestamp,
   formatPercent,
   formatRelativeTime,
+  formatSessionTime,
   formatTokens,
 } from "./format";
 
@@ -43,5 +45,14 @@ describe("format", () => {
     expect(formatRelativeTime(now - 5_000, now)).toBe("刚刚");
     expect(formatRelativeTime(now - 120_000, now)).toBe("2 分钟前");
     expect(formatRelativeTime(now - 7_200_000, now)).toBe("2 小时前");
+  });
+
+  it("formats compact session times and full tooltip timestamps", () => {
+    const now = new Date(2026, 11, 23, 16, 30).getTime();
+    expect(formatSessionTime(new Date(2026, 11, 23, 9, 5).getTime(), now)).toBe("09:05");
+    expect(formatSessionTime(new Date(2026, 11, 20, 9, 5).getTime(), now)).toBe("12-20");
+    expect(formatSessionTime(0, now)).toBe("");
+    expect(formatFullTimestamp(0)).toBe("");
+    expect(formatFullTimestamp(new Date(2026, 11, 20, 9, 5).getTime())).toContain("2026");
   });
 });

@@ -2,7 +2,7 @@
 # P4-4.2 无网络升级流水线演练。
 #
 # 用当前 references/zcode 的锁定版本，在 workbench/.work/upgrade-<UTC>/ 重建一份
-# 干净候选工作副本，依次完成：复制参考与 dcode UI、pnpm 安装、构建 server/CLI/UI、
+# 干净候选工作副本，依次完成：复制参考、应用核心补丁、复制 dcode UI/Desktop、pnpm 安装、构建 server/CLI/UI、
 # 单测、跨进程冒烟，并把每一步的日志与 manifest 写入 artifacts/upgrade/<UTC>/。
 #
 # 用法：
@@ -21,6 +21,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF="$ROOT/references/zcode"
 UI_SRC="$ROOT/workbench/apps/dcode-ui"
+DESKTOP_SRC="$ROOT/workbench/apps/dcode-desktop"
 WORK_BASE="$ROOT/workbench/.work"
 ARTIFACT_BASE="$ROOT/artifacts/upgrade"
 CURRENT_LOCK="$ROOT/workbench/.work/zcode/pnpm-lock.yaml"
@@ -54,6 +55,10 @@ done
 }
 [ -d "$UI_SRC" ] || {
   echo "[missing] dcode UI 源码不存在：$UI_SRC" >&2
+  exit 2
+}
+[ -d "$DESKTOP_SRC" ] || {
+  echo "[missing] dcode Desktop 源码不存在：$DESKTOP_SRC" >&2
   exit 2
 }
 command -v node >/dev/null 2>&1 || {
@@ -190,20 +195,28 @@ step_prepare() {
   echo "refCommit : ${REF_COMMIT:-unknown}"
   echo
 
-  echo "[1/4] 复制 references/zcode（排除 node_modules/dist 等生成物）"
+  echo "[1/6] 复制 references/zcode（排除 node_modules/dist 等生成物）"
   copy_tree "$REF" "$CANDIDATE" || {
     echo "复制参考源码失败"
     return 1
   }
 
-  echo "[2/4] 复制 workbench/apps/dcode-ui -> apps/dcode-ui"
+  echo "[2/5] 应用 dcode 核心补丁"
+  bash "$ROOT/workbench/scripts/apply-core-patches.sh" --work "$CANDIDATE"
+
+  echo "[3/6] 复制 dcode UI 与 Desktop 源码"
   mkdir -p "$CANDIDATE/apps/dcode-ui"
   copy_tree "$UI_SRC" "$CANDIDATE/apps/dcode-ui" || {
     echo "复制 dcode UI 失败"
     return 1
   }
+  mkdir -p "$CANDIDATE/apps/dcode-desktop"
+  copy_tree "$DESKTOP_SRC" "$CANDIDATE/apps/dcode-desktop" || {
+    echo "复制 dcode Desktop 失败"
+    return 1
+  }
 
-  echo "[3/4] 注册 apps/dcode-ui 到候选 pnpm-workspace.yaml"
+  echo "[4/6] 注册 dcode UI 与 Desktop 到候选 pnpm-workspace.yaml"
   local ws="$CANDIDATE/pnpm-workspace.yaml"
   if [ ! -f "$ws" ]; then
     echo "缺少 $ws"
@@ -215,17 +228,21 @@ step_prepare() {
   else
     echo "workspace 条目已存在"
   fi
+  if ! grep -qx "  - apps/dcode-desktop" "$ws"; then
+    sed -i '/^packages:/a\  - apps/dcode-desktop' "$ws"
+    echo "已追加 dcode-desktop workspace 条目"
+  fi
 
-  echo "[4/4] 准备候选 lockfile"
-  if grep -q "^  apps/dcode-ui:" "$CANDIDATE/pnpm-lock.yaml" 2>/dev/null; then
-    echo "候选 lockfile 已包含 apps/dcode-ui importer"
-  elif [ -f "$CURRENT_LOCK" ] && grep -q "^  apps/dcode-ui:" "$CURRENT_LOCK" 2>/dev/null; then
-    # 参考锁文件只覆盖上游 workspace；dcode UI 的 importer 由本地工作副本维护。
-    # 同版本演练直接复用当前锁文件，保证 --frozen-lockfile 可在无网络下通过。
+  echo "[5/6] 准备候选 lockfile"
+  if grep -q "^  apps/dcode-ui:" "$CANDIDATE/pnpm-lock.yaml" 2>/dev/null &&
+     grep -q "^  apps/dcode-desktop:" "$CANDIDATE/pnpm-lock.yaml" 2>/dev/null; then
+    echo "候选 lockfile 已包含 dcode UI / Desktop importer"
+  elif grep -q "^  apps/dcode-ui:" "$CURRENT_LOCK" 2>/dev/null &&
+       grep -q "^  apps/dcode-desktop:" "$CURRENT_LOCK" 2>/dev/null; then
     cp "$CURRENT_LOCK" "$CANDIDATE/pnpm-lock.yaml"
-    echo "已从当前工作副本复制 pnpm-lock.yaml（含 apps/dcode-ui importer）"
+    echo "已从当前工作副本复制 pnpm-lock.yaml（含 dcode UI / Desktop importer）"
   else
-    echo "警告：候选 lockfile 不含 apps/dcode-ui importer，--frozen-lockfile 可能失败"
+    echo "警告：候选 lockfile 不含完整 dcode UI / Desktop importer，--frozen-lockfile 可能失败"
   fi
 
   [ -f "$CANDIDATE/packages/server/package.json" ] || {
@@ -234,6 +251,10 @@ step_prepare() {
   }
   [ -f "$CANDIDATE/apps/dcode-ui/package.json" ] || {
     echo "候选缺少 apps/dcode-ui/package.json"
+    return 1
+  }
+  [ -f "$CANDIDATE/apps/dcode-desktop/package.json" ] || {
+    echo "候选缺少 apps/dcode-desktop/package.json"
     return 1
   }
   echo
@@ -431,7 +452,7 @@ log "选项：skip-e2e=$SKIP_E2E skip-install=$SKIP_INSTALL clean=$CLEAN"
 log ""
 
 if ! run_step prepare \
-  "复制 references/zcode 与 apps/dcode-ui -> 候选工作副本，注册 workspace" \
+  "复制 references/zcode、应用核心补丁、复制 dcode UI/Desktop 并注册 workspace" \
   step_prepare; then
   exit 1
 fi

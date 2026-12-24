@@ -14,6 +14,7 @@ import "./styles-reasoning.css";
 import "./app/styles-session-insights.css";
 import "./app/styles-session-timeline.css";
 import "./styles-modern.css";
+import "./styles-redesign.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("root element missing");
@@ -22,9 +23,9 @@ function initialTheme(): "light" | "dark" {
   const desktop = window.dcodeDesktop?.initialTheme;
   if (desktop === "light" || desktop === "dark") return desktop;
   try {
-    return uiStorage.getItem("dcode-theme") === "dark" ? "dark" : "light";
+    return uiStorage.getItem("dcode-theme") === "light" ? "light" : "dark";
   } catch {
-    return "light";
+    return "dark";
   }
 }
 

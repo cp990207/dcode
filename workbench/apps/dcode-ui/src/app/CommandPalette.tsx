@@ -23,7 +23,7 @@ export function CommandPalette({
   }, [filtered.length, index]);
 
   const run = (command: CommandItem | undefined) => {
-    if (command) onRun(command.id);
+    if (command && command.available !== false) onRun(command.id);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -68,9 +68,13 @@ export function CommandPalette({
                 className={itemIndex === index ? "palette-item active" : "palette-item"}
                 onMouseEnter={() => setIndex(itemIndex)}
                 onClick={() => run(command)}
+                disabled={command.available === false}
               >
                 <span className="palette-label">{command.label}</span>
                 <span className="palette-group-badge">{command.group}</span>
+                {command.unavailableReason ? (
+                  <span className="palette-unavailable-reason">{command.unavailableReason}</span>
+                ) : null}
                 {command.hint ? <kbd>{command.hint}</kbd> : null}
               </button>
             </li>

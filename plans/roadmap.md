@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.38（2026-12-21）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已合并 `main`，正式发布 `0.18.1`，独立验收 `passed=true`
+> 状态：v0.40（2026-12-24）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已发布 `0.18.1`；Phase 25 安全工具并发与 Phase 26 三栏 UI 改版已随 `0.19.0` 发布
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -24,7 +24,14 @@
 > Phase 22 详细计划：[phase-22-minimax-plan-models.md](phase-22-minimax-plan-models.md)；调研：[minimax-plan-model-catalog-2026-12-17.md](../docs/research/minimax-plan-model-catalog-2026-12-17.md)
 > Phase 23 详细计划：[phase-23-tool-liveness.md](phase-23-tool-liveness.md)；调研：[tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)
 > Phase 24 详细计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)
+> Phase 25 详细计划：[phase-25-safe-tool-concurrency.md](phase-25-safe-tool-concurrency.md)；调研：[tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)；决策：[ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
+
+> Phase 26.2（2026-12-23）：完成 UI 第二阶段精细化重构，统一视觉 token/字体/图标/交互状态，重构侧栏信息架构与输入框主操作，新增五尺寸三 DPR 与真实 Electron 缩放验证；随后按用户反馈收敛首页密度至 820px 内容列、30px 标题与 176px Composer。Gate [docs/phase-26-ui-refinement-gate.md](../docs/phase-26-ui-refinement-gate.md)。
+
+> Phase 26.3（2026-12-23）：按用户紧凑密度要求将模式栏/侧栏/顶栏/底栏收敛为 60/240/42/24px，首页内容列为 780px，Composer 为 120px；建立 13/14px 字体、11/12px 辅助信息、4px 间距和精确暗色变量。覆盖 1366×768、1440×900、1920×1080、2560×1440 与 100/125/150% DPR，保留业务逻辑与既有用户缩放命令。
+
+> 0.19.0（2026-12-24）：Phase 25 安全工具并发与 Phase 26 三栏 UI 改版合并 `main`；快速开始三个按钮在同一行等宽铺满，390px 保持单列。发布说明 [docs/release-0.19.0.md](../docs/release-0.19.0.md)。
 
 ## 总览
 
@@ -58,6 +65,7 @@
 | Phase 23 | 工具长时间运行可感知性 | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与停止 | G23 |
 | Phase 24 | UI 视觉与交互现代化 | 石墨灰表面、语义色、滑动页签、披露与状态动效 | G24 |
 | Phase 24.1 | 披露与浮层交互修复 | 关闭回闪、transform 包含块、portal 与动画锚点 | G24.1 |
+| Phase 25 | 安全工具并发 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁 | G25 |
 
 ```mermaid
 flowchart LR
@@ -90,7 +98,8 @@ flowchart LR
     P21_1 --> P21_2[Phase 21.2 实时 Token 详情布局]
      P21_2 --> P22[Phase 22 MiniMax 套餐新模型]
       P22 --> P23[Phase 23 工具长时间运行可感知性]
-     P23 --> P24[Phase 24 UI 视觉与交互现代化]
+      P23 --> P24[Phase 24 UI 视觉与交互现代化]
+      P24 --> P25[Phase 25 安全工具并发]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -462,13 +471,32 @@ flowchart LR
 - 发布回归修复元数据隔离与 portable 启动探针的成功报告后退出滞留处理，所有断言不变；修复提交 `19dbcc8` 已推送 `main`。
 - 发布收尾清理约 8.3 GiB 可再生产物，保留 `0.18.1` 正式分发包、`0.18.0` 回滚备份与验收证据。
 
+## Phase 25：安全工具并发（2026-12-21，独立验收 `passed=true`）
+
+> 分支：`phase/25-safe-tool-concurrency`；计划：[phase-25-safe-tool-concurrency.md](phase-25-safe-tool-concurrency.md)；调研：[tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)；决策：[ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)。
+
+- 根因：UI 忠实投影核心调度；Bash 静态 `concurrentSafe:false` 导致多个只读命令也串行。
+- 实现：Bash 动态只读能力返回 `concurrentSafe`；scheduler 复用实际 shell/cwd/mode 与项目规则，只在无匹配 `PreToolUse` hook 且权限有效判定 `allow` 时启用动态并发。
+- 安全：写前台 Bash、有效 ask/deny、hook、目录变更、显式后台、规则读取失败与 `maxConcurrency=1` 保持串行；同组调用禁用自动转后台，结果顺序与取消链不变。
+- 工程：核心修改以 `workbench/patches/zcode-safe-tool-concurrency.patch` 版本化应用；核心边界校验同时验证补丁后哈希；升级演练补齐 dcode Desktop 源码复制。
+- 验证：核心类型检查、CLI 全量类型检查、核心 Lint 0 error、UI 70 文件 / 537 单测、UI 构建、smoke 60fps、视觉 96、根 Lint 0 error、架构检查、核心边界自测 9/9、实际边界、doctor deep 与无网络升级演练通过；独立验收 `passed=true`，见 [Gate](../docs/phase-25-gate.md)。
+
+## Phase 26：桌面 UI 改版（2026-12-22，独立验收 `passed=true`）
+
+> 分支：`phase/26-ui-redesign`；设计输入：用户提供的 `dcode-ui-design.md`、首页效果图与 Lavender d 图标。
+
+- 新增最左侧 Code / 对话 / 工作模式栏、920px Code 首页、品牌 SVG/桌面图标、详情抽屉、@ 文件引用、快速开始与设置命令中心。
+- 旧文件/编辑/视图/帮助菜单迁移到设置和命令面板；桌面移除常驻原生菜单，接自定义窗口控制与快捷键。
+- 三模式草稿和侧栏状态独立持久化；对话/工作明确未接入，不调用 Code Agent。旧 layout 的详情页签迁移为聊天主画布 + 抽屉。
+- 当前 UI 82 文件 / 597 单测、生产构建、完整类型检查、Lint 0 error、架构、核心边界、smoke 60fps、UX、视觉 96、Provider、韧性、长任务工具与桌面七项回归通过；win-unpacked/portable/NSIS/ZIP 已构建，独立验收 `passed=true`，未覆盖正式 release 目录。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
 | --- | --- |
 | 文档 | 章程、调研、ADR、阶段计划随做随更 |
 | 经验库 | 每个坑当天记录，阶段结束复盘 |
-| 质量 | 每阶段定义回归清单；关键路径有自动化测试 |
+| 质量 | 每阶段定义回归清单；关键路径有自动化测试；用 `verification-plan.mjs` / `verify.mjs` 按改动面/阶段选择并记录证据，同输入不重复跑；UX 支持场景选择，发布保留 full |
 | 版本 | main 保护 + 阶段分支 + tag；Conventional Commits |
 
 ## 风险与应对
@@ -487,7 +515,7 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–24.1 已整合，当前正式版本为 `0.18.1`，版本 tag `v0.18.1`。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–24.1 已整合，当前正式版本为 `0.18.1`，版本 tag `v0.18.1`；Phase 25 已在 `phase/25-safe-tool-concurrency` 通过独立验收，待按用户决定合并/发布。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
 - 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；Phase 24.1 后发布 `v0.18.1`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。

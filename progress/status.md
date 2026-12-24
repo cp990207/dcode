@@ -1,10 +1,21 @@
 # 当前进度
 
-> 更新时间：2026-12-21（`0.18.1` 正式发布完成：合并 `main`、版本 tag、main 桌面包重建、GitHub Release  Assets 上传）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性已随 Phase 24.1 合并 `main`；Phase 24 UI 视觉与交互现代化已收口；Phase 24.1 披露回闪与浮层包含块修复已正式发布 `0.18.1`，独立验收 `passed=true`**
+> 更新时间：2026-12-24（Phase 26.3 紧凑密度 UI 与快速开始等宽同行布局已验收；`0.19.0` 发布收尾）
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性已随 Phase 24.1 合并 `main`；Phase 24 UI 视觉与交互现代化已收口；Phase 24.1 披露回闪与浮层包含块修复已正式发布 `0.18.1`，独立验收 `passed=true`；Phase 25 安全工具并发独立验收 `passed=true`；Phase 26 三栏 UI 改版与 Phase 26.3 紧凑密度独立验收 `passed=true`，随 `0.19.0` 发布**
+> Phase 26（2026-12-22，独立验收 `passed=true`）：按用户设计文档新增最左侧 Code/对话/工作模式栏、920px Code 首页、品牌 SVG/桌面图标、详情抽屉、@ 文件引用、快速开始与命令中心；旧文件/编辑/视图/帮助菜单迁移到设置，桌面移除常驻菜单并接自定义窗口控制。三模式草稿与侧栏状态独立持久化；对话/工作明确未接入，不调用 Code。UI 82 文件 / 597 单测、生产构建、完整类型检查、Lint 0 error、架构、核心边界、smoke 60fps、UX、视觉 96、Provider、韧性、长任务工具与桌面七项回归通过；win-unpacked/portable/NSIS/ZIP 已构建，未覆盖正式 release 目录。
+> 新会话首页复现修复（2026-12-23，独立验收 `passed=true`）：按用户第二张图修正首页 Composer/上下文/快速开始同宽同左边缘，恢复 196px Composer 与 40/12/56/24px 区块间距；首页输入框和侧栏搜索改为中性焦点，保留会话输入框聚焦反馈及设计稿已有的模式/工作区弱选中。UI 82 文件 / 597 单测、生产构建、redesign + composer-model UX、smoke 60fps、视觉 96、A08 边界回归通过；证据 `artifacts/phase26-home-fix/`。
+> Phase 26.2 UI 精细化重构（2026-12-23）：统一冷黑紫 token、Inter/Segoe UI 字体、12–36px 字号与 1.75px 图标；模式栏 80px，侧栏 304px 可拖动 240–380px，搜索上移、归档下沉、操作悬停显示；Composer 17/16px、42px 工具栏与 42×42px 发送/停止按钮，补齐 Enter 发送守卫和空白会话防重复创建。UI 84 文件 / 622 单测、生产构建、完整六场景 UX、smoke 60fps、视觉 96、A08、Lint 0 error、架构 0 violation、桌面 fast 与真实 Electron 三档 DPI 通过；证据 `artifacts/phase26-ui-refinement/`，Gate `docs/phase-26-ui-refinement-gate.md`。
+> 首页 Composer 微调（2026-12-23，独立验收 `passed=true`）：按用户反馈将底部工具栏下缘留白由 22px 收紧为 12px，工具栏在 196px 总高内下移约 10px；生产构建、622 单测、redesign/refinement UX、15 组尺寸×DPR 与视觉 96 张通过，证据 `artifacts/phase26-ui-refinement/composer-toolbar-spacing/`。
+> 桌面便携预览包（2026-12-23，独立验收 `passed=true`）：按当前源码重建 `dcode-0.18.1-portable.exe`（211,376,634 bytes，SHA-256 `9c4ad55974e98ab75f313976b1015ebe37ddb244a818dc362dc87d59f698c470`）；53 项桌面契约、staging、win-unpacked/portable 启动与成品烟测通过，未覆盖根目录正式 release，交付目录 `artifacts/phase26-ui-refinement/desktop-preview/`。
+> 首页密度收敛与便携预览包（2026-12-23，独立验收 `passed=true`）：按用户反馈将 Code 首页内容列收敛为 820px，标题/Logo/Composer 调整为 30/64/176px，正文与占位 15/14px，工具栏与发送按钮 38px，快速开始卡 50px，区块间距 28/8/32px；UI 84 文件 / 622 单测、完整 UX、UX 场景保全 11/11、5 尺寸 × 3 DPR、视觉 96、smoke 60fps、类型检查、Lint 0 error、架构 0 violation、桌面 53 项契约与真实 Electron 三档 DPI 通过。新便携包 211,376,662 bytes，SHA-256 `aa83c3dead3068345284ad4d5194501e958e6d125c59d258178072758b8537cf`，交付目录 `artifacts/phase26-home-density/desktop-preview/`，未覆盖正式 release。
+> Phase 26.3 紧凑密度 UI 重构（2026-12-23）：按用户新一轮要求重建尺寸体系，根字号 13px、正文 14px、模式栏 60px、侧栏默认 240px（200–360px 可拖动）、顶栏 42px、底栏 24px、首页内容列 780px、Logo/标题/Composer 40/24/120px、工具栏 28px、发送 32px、快速开始 32px；启用精确暗色 token 与 4px 间距体系，保留三栏、三模式和全部业务能力。UI 84 文件 / 623 单测、生产构建、完整 UX、6 尺寸 × 3 DPR 浏览器矩阵、视觉 96、smoke 60fps、Lint 0 error、架构 0 violation、桌面 53 项契约与 win-unpacked 启动/包烟测、真实 Electron 1366×768 三档 DPI 均通过；证据 `artifacts/phase26-ui-refinement/compact-density/`。
+> 快速开始等宽同行（2026-12-24）：三个按钮改为三等分网格，桌面端同一行等宽铺满 780px 内容列、间距 8px，390px 单列间距 10px；UI 84 文件 / 623 单测、6 尺寸 × 3 DPR、390px 几何与视觉 96 张通过，证据 `artifacts/phase26-quick-start-distribution/`。
+> 验证流水线审计（2026-12-22）：确认主要慢点是桌面运行时全量重建、打包压缩和多层验收重复，而非 597 项单测。新增按改动面/阶段选择的 `verification-plan.mjs`、Server/CLI 哈希复用、单次 server staging、tree hash 复用、桌面 `--fast` 回归和跳过根目录发布选项；同输入 `dir` 构建从 203s 降至 55s（约 -73%），缓存命中后 portable 构建 142s。调研与执行纪律见 [docs/research/validation-pipeline-audit-2026-12-22.md](../docs/research/validation-pipeline-audit-2026-12-22.md)。
+> 验证流水线第二轮优化（2026-12-22）：ADR-011 补丁消除 9 个官方插件 runtime 双构建与同平台 Agent 重复 staging，冷 `dir` 构建 203s → 184s；portable package 复用真实解压树，full 解压 4 次 → 2 次；UX 拆为五个可选场景并保留 full/legacy 断言哈希；新增 `verify.mjs` 证据账本与同输入复用。80 项新增集成契约测试通过。
 > Phase 23（2026-12-18，已收口）：工具长时间运行反馈已区分输入中/等待开始/审批/执行/等待结果/后台运行，新增真实耗时、Bash 尾部预览、诚实超时边界、后台输出与两按停止；UI 69 文件 / 532 单测、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash E2E、Lint 0 error 与核心边界通过，独立验收 `passed=true`；已随 Phase 24.1 合并 `main`，未单独创建 Phase 23 tag。
 > Phase 24（2026-12-21，已收口，独立验收 `passed=true`）：参考 Cheso 设计稿引入冷调石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏平滑折叠、工具/思考披露动画与工具成功一次高亮；保留 Phase 23 真实状态，支持 reduced motion。UI 70 文件 / 535 单测、构建、smoke、UX、视觉 96、Lint、核心边界、桌面七项、打包成品交互与独立验收通过，版本升级为 `0.18.0`。
 > Phase 24.1（2026-12-21，已正式发布 `0.18.1`，独立验收 `passed=true`）：修复工具组/工具卡/思考关闭终态回退造成的整块回闪，统一 portal 模型/模式菜单、确认框、侧栏右键菜单与工作区对话框，并补浮层动画锚点跟踪。UI 70 文件 / 536 单测、构建、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过。发布分支已以 `--no-ff` 合并 `main`，合并提交 `bc84c2b`，annotated tag `phase-24-done` / `v0.18.1` 指向该提交；正式桌面包由 `main` 重建并发布到 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1)。清理约 8.3 GiB 可再生产物，保留正式成品、回滚备份与验收证据。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](docs/research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](docs/release-0.18.1.md)。
+> Phase 25（2026-12-21，独立验收 `passed=true`）：前台只读 Bash 动态接入核心 scheduler；写命令、hook、有效 ask/deny、目录变更、显式后台与权限规则读取失败保持串行，同组调用禁用自动转后台。核心补丁幂等应用并校验精确哈希；UI 70 文件 / 537 单测、UI 构建、smoke 60fps、视觉 96、CLI 全量类型检查、核心/根 Lint 0 error、架构、核心边界与无网络升级演练通过。计划 [plans/phase-25-safe-tool-concurrency.md](../plans/phase-25-safe-tool-concurrency.md)，调研 [docs/research/tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)，决策 [ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)，Gate [docs/phase-25-gate.md](../docs/phase-25-gate.md)。
 > Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
@@ -28,7 +39,7 @@
 > Phase 11 计划：[plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)；审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)
 > Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
-> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005/006/007/008）
+> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005/006/007/008/009/010）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > 桌面端：`bash scripts/build-desktop.sh` → 根目录 `release/`（含 `manifest.json`）；运行手册 [docs/desktop-runbook.md](../docs/desktop-runbook.md)
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
@@ -94,6 +105,7 @@
 | Phase 23 工具长时间运行可感知性 | ✅ 随 Phase 24.1 合并 `main` | 阶段拆分、真实耗时/输出、诚实超时边界、后台任务与两按停止；69 文件 / 532 单测、构建、smoke、UX×2、视觉 88、真实 Bash、Lint 0 error、核心边界通过；未单独打 tag |
 | Phase 24 UI 视觉与交互现代化 | ✅ 已收口 | 石墨灰表面、语义色、滑动页签、输入上浮、侧栏折叠、披露与状态动效；70 文件 / 535 单测、构建、smoke、UX、视觉 96、桌面七项与独立验收通过 |
 | Phase 24.1 披露与浮层交互修复 | ✅ 已正式发布 `0.18.1` | 关闭回闪与 fixed 包含块修复；70 文件 / 536 单测、逐帧 UX、视觉 96、桌面 7/7、打包成品与独立验收通过；已合并 `main`，tag `phase-24-done` / `v0.18.1` |
+| Phase 25 安全工具并发 | ✅ 独立验收通过 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁；UI 537 单测、CLI 类型检查、smoke、视觉 96、架构、核心边界与升级演练通过 |
 
 ## Phase 19 状态栏信息与运行态（2026-12-10，独立验收 `passed=true`）
 
@@ -236,6 +248,21 @@
 - 发布回归：修复元数据隔离与 portable 启动探针在成功报告后的退出滞留处理，所有断言不变；修复提交 `19dbcc8` 已推送 `main`。
 - 产物：根目录 `release/` 的 `0.18.1` ZIP、NSIS、portable、win-unpacked 与 manifest 由合并后的 `main` 重建；旧 `0.18.0` 保留在 `artifacts/release-0.18.1/preflight-0.18.0/`。
 - 清理：移除 20 个可再生产物目标，共约 8.3 GiB；包含 electron-builder 内部 release、UI/Server/CLI dist、过期工具 E2E 与桌面临时目录、Phase 21 预览包二进制/win-unpacked、根目录旧 `0.18.0` 安装包。验收 JSON、截图、日志与 README 均保留。
+
+## Phase 25 安全工具并发（2026-12-21，独立验收 `passed=true`）
+
+> 分支：`phase/25-safe-tool-concurrency`；计划：[plans/phase-25-safe-tool-concurrency.md](../plans/phase-25-safe-tool-concurrency.md)；调研：[docs/research/tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)；决策：[ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)。
+
+- 用户反馈：多个互不依赖的 Bash 命令长时间串行等待，希望自动并行。
+- 根因：核心已有 `parallelGroups` 与 `Promise.all`，但 Bash 静态 `concurrentSafe:false`；动态只读 helper 未接入 scheduler。UI 没有串行化。
+- 实现：运行时能力新增 `concurrentSafe`；Bash 前台只读且不含目录变更时返回；scheduler 复用 shell/cwd/mode/项目规则，只在无匹配 `PreToolUse` hook 且权限服务有效判定 `allow` 时采用动态并发。
+- 安全回退：写前台 Bash、权限有效 ask/deny、hook、目录变更、显式后台、自定义 runner 无法查询 hook、权限规则读取失败与 `maxConcurrency=1` 均保持串行；同组调用禁用自动转后台，结果顺序、取消与 V4 事件链不变。
+- 工程：核心补丁放在 `workbench/patches/`，构建与升级演练幂等应用；核心边界只放行清单中且 SHA-256 完全匹配的文件。升级演练补齐 dcode Desktop 源码复制。
+- 验证：核心/CLI 类型检查通过；核心 Lint 0 error；18 个聚焦调度/并发/目录/后台/权限回归与 hook/能力测试通过；UI **70 文件 / 537 单测**、构建、smoke 60fps、视觉 **96 张**、根 Lint 0 error、架构、核心边界自测 9/9、实际边界、doctor deep 与无网络升级演练通过。
+- 已知基线：核心两个测试文件在未打补丁的参考源码上已有 6 个 Windows/平台相关失败（legacy-shell、xargs grep、3 个 cwd、1 个 rewind），与本补丁无关；CLI 全量 lint 另有 3 个未触碰文件既有 max-lines error。
+- 边界：未修改 V4 schema、Server API、桌面生命周期或 `references/`；产品版本保持 `0.18.1`，未重建/发布正式桌面包。
+- 独立验收：全新验证者复跑 9 条标准与取消边界，`passed=true`；证据 `artifacts/phase25-safe-tool-concurrency/independent-verification.json`，Gate [docs/phase-25-gate.md](../docs/phase-25-gate.md)。
+- 仓库：Phase 25 已提交到 `phase/25-safe-tool-concurrency`；按用户决定是否合并/发布，正式版本保持 `0.18.1`。
 
 ## 2026-12-11 v0.15.1 发布（会话归档成员关系修复）
 

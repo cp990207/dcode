@@ -4,11 +4,12 @@
 
 目标：以 **ZCode 的 Agent 核心** 为底座，采用 **DSH（DeepSeek Harness）风格的 UI 交互与信息展示**，做一个自己日常使用、可持续演进的编码工作台。
 
-> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态与 Phase 24 UI 视觉与交互现代化已收口，Phase 24.1 披露与浮层交互修复已正式发布 `0.18.1`、合并 `main` 并创建版本 tag；Web 与桌面均可运行**
+> **当前状态：Phase 0/1/2/3 已通过 Gate（tag `phase-3-done`）；Phase 4 工程完成（dogfooding 至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已正式发布 `0.18.1`；Phase 25 安全工具并发与 Phase 26 三栏 UI 改版已随 `0.19.0` 发布；Web 与桌面均可运行**
 > 架构：ZCode Agent 核心 + DSH 风格 UI（[ADR-001](docs/adr/ADR-001-integration-architecture.md)、[ADR-002](docs/adr/ADR-002-ui-integration.md)、[ADR-005](docs/adr/ADR-005-electron-desktop-shell.md)、[ADR-006](docs/adr/ADR-006-desktop-startup-storage-isolation.md)）。
 > Phase 4 计划：[plans/phase-4-stability.md](plans/phase-4-stability.md)；Phase 5：[plans/phase-5-uiux.md](plans/phase-5-uiux.md)；Phase 6：[plans/phase-6-polish.md](plans/phase-6-polish.md)；Phase 7：[plans/phase-7-composer.md](plans/phase-7-composer.md)；Phase 8：[plans/phase-8-composer-modes.md](plans/phase-8-composer-modes.md)；Phase 9：[plans/phase-9-desktop.md](plans/phase-9-desktop.md)；Phase 10：[plans/phase-10-ergonomics.md](plans/phase-10-ergonomics.md)；Phase 11：[plans/phase-11-provider-config.md](plans/phase-11-provider-config.md)；Phase 12：[plans/phase-12-provider-ux.md](plans/phase-12-provider-ux.md)；Phase 13：[plans/desktop-startup-workspace-isolation.md](plans/desktop-startup-workspace-isolation.md)；Phase 18：[plans/phase-18-conversation-width.md](plans/phase-18-conversation-width.md)；Phase 19：[plans/phase-19-statusbar.md](plans/phase-19-statusbar.md)；Phase 20：[plans/phase-20-session-insights.md](plans/phase-20-session-insights.md)；桌面运行：[docs/desktop-runbook.md](docs/desktop-runbook.md)；视觉基线：[docs/visual-baseline.md](docs/visual-baseline.md)；详细完成矩阵与限制见 [docs/status-report.md](docs/status-report.md)。
 > Phase 21–22：[实时 Token 速率](plans/phase-21-statusbar-token-rate.md)、[阻塞交互修复](plans/phase-21-1-blocking-interactions.md)、[MiniMax 套餐模型目录](plans/phase-22-minimax-plan-models.md)、[0.17.0 发布说明](docs/release-0.17.0.md)。
 > Phase 23–24：[工具长时间运行可感知性](plans/phase-23-tool-liveness.md)、[UI 视觉与交互现代化](plans/phase-24-ui-modernization.md)、[Cheso 设计调研](docs/research/ui-modernization-2026-12-21.md)、[0.18.1 发布说明](docs/release-0.18.1.md)。
+> Phase 25–26：[安全工具并发](plans/phase-25-safe-tool-concurrency.md)、[UI 精细化与紧凑密度](plans/phase-26-ui-refinement.md)、[0.19.0 发布说明](docs/release-0.19.0.md)。
 
 ## 运行 dcode（Web）
 
@@ -25,10 +26,10 @@ bash scripts/start-dcode.sh      # ZCode Server 直接托管 dcode UI
 ```bash
 bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳 → staging → zip/nsis/portable
 # 产物：release/
-#   win-unpacked/dcode.exe / dcode-0.18.1-portable.exe / dcode-0.18.1-win-x64.exe / dcode-0.18.1-win-x64.zip
+#   win-unpacked/dcode.exe / dcode-0.19.0-portable.exe / dcode-0.19.0-win-x64.exe / dcode-0.19.0-win-x64.zip
 ```
 
-桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.18.1 延续 ZIP 直接展开与单个高优先级 Electron 启动提示；splash 原生窗口与页面外层透明，只显示一张初始化卡片。workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
+桌面端自包含（便携 Node + Server + runtime host + UI），不要求预装 Node/ZCode。0.19.0 延续 ZIP 直接展开与单个高优先级 Electron 启动提示；splash 原生窗口与页面外层透明，只显示一张初始化卡片。workspace 与 UI 偏好保存到 `%APPDATA%\dcode\ui-storage.json`；ZCode Provider、会话/用量库与桌面 HOME 全部隔离到 dcode 数据目录。详见 [桌面运行手册](docs/desktop-runbook.md)。
 
 ## 0.17.0 发布
 
@@ -47,6 +48,14 @@ bash scripts/build-desktop.sh    # UI → Server/CLI desktop-agent → 桌面壳
 - 源码验收：UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；详见 [Phase 24 Gate](docs/phase-24-gate.md)。
 - 桌面验收：七项回归 7/7、打包成品计划审批、浮层几何与披露逐帧验收通过；产物见 [0.18.1 发布说明](docs/release-0.18.1.md)。
 - 正式发布：已合并 `main` 并创建 `v0.18.1` / `phase-24-done` tag；[GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1) 已上传 ZIP、NSIS 与 portable。
+
+## 0.19.0 三栏 UI 改版与安全工具并发
+
+- 新增 Code / 对话 / 工作三模式栏、品牌标识、详情抽屉、`@` 文件引用、快速开始与命令中心；旧菜单迁移到设置，桌面移除常驻菜单并接自定义窗口控制。
+- Phase 26.3 收敛为 60px 模式栏、240px 可拖动侧栏、42px 顶栏、24px 状态栏与 780px 首页内容列；快速开始三个按钮在同一行等宽铺满，窄屏降级为单列。
+- Phase 25 在 ADR 批准下把已有 Bash 动态只读结论接入核心 scheduler；满足权限与 hook 安全边界的前台只读调用同组并行，其他场景保守串行。
+- 构建链新增运行时哈希复用、UX 场景选择、portable 解压缓存与验证证据账本，减少重复构建和验收成本。
+- UI 84 文件 / 623 单测、完整 UX、96 张视觉基线、真实会话 smoke、桌面七项与打包成品验收通过；详见 [0.19.0 发布说明](docs/release-0.19.0.md)。
 
 ## 目录导航
 

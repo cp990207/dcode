@@ -1,6 +1,7 @@
 import { Icon } from "../components/Icon";
 
 const SHORTCUTS: Array<[string, string]> = [
+  ["Ctrl 1 / 2 / 3", "切换 Code / 对话 / 工作"],
   ["Ctrl K", "打开命令面板"],
   ["Ctrl N", "新建会话"],
   ["Ctrl B", "折叠/展开侧边栏"],

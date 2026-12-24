@@ -7,6 +7,8 @@ export interface ConfirmDialogProps {
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  alternateLabel?: string;
+  onAlternate?: () => void;
   /** When set, the user must tick this acknowledgement before confirming. */
   acknowledgement?: string;
   danger?: boolean;
@@ -20,6 +22,8 @@ export function ConfirmDialog({
   description,
   confirmLabel = "确认",
   cancelLabel = "取消",
+  alternateLabel,
+  onAlternate,
   acknowledgement,
   danger = false,
   busy = false,
@@ -66,6 +70,11 @@ export function ConfirmDialog({
           <button type="button" className="button" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </button>
+          {alternateLabel && onAlternate ? (
+            <button type="button" className="button" onClick={onAlternate} disabled={busy}>
+              {alternateLabel}
+            </button>
+          ) : null}
           <button
             ref={confirmRef}
             type="button"

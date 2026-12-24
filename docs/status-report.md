@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-21，v0.18.1 披露与浮层交互修复已发布）
+# dcode 状态报告（2026-12-24，v0.19.0 三栏 UI 改版与安全工具并发已发布）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -29,11 +29,13 @@
 - **G23（Phase 23 工具长时间运行可感知性）**：✅ 独立验收通过，已提交 `7948c93` 并随 Phase 24.1 合并 `main`，未单独打 tag（阶段拆分、真实计时/输出、诚实超时、后台任务与停止；UI 69 文件 / 532 单测、构建、smoke、UX×2、视觉 88、真实 Bash、Lint 0 error、核心边界通过）。计划见 [phase-23-tool-liveness.md](../plans/phase-23-tool-liveness.md)，Gate 见 [phase-23-gate.md](phase-23-gate.md)。
 - **G24（Phase 24 UI 视觉与交互现代化）**：✅ 已收口，独立验收 `passed=true`（石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏折叠、披露动画、工具成功脉冲与 reduced motion；UI 70 文件 / 535 单测、构建、smoke 60fps、UX、视觉 96、Lint 0 error、架构、核心边界、桌面七项、打包成品交互与独立验收通过）。计划见 [phase-24-ui-modernization.md](../plans/phase-24-ui-modernization.md)，调研见 [ui-modernization-2026-12-21.md](research/ui-modernization-2026-12-21.md)，Gate 见 [phase-24-gate.md](phase-24-gate.md)，发布说明见 [release-0.18.0.md](release-0.18.0.md)。
 - **G24.1（Phase 24.1 披露与浮层交互修复）**：✅ 已正式发布 `0.18.1`，独立验收 `passed=true`（工具/思考关闭回闪修复，模型/模式菜单、确认框、侧栏右键菜单与工作区对话框统一 portal；UI 70 文件 / 536 单测、构建、smoke 60fps、UX 逐帧、视觉 96、Lint 0 error、架构、核心边界、桌面七项与打包成品验收通过）。已合并 `main`，annotated tag `phase-24-done` / `v0.18.1` 指向合并提交；发布说明见 [release-0.18.1.md](release-0.18.1.md)。
+- **G25（Phase 25 安全工具并发）**：✅ 已随 `0.19.0` 发布（版本化核心补丁把 Bash 动态只读结论接入 scheduler；hook、权限、目录变更与写命令保守回退；UI 537 单测、CLI 类型检查、smoke、视觉 96、架构、核心边界与升级演练通过）。计划见 [phase-25-safe-tool-concurrency.md](../plans/phase-25-safe-tool-concurrency.md)，决策见 [ADR-010](adr/ADR-010-safe-tool-concurrency.md)。
+- **G26（Phase 26 三栏 UI 改版与紧凑密度）**：✅ 已随 `0.19.0` 发布（Code/对话/工作三模式、三栏外壳、品牌图标、详情抽屉、`@` 引用、快速开始与命令中心；60/240/42/24px 外壳尺寸、780px 首页、快速开始等宽同行；UI 84 文件 / 623 单测、完整 UX、视觉 96、smoke 60fps、桌面七项与独立验收通过）。计划见 [phase-26-ui-refinement.md](../plans/phase-26-ui-refinement.md)，Gate 见 [phase-26-ui-refinement-gate.md](phase-26-ui-refinement-gate.md)。
 
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.18.1-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。当前发布说明见 [release-0.18.1.md](release-0.18.1.md)，历史发布说明见 [release-0.17.0.md](release-0.17.0.md)。
+- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.19.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。当前发布说明见 [release-0.19.0.md](release-0.19.0.md)，历史发布说明见 [release-0.18.1.md](release-0.18.1.md)。
 
 ## 2. 完成矩阵
 
@@ -154,7 +156,7 @@
 
 1. **模型**：DeepSeek 官方 API 已实机验证；其他 Provider、自定义端点、限流/错误分支未验证。
 2. **Provider UI 边界**：内置模板可完全在 UI 配置；任意自建模型清单仍走 `provider_config.json`。
-3. **测试**：70 个文件 / 536 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/模式/计划折叠/状态栏/关于/斜杠面板/IME/输入框高度/Provider 卡片/回到底部/对话内容列几何，以及披露关闭逐帧与浮层锚点；`e2e-provider.sh` 覆盖模板/自定义 Provider、模型编辑、Key 更换/清除与测试连接；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 96 张视觉基线（像素比较 + ±2 AA 容差）；`test-desktop.sh` 覆盖工程契约/staging/生命周期/win-unpacked/portable/workspace 双启动/元数据隔离。
+3. **测试**：84 个文件 / 623 个 Vitest 单元测试；`e2e-smoke.sh` 覆盖功能/审批/分组/Diff/命令面板/布局/500 轮性能；`e2e-ux.sh` 覆盖工作区树/当前会话归档/设置导航/右键菜单/窄屏/输入焦点/上下文浮层/模型与档位/模式/计划折叠/状态栏/关于/斜杠面板/IME/输入框高度/Provider 卡片/回到底部/对话内容列几何，以及披露关闭逐帧与浮层锚点；`e2e-provider.sh` 覆盖模板/自定义 Provider、模型编辑、Key 更换/清除与测试连接；`e2e-resilience.sh` 覆盖崩溃兜底/断线重连/会话恢复；`e2e-visual.sh` 覆盖 96 张视觉基线（像素比较 + ±2 AA 容差）；`test-desktop.sh` 覆盖工程契约/staging/生命周期/win-unpacked/portable/workspace 双启动/元数据隔离。
 4. **MCP 清单**：核心未暴露完整工具清单，能力页只展示实际发生过的调用。
 5. **多会话**：重命名/归档/搜索已有；无批量操作、置顶、导出/导入。
 6. **数据**：会话恢复依赖 ZCode 数据目录；已有脚本级备份/恢复（含 Key，归档 gitignored），无 UI 导出/导入；空会话在 Server 重启后可能不可恢复（有历史消息的会话已验证）。

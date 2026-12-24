@@ -1,13 +1,13 @@
 {
   "name": "@dcode/desktop",
-  "version": "0.18.1",
+  "version": "0.19.0",
   "private": true,
   "type": "module",
   "description": "dcode desktop shell (Electron)",
   "author": "caope",
   "main": "dist/main.cjs",
   "dcode": {
-    "phase": "Phase 24.1 · 披露与浮层交互修复"
+    "phase": "Phase 26.3 · UI 密度精细化"
   },
   "scripts": {
     "build": "tsup",

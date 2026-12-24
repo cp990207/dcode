@@ -19,6 +19,8 @@ WS="$ROOT/workbench/.work/zcode/pnpm-workspace.yaml"
   exit 1
 }
 
+bash "$ROOT/workbench/scripts/apply-core-patches.sh"
+
 rm -rf "$UI_DEST/src" "$UI_DEST/dist"
 mkdir -p "$UI_DEST"
 cp -r "$UI_SRC"/. "$UI_DEST"/

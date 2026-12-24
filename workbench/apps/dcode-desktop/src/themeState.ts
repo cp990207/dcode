@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 export type DesktopTheme = "light" | "dark";
 
-export const LIGHT_BACKGROUND = "#f3f5f7";
-export const DARK_BACKGROUND = "#0f1115";
+export const LIGHT_BACKGROUND = "#f7f7fb";
+export const DARK_BACKGROUND = "#0d0e11";
 
 export function themeFilePath(userData: string): string {
   return join(userData, "theme.json");
@@ -22,10 +22,10 @@ export function parseTheme(value: unknown): DesktopTheme | undefined {
 export function readTheme(userData: string): DesktopTheme {
   const file = themeFilePath(userData);
   try {
-    if (!existsSync(file)) return "light";
-    return parseTheme(JSON.parse(readFileSync(file, "utf8"))) ?? "light";
+    if (!existsSync(file)) return "dark";
+    return parseTheme(JSON.parse(readFileSync(file, "utf8"))) ?? "dark";
   } catch {
-    return "light";
+    return "dark";
   }
 }
 

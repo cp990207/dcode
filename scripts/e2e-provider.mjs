@@ -193,7 +193,7 @@ async function run() {
     await page.screenshot({ path: join(ARTIFACT_DIR, "empty-provider.png") });
 
     log("设置页加载内置模板（不依赖会话）");
-    await page.locator(".footer-button", { hasText: "设置" }).click();
+    await page.locator('.mode-rail-footer-button[aria-label="设置"]').click();
     await page.waitForSelector(".settings-layout", { timeout: 10000 });
     await page.locator(".settings-nav-item", { hasText: "模型" }).click();
     await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
@@ -251,7 +251,7 @@ async function run() {
       { timeout: 20000 },
     );
     log("Provider 已创建，回到对话并等待会话就绪");
-    await page.getByRole("button", { name: "返回对话", exact: true }).click();
+    await page.getByRole("button", { name: "返回", exact: true }).click();
     await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
 
     log("发送消息，验证自定义端点真实可用");
@@ -296,7 +296,7 @@ async function run() {
     }
 
     log("Provider 编辑：测试连接、改思考等级、加删模型");
-    await page.locator(".footer-button", { hasText: "设置" }).click();
+    await page.locator('.mode-rail-footer-button[aria-label="设置"]').click();
     await page.waitForSelector(".settings-layout", { timeout: 10000 });
     await page.locator(".settings-nav-item", { hasText: "模型" }).click();
     await page.locator(".provider-summary", { hasText: "E2E 自定义" }).click();

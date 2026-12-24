@@ -24,6 +24,7 @@ dcode 的产品实现放在这里。ZCode Agent 核心来自 `references/zcode`�
 - **官方能力资产**：复用上游桌面 staging，将官方插件与 bundled skills 放到 Agent 同级 `packages/`；首启即可发现 MCP/Skills/Commands，不共享真实 ZCode 配置。
 - **产物发布**：内部 release 保持为构建工作目录，最终产物发布到仓库根目录 `release/` 并生成 SHA-256 清单。
 - **核心变更**：确需修改 ZCode 核心时，先写 ADR，说明原因、范围与回滚方案。
+- **核心补丁**：经 ADR 批准的补丁放在 `patches/`，由 `scripts/sync-app.sh` 幂等应用；核心边界校验只放行补丁清单中且哈希完全匹配的文件。
 
 ## 构建与验证
 
@@ -52,5 +53,5 @@ cd workbench/.work/zcode && pnpm --filter @dcode/ui test
 - 截图、实验数据放 `artifacts/`；桌面最终产物发布到根目录 `release/`，均不提交。
 - 需要复用上游代码时，以包/适配层形式引入，并记录来源与许可。
 - 每个模块的 README 说明职责、边界与运行方式。
-- 版本节奏：UI 与桌面共用产品版本（当前 `0.18.1`，Phase 24.1 披露与浮层交互修复）；阶段 tag 形如 `p12-done` / `phase-22-done` / `phase-24-done`，版本 tag 形如 `v0.14.0` / `v0.15.0` / `v0.16.0` / `v0.17.0` / `v0.18.1`。`0.18.1` 已合并 `main` 并正式发布。
+- 版本节奏：UI 与桌面共用产品版本（当前 `0.19.0`，Phase 26.3 紧凑密度 UI 已发布）；阶段 tag 形如 `p12-done` / `phase-22-done` / `phase-24-done`，版本 tag 形如 `v0.14.0` / `v0.15.0` / `v0.16.0` / `v0.17.0` / `v0.18.1` / `v0.19.0`。`0.19.0` 已合并 `main` 并正式发布。
 - Lint：dcode UI 的既有大文件在上游 `max-lines` 规则下降为告警；桌面 `stage/release/dist` 由构建与资源测试验证，不进入源码 lint。ZCode 核心规则不变。

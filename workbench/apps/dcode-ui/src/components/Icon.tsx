@@ -39,7 +39,20 @@ export type IconName =
   | "eye-off"
   | "file"
   | "terminal"
-  | "tool";
+  | "tool"
+  | "code"
+  | "chat"
+  | "work"
+  | "layers"
+  | "review"
+  | "bug"
+  | "user"
+  | "branch"
+  | "command"
+  | "panel-right"
+  | "window-minimize"
+  | "window-maximize"
+  | "window-close";
 
 const PATHS: Record<IconName, JSX.Element> = {
   plus: <path d="M8 3v10M3 8h10" />,
@@ -86,8 +99,8 @@ const PATHS: Record<IconName, JSX.Element> = {
   ),
   settings: (
     <>
+      <path d="M8 1.8 9.1 3.2l1.8-.2.7 1.7 1.6.7-.2 1.8 1.4 1.1-1.4 1.1.2 1.8-1.6.7-.7 1.7-1.8-.2L8 14.4l-1.1-1.4-1.8.2-.7-1.7-1.6-.7.2-1.8L1.6 8l1.4-1.1-.2-1.8 1.6-.7.7-1.7 1.8.2z" />
       <circle cx="8" cy="8" r="2.2" />
-      <path d="M8 2.2v1.4M8 12.4v1.4M2.2 8h1.4M12.4 8h1.4M3.9 3.9l1 1M11.1 11.1l1 1M12.1 3.9l-1 1M4.9 11.1l-1 1" />
     </>
   ),
   plug: (
@@ -205,7 +218,61 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="m4.5 6 2 2-2 2M8 10h3.5" />
     </>
   ),
+  code: <path d="m5.5 4-4 4 4 4M10.5 4l4 4-4 4M9 2.5l-2 11" />,
   tool: <path d="M9.4 2.6a2.8 2.8 0 0 0-3.2 3.7L2.8 9.7a1.8 1.8 0 0 0 2.5 2.5l3.4-3.4a2.8 2.8 0 0 0 3.7-3.2l-1.7 1.7-2.1-2.1z" />,
+  chat: <path d="M2.5 3.5h11v8h-6l-3.5 2.5v-2.5h-1.5z" />,
+  work: (
+    <>
+      <rect x="2" y="4.5" width="12" height="8" rx="1.5" />
+      <path d="M6 4.5V3h4v1.5M2 8h12" />
+    </>
+  ),
+  layers: (
+    <>
+      <path d="m8 2 6 3.5L8 9 2 5.5z" />
+      <path d="m2 8 6 3.5L14 8M2 10.5 8 14l6-3.5" />
+    </>
+  ),
+  review: (
+    <>
+      <circle cx="4" cy="3.5" r="1.5" />
+      <circle cx="4" cy="12.5" r="1.5" />
+      <circle cx="12" cy="12.5" r="1.5" />
+      <path d="M4 5v6M12 11V7a3 3 0 0 0-3-3H7" />
+    </>
+  ),
+  bug: (
+    <>
+      <path d="M5 6h6v5a3 3 0 0 1-6 0zM8 4v2M6 4.5 4.5 3M10 4.5 11.5 3" />
+      <path d="M2.5 7.5 5 8M2.5 10.5 5 10M11 8l2.5-.5M11 10l2.5.5M4 12l-1.5 1.5M12 12l1.5 1.5" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="8" cy="5" r="2.5" />
+      <path d="M3.5 13.5a4.5 4.5 0 0 1 9 0" />
+    </>
+  ),
+  branch: (
+    <>
+      <circle cx="4" cy="3.5" r="1.5" />
+      <circle cx="4" cy="12.5" r="1.5" />
+      <circle cx="12" cy="5.5" r="1.5" />
+      <path d="M4 5v6M5.5 3.5h3a2.5 2.5 0 0 1 2.5 2.5v.5M10.5 7h-3a2.5 2.5 0 0 0-2.5 2.5v1" />
+    </>
+  ),
+  command: (
+    <path d="M6 6H4.5a2.5 2.5 0 1 1 2.5-2.5V6Zm4 0H9V3.5A2.5 2.5 0 1 0 11.5 6H10Zm0 4H9v2.5A2.5 2.5 0 1 0 11.5 10H10ZM6 10H4.5A2.5 2.5 0 1 0 6 12.5V10Z" />
+  ),
+  "panel-right": (
+    <>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="M10 3v10" />
+    </>
+  ),
+  "window-minimize": <path d="M3.5 11.5h9" />,
+  "window-maximize": <rect x="3" y="3" width="10" height="10" rx="1" />,
+  "window-close": <path d="m4 4 8 8M12 4l-8 8" />,
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
@@ -223,7 +290,7 @@ export function Icon({ name, size = 16, className, ...rest }: IconProps) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

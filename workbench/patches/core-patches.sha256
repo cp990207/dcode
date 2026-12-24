@@ -1,0 +1,16 @@
+f6b8b459c142c24ffef06d2689d21f57a7ec71907542bab135894ea9abd9aac2  apps/zcode-cli/docs/design/v2/tool/00-tool-change-chain.md
+a1b8592275f3d2d5e59cf65d7a47fd201ff5d8fb53839859fd1eea95251af375  apps/zcode-cli/docs/design/v2/tool/04-bash.md
+15ca018e7899f614cd16ffe6c828fe990d6a0e9c55a0c6070bc7fbbfa73bb6cd  apps/zcode-cli/docs/design/v2/loop/architecture.md
+d289a2fcceaae2497ade798953da9ca6609ebf2b65a51c52a8e708edcb4aeaaf  apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
+9c3623c78e6625bb023dcfeb85a6876eacf09c9ba2aece99cd47801caeefa680  apps/zcode-cli/packages/core/src/hooks/runner.ts
+0aa997527b1ef8598b4b32443e36f3b2e3e90c21d7e11fb1709b1d8518d5cd6b  apps/zcode-cli/packages/core/src/hooks/types.ts
+f896954e6417962c07444d63f3acf3dd0342383c123505cfd4fb80e31e8a2043  apps/zcode-cli/packages/core/src/runtime/methods/tools.ts
+b756950412fc3f649297c0e542c54aa5f467590e9a5585449a667c0a9c3d5635  apps/zcode-cli/packages/core/src/tool/executor/permission-capability.ts
+c34b2706a06765fcf33115b01b548404bf824a4941dfbcdacd2a1a1101c37c35  apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
+7ddd99bab25e9ea47371a0f918d3a90642b769710efad1dafa908a127c088b30  apps/zcode-cli/packages/core/src/tool/executor/permission-rules-persistence.ts
+4351370bc9f6da78f91899e3c988cdf02346eb0a81bab5c0ef196974c10c5539  apps/zcode-cli/packages/core/src/tool/handlers/bash.ts
+b153ef2ad6ab38f060f7d7831deacc6b71f36a2fb628aaa270dfcd41fce04e45  apps/zcode-cli/packages/core/src/tool/types.ts
+75ff8fe0c4f5e12aa0869b09015b3fc3f9c7651ed5ac56c064b21d23fd7ac538  apps/zcode-cli/packages/core/tests/bash-permission.test.ts
+fe4814c1f2d809bdaf3883a547f3d50e1bf19ec93599f3c85819eab8e6dc5e63  apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts
+80997d926e75a0083ac78b7777e91b0194ca7180606a2fa9c169f4e6c9a8b284  apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts
+eeecaaebed6fa58a2503fdf2ed8f79313c9b4c0118d568177dc896ccd1e5e385  packages/desktop/scripts/prepare-agent-node-bundle.mjs

@@ -12,16 +12,24 @@ bash scripts/build-desktop.sh
 # 只构建某个目标
 bash scripts/build-desktop.sh portable
 bash scripts/build-desktop.sh dir
+
+# 开发预览：不复制约 1.08 GiB 产物到根目录 release/
+DCODE_SKIP_PUBLISH=1 bash scripts/build-desktop.sh dir
+
+# 强制全量重建 Server/CLI（一般不需要；核心/补丁/lockfile 变化会自动失效缓存）
+DCODE_FORCE_RUNTIME_BUILD=1 bash scripts/build-desktop.sh
 ```
+
+Server/CLI/官方 Agent 运行时按源码树、核心补丁、lockfile、Node/平台和关键产物哈希复用；UI-only 改动不会重复重建运行时。缓存包含 Node 版本，直接用系统 Node 检查可能看到 `current=false`，这是预期的工具链隔离。构建日志会输出每个阶段的 `[+Ns]` 和总耗时。
 
 日常查找与分发统一使用仓库根目录的 `release/`：
 
 ```
 release/
   win-unpacked/dcode.exe          # 免安装目录版（构建存在时发布）
-  dcode-0.18.1-win-x64.zip         # 便携 zip
-  dcode-0.18.1-win-x64.exe         # NSIS 安装包
-  dcode-0.18.1-portable.exe        # 单文件便携版
+  dcode-0.19.0-win-x64.zip         # 便携 zip
+  dcode-0.19.0-win-x64.exe         # NSIS 安装包
+  dcode-0.19.0-portable.exe        # 单文件便携版
   manifest.json                   # 版本、目标、大小与 SHA-256
 ```
 
@@ -39,8 +47,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击仓库根目录 `release/win-unpacked/dcode.exe`。
-- 便携版：双击仓库根目录 `release/dcode-0.18.1-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
-- 安装包：双击仓库根目录 `release/dcode-0.18.1-win-x64.exe`，可选安装目录。
+- 便携版：双击仓库根目录 `release/dcode-0.19.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
+- 安装包：双击仓库根目录 `release/dcode-0.19.0-win-x64.exe`，可选安装目录。
 
 启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 
@@ -88,6 +96,8 @@ Electron splash 使用高优先级 always-on-top，并在显示时重新置顶�
 | `ZCODE_RUNTIME_HOST_PATH` | `zcode-runtime-host.exe` 路径 |
 | `DCODE_DESKTOP_QUIET` | 不把桌面日志写到 stdout |
 | `ELECTRON_BUILDER_BINARIES_MIRROR` | electron-builder 二进制镜像 |
+| `DCODE_FORCE_RUNTIME_BUILD` | 设为 `1` 时忽略 Server/CLI 哈希缓存，强制全量重建 |
+| `DCODE_SKIP_PUBLISH` | 设为 `1` 时只生成内部 release，不复制到根目录 `release/` |
 
 ## 4.1 主题与原生外观（Phase 11）
 
@@ -121,8 +131,18 @@ stage/
 ## 6. 测试
 
 ```bash
+# 按改动面执行验证并写入 artifacts/verification/ 证据账本
+node scripts/verify.mjs --profile merge --base main
+
+# 强制重跑，或由独立验收者署名
+node scripts/verify.mjs --profile merge --base main --fresh
+node scripts/verify.mjs --profile release --base main --owner release
+
 # 桌面七项：工程契约 / staging / 生命周期 / win-unpacked / portable / 双启动 workspace / 元数据隔离
 bash scripts/test-desktop.sh
+
+# 开发快速回归：工程契约 / staging / win-unpacked startup / win-unpacked package
+bash scripts/test-desktop.sh --fast
 
 # 单项
 node scripts/test-desktop-build-contract.test.mjs
@@ -140,11 +160,14 @@ node scripts/measure-desktop-size.mjs --out artifacts/desktop-optimization/after
 - `test-desktop-resources` 会把 stage 复制到工作副本之外，避免父级 `node_modules` 掩盖缺依赖；重算 manifest tree hash，并实际 `require(node-pty/ssh2/keyring)`。
 - `test-desktop-lifecycle` 使用 `--auto-quit-ms` 走 `before-quit` 正常退出，验证端口释放；测试环境会移除 `ELECTRON_RUN_AS_NODE`。
 - `test-desktop-package` 使用 `--smoke`；校验 manifest、UI/app 版本与 locale 集合；断言 splash 仍置顶，页面根/body 透明且卡片不透明，避免重新出现双层外框；并从真实 Agent 日志断言官方插件、Skills 与 MCP 已发现，禁止 `Bundled skill pack unavailable`。portable 启动器不转发 stdout，因此读 `userData/logs/smoke.json`。
+- portable package 烟测由 `scripts/lib/portable-test-cache.mjs` 管理解压复用：缓存 miss 时先真实启动 portable stub（`--auto-quit-ms=0`），等待 `startup complete` 后把 NSIS 解压目录复制到 `%TEMP%/workbench/.work/portable-cache/<key>/payload`，再清理 stub 与临时目录；随后 3 次功能烟测直接运行缓存内的 `dcode.exe`。缓存 key 包含 portable SHA-256、版本、平台与架构；stamp 记录完整解压树哈希，任一文件变化、缺失或元数据不一致都会自动失效。发布新 key 时清理旧 key，仅保留最新一份，避免长期占满 TEMP。
+- `test-desktop-startup` 仍独立真实启动 portable stub，保留解压与启动时序断言，不用旧缓存冒充 portable 启动。因此 full 的 portable 启动/解压次数从 4 次降为 2 次（startup 1 次、package 冷缓存预热 1 次；package 3 次功能烟测不再解压）；单独重复运行 package 且缓存有效时为 0 次解压。
+- portable 缓存回归：`node --test scripts/test-portable-test-cache.test.mjs`，覆盖哈希/版本/平台失效、完整树损坏、路径安全、旧 key 清理、stub 仅启动一次、失败进程与临时目录清理。
 - `test-desktop-package` 还会在同一 userData 连续启动两次，第二次验证 workspace 注册表与 activePath 保留，且事实源为 `ui-storage.json`，不依赖两次 origin 相同。
 - `DCODE_SMOKE_OK` 是打包烟测的成功契约；脚本给予 10 秒优雅退出宽限，仅在仍滞留时清理进程树，所有版本、连接、主题、能力与 workspace 断言保持不变。正常退出由 lifecycle 用例单独验证。
 - `test-desktop-startup` 断言 splash 先于 Server 就绪、阶段时序正确、UI 在 8 秒内 connected；win-unpacked 还会在启动中途退出并快照进程，确认不遗留 Server 子进程。结果写 `artifacts/desktop-startup/report.json`。
 - `test-desktop-metadata-isolation` 使用 mock Provider 与伪造 ZCode home 哨兵库，验证 dcode 会话/用量表存在，真实 home 的数据库、Provider、凭据哈希不变。
-- portable 不存在时 `test-desktop.sh` 直接失败，不再跳过却打印 PASS。
+- portable 不存在时 `test-desktop.sh` full 直接失败，不再跳过却打印 PASS；`--fast` 只验证 win-unpacked，不能替代发布前的 full 回归。
 
 ## 7. 故障排查
 

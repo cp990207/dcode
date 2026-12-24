@@ -1470,3 +1470,102 @@
 - **预防措施**：发布收尾至少检查 `workbench/.work/zcode/apps/dcode-desktop/release`、`workbench/.work/*` 与 `artifacts/phase*-preview*`；不要把“gitignored”误认为“已经清理”，也不要把验收证据和历史回滚备份当作编译垃圾。
 - **状态**：20 个目标清理完成，共 8,939,739,045 bytes（约 8.3 GiB）；`0.18.1` 正式成品与验收证据保留。正式发布时另将分支验收包备份到 `artifacts/release-0.18.1/preflight-main-release/`，再从合并后的 `main` 重建并发布 GitHub Release。
 - **关联**：`docs/release-0.18.1.md`、`docs/desktop-runbook.md`、`progress/status.md`
+
+## EXP-0111：工具并行瓶颈可能在静态安全元数据，不在 UI 队列
+
+- **日期**：2026-12-21
+- **场景**：用户看到多个互不依赖的 Bash 命令一组组等待，希望 dcode 自动并行。
+- **根因**：核心已有 `parallelGroups` 与组内 `Promise.all`，但 Bash 静态声明 `concurrentSafe:false`；已有动态只读判定只用于权限能力，没有接入 scheduler。UI 按 `ToolCallScheduled`/`ToolCallStarted` 忠实显示“等待开始/执行中”，没有单任务锁。
+- **解决方案**：在 ADR 批准下把动态只读能力接入 scheduler；只有无匹配 `PreToolUse` hook、权限规则可读取且权限服务有效判定 `allow` 时才启用动态并发。写前台命令、有效 ask/deny、hook、目录变更、显式后台、规则读取失败与并发上限继续保守串行；同组调用禁用自动转后台。
+- **预防措施**：遇到“界面像串行”先区分投影与执行事实；动态安全判定必须使用最终输入、实际 shell/cwd/mode，且考虑 hook/审批改写。核心补丁要版本化、幂等应用并按补丁后哈希校验，不能直接改 gitignored 工作副本。升级演练必须复制完整 dcode UI/Desktop 源码，否则 UI 对 Desktop 源码的类型导入会失败。
+- **状态**：Phase 25 实现完成；UI 537 单测、CLI 类型检查、smoke、视觉 96、Lint 0 error、核心边界与无网络升级演练通过；独立验收 `passed=true`。
+- **关联**：`docs/research/tool-concurrency-2026-12-21.md`、`docs/adr/ADR-010-safe-tool-concurrency.md`、`workbench/patches/`、`workbench/scripts/apply-core-patches.sh`
+
+## EXP-0112：应用模式状态必须使用独立存储键，未接入模式要在 transport 前硬拦截
+
+- **日期**：2026-12-22
+- **场景**：按新设计文档增加 Code / 对话 / 工作三模式栏、独立草稿与侧栏状态；现有产品只有 Code Agent 链路。
+- **根因**：旧 `dcode-layout` 同时被原布局 effect 写入，若模式草稿复用同一键会被后续 `saveLayout` 整份覆盖。对话/工作若复用 Code Composer 或 submit handler，即使按钮禁用也可能因共享状态误发到有工具权限的 Agent。
+- **解决方案**：新增 `dcode-mode-state:v1`，仅在新键缺失时从旧 `dcode-layout` 幂等迁移；草稿按 `[mode, scopeId, sessionId]` 完整键隔离。`useZCodeSession` 始终挂在 AppShell 顶层，模式切换不卸载 Code client；对话/工作只渲染本地草稿与明确未接入说明，submit 在获取 client 前按模式拒绝，不提供 Code 停止/授权入口。
+- **预防措施**：新增持久化状态前先检索同键写入者；视觉模式与 Code 权限模式必须使用不同命名。未接入能力要在 UI 和服务调用边界双重隔离，并用网络/命令计数反证没有 fallback 到 Code。
+- **状态**：模式状态 17 项单测、三模式草稿 E2E、Code 后台运行切换模式与未接入模式禁用发送验证通过。
+- **关联**：`workbench/apps/dcode-ui/src/app/modeState.ts`、`src/app/useModeState.ts`、`src/app/App.tsx`、`scripts/e2e-ux.mjs`
+
+## EXP-0113：验收时间要先拆“重复执行”和“真实构建成本”，再用输入哈希复用
+
+- **日期**：2026-12-22
+- **场景**：用户反馈大任务开发早已完成，但验收和打包耗时很长，怀疑重复验证。
+- **根因**：UI 单测约 8 秒、UX 约 45 秒、视觉 96 张约 54 秒，真正的大头是桌面运行时全量重建、打包压缩和多层验收重复。构建链还存在官方插件 runtime 两轮构建、`stage/server` 两轮拷贝、staging tree hash 两轮计算；独立验收又重复开发自测的一部分。
+- **解决方案**：新增 `verification-plan.mjs` 按 `docs/quick/merge/desktop/release` 和改动面选择验证；Server/CLI 运行时按源码、补丁、lockfile、Node/平台和关键产物哈希复用；`stage/server` 只拷贝一次；staging 复用刚计算的 tree hash；桌面开发用 `test-desktop.sh --fast`，发布才跑 full；`DCODE_SKIP_PUBLISH=1` 跳过根目录大文件复制。
+- **预防措施**：不要用“再跑一遍全套”代替证据账本。同输入的单测/类型/Lint/视觉应复用，独立验收只亲跑高风险项；源码或产物哈希变化时才失效旧证据。构建入口必须输出分阶段耗时，否则无法判断该优化编译、压缩还是验收；缓存命中与强制重建分支必须保持相同工作目录，避免只在冷路径暴露 `pnpm`/`tsup` 路径差异。
+- **状态**：计划器、运行时缓存、staging 与桌面快速回归契约测试通过；同输入 `dir` 构建从 203s 降至 55s（约 -73%），运行时缓存命中。
+- **关联**：`docs/research/validation-pipeline-audit-2026-12-22.md`、`scripts/verification-plan.mjs`、`scripts/runtime-build-cache.mjs`、`scripts/build-desktop.sh`、`scripts/test-desktop.sh`
+
+## EXP-0114：流水线优化要保留可审计契约，不能用“跳过”换速度
+
+- **日期**：2026-12-22
+- **场景**：继续消除官方插件双构建、portable 重复解压、UX 大文件全量回归和验证执行器缺失。
+- **根因**：上游 prepare 在 CLI 已构建插件后再次构建；portable 每次功能烟测都解压；UX 2278 行无法按改动选择；验证计划只能看不能执行，也没有提交/命令/日志证据。
+- **解决方案**：以 ADR-011 版本化补丁让默认路径复用 CLI 已构建并验证的插件与同平台 staging，bootstrap/Turbo/跨平台保持保守；portable package 冷缓存真实启动一次 stub 并保留解压树，后续烟测复用，startup 仍独立验证 stub；UX 拆五场景并用 legacy 流程哈希保护断言；新增 `verify.mjs` 顺序执行、失败即停、证据账本与同输入缓存。
+- **预防措施**：核心构建脚本不能直接改 gitignored 工作副本，必须 ADR + patch + 精确哈希；缓存命中不能只检查文件存在，要校验输入与产物哈希；环境缓存只纳入工具链/产品相关变量，忽略 DSH/EFC 会话噪声；拆分 E2E 必须保留 full 入口和原断言哈希；portable 缓存遇文件锁要回退到稳定路径，不能为测试改产品行为。
+- **状态**：新增 80 项集成契约测试通过；冷 `dir` 构建 203s → 184s，插件 runtime 143s → 119s；portable full 解压 4 次 → 2 次；UX full 与场景选择通过；验证执行器 fresh/reuse 实测通过。
+- **关联**：`docs/adr/ADR-011-official-plugin-runtime-build-reuse.md`、`docs/research/validation-plugin-runtime-build-2026-12-22.md`、`docs/research/validation-ux-scenarios-2026-12-22.md`、`scripts/verify.mjs`、`scripts/lib/portable-test-cache.mjs`、`scripts/e2e-ux/`
+
+## EXP-0115：新会话首页要覆盖旧 Composer 宽度与焦点层，避免设计稿被旧规则穿透
+
+- **日期**：2026-12-23
+- **场景**：Phase 26 首页按用户第二张设计稿复现时，出现侧栏搜索/输入框紫色选中框、上下文行与输入框左边不对齐、首页区块间距偏离设计稿。
+- **根因**：`.composer` 旧规则使用 `min(var(--content-max), calc(100% - 48px))`，首页 920px 内容列中的输入框被缩到 872px；最终改版层又给 `:focus-within` 加紫色边框/光晕，侧栏搜索沿用旧焦点光晕。首页 Composer 最小高度、快速开始间距和标题下间距也与设计稿实测几何不一致。
+- **解决方案**：在最终改版层显式覆盖首页输入框为 100% 宽并使用纵向 flex 将操作栏贴底；首页输入框与侧栏搜索的焦点保持中性控制边框，会话输入框保留原有聚焦反馈；按设计稿恢复 196px Composer、56px 快速开始上间距和 24px 标题下间距。保留设计稿已有的模式栏/工作区弱选中。
+- **预防措施**：新壳复用旧组件时不能只设置容器宽度，要检查组件自身宽度/焦点规则；首页验收应同时断言 Composer/上下文/快速开始左边缘与宽度、区块垂直间距、聚焦前后计算样式，以及 1280/1600/768px 无溢出。
+- **状态**：UI 82 文件 / 597 单测、生产构建、redesign + composer-model UX、真实会话 smoke 60fps、视觉 96、A08 边界回归与独立验收均通过；独立验收 `passed=true`，证据 `artifacts/phase26-home-fix/independent-verification.json`。UX 斜杠/失效引用场景存在既有偶发，原样重跑通过；视觉 modern-shell 的 628px 容差异位为分支标签加载时序。
+- **关联**：`workbench/apps/dcode-ui/src/styles-redesign.css`、`scripts/e2e-ux/redesign.mjs`、`artifacts/phase26-home-fix/ux-final/redesign-home-1600.png`
+
+## EXP-0116：UI 精细化要先统一 token 与真实渲染度量，避免后置样式层继续压小控件
+
+- **日期**：2026-12-23
+- **场景**：Phase 26 第二阶段要求统一字号、图标、侧栏信息架构、输入框主操作和 Windows DPI 适配。
+- **根因**：`styles.css`、`styles-modern.css`、`styles-redesign.css` 多层后置规则分别设置 10.5–15px 字号；侧栏搜索/归档嵌在工作区内部，空白会话又有乐观占位行，导致视觉拥挤与列表跳动。仅改根字号无法覆盖显式 px 声明。
+- **解决方案**：在最终改版层建立完整语义 token 和字号/尺寸规范，显式覆盖关键控件；搜索上移、归档下沉、侧栏宽度可拖动；空白会话仅在已有真实对话行后进入历史列表；用 computedStyle、几何断言和 DPR 矩阵验收。
+- **预防措施**：视觉重构必须检查最终导入层与真实 computedStyle；新增尺寸要同步检查 1280/1366/1440/1600/1920 和 100/125/150% DPR；信息架构调整不能删除旧业务能力，只更新直接受影响的断言。
+- **状态**：实现完成；已通过 UI 生产构建、84 文件 / 622 单测、完整 UX、smoke 60fps、视觉 96、A08 边界、Lint 0 error、架构检查、五尺寸三 DPR 浏览器矩阵与真实 Electron DPI 验证；独立验收 `passed=true`。计划见 `plans/phase-26-ui-refinement.md`，调研见 `docs/research/ui-refinement-2026-12-23.md`，证据 `artifacts/phase26-ui-refinement/`。
+
+## EXP-0117：首页 Composer 工具栏下缘留白要按边框盒实测，不能只看是否贴底
+
+- **日期**：2026-12-23
+- **场景**：Phase 26.2 交付后，用户反馈首页输入框红框内的底部工具栏还要再往下移，下方留白偏多。
+- **根因**：`.composer-actions` 已通过纵向 flex 与 `margin-top:auto` 贴底，但 `.composer-home` 的底部内边距为 22px，导致工具栏下缘仍距离卡片边框约 23px；继续调整 `margin-top` 不会改变这段留白。
+- **解决方案**：仅将首页 Composer 底部内边距收紧为 12px，保持 196px 总高、顶部/左右内边距、正文与工具栏尺寸不变；refinement 场景新增工具栏下缘到 Composer 边框盒 13px 的几何断言。
+- **预防措施**：用户反馈“贴底但空”时，应分别测量内容盒、内边距与边框盒；优先收紧该方向的内边距，不用额外绝对定位或负 margin 破坏 flex 布局。
+- **状态**：已通过 UI 生产构建、84 文件 / 622 单测、redesign 与 refinement UX、5 尺寸 × 3 DPR 矩阵；工具栏下缘到 Composer 边框盒实测 13px。独立验收复跑发现 modern-shell 基线同时受分支标签异步加载与临时工作区是否位于 Git 仓库影响，视觉捕获改为隐藏机器相关的分支信息并保留占位；最终独立验收 `passed=true`，证据 `artifacts/phase26-ui-refinement/composer-toolbar-spacing/`。
+- **关联**：`workbench/apps/dcode-ui/src/styles-redesign.css`、`scripts/e2e-ux/refinement.mjs`
+
+## EXP-0118：便携预览包要同时校验包内 CSS 与干净 Electron 环境
+
+- **日期**：2026-12-23
+- **场景**：首页 Composer 工具栏微调后，用户要求重新打桌面包本地试用。
+- **根因**：当前 Windows 没有可用 Bash，需直接执行 UI/Desktop/staging/electron-builder 各阶段；portable 缓存首次发布遇到瞬时 `EPERM`，独立验收环境又继承了 `ELECTRON_RUN_AS_NODE=1`，导致 portable 以 Node 模式退出且不写 smoke.json。
+- **解决方案**：使用仓库 bundled Node 直接完成同步、构建与打包，不发布根目录正式 release；portable 包复制到 `artifacts/phase26-ui-refinement/desktop-preview/` 并记录 SHA-256。烟测通过 `desktopTestEnv` 或显式清除 Electron 环境变量，断言隔离 userData 下的 smoke.json。
+- **预防措施**：桌面包验收不能只看文件存在，要同时比对交付/内部产物哈希、扫描包内 UI CSS、实跑 portable，并确认正式 release 未被覆盖；遇到 portable 缓存锁定时先检查残留进程再原样重试，不跳过用例。
+- **状态**：portable 211,376,634 bytes，SHA-256 `9c4ad55974e98ab75f313976b1015ebe37ddb244a818dc362dc87d59f698c470`；53 项桌面契约、staging、win-unpacked/portable startup/package、交付 preview startup 与独立验收均通过，`passed=true`。
+- **关联**：`artifacts/phase26-ui-refinement/desktop-preview/`、`scripts/lib/portable-test-cache.mjs`、`scripts/test-desktop-startup.mjs`、`scripts/test-desktop-package.mjs`
+
+## EXP-0119：首页“大而空”的观感来自字号、内容列与区块间距叠加
+
+- **日期**：2026-12-23
+- **场景**：Phase 26.2 桌面包交付后，用户反馈首页字体偏大、空白偏多，像 800×600 的宣传页，缺少桌面工具的精细与紧凑感。
+- **根因**：36px 标题、84px Logo、196px Composer、56px 快速开始卡与 40/12/56px 区块间距共同放大了首页视觉重量；920px 内容列在大屏上进一步拉开控件距离。只缩小单一控件无法改变整体密度。
+- **解决方案**：将 Code 首页内容列收敛为 820px，标题/Logo/Composer 调整为 30/64/176px，正文与占位 15/14px，工具栏与发送按钮 38px，快速开始卡 50px；区块间距收紧为 28/8/32px，上下文与快速开始文字改为 13/14px。会话输入框尺寸保持不变。
+- **预防措施**：密度反馈要同时记录内容列宽高、标题/正文字号、Logo、主输入框、工具栏、卡片和区块间距；浏览器矩阵与真实 Electron DPI 必须使用同一套几何断言，不能只看截图。
+- **状态**：UI 构建、84 文件 / 622 单测、完整 UX、5 尺寸 × 3 DPR、视觉 96、smoke 60fps、类型检查、Lint 0 error、架构 0 violation、桌面 53 项契约、win-unpacked/portable 与交付包烟测、真实 Electron 三档 DPI 均通过。`redesign` 与 `refinement` 的 legacy 断言哈希按本次首页几何契约变更同步刷新，其余五个阶段哈希不变；UX 场景保全回归 11/11 通过。
+- **关联**：`workbench/apps/dcode-ui/src/styles-redesign.css`、`workbench/apps/dcode-ui/src/app/HomeView.tsx`、`scripts/e2e-ux/refinement.mjs`、`scripts/e2e-ux/redesign.mjs`、`scripts/e2e-desktop-ui-refinement.mjs`、`artifacts/phase26-home-density/`
+
+## EXP-0120：紧凑密度重构要显式覆盖旧高度，并区分页面缩放与 OS 窗口约束
+
+- **日期**：2026-12-23
+- **场景**：用户要求将 dcode 整体视觉缩小 15%–20%，建立 60px 模式栏、240px 侧栏、42/24px 顶底栏和 120px 首页输入框，并检查四档分辨率及 Windows 125%/150% DPI。
+- **根因**：后置样式层只写 `min-height` 无法覆盖旧 `.new-session` 的 34px 固定高度；状态 pill/meter 的 24px 固定高度会撑破 24px 底栏；全局 `flex:1` 会锁住会话输入框的自适应高度。Electron 2560px 窗口还会被当前显示器工作区限制，不能等同于 UI 溢出。
+- **解决方案**：在最终样式层显式设置控件高度，仅首页 textarea 使用 flex 填充；用 13/14px 字体、4px 间距和精确暗色变量重建尺寸体系。浏览器矩阵验证真实 CSS 视口，Electron 使用 1366×768 验证三档 DPR，并记录 requested/actual viewport。
+- **预防措施**：视觉重构必须检查多层 CSS 的固定高度覆盖；输入框容器与 textarea 只能有一个负责自适应；DPI 验收要同时看 DPR、visualViewport、CSS zoom/transform 和几何，区分产品问题与 OS 窗口约束。
+- **状态**：UI 84 文件 / 623 单测、生产构建、完整 UX、6 尺寸 × 3 DPR、视觉 96、smoke 60fps、Lint 0 error、架构 0 violation、桌面 53 项契约、win-unpacked startup/package 与 Electron 三档 DPI 均通过；独立验收 `passed=true`，证据 `artifacts/phase26-ui-refinement/compact-density/independent-verification.json`。
+- **关联**：`workbench/apps/dcode-ui/src/styles-redesign.css`、`workbench/apps/dcode-ui/src/app/layout.ts`、`workbench/apps/dcode-ui/src/app/Sidebar.tsx`、`scripts/e2e-ux/refinement.mjs`、`scripts/e2e-desktop-ui-refinement.mjs`

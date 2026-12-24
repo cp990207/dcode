@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { PROFILES, selectVerificationPlan } from "./verification-plan.mjs";
+
+const ids = (plan) => plan.map((step) => step.id);
+
+test("docs profile only checks whitespace and does not run product suites", () => {
+  const plan = selectVerificationPlan({ profile: "docs", changedFiles: ["README.md"] });
+  assert.deepEqual(ids(plan), ["diff-check"]);
+});
+
+test("CSS changes select UI build, smoke, UX and visual but not Provider or desktop packaging", () => {
+  const plan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["workbench/apps/dcode-ui/src/styles-redesign.css"],
+  });
+  const selected = ids(plan);
+  for (const id of ["ui-unit", "ui-typecheck", "build-ui", "smoke", "ux", "visual"]) {
+    assert.equal(selected.includes(id), true, id);
+  }
+  for (const id of ["provider", "resilience", "tool-liveness", "desktop-build", "desktop-test"]) {
+    assert.equal(selected.includes(id), false, id);
+  }
+});
+
+test("merge plan selects focused UX scenarios from changed files", () => {
+  const cases = [
+    ["workbench/apps/dcode-ui/src/app/HomeView.tsx", "redesign"],
+    ["workbench/apps/dcode-ui/src/app/Sidebar.tsx", "workspace"],
+    ["workbench/apps/dcode-ui/src/app/ComposerMentionMenu.tsx", "composer-model"],
+    ["workbench/apps/dcode-ui/src/app/SettingsPanel.tsx", "panels-statusbar"],
+    ["workbench/apps/dcode-ui/src/styles-redesign.css", "responsive-perf"],
+  ];
+  for (const [file, scenario] of cases) {
+    const plan = selectVerificationPlan({ profile: "merge", changedFiles: [file] });
+    assert.match(plan.find((entry) => entry.id === "ux").command, new RegExp(`--scenario ${scenario}`));
+  }
+  const harness = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/e2e-ux.mjs"] });
+  assert.doesNotMatch(harness.find((entry) => entry.id === "ux").command, /--scenario/);
+});
+
+test("E2E harness changes select the suites they can affect", () => {
+  const smoke = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/e2e-smoke.mjs"] });
+  assert.equal(ids(smoke).includes("build-ui"), true);
+  assert.equal(ids(smoke).includes("smoke"), true);
+
+  const desktop = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/runtime-build-cache.mjs"] });
+  assert.equal(ids(desktop).includes("desktop-build"), true);
+  assert.equal(ids(desktop).includes("desktop-test"), true);
+});
+
+test("Provider changes add the dedicated Provider suite without visual baselines", () => {
+  const plan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["workbench/apps/dcode-ui/src/app/SettingsPanel.tsx"],
+  });
+  const selected = ids(plan);
+  assert.equal(selected.includes("provider"), true);
+  assert.equal(selected.includes("visual"), false);
+  assert.equal(selected.includes("desktop-build"), false);
+});
+
+test("desktop shell changes add one build and one desktop regression instead of UI E2E", () => {
+  const plan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["workbench/apps/dcode-desktop/src/main.ts"],
+  });
+  const selected = ids(plan);
+  assert.equal(selected.includes("desktop-build"), true);
+  assert.equal(selected.includes("desktop-test"), true);
+  assert.match(plan.find((entry) => entry.id === "desktop-test").command, /--fast/);
+  assert.equal(selected.includes("build-ui"), false);
+  assert.equal(selected.includes("smoke"), false);
+});
+
+test("core patch changes require both boundary self-tests and the real boundary check", () => {
+  const plan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["workbench/patches/zcode-safe-tool-concurrency.patch"],
+  });
+  const selected = ids(plan);
+  assert.equal(selected.includes("core-boundary-tests"), true);
+  assert.equal(selected.includes("core-boundary"), true);
+});
+
+test("release profile runs the complete matrix exactly once", () => {
+  const plan = selectVerificationPlan({ profile: "release", changedFiles: [] });
+  const selected = ids(plan);
+  assert.equal(new Set(selected).size, selected.length);
+  assert.equal(selected.includes("build-ui"), false, "desktop build already builds UI");
+  assert.doesNotMatch(plan.find((entry) => entry.id === "ux").command, /--scenario/);
+  for (const id of [
+    "ui-unit",
+    "ui-typecheck",
+    "lint",
+    "architecture",
+    "smoke",
+    "ux",
+    "visual",
+    "provider",
+    "resilience",
+    "tool-liveness",
+    "redesign",
+    "core-boundary",
+    "desktop-build",
+    "desktop-test",
+  ]) {
+    assert.equal(selected.includes(id), true, id);
+  }
+});
+
+test("all supported profiles return unique ordered steps", () => {
+  for (const profile of PROFILES) {
+    const plan = selectVerificationPlan({ profile, changedFiles: ["workbench/apps/dcode-ui/src/app/App.tsx"] });
+    assert.equal(new Set(ids(plan)).size, plan.length, profile);
+  }
+});
+
+test("CLI prints the collected changed-file count", () => {
+  const script = fileURLToPath(new URL("./verification-plan.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [script, "--profile", "docs", "--base", "HEAD"], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /变更文件：\d+/);
+});

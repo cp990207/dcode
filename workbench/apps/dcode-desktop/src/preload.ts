@@ -18,6 +18,24 @@ export interface StartupProgress {
   error?: boolean;
 }
 
+export type WindowCommand =
+  | "minimize"
+  | "maximize"
+  | "close"
+  | "reload"
+  | "open-logs"
+  | "zoom-in"
+  | "zoom-out"
+  | "zoom-reset"
+  | "toggle-devtools"
+  | "quit"
+  | "edit-undo"
+  | "edit-redo"
+  | "edit-cut"
+  | "edit-copy"
+  | "edit-paste"
+  | "edit-select-all";
+
 const themeArg = process.argv.find((arg) => arg.startsWith("--dcode-theme="));
 const argTheme = themeArg?.split("=")[1] === "dark" ? "dark" : "light";
 // argv is fixed when the window is created; a renderer reload (Ctrl+R) must
@@ -39,6 +57,8 @@ contextBridge.exposeInMainWorld("dcodeDesktop", {
   initialTheme,
   pickDirectory: (): Promise<string | null> => ipcRenderer.invoke("dcode:pick-directory"),
   openLogs: (): Promise<boolean> => ipcRenderer.invoke("dcode:open-logs"),
+  runWindowCommand: (command: WindowCommand): Promise<void> =>
+    ipcRenderer.invoke("dcode:window-command", command),
   getInfo: (): Promise<DesktopInfo> => ipcRenderer.invoke("dcode:info"),
   setThemeSource: (source: "light" | "dark"): void => {
     if (source === "light" || source === "dark") ipcRenderer.send("dcode:set-theme", source);
@@ -49,7 +69,8 @@ contextBridge.exposeInMainWorld("dcodeDesktop", {
   removeStorageItem: (key: string): boolean => ipcRenderer.sendSync("dcode:storage-remove", key),
   getStartupProgress: (): StartupProgress => ipcRenderer.sendSync("dcode:startup-get"),
   onStartupProgress: (listener: (update: StartupProgress) => void): (() => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, update: StartupProgress) => listener(update);
+    const handler = (_event: Electron.IpcRendererEvent, update: StartupProgress) =>
+      listener(update);
     ipcRenderer.on("dcode:startup-progress", handler);
     return () => ipcRenderer.removeListener("dcode:startup-progress", handler);
   },

@@ -1,0 +1,915 @@
+--- a/apps/zcode-cli/docs/design/v2/tool/00-tool-change-chain.md
++++ b/apps/zcode-cli/docs/design/v2/tool/00-tool-change-chain.md
+@@ -1,4 +1,26 @@
+ # Tool Change Chain Spec
++
++## 只读 Bash 动态安全并发（2026-12-21）
++
++Bash 的静态 metadata 仍为 `concurrentSafe: false`，但调度阶段现在消费同一份动态只读能力：
++
++```text
++model tool calls
++  -> registry ToolEntry
++  -> resolvePermissionCapability(input, shell/cwd/mode)
++  -> 无匹配 PreToolUse hook + PermissionService 判定 allow
++  -> ToolDependency.concurrentSafe
++  -> ToolScheduler.parallelGroups
++  -> executeSchedule / Promise.all
++```
++
++- Bash 只有通过现有 POSIX/Git Bash 或 CMD 只读判定，且不是显式后台、不含目录变更时才返回运行时 `concurrentSafe: true`。
++- 写命令、重定向、命令替换、动态参数、目录变更、显式后台、解析失败继续 fail closed。
++- 同组并行前台的 Bash 禁用超时自动转后台，避免后台进程绕过组屏障；单调用或串行调用保留原后台策略。
++- 有匹配 `PreToolUse` hook 时保守串行；自定义 HookRunner 未提供匹配查询时也串行。
++- 项目 ask/deny 或权限服务其他非 allow 结论不采用动态并发。
++- `maxConcurrency`、batch 事件、结果顺序、权限执行链与 V4 投影不变；`ToolCallScheduled.canRunParallel` 反映真实分组。
++- 回归：`bash-permission.test.ts`、`runtime-tool-loop.test.ts`（安全组实际重叠、写工具后置、目录变更、显式后台、自动后台禁用、hook/ask/deny/yolo/并发上限回退）。
+ 
+ 工具 schema、顺序与描述是固定字节（tools 段字节进入缓存前缀）：`@zcode/contracts` 里的工具 JSON Schema 都由
+ `toToolJsonSchema` 生成，规则见下面「工具 JSON Schema 生成」；core 里的会话控制工具与 ReadTopicResource 直接调用
+--- a/apps/zcode-cli/docs/design/v2/tool/04-bash.md
++++ b/apps/zcode-cli/docs/design/v2/tool/04-bash.md
+@@ -124,7 +124,9 @@
+ 核心流程：
+ 
+ 1. 校验输入 schema；然后 `validateInput` 拦截前台长 sleep（见下面「前台 sleep 拦截」），在 hook 与权限之前。
+-2. 动态判断是否只读。只有通过 readonly command validation 的命令才并发安全。
++2. 动态判断是否只读。只有通过 readonly command validation、且不是显式后台或不含目录变更的命令才可并发；
++   调度阶段在没有匹配 `PreToolUse` hook 且权限服务有效判定为 `allow` 时把多个只读 Bash 放入同一并行组。
++   同组并行前台的调用禁用超时自动转后台，单调用与串行调用保留原后台策略。
+ 3. 解析命令用于权限匹配。复杂、不可解析或可疑命令默认进入 ask。
+ 4. 根据 sandbox 配置、排除规则和 `dangerouslyDisableSandbox` 决定是否 sandbox。
+ 5. 将 session cwd 规范化为绝对路径并作为命令工作目录；Bash tool 输入不接受自定义 `cwd`。
+@@ -213,7 +215,8 @@
+ `Bash` 是动态权限工具：
+ 
+ - `isReadOnly(input)` 通过命令解析和 readonly validation 判断。
+-- `isConcurrencySafe(input)` 等于只读判断。
++- `isConcurrencySafe(input)` 等于只读判断；运行时能力通过更保守的 `concurrentSafe` 暴露给 scheduler。
++- 动态并发安全不是静态免审批：hook 改写可能性、权限服务有效 ask/deny、目录变更与显式后台仍可让调用保持串行。
+ - command permission 支持 exact、prefix、wildcard。
+ - compound command 必须拆分子命令，任一子命令匹配 hook 或 deny 规则都要触发。
+ - 无法安全解析、过于复杂、包含危险语义时 fail closed 到 ask。
+--- a/apps/zcode-cli/docs/design/v2/loop/architecture.md
++++ b/apps/zcode-cli/docs/design/v2/loop/architecture.md
+@@ -370,7 +370,7 @@
+ ### 5.2 调度规则
+ 
+ 1. **Read-only / concurrentSafe 工具可以并行**：`Read`, `Glob`, `Grep`、`WebSearch`，以及 metadata 明确声明 `concurrentSafe: true` 的工具；只有 `WebSearch` handler 内部的 provider-native `web_search` side request 不进入本地 tool 调度
+-2. **Write / destructive / 非 concurrentSafe 工具必须串行**：例如 `Write`, `Edit`, `Bash`
++2. **Write / destructive / 非 concurrentSafe 工具必须串行**：例如 `Write`, `Edit`，以及未通过动态安全准入的 `Bash`
+ 3. **依赖必须先执行**：如果 Tool B 依赖 Tool A 的结果，B 必须在 A 之后
+ 4. **Pending Permission 阻塞**：如果有未批准的权限请求，阻塞相关工具
+ 5. **调度必须被消费**：runtime 必须调用 `executor.executeSchedule(toolCalls, schedule, { signal })`，不能忽略 schedule 后用全量 `executeBatch`
+--- a/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
++++ b/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
+@@ -122,6 +122,8 @@
+ 
+ - `readOnly && sideEffectScope === "none"` 通常可并行。
+ - `concurrentSafe: true` 可并行。
++- Bash 的运行时只读能力可提供 `concurrentSafe: true`，但只有无匹配 `PreToolUse` hook、权限服务有效判定 `allow`、非显式后台且不含目录变更时才接入调度；其他 Bash 保持串行。
++- 同组并行前台的 Bash 禁用超时自动转后台；显式后台与串行调用沿用既有独立后台生命周期。
+ - `concurrentSafe: false`、`destructive: true` 或 workspace/system/git/network 副作用通常串行。
+ - `maxConcurrency` 会把过大的并行组拆成多个批次。
+ 
+--- a/apps/zcode-cli/packages/core/src/hooks/runner.ts
++++ b/apps/zcode-cli/packages/core/src/hooks/runner.ts
+@@ -50,6 +50,12 @@
+ 
+   register(hook: HookRegistration): void {
+     this.hooks.push(hook);
++  }
++
++  hasMatchingHooks(event: HookEventName, options: HookRunOptions = {}): boolean {
++    return this.hooks.some(
++      (hook) => hook.event === event && matchesAnyHookMatcher(options, hook.matcher),
++    );
+   }
+ 
+   async run(input: HookInput, options: HookRunOptions = {}): Promise<HookRunResult> {
+--- a/apps/zcode-cli/packages/core/src/hooks/types.ts
++++ b/apps/zcode-cli/packages/core/src/hooks/types.ts
+@@ -91,6 +91,8 @@
+ 
+ export interface HookRunner {
+   run(input: HookInput, options?: HookRunOptions): Promise<HookRunResult>;
++  /** 只读查询是否存在匹配 hook；调度层用于在输入可能被改写时保守串行。 */
++  hasMatchingHooks?(event: HookEventName, options?: HookRunOptions): boolean;
+ }
+ 
+ export interface HookRunnerOptions {
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/tools.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/tools.ts
+@@ -1,4 +1,5 @@
+ import {
++  HookEventName,
+   RewindScope,
+   SessionEventType,
+   getCurrentTraceContext,
+@@ -34,26 +35,95 @@
+ } from "../types.js";
+ import type { AgentRuntimeInternal } from "../internal.js";
+ import { createMcpToolDisplay } from "../../tool/executor/result-display.js";
++import { resolveRuntimePermissionCapability } from "../../tool/executor/permission-capability.js";
++import { loadProjectPermissionRuleset } from "../../tool/executor/permission-rules-persistence.js";
++import { hookMatcherToolNamesForTool } from "../../tool/compat.js";
+ 
+ export async function scheduleTools(
+   this: AgentRuntimeInternal,
+   toolCalls: ToolCall[],
+ ): Promise<ToolSchedule> {
++  const runtimePermissionContext = {
++    mode: this.getMode(),
++    runtimeScope: this.config.taskType === "subagent_child" ? ("subagent" as const) : ("main" as const),
++    bashShellSelection: this.config.bashShellSelection,
++    workingDirectory: this.workingDirectory,
++    workspaceRoot: this.workspaceRoot,
++  };
++  const hasMatchingHook = (toolName: string): boolean => {
++    if (!this.hookRunner) return false;
++    // 自定义 HookRunner 未提供只读查询时无法证明输入不会被改写，默认保守串行。
++    try {
++      return (
++        this.hookRunner.hasMatchingHooks?.(HookEventName.PreToolUse, {
++          matchValue: toolName,
++          matchValues: hookMatcherToolNamesForTool(toolName),
++        }) ?? true
++      );
++    } catch {
++      return true;
++    }
++  };
++  const shouldResolveRuntimeCapability = toolCalls.some(
++    (toolCall) =>
++      this.registry.get(toolCall.name)?.resolvePermissionCapability !== undefined &&
++      !hasMatchingHook(toolCall.name),
++  );
++  let projectRules: Awaited<ReturnType<typeof loadProjectPermissionRuleset>> | undefined;
++  let permissionRulesLoaded = !shouldResolveRuntimeCapability;
++  if (shouldResolveRuntimeCapability) {
++    try {
++      projectRules = await loadProjectPermissionRuleset(this);
++      permissionRulesLoaded = true;
++    } catch (error) {
++      // 无法读取权限规则时不能证明动态并发安全，退回静态串行调度，不把存储故障升级成 turn 失败。
++      this.logger?.warn("Failed to load permission rules for dynamic tool concurrency", {
++        errorMessage: error instanceof Error ? error.message : String(error),
++        event: "tool.concurrency.permission_rules_unavailable",
++        module: "core.runtime",
++        status: "completed",
++      });
++    }
++  }
+   const dependencies: ToolDependency[] = toolCalls.map((tc) => {
+     const entry = this.registry.get(tc.name);
+     const metadata = entry?.metadata;
++    const capability =
++      entry?.resolvePermissionCapability && !hasMatchingHook(tc.name)
++        ? resolveRuntimePermissionCapability(entry, tc.input, runtimePermissionContext)
++        : undefined;
++    const permissionDecision = capability
++      ? this.permissionService.checkPermission(
++          {
++            toolName: tc.name,
++            input: tc.input,
++            riskLevel: capability.riskLevel ?? metadata?.riskLevel ?? "medium",
++            mode: runtimePermissionContext.mode,
++            planEnabled: this.getPlanEnabled(),
++            workingDirectory: this.workingDirectory,
++          },
++          capability,
++          projectRules,
++          entry?.resolvePermissionRulePolicy?.(tc.input, runtimePermissionContext),
++        )
++      : undefined;
+     const sideEffectScope = entry?.permission?.sideEffectScope ?? metadata?.sideEffectScope;
+     return {
+       toolCallId: tc.id as ToolCallId,
+       toolName: tc.name,
+       dependsOn: [],
+       readOnly:
+-        metadata?.readOnly === undefined
++        capability?.readOnly ??
++        (metadata?.readOnly === undefined
+           ? undefined
+-          : metadata.readOnly && sideEffectScope === "none",
+-      destructive: metadata?.destructive,
+-      concurrentSafe: metadata?.concurrentSafe,
+-      sideEffectScope,
++          : metadata.readOnly && sideEffectScope === "none"),
++      destructive: capability?.destructive ?? metadata?.destructive,
++      // 动态并发安全必须同时通过静态权限准入；ask/deny 或可能改写输入的 hook 保持串行。
++      concurrentSafe:
++        capability?.concurrentSafe === true && permissionRulesLoaded
++          ? permissionDecision?.decision === "allow"
++          : metadata?.concurrentSafe,
++      sideEffectScope: capability?.sideEffectScope ?? sideEffectScope,
+     };
+   });
+ 
+@@ -66,11 +136,15 @@
+   schedule: ToolSchedule,
+   options?: ExecuteToolsOptions,
+ ): Promise<ExecuteToolsResult> {
++  const concurrentToolCallIds = new Set<string>(
++    schedule.parallelGroups.filter((group) => group.length > 1).flat(),
++  );
+   const executableCalls: ExecutableToolCall[] = toolCalls.map((tc) => ({
+     id: tc.id,
+     name: tc.name,
+     input: tc.input,
+     modelCallWrapper: tc.modelCallWrapper,
++    disableAutoBackground: concurrentToolCallIds.has(tc.id),
+   }));
+   const traceContext = options?.traceContext ?? getCurrentTraceContext() ?? this.rootTraceContext;
+   const events: SessionEvent[] = [];
+--- a/apps/zcode-cli/packages/core/src/tool/executor/permission-capability.ts
++++ b/apps/zcode-cli/packages/core/src/tool/executor/permission-capability.ts
+@@ -1,13 +1,17 @@
+ import type { ModelToolSideEffectScope } from "@zcode/contracts";
+ import type { PermissionToolCapability } from "../../permission/service.js";
+-import type { ToolEntry, ToolRuntimePermissionCapabilityContext } from "../types.js";
++import type {
++  ToolEntry,
++  ToolRuntimePermissionCapability,
++  ToolRuntimePermissionCapabilityContext,
++} from "../types.js";
+ import type { ToolExecutorDeps } from "./types.js";
+ 
+ export function resolveRuntimePermissionCapability(
+   entry: ToolEntry,
+   input: unknown,
+   context: ToolRuntimePermissionCapabilityContext,
+-): PermissionToolCapability {
++): PermissionToolCapability & Pick<ToolRuntimePermissionCapability, "concurrentSafe"> {
+   const runtimeCapability = entry.resolvePermissionCapability?.(input, context);
+   return {
+     ...entry.metadata,
+--- a/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
++++ b/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
+@@ -622,6 +622,7 @@
+         memoryRoot: deps.getMemoryRoot?.(),
+         runtimeScope: deps.runtimeScope,
+         syncSubagent: deps.syncSubagent,
++        disableAutoBackground: toolCall.disableAutoBackground,
+         providerVisibleToolNames: deps.registry
+           .list()
+           .filter((name) => deps.registry.getMetadata(name)?.providerVisible !== false),
+--- a/apps/zcode-cli/packages/core/src/tool/executor/permission-rules-persistence.ts
++++ b/apps/zcode-cli/packages/core/src/tool/executor/permission-rules-persistence.ts
+@@ -17,7 +17,7 @@
+ import type { ToolExecutorDeps } from "./types.js";
+ 
+ export async function loadProjectPermissionRuleset(
+-  deps: ToolExecutorDeps,
++  deps: Pick<ToolExecutorDeps, "sessionStore" | "sessionId">,
+ ): Promise<PermissionRuleset | null> {
+   if (!deps.sessionStore) return null;
+   const session = await deps.sessionStore.getSession(deps.sessionId);
+--- a/apps/zcode-cli/packages/core/src/tool/handlers/bash.ts
++++ b/apps/zcode-cli/packages/core/src/tool/handlers/bash.ts
+@@ -141,7 +141,20 @@
+   if (dialect === "cmd" || dialect === "legacy-shell") {
+     if (!command || !isCmdShellReadOnlyCommand(command, context)) return undefined;
+   } else if (!command || !isRuntimeReadOnlyBashCommand(command, context)) return undefined;
++  const runInBackground =
++    input !== null &&
++    typeof input === "object" &&
++    "run_in_background" in input &&
++    (input as { run_in_background?: unknown }).run_in_background === true;
++  const changesDirectory =
++    dialect === "cmd"
++      ? analyzeCmdCommand(command).commands.some((words) =>
++          ["cd", "chdir"].includes(words[0]?.value.toLowerCase() ?? ""),
++        )
++      : analysisContainsDirectoryChange(analyzeBashCommand(command).commands);
+   return {
++    // 只读权限语义保留，但目录变更与显式后台不能进入前台并行组。
++    concurrentSafe: !runInBackground && !changesDirectory,
+     destructive: false,
+     needsApproval: false,
+     readOnly: true,
+@@ -207,7 +220,8 @@
+     processLog,
+   );
+   // 闲时后台归属由 Runtime 生命周期保留，Bash 复用普通显式/超时后台路径。
+-  const eligibleForAutoBackground = isBashAutoBackgroundEligible(parsed);
++  const eligibleForAutoBackground =
++    !context.disableAutoBackground && isBashAutoBackgroundEligible(parsed);
+   const backgroundLifecyclePort = supportsBashBackgroundLifecycle(executionPort)
+     ? executionPort
+     : undefined;
+--- a/apps/zcode-cli/packages/core/src/tool/types.ts
++++ b/apps/zcode-cli/packages/core/src/tool/types.ts
+@@ -271,6 +271,8 @@
+   runtimeScope?: ToolRuntimeScope;
+   /** 本 runtime 是前台启动的子代理；后台 Bash 据此说明最终回复之后不会再有通知。 */
+   syncSubagent?: boolean;
++  /** 并行前台组中的 Bash 禁止超时自动转后台，避免进程绕过组屏障。 */
++  disableAutoBackground?: boolean;
+   providerVisibleToolNames?: readonly string[];
+   sessionId: SessionId;
+   turnId?: TurnId;
+@@ -549,6 +551,8 @@
+ export interface ToolRuntimePermissionCapability {
+   userApprovalRule?: string;
+   allowedInPlanMode?: boolean;
++  /** 本次输入解析后的并发安全结论；缺省时沿用工具静态 metadata。 */
++  concurrentSafe?: boolean;
+   destructive?: boolean;
+   needsApproval?: boolean;
+   readOnly?: boolean;
+@@ -653,6 +657,7 @@
+   id: string;
+   name: string;
+   input: unknown;
++  disableAutoBackground?: boolean;
+ }
+ 
+ // -----------------------------------------------
+--- a/apps/zcode-cli/packages/core/tests/bash-permission.test.ts
++++ b/apps/zcode-cli/packages/core/tests/bash-permission.test.ts
+@@ -114,9 +114,42 @@
+   it("keeps display classification separate from read-only and concurrency helpers", () => {
+     expect(isBashInputReadOnly({ command: "ls" })).toBe(true);
+     expect(isBashInputConcurrencySafe({ command: "ls" })).toBe(true);
++    expect(
++      bashToolEntry.resolvePermissionCapability?.({ command: "ls" }, {
++        workingDirectory: process.cwd(),
++        workspaceRoot: process.cwd(),
++      })?.concurrentSafe,
++    ).toBe(true);
+ 
+     expect(isBashInputReadOnly({ command: "ls > out.txt" })).toBe(false);
+     expect(isBashInputConcurrencySafe({ command: "ls > out.txt" })).toBe(false);
++    expect(
++      bashToolEntry.resolvePermissionCapability?.({ command: "ls > out.txt" }, {
++        workingDirectory: process.cwd(),
++        workspaceRoot: process.cwd(),
++      })?.concurrentSafe,
++    ).toBeUndefined();
++    expect(
++      bashToolEntry.resolvePermissionCapability?.({ command: "cd sub" }, {
++        workingDirectory: process.cwd(),
++        workspaceRoot: process.cwd(),
++      }),
++    ).toMatchObject({ concurrentSafe: false, readOnly: true });
++    expect(
++      bashToolEntry.resolvePermissionCapability?.({ command: "cd sub && ls" }, {
++        workingDirectory: process.cwd(),
++        workspaceRoot: process.cwd(),
++      }),
++    ).toMatchObject({ concurrentSafe: false, readOnly: true });
++    expect(
++      bashToolEntry.resolvePermissionCapability?.(
++        { command: "ls", run_in_background: true },
++        {
++          workingDirectory: process.cwd(),
++          workspaceRoot: process.cwd(),
++        },
++      ),
++    ).toMatchObject({ concurrentSafe: false, readOnly: true });
+     expect(isBashInputReadOnly({ command: "find . -exec rm {} \\;" })).toBe(false);
+     expect(isBashInputReadOnly({ command: "ls $(touch out.txt)" })).toBe(false);
+     expect(isBashInputConcurrencySafe({ command: "ls $(touch out.txt)" })).toBe(false);
+--- a/apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts
++++ b/apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts
+@@ -46,6 +46,40 @@
+ }
+ 
+ describe("Hook runner lifecycle", () => {
++  it("reports matching hooks without executing them", () => {
++    const callback = vi.fn();
++    const runner = createInMemoryHookRunner({
++      hooks: [
++        {
++          callback,
++          descriptor: visibleDescriptor,
++          event: HookEventName.PreToolUse,
++          matcher: "Bash",
++        },
++        {
++          callback,
++          descriptor: visibleDescriptor,
++          event: HookEventName.PostToolUse,
++        },
++      ],
++    });
++
++    expect(
++      runner.hasMatchingHooks?.(HookEventName.PreToolUse, {
++        matchValue: "Bash",
++        matchValues: ["Bash"],
++      }),
++    ).toBe(true);
++    expect(
++      runner.hasMatchingHooks?.(HookEventName.PreToolUse, {
++        matchValue: "Read",
++        matchValues: ["Read"],
++      }),
++    ).toBe(false);
++    expect(runner.hasMatchingHooks?.(HookEventName.PostToolUse)).toBe(true);
++    expect(callback).not.toHaveBeenCalled();
++  });
++
+   it("groups visible hooks under one invocation with one terminal event per execution", async () => {
+     const events: SessionEvent[] = [];
+     const runner = createInMemoryHookRunner({
+--- a/apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts
++++ b/apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts
+@@ -15328,6 +15328,495 @@
+     });
+   });
+ 
++  it("schedules independent read-only Bash calls in parallel and keeps writes serial", async () => {
++    const sessionId = createSessionId("runtime-bash-dynamic-schedule");
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore: createTestSessionEventStore(),
++        modelFactory: createTestModelFactory({}),
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++      { id: "bash-write", name: "Bash", input: { command: "touch out.txt" } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1", "bash-read-2"], ["bash-write"]]);
++    expect(schedule.items.map((item) => item.canRunParallel)).toEqual([true, true, false]);
++  });
++
++  it("keeps read-only Bash calls serial when a PreToolUse hook may rewrite input", async () => {
++    const sessionId = createSessionId("runtime-bash-hook-schedule");
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore: createTestSessionEventStore(),
++        hookRunner: {
++          async run() {
++            return { additionalContexts: [] };
++          },
++          hasMatchingHooks(event) {
++            return event === HookEventName.PreToolUse;
++          },
++        },
++        modelFactory: createTestModelFactory({}),
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1"], ["bash-read-2"]]);
++  });
++
++  it("keeps directory-changing and explicit-background Bash calls out of parallel groups", async () => {
++    const sessionId = createSessionId("runtime-bash-cwd-background-schedule");
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore: createTestSessionEventStore(),
++        modelFactory: createTestModelFactory({}),
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-cd", name: "Bash", input: { command: "cd sub" } } as any,
++      { id: "bash-cd-ls", name: "Bash", input: { command: "cd sub && ls" } } as any,
++      {
++        id: "bash-background",
++        name: "Bash",
++        input: { command: "ls", run_in_background: true },
++      } as any,
++      { id: "bash-read", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([
++      ["bash-cd"],
++      ["bash-cd-ls"],
++      ["bash-background"],
++      ["bash-read"],
++    ]);
++  });
++
++  it("fails closed when a custom hook runner cannot report matching hooks", async () => {
++    const sessionId = createSessionId("runtime-bash-unknown-hook-schedule");
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore: createTestSessionEventStore(),
++        hookRunner: {
++          async run() {
++            return { additionalContexts: [] };
++          },
++        },
++        modelFactory: createTestModelFactory({}),
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1"], ["bash-read-2"]]);
++  });
++
++  it("fails closed when matching-hook inspection throws", async () => {
++    const sessionId = createSessionId("runtime-bash-hook-query-failure");
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore: createTestSessionEventStore(),
++        hookRunner: {
++          async run() {
++            return { additionalContexts: [] };
++          },
++          hasMatchingHooks() {
++            throw new Error("hook query unavailable");
++          },
++        },
++        modelFactory: createTestModelFactory({}),
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1"], ["bash-read-2"]]);
++  });
++
++  it("keeps read-only Bash calls serial when project permission rules require approval", async () => {
++    const sessionId = createSessionId("runtime-bash-ask-schedule");
++    const workingDirectory = "/tmp/zcode-bash-concurrency";
++    const projectID = projectIdFromDirectory(workingDirectory);
++    const sessionStore = new RecordingSessionStore();
++    await sessionStore.createSession({
++      id: sessionId,
++      projectID,
++      directory: workingDirectory,
++      slug: "bash-ask-schedule",
++      title: "bash ask schedule",
++      version: "test",
++    });
++    sessionStore.projectPermissions.set(projectID, {
++      version: 1,
++      ask: [{ toolName: "Bash" }],
++    });
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory },
++      {
++        eventStore: createTestSessionEventStore(),
++        modelFactory: createTestModelFactory({}),
++        sessionStore,
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1"], ["bash-read-2"]]);
++  });
++
++  it("falls back to serial Bash scheduling when permission rules cannot be loaded", async () => {
++    const sessionId = createSessionId("runtime-bash-permission-load-failure");
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore: createTestSessionEventStore(),
++        modelFactory: createTestModelFactory({}),
++        sessionStore: {
++          async getSession() {
++            throw new Error("permission store unavailable");
++          },
++        } as any,
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1"], ["bash-read-2"]]);
++  });
++
++  it("keeps read-only Bash calls serial when the effective permission decision is deny", async () => {
++    const sessionId = createSessionId("runtime-bash-deny-schedule");
++    const workingDirectory = "/tmp/zcode-bash-concurrency";
++    const projectID = projectIdFromDirectory(workingDirectory);
++    const sessionStore = new RecordingSessionStore();
++    await sessionStore.createSession({
++      id: sessionId,
++      projectID,
++      directory: workingDirectory,
++      slug: "bash-deny-schedule",
++      title: "bash deny schedule",
++      version: "test",
++    });
++    sessionStore.projectPermissions.set(projectID, {
++      version: 1,
++      deny: [{ toolName: "Bash" }],
++    });
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "build", workingDirectory },
++      {
++        eventStore: createTestSessionEventStore(),
++        modelFactory: createTestModelFactory({}),
++        sessionStore,
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1"], ["bash-read-2"]]);
++  });
++
++  it("uses the effective yolo permission decision instead of raw project ask rules", async () => {
++    const sessionId = createSessionId("runtime-bash-yolo-schedule");
++    const workingDirectory = "/tmp/zcode-bash-concurrency";
++    const projectID = projectIdFromDirectory(workingDirectory);
++    const sessionStore = new RecordingSessionStore();
++    await sessionStore.createSession({
++      id: sessionId,
++      projectID,
++      directory: workingDirectory,
++      slug: "bash-yolo-schedule",
++      title: "bash yolo schedule",
++      version: "test",
++    });
++    sessionStore.projectPermissions.set(projectID, {
++      version: 1,
++      ask: [{ toolName: "Bash" }],
++    });
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "yolo", workingDirectory },
++      {
++        eventStore: createTestSessionEventStore(),
++        modelFactory: createTestModelFactory({}),
++        sessionStore,
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1", "bash-read-2"]]);
++  });
++
++  it("respects maxConcurrency for dynamically safe Bash calls", async () => {
++    const sessionId = createSessionId("runtime-bash-concurrency-limit");
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      {
++        mode: "build",
++        toolConcurrency: { maxConcurrency: 1 },
++        workingDirectory: "/tmp/zcode-bash-concurrency",
++      },
++      {
++        eventStore: createTestSessionEventStore(),
++        modelFactory: createTestModelFactory({}),
++      },
++    );
++
++    const schedule = await runtime.scheduleTools([
++      { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } } as any,
++      { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } } as any,
++    ]);
++
++    expect(schedule.parallelGroups).toEqual([["bash-read-1"], ["bash-read-2"]]);
++  });
++
++  it("executes read-only Bash calls concurrently before a write call", async () => {
++    const sessionId = createSessionId("runtime-bash-actual-concurrency");
++    const eventStore = createTestSessionEventStore();
++    const commands: string[] = [];
++    let active = 0;
++    let maxActive = 0;
++    const executionPort: ExecutionPort = {
++      async run(request) {
++        commands.push(request.command.command);
++        active += 1;
++        maxActive = Math.max(maxActive, active);
++        await Promise.resolve();
++        active -= 1;
++        const now = new Date();
++        return {
++          status: "completed",
++          exitCode: 0,
++          stdout: { text: "ok", bytes: 2, truncated: false },
++          stderr: { text: "", bytes: 0, truncated: false },
++          durationMs: 1,
++          timedOut: false,
++          cancelled: false,
++          startedAt: now,
++          completedAt: now,
++        };
++      },
++    };
++    let modelCallCount = 0;
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "yolo", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore,
++        executionPort,
++        modelFactory: createTestModelFactory({
++          async generateText() {
++            modelCallCount += 1;
++            if (modelCallCount === 1) {
++              return {
++                finishReason: "tool-calls",
++                providerMetadata: undefined,
++                text: "",
++                toolCalls: [
++                  { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } },
++                  { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } },
++                  { id: "bash-write", name: "Bash", input: { command: "touch out.txt" } },
++                ],
++                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
++              };
++            }
++            return {
++              finishReason: "stop",
++              providerMetadata: undefined,
++              text: "done",
++              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
++            };
++          },
++        }),
++      },
++    );
++
++    await runtime.executeTurn("inspect the workspace");
++
++    expect(maxActive).toBe(2);
++    expect(commands).toEqual(["ls -la", "du -sh .", "touch out.txt"]);
++    const events = await eventStore.getEvents(sessionId);
++    expect(
++      events
++        .filter((event) => event.type === SessionEventType.ToolCallStarted)
++        .map((event) => (event.payload as { toolCallId: string }).toolCallId),
++    ).toEqual(["bash-read-1", "bash-read-2", "bash-write"]);
++  });
++
++  it("disables auto-background for Bash calls sharing a parallel foreground group", async () => {
++    const sessionId = createSessionId("runtime-bash-parallel-no-auto-background");
++    const eventStore = createTestSessionEventStore();
++    let foregroundRuns = 0;
++    let backgroundRuns = 0;
++    const executionPort: TestBashBackgroundLifecycleExecutionPort = {
++      async run() {
++        foregroundRuns += 1;
++        const now = new Date();
++        return {
++          status: "completed",
++          exitCode: 0,
++          stdout: { text: "ok", bytes: 2, truncated: false },
++          stderr: { text: "", bytes: 0, truncated: false },
++          durationMs: 1,
++          timedOut: false,
++          cancelled: false,
++          startedAt: now,
++          completedAt: now,
++        };
++      },
++      async runBashWithBackgroundLifecycle() {
++        backgroundRuns += 1;
++        return {
++          kind: "backgrounded",
++          task: {
++            taskId: "exec_bg",
++            status: "running",
++            startedAt: new Date(0),
++            outputPath: "/tmp/exec_bg-stdout.log",
++            stdoutPersistedOutputPath: "/tmp/exec_bg-stdout.log",
++            stderrPersistedOutputPath: "/tmp/exec_bg-stderr.log",
++          },
++        };
++      },
++    };
++    let modelCallCount = 0;
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "yolo", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore,
++        executionPort,
++        modelFactory: createTestModelFactory({
++          async generateText() {
++            modelCallCount += 1;
++            if (modelCallCount === 1) {
++              return {
++                finishReason: "tool-calls",
++                providerMetadata: undefined,
++                text: "",
++                toolCalls: [
++                  { id: "bash-read-1", name: "Bash", input: { command: "ls -la" } },
++                  { id: "bash-read-2", name: "Bash", input: { command: "du -sh ." } },
++                ],
++                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
++              };
++            }
++            return {
++              finishReason: "stop",
++              providerMetadata: undefined,
++              text: "done",
++              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
++            };
++          },
++        }),
++      },
++    );
++
++    await runtime.executeTurn("inspect the workspace");
++
++    expect(foregroundRuns).toBe(2);
++    expect(backgroundRuns).toBe(0);
++  });
++
++  it("preserves auto-background for a single read-only Bash call", async () => {
++    const sessionId = createSessionId("runtime-bash-single-auto-background");
++    let foregroundRuns = 0;
++    let backgroundRuns = 0;
++    const executionPort: TestBashBackgroundLifecycleExecutionPort = {
++      async run() {
++        foregroundRuns += 1;
++        throw new Error("foreground run should not be called");
++      },
++      async runBashWithBackgroundLifecycle() {
++        backgroundRuns += 1;
++        return {
++          kind: "backgrounded",
++          task: {
++            taskId: "exec_bg",
++            status: "running",
++            startedAt: new Date(0),
++            outputPath: "/tmp/exec_bg-stdout.log",
++            stdoutPersistedOutputPath: "/tmp/exec_bg-stdout.log",
++            stderrPersistedOutputPath: "/tmp/exec_bg-stderr.log",
++          },
++        };
++      },
++    };
++    let modelCallCount = 0;
++    const runtime = createTestAgentRuntime(
++      sessionId,
++      { mode: "yolo", workingDirectory: "/tmp/zcode-bash-concurrency" },
++      {
++        eventStore: createTestSessionEventStore(),
++        executionPort,
++        modelFactory: createTestModelFactory({
++          async generateText() {
++            modelCallCount += 1;
++            if (modelCallCount === 1) {
++              return {
++                finishReason: "tool-calls",
++                providerMetadata: undefined,
++                text: "",
++                toolCalls: [{ id: "bash-read", name: "Bash", input: { command: "ls -la" } }],
++                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
++              };
++            }
++            return {
++              finishReason: "stop",
++              providerMetadata: undefined,
++              text: "done",
++              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
++            };
++          },
++        }),
++      },
++    );
++
++    await runtime.executeTurn("inspect the workspace");
++
++    expect(foregroundRuns).toBe(0);
++    expect(backgroundRuns).toBe(1);
++  });
++
+   it("links the turn abort signal to model requests and tool execution", async () => {
+     const sessionId = createSessionId("runtime-tool-abort-signal");
+     const eventStore = createTestSessionEventStore();
