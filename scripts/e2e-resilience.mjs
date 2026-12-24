@@ -289,8 +289,8 @@ try {
   killTree(server);
   await waitForHttpDown(`${BASE}/api/server-info`, 10000);
   await page.waitForSelector(".reconnect-banner", { timeout: 15000 });
-  if (!(await page.locator(".conn-state").innerText()).includes("重连中")) {
-    throw new Error("topbar 未显示“重连中”");
+  if (!(await page.locator(".statusbar .conn-state").innerText()).includes("重连中")) {
+    throw new Error("状态栏未显示“重连中”");
   }
   await page.screenshot({ path: join(ARTIFACT_DIR, "reconnect-pending.png") });
 
@@ -306,9 +306,12 @@ try {
   if ((await page.locator(".reconnect-banner").count()) > 0) {
     throw new Error("重连成功后仍显示重连横幅");
   }
+  const expectedSessionTitle = titleBefore.split("/").slice(1).join("/").replace(/\s+/g, " ").trim();
+  log(`重连后期望会话标题：${expectedSessionTitle || titleBefore}`);
+  log(`重连后实际标题：${await page.locator(".title-block h1").innerText()}`);
   await page.waitForFunction(
-    (title) => document.querySelector(".title-block h1")?.textContent?.includes(title),
-    titleBefore,
+    (title) => (document.querySelector(".title-block h1")?.textContent ?? "").replace(/\s+/g, " ").includes(title),
+    expectedSessionTitle || titleBefore.replace(/\s+/g, " ").trim(),
     { timeout: 15000 },
   );
   const conversation = await page.locator(".conversation").innerText();
@@ -319,7 +322,7 @@ try {
   await page.screenshot({ path: join(ARTIFACT_DIR, "reconnect-restored.png") });
 
   log("检查设置页诊断面板");
-  await page.locator(".footer-button", { hasText: "设置" }).click();
+  await page.locator('.mode-rail-footer-button[aria-label="设置"]').click();
   await page.locator(".settings-nav-item", { hasText: "诊断" }).click();
   await page.waitForSelector(".diagnostics-actions", { timeout: 10000 });
   await page.waitForFunction(

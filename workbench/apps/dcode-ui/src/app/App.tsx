@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type RefObject, type MouseEvent as ReactMouseEvent } from "react";
 import { formatDuration, formatRelativeTime, formatTokens } from "../lib/format";
 import { CopyButton } from "../components/CopyButton";
 import { MarkdownView } from "../markdown/MarkdownView";
@@ -40,10 +40,13 @@ import { ShortcutHelp } from "./ShortcutHelp";
 import { Sidebar } from "./Sidebar";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
 import { Toast } from "../components/Toast";
 import { Icon } from "../components/Icon";
-import type { CommandItem as PaletteCommand } from "./commands";
-import { loadLayout, saveLayout, type LayoutView } from "./layout";
+import { restoreEditorFocus } from "./editorFocus";
+import { BrandMark } from "../components/BrandMark";
+import { DESKTOP_COMMANDS, type CommandItem as PaletteCommand } from "./commands";
+import { legacyDetailTab, loadLayout, loadSidebarWidth, normalizeLayoutTab, saveLayout, saveSidebarWidth, type LayoutView } from "./layout";
 import type { PanelsFixture } from "./panelsFixture";
 import { useZCodeSession } from "./useZCodeSession";
 import { DiffView } from "./DiffView";
@@ -111,7 +114,18 @@ import { connectionStatusView } from "../zcode/connectionStatus";
 import { useDelayedFlag } from "./useDelayedFlag";
 import { FOLLOW_THRESHOLD, isNearBottom, scrollMetrics, shouldOfferJump } from "./scrollFollow";
 import { workspaceKey } from "../zcode/workspaces";
+import { directoryName } from "../zcode/paths";
 import { uiStorage } from "../zcode/storage";
+import { useModeState } from "./useModeState";
+import { loadModeState, type Mode as AppMode } from "./modeState";
+import { ModeRail } from "./ModeRail";
+import { HomeView, type QuickStartPrompt } from "./HomeView";
+import { canSubmitComposer } from "./composerAvailability";
+import { DetailPanel, type DetailTab } from "./DetailPanel";
+import { ComposerMentionMenu, COMPOSER_MENTION_MENU_ID } from "./ComposerMentionMenu";
+import { detectMentionTrigger, insertMention, mentionedFilePaths, type MentionTrigger } from "./mentionCommands";
+import { normalizeWorkspaceFiles, workspaceFilesMissing } from "./workspaceFiles";
+import type { WorkspaceFileEntry } from "@zcode/shared";
 
 type View = LayoutView;
 
@@ -127,11 +141,13 @@ export function App() {
     status,
     error,
     reconnect,
+    osUser,
     send,
     stop,
     cancelBackgroundWork,
     readBackgroundBashOutput,
     newSession,
+    newSessionBusy,
     openSession,
     switchModel,
     switchMode,
@@ -188,20 +204,66 @@ export function App() {
     addWorkspace,
     listDirectory,
     getSystemInfo,
+    searchWorkspaceFiles,
+    checkWorkspaceFiles,
+    workspaceGit,
     removeWorkspace,
     renameWorkspace,
     switchWorkspace,
   } = useZCodeSession();
-  const [tab, setTab] = useState<View>(() => loadLayout(uiStorage).tab);
-  const [collapsed, setCollapsed] = useState(() => loadLayout(uiStorage).collapsed);
+  const initialLayout = useMemo(() => loadLayout(uiStorage), []);
+  const initialDetailTab = legacyDetailTab(initialLayout.tab);
+  const [tab, setTab] = useState<View>(() => normalizeLayoutTab(initialLayout.tab));
+  const [shellMode, setShellMode] = useState<AppMode>(() => loadModeState(uiStorage).activeMode);
+  const draftScopeId = shellMode === "code" ? workspacePath ?? null : null;
+  const draftSessionId = shellMode === "code" ? view.sessionId || "new" : "new";
+  const {
+    draft,
+    setDraft,
+    collapsed,
+    setCollapsed,
+    query: sessionQuery,
+    setQuery: setSessionQuery,
+    activeMode,
+    setActiveMode,
+    persistenceError,
+  } = useModeState({
+    mode: shellMode,
+    scopeId: draftScopeId,
+    sessionId: draftSessionId,
+    fallbackCollapsed: initialLayout.collapsed,
+  });
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [sidebarWidth, setSidebarWidth] = useState(() => loadSidebarWidth(uiStorage));
+  const [detailOpen, setDetailOpen] = useState(() => Boolean(initialDetailTab) && view.rows.length > 0);
+  const [detailTab, setDetailTab] = useState<DetailTab>(initialDetailTab ?? "trace");
+  const initialDetailPendingRef = useRef(Boolean(initialDetailTab));
+  const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const paletteReturnFocusRef = useRef<{ element: HTMLElement; start?: number; end?: number } | undefined>(undefined);
+  const [settingsSectionRequest, setSettingsSectionRequest] = useState<{ nonce: number; section: "commands" | "about" | "diagnostics" }>();
+  const [composerContextMenu, setComposerContextMenu] = useState<{ x: number; y: number }>();
+  const [quickStartPrompt, setQuickStartPrompt] = useState<QuickStartPrompt>();
   const [sendError, setSendError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const [followRequest, setFollowRequest] = useState(0);
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashTrigger, setSlashTrigger] = useState<SlashTrigger>();
   const [slashIndex, setSlashIndex] = useState(0);
+  const [mentionOpen, setMentionOpen] = useState(false);
+  const [mentionTrigger, setMentionTrigger] = useState<MentionTrigger>();
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [mentionItems, setMentionItems] = useState<WorkspaceFileEntry[]>([]);
+  const [selectedReferences, setSelectedReferences] = useState<WorkspaceFileEntry[]>([]);
+  const [mentionLoading, setMentionLoading] = useState(false);
+  const [mentionError, setMentionError] = useState<string>();
+
+  useEffect(() => {
+    saveSidebarWidth(uiStorage, sidebarWidth);
+  }, [sidebarWidth]);
+  const mentionRequestId = useRef(0);
   const composerRef = useRef<HTMLElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composingRef = useRef(false);
@@ -229,12 +291,35 @@ export function App() {
     setSlashIndex((current) => Math.min(current, Math.max(0, slashItems.length - 1)));
   }, [slashItems.length, slashOpen]);
 
+  useEffect(() => {
+    if (!mentionOpen || !mentionTrigger || activeMode !== "code") return;
+    const requestId = ++mentionRequestId.current;
+    setMentionLoading(true);
+    setMentionError(undefined);
+    const timer = window.setTimeout(() => {
+      void searchWorkspaceFiles(mentionTrigger.query)
+        .then((entries) => {
+          if (mentionRequestId.current !== requestId) return;
+          setMentionItems(normalizeWorkspaceFiles(entries));
+          setMentionIndex(0);
+        })
+        .catch((cause: unknown) => {
+          if (mentionRequestId.current !== requestId) return;
+          setMentionItems([]);
+          setMentionError(cause instanceof Error ? cause.message : String(cause));
+        })
+        .finally(() => {
+          if (mentionRequestId.current === requestId) setMentionLoading(false);
+        });
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [activeMode, mentionOpen, mentionTrigger, searchWorkspaceFiles]);
+
   const initialConnectingVisible = useDelayedFlag(status === "connecting", 1200);
   const connectionView = connectionStatusView(status, {
     reconnect,
     initialConnectingVisible,
   });
-  const [sessionQuery, setSessionQuery] = useState("");
   const [renamingId, setRenamingId] = useState<string>();
   const [renameDraft, setRenameDraft] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -271,9 +356,9 @@ export function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [dark, setDark] = useState(() => {
     try {
-      return uiStorage.getItem("dcode-theme") === "dark";
+      return uiStorage.getItem("dcode-theme") !== "light";
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -289,16 +374,26 @@ export function App() {
   const currentSession = allSessions.find((session) => session.sessionId === view.sessionId);
   const title = view.meta?.title || currentSession?.title || "新会话";
   const currentIsArchived = archivedSessions.some((session) => session.sessionId === view.sessionId);
+  // Empty sessions are not history. Only add an optimistic row after the
+  // conversation has real content, otherwise repeated "new session" clicks
+  // create a changing list of placeholder entries before the first message.
   const sidebarSessions =
+    rows.length > 0 &&
     view.sessionId &&
     !currentIsArchived &&
     !sessions.some((session) => session.sessionId === view.sessionId) &&
     (!sessionQuery || title.toLowerCase().includes(sessionQuery.trim().toLowerCase()))
       ? [{ sessionId: view.sessionId, title, lastActivityAt: Date.now() }, ...sessions]
-      : sessions;
+      : rows.length > 0
+        ? sessions
+        : sessions.filter((session) => String(session.title ?? "").trim() !== "新会话");
   const workspaceLabel =
     workspaces.find((entry) => workspaceKey(entry.path) === workspaceKey(workspacePath ?? ""))
       ?.label ?? "workspace";
+  const projectName = workspacePath ? directoryName(workspacePath) : undefined;
+  const gitBranch = workspaceGit?.isRepository && workspaceGit.headRefType === "branch"
+    ? workspaceGit.branchName ?? undefined
+    : undefined;
   const model =
     view.config?.model ?? view.config?.modelSelection?.modelId ?? "未选择模型";
   const contextInfo = contextDemo ?? normalizeContextUsage(view.usage);
@@ -306,14 +401,16 @@ export function App() {
     () => subagentItems(insights?.subagentSnapshot ?? view.subagents, rows),
     [insights?.subagentSnapshot, rows, view.subagents],
   );
-  const headerSubagents = contextDemo ? DEMO_SUBAGENTS : subagentList;
-  const runningHeaderSubagents = headerSubagents.filter((item) => item.status === "running").length;
   const todos = mergeInsightTodos(view.plan, insights?.todos ?? []);
   const panelInsights = contextDemo ? DEMO_INSIGHTS : insights;
   const panelSubagents = contextDemo ? DEMO_SUBAGENTS : subagentList;
+  const headerSubagents = contextDemo ? DEMO_SUBAGENTS : subagentList;
+  const runningHeaderSubagents = headerSubagents.filter((item) => item.status === "running").length;
   const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
+  const unsupportedMode = activeMode !== "code";
+  const codeHome = activeMode === "code" && tab === "chat" && rows.length === 0;
   const sessionSnapshotReady = Boolean(view.sessionId && view.logEpoch);
   const closeToast = useCallback(() => setToast(undefined), []);
   const notify = useCallback(
@@ -331,7 +428,40 @@ export function App() {
   const interaction = firstBlockingInteraction(view.pendingInteractions);
   const interactionId = interaction?.interactionId;
   const interactionKind = interaction?.payload?.kind ?? interaction?.kind;
-  const activeMode = normalizeAccessMode(view.config?.mode);
+  const permissionMode = normalizeAccessMode(view.config?.mode);
+  const codeRunActive = running || allSessions.some((session) => sessionStatusForRail(session));
+  const codePending = Boolean(interactionId);
+  const canSubmit = canSubmitComposer({
+    draft,
+    connected,
+    sessionSnapshotReady,
+    sending,
+    running,
+    providers: view.providers ?? [],
+    config: view.config ?? {},
+    fallbackModel: model,
+  });
+
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+    requestAnimationFrame(() => restoreEditorFocus(paletteReturnFocusRef.current, () => undefined));
+  }, []);
+
+  useEffect(() => {
+    if (!initialDetailPendingRef.current || !sessionSnapshotReady) return;
+    initialDetailPendingRef.current = false;
+    if (rows.length > 0) setDetailOpen(true);
+  }, [rows.length, sessionSnapshotReady]);
+
+  const changeMode = useCallback((next: AppMode) => {
+    setShellMode(next);
+    setActiveMode(next);
+    setMobileSidebarOpen(false);
+    setDetailOpen(false);
+    setSlashOpen(false);
+    setMentionOpen(false);
+    if (next !== "code" || tab === "settings") setTab("chat");
+  }, [setActiveMode, tab]);
 
   useEffect(() => {
     if (!interactionId) return;
@@ -359,6 +489,10 @@ export function App() {
     const created = await newSession();
     if (!created) return;
     const preferred = readPreferredAccessMode(uiStorage, workspacePath);
+    if (preferred === "yolo") {
+      await switchMode("build");
+      return;
+    }
     if (!preferred || preferred === "build") return;
     try {
       await switchMode(preferred);
@@ -370,6 +504,28 @@ export function App() {
       );
     }
   }, [newSession, switchMode, workspacePath]);
+
+  const requestNewSession = useCallback(() => {
+    if (activeMode !== "code") {
+      changeMode("code");
+      return;
+    }
+    const pristine =
+      codeHome &&
+      !draft.trim() &&
+      !running &&
+      !interactionId &&
+      !currentIsArchived &&
+      (view.backgroundWorks?.length ?? 0) === 0 &&
+      title === "新会话";
+    if (pristine) {
+      setTab("chat");
+      setDetailOpen(false);
+      requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
+      return;
+    }
+    void startNewSession();
+  }, [activeMode, changeMode, codeHome, currentIsArchived, draft, interactionId, running, startNewSession, title, view.backgroundWorks]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -395,6 +551,10 @@ export function App() {
   }, [dark]);
 
   useEffect(() => {
+    setSelectedReferences([]);
+  }, [draftScopeId, draftSessionId, shellMode]);
+
+  useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing = Boolean(
@@ -405,9 +565,35 @@ export function App() {
             target.isContentEditable),
       );
 
+      if (event.ctrlKey && !event.altKey && !event.metaKey && window.dcodeDesktop?.runWindowCommand) {
+        const key = event.key.toLowerCase();
+        const shortcut = key === "r" ? "reload"
+          : key === "=" || key === "+" ? "zoom-in"
+          : key === "-" ? "zoom-out"
+          : key === "0" ? "zoom-reset"
+          : event.shiftKey && key === "i" ? "toggle-devtools"
+          : undefined;
+        if (shortcut) {
+          event.preventDefault();
+          void invokeWindowCommand(shortcut).catch((cause: unknown) => {
+            setSendError(cause instanceof Error ? cause.message : String(cause));
+          });
+          return;
+        }
+      }
+
       if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setPaletteOpen((value) => !value);
+        if (paletteOpen) {
+          closePalette();
+        } else {
+          const element = document.activeElement as HTMLElement | null;
+          const selection = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
+            ? { start: element.selectionStart ?? undefined, end: element.selectionEnd ?? undefined }
+            : {};
+          paletteReturnFocusRef.current = element ? { element, ...selection } : undefined;
+          setPaletteOpen(true);
+        }
         setHelpOpen(false);
         return;
       }
@@ -415,30 +601,56 @@ export function App() {
       if (paletteOpen || helpOpen) {
         if (event.key === "Escape") {
           event.preventDefault();
-          setPaletteOpen(false);
+          if (paletteOpen) closePalette();
           setHelpOpen(false);
         }
+        return;
+      }
+
+      if (event.ctrlKey && !event.altKey && !event.metaKey && ["1", "2", "3"].includes(event.key)) {
+        event.preventDefault();
+        changeMode(event.key === "1" ? "code" : event.key === "2" ? "chat" : "work");
         return;
       }
 
       if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === ",") {
         event.preventDefault();
         setTab("settings");
+        setDetailOpen(false);
         return;
       }
 
       if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
-        if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen((value) => !value);
+        if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen((value) => !value);
         else setCollapsed((value) => !value);
         return;
       }
 
       if (event.ctrlKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
-        setTab("chat");
-        void startNewSession();
+        if (activeMode === "code") {
+          setTab("chat");
+          requestNewSession();
+        } else {
+          setDraft("");
+          requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".mode-draft-input")?.focus());
+        }
         return;
+      }
+
+      if (event.key === "Escape") {
+        if (mobileSidebarOpen) {
+          event.preventDefault();
+          setMobileSidebarOpen(false);
+          return;
+        }
+        if (detailOpen) {
+          event.preventDefault();
+          setDetailOpen(false);
+          detailTriggerRef.current?.focus();
+          return;
+        }
       }
 
       if (
@@ -455,7 +667,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [startNewSession, paletteOpen, helpOpen]);
+  }, [activeMode, changeMode, closePalette, detailOpen, mobileSidebarOpen, setDraft, startNewSession, paletteOpen, helpOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -579,24 +791,50 @@ export function App() {
     ) {
       setPendingNewSessionPath(undefined);
       setTab("chat");
-      void startNewSession();
+      requestNewSession();
     }
   }, [pendingNewSessionPath, status, workspacePath, startNewSession]);
 
   const submit = async () => {
+    if (activeMode !== "code") {
+      setSendError("当前模式尚未接入独立服务，不会发送给 Code 代理。");
+      return;
+    }
     const text = draft.trim();
-    if (!text || !connected || sending) return;
-    setDraft("");
+    if (!canSubmit || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
     setSlashOpen(false);
+    setMentionOpen(false);
     setSlashTrigger(undefined);
+    setMentionTrigger(undefined);
     setFollowRequest((current) => current + 1);
     setSendError(undefined);
-    setSending(true);
     try {
+      const structured = selectedReferences.filter((reference) => text.includes(`@${reference.relativePath}`));
+      const structuredPaths = new Set(structured.map((reference) => reference.relativePath.replace(/\\/g, "/")));
+      const references = [
+        ...structured.map((reference) => reference.relativePath),
+        ...mentionedFilePaths(text).filter((path) => !structuredPaths.has(path.replace(/\\/g, "/"))),
+      ];
+      if (references.length > 0) {
+        const checked = await checkWorkspaceFiles(references);
+        const missing = workspaceFilesMissing(checked, checked.map((entry) => entry.path));
+        if (missing.length > 0) {
+          throw new Error(`引用文件不存在或不可访问：${missing.join("、")}。请重新选择后再发送。`);
+        }
+      }
       await send(text);
+      // ACK accepts this exact version. Preserve anything typed while the
+      // request was in flight instead of clearing a newer draft.
+      if (draftRef.current.trim() === text) {
+        setDraft("");
+        setSelectedReferences([]);
+      }
     } catch (cause) {
       setSendError(cause instanceof Error ? cause.message : String(cause));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -617,7 +855,20 @@ export function App() {
   const onComposerChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.target.value;
     setDraft(value);
-    updateSlashState(value, event.target.selectionStart ?? value.length);
+    setSelectedReferences((current) => current.filter((reference) => value.includes(`@${reference.relativePath}`)));
+    const caret = event.target.selectionStart ?? value.length;
+    const mention = detectMentionTrigger(value, caret);
+    if (mention) {
+      setMentionTrigger(mention);
+      setMentionOpen(true);
+      setMentionIndex(0);
+      setSlashOpen(false);
+      setSlashTrigger(undefined);
+      return;
+    }
+    setMentionOpen(false);
+    setMentionTrigger(undefined);
+    updateSlashState(value, caret);
   };
 
   const selectSlashItem = (index: number) => {
@@ -633,7 +884,44 @@ export function App() {
     });
   };
 
+  const selectMention = (index: number) => {
+    const item = mentionItems[index];
+    if (!item || !mentionTrigger) return;
+    const next = insertMention(draft, mentionTrigger, `@${item.relativePath}`);
+    setDraft(next.draft);
+    setSelectedReferences((current) => current.some((reference) => reference.path === item.path) ? current : [...current, item]);
+    setMentionOpen(false);
+    setMentionTrigger(undefined);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
   const onComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionOpen && !composingRef.current && !isComposingKeyboardEvent(event.nativeEvent)) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setMentionIndex((current) => (mentionItems.length === 0 ? 0 : (current + 1) % mentionItems.length));
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setMentionIndex((current) => (mentionItems.length === 0 ? 0 : (current - 1 + mentionItems.length) % mentionItems.length));
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        if (mentionItems.length > 0) selectMention(mentionIndex);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMentionOpen(false);
+        setMentionTrigger(undefined);
+        return;
+      }
+    }
     if (slashOpen && !composingRef.current && !isComposingKeyboardEvent(event.nativeEvent)) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
@@ -737,7 +1025,7 @@ export function App() {
 
   const newSessionInWorkspace = (path: string) => {
     if (workspacePath && workspaceKey(path) === workspaceKey(workspacePath)) {
-      void startNewSession();
+      requestNewSession();
       return;
     }
     setPendingNewSessionPath(path);
@@ -797,24 +1085,10 @@ export function App() {
   };
 
   const paletteCommands: PaletteCommand[] = [
-    { id: "new-session", label: "新建会话", group: "操作", keywords: "new session", hint: "Ctrl N" },
-    {
-      id: "toggle-theme",
-      label: dark ? "切换到亮色主题" : "切换到暗色主题",
-      group: "外观",
-      keywords: "theme dark light 主题",
-    },
+    ...DESKTOP_COMMANDS,
     { id: "tab-chat", label: "回到对话", group: "视图", keywords: "chat 对话" },
     { id: "tab-trace", label: "查看轨迹", group: "视图", keywords: "trace 轨迹" },
     { id: "tab-mcp", label: "打开能力页", group: "视图", keywords: "capabilities mcp skills" },
-    { id: "tab-settings", label: "打开设置", group: "视图", keywords: "settings provider 模型", hint: "Ctrl ," },
-    {
-      id: "toggle-sidebar",
-      label: collapsed ? "展开侧边栏" : "折叠侧边栏",
-      group: "视图",
-      keywords: "sidebar 侧栏",
-      hint: "Ctrl B",
-    },
     ...workspaces.map((entry) => ({
       id: `workspace:${entry.path}`,
       label: `切换到工作区：${entry.label}`,
@@ -822,7 +1096,6 @@ export function App() {
       keywords: entry.path,
     })),
     { id: "focus-search", label: "聚焦会话搜索", group: "导航", keywords: "search session 搜索" },
-    { id: "help", label: "查看快捷键帮助", group: "帮助", keywords: "shortcut help", hint: "?" },
     ...sessions.slice(0, 8).map((session) => ({
       id: `session:${session.sessionId}`,
       label: `会话：${session.title || "新会话"}`,
@@ -831,39 +1104,211 @@ export function App() {
     })),
   ];
 
+  const openSettingsSection = (section: "commands" | "about" | "diagnostics") => {
+    setTab("settings");
+    setDetailOpen(false);
+    setSettingsSectionRequest({ nonce: Date.now(), section });
+  };
+
+  const openDetails = (next: DetailTab) => {
+    if (activeMode !== "code") changeMode("code");
+    setDetailTab(next === "chat" ? "trace" : next);
+    setDetailOpen(true);
+  };
+
+  const requestQuickStart = (prompt: QuickStartPrompt) => {
+    if (draft.trim()) {
+      setQuickStartPrompt(prompt);
+      return;
+    }
+    setDraft(prompt.prompt);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const applyQuickStart = (replace: boolean) => {
+    if (!quickStartPrompt) return;
+    setDraft((current) => replace ? quickStartPrompt.prompt : `${current.trimEnd()}\n${quickStartPrompt.prompt}`);
+    if (replace) setSelectedReferences([]);
+    setQuickStartPrompt(undefined);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
   const runCommand = (id: string) => {
+    const returnFocus = paletteReturnFocusRef.current;
     setPaletteOpen(false);
+    const restoreEditor = (invoke: () => void) => {
+      requestAnimationFrame(() => restoreEditorFocus(returnFocus, invoke));
+    };
     if (id === "new-session") {
-      setTab("chat");
-      void startNewSession();
-    } else if (id === "toggle-theme") {
+      if (activeMode === "code") {
+        setTab("chat");
+        requestNewSession();
+      } else {
+        setDraft("");
+      }
+    } else if (id === "theme") {
       setDark((value) => !value);
     } else if (id === "tab-chat") {
+      changeMode("code");
       setTab("chat");
     } else if (id === "tab-trace") {
-      setTab("trace");
+      openDetails("trace");
     } else if (id === "tab-mcp") {
-      setTab("mcp");
-    } else if (id === "tab-settings") {
+      openDetails("mcp");
+    } else if (id === "settings") {
       setTab("settings");
+      setDetailOpen(false);
+    } else if (id === "about") {
+      openSettingsSection("about");
+    } else if (id === "diagnostics") {
+      openSettingsSection("diagnostics");
+    } else if (id === "shortcuts") {
+      setHelpOpen(true);
+    } else if (id === "plugins") {
+      openDetails("mcp");
+    } else if (id === "toggle-details") {
+      if (detailOpen) {
+        setDetailOpen(false);
+        detailTriggerRef.current?.focus();
+      } else {
+        openDetails("trace");
+      }
     } else if (id === "toggle-sidebar") {
-      if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen((value) => !value);
+      if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen((value) => !value);
       else setCollapsed((value) => !value);
+    } else if (id === "mode-code" || id === "mode-chat" || id === "mode-work") {
+      changeMode(id === "mode-code" ? "code" : id === "mode-chat" ? "chat" : "work");
+    } else if (id === "open-workspace") {
+      if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(true);
+      else setCollapsed(false);
+      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.section-action[aria-label="添加工作区"]')?.click());
     } else if (id.startsWith("workspace:")) {
       switchWorkspace(id.slice("workspace:".length));
     } else if (id === "focus-search") {
-      if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(true);
+      if (activeMode !== "code") return;
+      if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(true);
       else setCollapsed(false);
-      requestAnimationFrame(() => {
-        document.querySelector<HTMLInputElement>(".session-search")?.focus();
-      });
-    } else if (id === "help") {
-      setHelpOpen(true);
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".session-search")?.focus());
     } else if (id.startsWith("session:")) {
+      changeMode("code");
       setTab("chat");
       void openSession(id.slice("session:".length));
+    } else if (id === "toggle-terminal") {
+      notify("终端服务尚未接入", "error");
+    } else if (id === "open-logs" || id === "reload" || id === "quit" || id.startsWith("zoom-") || id === "toggle-devtools") {
+      void invokeWindowCommand(id).catch((cause: unknown) => notify(cause instanceof Error ? cause.message : String(cause), "error"));
+    } else if (id.startsWith("edit-")) {
+      restoreEditor(() => {
+        void invokeWindowCommand(id).catch((cause: unknown) => notify(cause instanceof Error ? cause.message : String(cause), "error"));
+      });
     }
   };
+
+  useEffect(() => {
+    if (!codeHome || !connected) return;
+    const frame = requestAnimationFrame(() => textareaRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [codeHome, connected]);
+
+  const openMentionPicker = () => {
+    const prefix = draft.length > 0 && !/\s$/u.test(draft) ? " " : "";
+    const start = draft.length + prefix.length;
+    setDraft(`${draft}${prefix}@`);
+    setMentionTrigger({ start, end: start + 1, query: "" });
+    setMentionOpen(true);
+    setMentionIndex(0);
+    setSlashOpen(false);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(start + 1, start + 1);
+    });
+  };
+
+  const capabilitiesView = (
+    <CapabilitiesView
+      items={mcpServers}
+      loading={mcpLoading}
+      error={mcpError}
+      onRefresh={() => void refreshMcp()}
+      observedTools={observedMcpTools}
+      skills={skills}
+      skillsLoading={skillsLoading}
+      skillsError={skillsError}
+      onRefreshSkills={() => void refreshSkills()}
+      commands={commands}
+      commandsLoading={commandsLoading}
+      commandsError={commandsError}
+      onRefreshCommands={() => void refreshCommands()}
+      onUseCommand={(name) => {
+        setDraft(`/${name} `);
+        setDetailOpen(false);
+        setTab("chat");
+      }}
+    />
+  );
+
+  const composerContextItems: ContextMenuItem[] = [
+    { id: "edit-undo", label: "撤销" },
+    { id: "edit-redo", label: "重做" },
+    { id: "edit-cut", label: "剪切" },
+    { id: "edit-copy", label: "复制" },
+    { id: "edit-paste", label: "粘贴" },
+    { id: "edit-select-all", label: "全选" },
+  ].map((item) => ({
+    ...item,
+    onSelect: () => {
+      void invokeWindowCommand(item.id).catch((cause: unknown) => notify(cause instanceof Error ? cause.message : String(cause), "error"));
+    },
+  }));
+
+  const composer = (
+    <Composer
+      draft={draft}
+      sectionRef={composerRef}
+      textareaRef={textareaRef}
+      onChange={onComposerChange}
+      onCompositionStart={() => {
+        composingRef.current = true;
+      }}
+      onCompositionEnd={() => {
+        composingRef.current = false;
+      }}
+      slashOpen={slashOpen}
+      slashActiveId={slashOpen && slashItems.length > 0 ? composerCommandOptionId(slashIndex) : undefined}
+      mentionOpen={mentionOpen}
+      mentionActiveId={mentionOpen && mentionItems.length > 0 ? `composer-mention-option-${mentionIndex}` : undefined}
+      references={selectedReferences}
+      onRemoveReference={(path) => {
+        const reference = selectedReferences.find((item) => item.path === path);
+        if (reference) setDraft((current) => current.replace(`@${reference.relativePath}`, "").trimStart());
+        setSelectedReferences((current) => current.filter((item) => item.path !== path));
+      }}
+      onAddContext={openMentionPicker}
+      home={codeHome}
+      disabled={!connected || sending || !sessionSnapshotReady}
+      running={running}
+      sendDisabled={!canSubmit}
+      providers={view.providers}
+      config={view.config}
+      model={model}
+      mode={permissionMode}
+      autoOpenMode={modeDemo}
+      onSwitchMode={changeAccessMode}
+      onSwitchModel={switchModel}
+      autoOpenModel={modelDemo}
+      onKeyDown={onComposerKeyDown}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setComposerContextMenu({ x: event.clientX, y: event.clientY });
+      }}
+      onSend={() => void submit()}
+      onStop={() =>
+        void stop().catch((cause: unknown) => {
+          setSendError(cause instanceof Error ? cause.message : String(cause));
+        })
+      }
+    />
+  );
 
   if (visualRows) {
     return (
@@ -950,6 +1395,9 @@ export function App() {
   return (
     <div
       className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}
+      style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+      data-mode={activeMode}
+      data-connection-state={status}
       data-session-state={
         sessionBootstrapping || (view.sessionId && !sessionSnapshotReady)
           ? "loading"
@@ -960,11 +1408,23 @@ export function App() {
               : "idle"
       }
     >
+      <ModeRail
+        mode={activeMode}
+        running={codeRunActive}
+        pending={codePending}
+        onChange={changeMode}
+        onOpenPlugins={() => openDetails("mcp")}
+        onOpenSettings={() => setTab("settings")}
+        userName={osUser}
+        activeView={tab === "settings" ? "settings" : detailOpen && detailTab === "mcp" ? "plugins" : undefined}
+      />
+      {activeMode === "code" ? (
       <Sidebar
         workspaces={workspaces}
         activeWorkspacePath={workspacePath}
         connectionStatus={status}
         workspaceBusy={workspaceBusy}
+        newSessionBusy={newSessionBusy}
         sessions={sidebarSessions}
         archived={archivedFiltered}
         archivedLoading={archivedLoading}
@@ -974,7 +1434,6 @@ export function App() {
         activeRunning={running}
         renamingId={renamingId}
         renameDraft={renameDraft}
-        activeView={tab === "settings" ? "settings" : tab === "mcp" ? "plugins" : undefined}
         onQueryChange={setSessionQuery}
         onToggleArchived={toggleArchived}
         onOpenSession={(sessionId) => {
@@ -983,7 +1442,7 @@ export function App() {
         }}
         onNewSession={() => {
           setTab("chat");
-          void startNewSession();
+          requestNewSession();
         }}
         onNewSessionInWorkspace={newSessionInWorkspace}
         onArchive={requestArchive}
@@ -999,20 +1458,27 @@ export function App() {
         onRemoveWorkspace={removeWorkspaceWithNotice}
         onRenameWorkspace={renameWorkspaceWithNotice}
         notify={notify}
-        onOpenPlugins={() => {
-          setTab("mcp");
-          setMobileSidebarOpen(false);
-        }}
-        onOpenSettings={() => {
-          setTab("settings");
-          setMobileSidebarOpen(false);
-        }}
         onCollapse={() => {
-          if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(false);
+          if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(false);
           else setCollapsed(true);
         }}
         onCloseMobile={() => setMobileSidebarOpen(false)}
+        sidebarWidth={sidebarWidth}
+        onSidebarWidthChange={setSidebarWidth}
       />
+      ) : (
+        <ModeSidebar
+          mode={activeMode}
+          query={sessionQuery}
+          onQueryChange={setSessionQuery}
+          onCollapse={() => {
+            if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(false);
+            else setCollapsed(true);
+          }}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+          onReturnCode={() => changeMode("code")}
+        />
+      )}
 
       <div
         className="mobile-sidebar-backdrop"
@@ -1027,93 +1493,31 @@ export function App() {
             className="icon-button sidebar-toggle"
             aria-label="展开侧边栏"
             onClick={() => {
-              if (window.matchMedia("(max-width: 900px)").matches) setMobileSidebarOpen(true);
+              if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(true);
               else setCollapsed(false);
             }}
           >
             <Icon name="panel-left" />
           </button>
           <div className="title-block">
-            <h1>{tab === "settings" ? "设置" : title}</h1>
-            <span className="subtitle">
+            <h1>
               {tab === "settings" ? (
-                "模型连接 · 运行信息 · 诊断"
-              ) : (
+                "设置"
+              ) : activeMode === "code" ? (
                 <>
-                  {workspaceLabel} · {model}
-                  {connectionView ? (
-                    <>
-                      {" · "}
-                      {connectionView.connected ? (
-                        <span
-                          className="conn-state connected"
-                          title={connectionView.label}
-                          aria-label={connectionView.label}
-                        >
-                          <span className="conn-dot" aria-hidden="true" />
-                          <span className="sr-only">{connectionView.label}</span>
-                        </span>
-                      ) : (
-                        <span className={`conn-state ${connectionView.tone}`} role="status">
-                          {connectionView.label}
-                        </span>
-                      )}
-                    </>
-                  ) : null}
+                  <Icon name="folder" size={15} />
+                  <span className="title-project" title={workspacePath}>{projectName || workspaceLabel}</span>
+                  <span className="title-separator">/</span>
+                  <span className="title-session" title={title}>{title}</span>
                 </>
+              ) : activeMode === "chat" ? (
+                "对话"
+              ) : (
+                "工作"
               )}
-            </span>
+            </h1>
           </div>
-          {tab !== "settings" ? (
-            <nav
-              className="view-tabs"
-              aria-label="会话视图"
-              data-active-index={{ chat: 0, trace: 1, context: 2, mcp: 3 }[tab] ?? 0}
-            >
-              <button
-                className={tab === "chat" ? "view-tab active" : "view-tab"}
-                onClick={() => setTab("chat")}
-              >
-                对话
-              </button>
-              <button
-                className={tab === "trace" ? "view-tab active" : "view-tab"}
-                onClick={() => setTab("trace")}
-              >
-                轨迹
-              </button>
-              <button
-                className={tab === "context" ? "view-tab active" : "view-tab"}
-                onClick={() => setTab("context")}
-              >
-                上下文
-              </button>
-              <button
-                className={tab === "mcp" ? "view-tab active" : "view-tab"}
-                onClick={() => setTab("mcp")}
-              >
-                能力
-              </button>
-            </nav>
-          ) : null}
           <div className="topbar-actions">
-            {tab !== "settings" && headerSubagents.length > 0 ? (
-              <button
-                type="button"
-                className={`subagent-entry${runningHeaderSubagents > 0 ? " running" : ""}`}
-                aria-label={`子智能体 ${runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}`}
-                aria-haspopup="dialog"
-                aria-expanded={showContext && insightsFocus === "subagents"}
-                title="查看子智能体"
-                onClick={() => openInsights("subagents")}
-              >
-                <Icon name="agents" size={16} />
-                <span className="subagent-entry-title">子智能体</span>
-                <span className="subagent-entry-count">
-                  {runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}
-                </span>
-              </button>
-            ) : null}
             {tab === "settings" ? (
               <button
                 type="button"
@@ -1121,22 +1525,58 @@ export function App() {
                 onClick={() => setTab("chat")}
               >
                 <Icon name="chevron-right" size={14} />
-                返回对话
+                返回
               </button>
+            ) : activeMode === "code" ? (
+              <>
+                {headerSubagents.length > 0 ? (
+                  <button
+                    type="button"
+                    className={`subagent-entry${runningHeaderSubagents > 0 ? " running" : ""}`}
+                    aria-label={`子智能体 ${runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={showContext && insightsFocus === "subagents"}
+                    title="查看子智能体"
+                    onClick={() => openInsights("subagents")}
+                  >
+                    <Icon name="agents" size={16} />
+                    <span className="subagent-entry-title">子智能体</span>
+                    <span className="subagent-entry-count">
+                      {runningHeaderSubagents > 0 ? runningHeaderSubagents : headerSubagents.length}
+                    </span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="终端"
+                  title="终端尚未接入"
+                  disabled
+                >
+                  <Icon name="terminal" size={16} />
+                </button>
+                <button
+                  ref={detailTriggerRef}
+                  type="button"
+                  className="icon-button"
+                  aria-label="打开详情面板"
+                  aria-expanded={detailOpen}
+                  title="详情面板"
+                  onClick={() => detailOpen ? setDetailOpen(false) : openDetails("trace")}
+                >
+                  <Icon name="panel-right" size={16} />
+                </button>
+              </>
             ) : null}
-            <button
-              className="icon-button"
-              aria-label={dark ? "切换到浅色主题" : "切换到深色主题"}
-              onClick={() => setDark((value) => !value)}
-            >
-              <Icon name={dark ? "sun" : "moon"} />
-            </button>
+            <WindowControls />
           </div>
         </header>
 
-        {sessionActionError || archivedError || sendError || (status === "error" && error) ? (
+        {sessionActionError || archivedError || sendError || persistenceError || (status === "error" && error) ? (
           <div className="error-banner" role="alert">
-            {sessionActionError ?? sendError ?? archivedError ?? error}
+            {persistenceError
+              ? "模式草稿或侧栏状态未能保存，当前内容仍保留在内存中。"
+              : sessionActionError ?? sendError ?? archivedError ?? error}
           </div>
         ) : null}
 
@@ -1148,7 +1588,7 @@ export function App() {
           </div>
         ) : null}
 
-        {connected && !view.sessionId && tab !== "settings" ? (
+        {activeMode === "code" && connected && !view.sessionId && tab !== "settings" ? (
           <div className="session-cta" role="status">
             <div className="session-cta-text">
               <strong>
@@ -1188,14 +1628,14 @@ export function App() {
           </div>
         ) : null}
 
-        {interaction && interactionKind === "permission" ? (
+        {activeMode === "code" && interaction && interactionKind === "permission" ? (
           <ApprovalPanel
             key={interaction.interactionId}
             interaction={interaction}
             onResolve={resolveInteraction}
           />
         ) : null}
-        {interaction && interactionKind === "userInput" ? (
+        {activeMode === "code" && interaction && interactionKind === "userInput" ? (
           <UserInputPanel
             key={interaction.interactionId}
             interaction={interaction}
@@ -1203,7 +1643,7 @@ export function App() {
           />
         ) : null}
 
-        {view.plan ? <PlanPanel plan={view.plan} /> : null}
+        {activeMode === "code" && view.plan ? <PlanPanel plan={view.plan} /> : null}
 
         {rewindTarget ? (
           <RewindPanel
@@ -1218,7 +1658,46 @@ export function App() {
           />
         ) : null}
 
-        {tab === "chat" ? (
+        {tab === "settings" ? (
+          <SettingsPanel
+            key={settingsSectionRequest?.nonce ?? "settings"}
+            settings={providerSettings}
+            loading={providerSettingsLoading}
+            error={providerSettingsError}
+            onRefresh={() => void refreshProviderSettings()}
+            onCreate={createProvider}
+            onCreateCustom={createCustomProvider}
+            onSave={saveProvider}
+            onAddModel={addProviderModel}
+            onSaveModel={saveProviderModel}
+            onDeleteModel={deleteProviderModel}
+            onSetModelEnabled={setProviderModelEnabled}
+            onDeleteProvider={deleteProvider}
+            onTestModel={testProviderModel}
+            onRunCommand={runCommand}
+            requestedSettingsSection={settingsSectionRequest}
+          />
+        ) : unsupportedMode ? (
+          <UnsupportedModeView
+            mode={activeMode}
+            draft={draft}
+            onDraftChange={setDraft}
+            codeRunning={codeRunActive}
+            codePending={codePending}
+            onReturnCode={() => changeMode("code")}
+          />
+        ) : codeHome ? (
+          <HomeView
+            projectName={projectName}
+            projectPath={workspacePath}
+            hasProject={Boolean(workspacePath)}
+            branch={gitBranch}
+            onOpenFolder={() => runCommand("open-workspace")}
+            onQuickStart={requestQuickStart}
+          >
+            {composer}
+          </HomeView>
+        ) : (
           <ChatView
             key={view.sessionId}
             rows={rows}
@@ -1235,89 +1714,12 @@ export function App() {
             sessionId={view.sessionId}
             followRequest={followRequest}
           />
-        ) : tab === "trace" ? (
-          <TraceView rows={rows} />
-        ) : tab === "context" ? (
-          <ContextTimelineView
-            insights={insights}
-            loading={insightsLoading}
-            error={insightsError}
-            onRetry={() => void refreshInsights()}
-          />
-        ) : tab === "settings" ? (
-          <SettingsPanel
-            settings={providerSettings}
-            loading={providerSettingsLoading}
-            error={providerSettingsError}
-            onRefresh={() => void refreshProviderSettings()}
-            onCreate={createProvider}
-            onCreateCustom={createCustomProvider}
-            onSave={saveProvider}
-            onAddModel={addProviderModel}
-            onSaveModel={saveProviderModel}
-            onDeleteModel={deleteProviderModel}
-            onSetModelEnabled={setProviderModelEnabled}
-            onDeleteProvider={deleteProvider}
-            onTestModel={testProviderModel}
-          />
-        ) : (
-          <CapabilitiesView
-            items={mcpServers}
-            loading={mcpLoading}
-            error={mcpError}
-            onRefresh={() => void refreshMcp()}
-            observedTools={observedMcpTools}
-            skills={skills}
-            skillsLoading={skillsLoading}
-            skillsError={skillsError}
-            onRefreshSkills={() => void refreshSkills()}
-            commands={commands}
-            commandsLoading={commandsLoading}
-            commandsError={commandsError}
-            onRefreshCommands={() => void refreshCommands()}
-            onUseCommand={(name) => {
-              setDraft(`/${name} `);
-              setTab("chat");
-            }}
-          />
         )}
 
-        {tab !== "settings" ? (
+        {activeMode === "code" && tab !== "settings" ? (
           <>
-            <TaskDock todos={todos} />
-            <Composer
-              draft={draft}
-              sectionRef={composerRef}
-              textareaRef={textareaRef}
-              onChange={onComposerChange}
-              onCompositionStart={() => {
-                composingRef.current = true;
-              }}
-              onCompositionEnd={() => {
-                composingRef.current = false;
-              }}
-              slashOpen={slashOpen}
-              slashActiveId={
-                slashOpen && slashItems.length > 0 ? composerCommandOptionId(slashIndex) : undefined
-              }
-              disabled={!connected || sending || !sessionSnapshotReady}
-              running={running}
-              providers={view.providers}
-              config={view.config}
-              model={model}
-              mode={activeMode}
-              autoOpenMode={modeDemo}
-              onSwitchMode={changeAccessMode}
-              onSwitchModel={switchModel}
-              autoOpenModel={modelDemo}
-              onKeyDown={onComposerKeyDown}
-              onSend={() => void submit()}
-              onStop={() =>
-                void stop().catch((cause: unknown) => {
-                  setSendError(cause instanceof Error ? cause.message : String(cause));
-                })
-              }
-            />
+            {!codeHome ? <TaskDock todos={todos} /> : null}
+            {!codeHome ? composer : null}
             {slashOpen ? (
               <ComposerCommandMenu
                 anchorRef={composerRef}
@@ -1334,28 +1736,79 @@ export function App() {
                 }}
               />
             ) : null}
+            {mentionOpen ? (
+              <ComposerMentionMenu
+                anchorRef={composerRef}
+                items={mentionItems}
+                selectedIndex={mentionIndex}
+                loading={mentionLoading}
+                error={mentionError}
+                onHover={setMentionIndex}
+                onSelect={selectMention}
+                onClose={() => {
+                  setMentionOpen(false);
+                  setMentionTrigger(undefined);
+                }}
+              />
+            ) : null}
           </>
         ) : null}
 
-        {tab !== "settings" ? <footer className="statusbar" aria-label="会话统计">
-          <ComposerStatsDock
-            key={view.sessionId}
-            view={view}
-            connected={connected}
-            showSubagents={false}
-            requestMetrics={lastRequestMetrics}
-          />
-          <span className="statusbar-spacer" />
-          <ContextMeterButton
-            info={contextInfo}
-            open={showContext}
-            onToggle={() => (showContext ? setShowContext(false) : openInsights("context"))}
-            buttonRef={contextAnchorRef}
-          />
-        </footer> : null}
+        {tab !== "settings" ? activeMode === "code" ? (
+          <footer className="statusbar" aria-label="会话统计">
+            <span className={`conn-state ${connected ? "connected" : "disconnected"}`} role="status">
+              <span className="conn-dot" aria-hidden="true" />
+              <span>{connected ? "本地已连接" : status === "reconnecting" ? "重连中" : "未连接"}</span>
+            </span>
+            <ComposerStatsDock
+              key={view.sessionId}
+              view={view}
+              connected={connected}
+              showSubagents={false}
+              requestMetrics={lastRequestMetrics}
+            />
+            <span className="statusbar-spacer" />
+            <ContextMeterButton
+              info={contextInfo}
+              open={showContext}
+              onToggle={() => (showContext ? setShowContext(false) : openInsights("context"))}
+              buttonRef={contextAnchorRef}
+            />
+          </footer>
+        ) : (
+          <footer className="statusbar mode-statusbar" aria-label="模式状态">
+            <span className={`conn-state ${connected ? "connected" : "disconnected"}`}>
+              <span className="conn-dot" aria-hidden="true" />
+              {connected ? "本地已连接" : "未连接"}
+            </span>
+            <span className="statusbar-spacer" />
+            <span>上下文 —</span>
+          </footer>
+        ) : null}
       </main>
 
-      {showContext ? (
+      {detailOpen && activeMode === "code" && tab !== "settings" ? (
+        <DetailPanel activeTab={detailTab} onTabChange={setDetailTab} onClose={() => {
+          setDetailOpen(false);
+          detailTriggerRef.current?.focus();
+        }}>
+          {detailTab === "trace" ? <TraceView rows={rows} /> : detailTab === "context" ? (
+            <ContextTimelineView
+              insights={insights}
+              loading={insightsLoading}
+              error={insightsError}
+              onRetry={() => void refreshInsights()}
+            />
+          ) : detailTab === "mcp" ? capabilitiesView : (
+            <div className="detail-chat-summary">
+              <h2>对话</h2>
+              <p>消息与工具进度在主画布显示。此抽屉保留轨迹、上下文和能力详情。</p>
+            </div>
+          )}
+        </DetailPanel>
+      ) : null}
+
+      {activeMode === "code" && showContext ? (
         <SessionInsightsPopover
           info={contextInfo}
           insights={panelInsights}
@@ -1368,10 +1821,12 @@ export function App() {
           onClose={() => setShowContext(false)}
           onOpenTimeline={() => {
             setShowContext(false);
-            setTab("context");
+            setDetailTab("context");
+            setDetailOpen(true);
           }}
           onOpenSubagent={(childSessionId) => {
             setShowContext(false);
+            changeMode("code");
             openSession(childSessionId);
           }}
           onRetry={() => void refreshInsights()}
@@ -1391,14 +1846,173 @@ export function App() {
           onConfirm={() => void runArchive(archiveTarget)}
         />
       ) : null}
+      {composerContextMenu ? (
+        <ContextMenu
+          x={composerContextMenu.x}
+          y={composerContextMenu.y}
+          items={composerContextItems}
+          onClose={() => setComposerContextMenu(undefined)}
+        />
+      ) : null}
+      {quickStartPrompt ? (
+        <ConfirmDialog
+          title="输入框已有内容"
+          description={`“${quickStartPrompt.label}”只填入草稿，不会自动发送。选择如何保留当前内容。`}
+          confirmLabel="替换"
+          cancelLabel="取消"
+          busy={false}
+          onCancel={() => setQuickStartPrompt(undefined)}
+          onConfirm={() => applyQuickStart(true)}
+          alternateLabel="追加到末尾"
+          onAlternate={() => applyQuickStart(false)}
+        />
+      ) : null}
       {paletteOpen ? (
         <CommandPalette
           commands={paletteCommands}
           onRun={runCommand}
-          onClose={() => setPaletteOpen(false)}
+          onClose={closePalette}
         />
       ) : null}
       {helpOpen ? <ShortcutHelp onClose={() => setHelpOpen(false)} /> : null}
+    </div>
+  );
+}
+
+function sessionStatusForRail(session: any): boolean {
+  return session?.phase === "running" || session?.phase === "prewarming" || Boolean(session?.pendingInteraction) || Boolean(session?.pendingInteractionSummary) || Boolean(session?.hasCompactWork) || Boolean(session?.hasBackgroundWork);
+}
+
+function ModeSidebar({
+  mode,
+  query,
+  onQueryChange,
+  onCollapse,
+  onCloseMobile,
+  onReturnCode,
+}: {
+  mode: AppMode;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onCollapse: () => void;
+  onCloseMobile: () => void;
+  onReturnCode: () => void;
+}) {
+  const label = mode === "chat" ? "对话" : "工作";
+  return (
+    <aside className="sidebar mode-sidebar" aria-label={`${label}导航`}>
+      <div className="brand">
+        <BrandMark size={28} />
+        <span className="brand-name">dcode</span>
+        <button type="button" className="icon-button" aria-label="收起侧边栏" onClick={onCollapse}>
+          <Icon name="panel-left" />
+        </button>
+      </div>
+      <label className="session-search-wrap mode-sidebar-search">
+        <Icon name="search" size={14} />
+        <input
+          className="session-search"
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder={`搜索${label}`}
+          aria-label={`搜索${label}`}
+        />
+      </label>
+      <div className="mode-sidebar-empty">
+        <Icon name={mode === "chat" ? "chat" : "work"} size={28} />
+        <strong>{label}服务尚未接入</strong>
+        <p>当前只保存本地草稿，不会创建会话、任务或调用 Code 工具。</p>
+        <button type="button" className="button" onClick={onReturnCode}>返回 Code</button>
+      </div>
+      <button type="button" className="new-session mode-sidebar-close" onClick={onCloseMobile}>
+        <Icon name="panel-left" size={15} />
+        收起导航
+      </button>
+    </aside>
+  );
+}
+
+function UnsupportedModeView({
+  mode,
+  draft,
+  onDraftChange,
+  codeRunning,
+  codePending,
+  onReturnCode,
+}: {
+  mode: AppMode;
+  draft: string;
+  onDraftChange: (value: string) => void;
+  codeRunning: boolean;
+  codePending: boolean;
+  onReturnCode: () => void;
+}) {
+  const chat = mode === "chat";
+  return (
+    <section className="unsupported-mode-view" aria-label={chat ? "对话模式尚未接入" : "工作模式尚未接入"}>
+      <div className="unsupported-mode-content">
+        <BrandMark size={64} />
+        <h1>{chat ? "今天想聊点什么？" : "想完成什么工作？"}</h1>
+        <div className="unsupported-mode-banner" role="status">
+          <Icon name="info" size={18} />
+          <div>
+            <strong>{chat ? "独立对话服务尚未接入" : "独立工作服务尚未接入"}</strong>
+            <p>这里可以保存草稿，但发送、附件、联网与交付能力暂不可用。请求不会发送给具有工具执行权限的 Code 代理。</p>
+          </div>
+        </div>
+        {codeRunning || codePending ? (
+          <div className="unsupported-code-run">
+            <span>{codePending ? "Code 会话正在等待授权" : "Code 会话仍在运行"}</span>
+            <button type="button" className="button" onClick={onReturnCode}>返回 Code 处理</button>
+          </div>
+        ) : null}
+        <textarea
+          className="mode-draft-input"
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
+          placeholder={chat ? "输入聊天草稿…" : "输入任务要求或资料…"}
+          aria-label={chat ? "对话草稿" : "工作草稿"}
+        />
+        <div className="unsupported-mode-actions">
+          <span>草稿按模式独立保存</span>
+          <button type="button" className="button primary" disabled>发送（未接入）</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+async function invokeWindowCommand(command: string): Promise<void> {
+  if (typeof window !== "undefined" && window.dcodeDesktop?.runWindowCommand) {
+    await window.dcodeDesktop.runWindowCommand(command);
+    return;
+  }
+  if (command.startsWith("edit-")) {
+    const action = command.slice("edit-".length);
+    document.execCommand(action === "select-all" ? "selectAll" : action);
+    return;
+  }
+  throw new Error("当前浏览器不支持这个桌面命令");
+}
+
+function WindowControls() {
+  if (typeof window === "undefined") return null;
+  const bridge = window.dcodeDesktop;
+  if (!bridge?.runWindowCommand) return null;
+  const run = (command: string) => {
+    void bridge.runWindowCommand?.(command);
+  };
+  return (
+    <div className="window-controls" aria-label="窗口控制">
+      <button type="button" aria-label="最小化" title="最小化" onClick={() => run("minimize")}>
+        <Icon name="window-minimize" size={16} />
+      </button>
+      <button type="button" aria-label="最大化或还原" title="最大化或还原" onClick={() => run("maximize")}>
+        <Icon name="window-maximize" size={14} />
+      </button>
+      <button type="button" className="window-close" aria-label="关闭" title="关闭" onClick={() => run("close")}>
+        <Icon name="window-close" size={16} />
+      </button>
     </div>
   );
 }
@@ -1670,8 +2284,8 @@ function ChatView({
 
 function RowView({
   row,
-  availability,
-  onRewind,
+  availability: _availability,
+  onRewind: _onRewind,
 }: {
   row: Row;
   availability: Record<string, any>;
@@ -2576,8 +3190,15 @@ function Composer({
   onCompositionEnd,
   slashOpen,
   slashActiveId,
+  mentionOpen,
+  mentionActiveId,
+  references,
+  onRemoveReference,
+  onAddContext,
+  home,
   disabled,
   running,
+  sendDisabled,
   providers,
   config,
   model,
@@ -2587,6 +3208,7 @@ function Composer({
   autoOpenModel,
   autoOpenMode,
   onKeyDown,
+  onContextMenu,
   onSend,
   onStop,
 }: {
@@ -2598,8 +3220,15 @@ function Composer({
   onCompositionEnd: () => void;
   slashOpen: boolean;
   slashActiveId?: string;
+  mentionOpen: boolean;
+  mentionActiveId?: string;
+  references: WorkspaceFileEntry[];
+  onRemoveReference: (path: string) => void;
+  onAddContext: () => void;
+  home: boolean;
   disabled: boolean;
   running: boolean;
+  sendDisabled: boolean;
   providers: any[];
   config: any;
   model: string;
@@ -2609,27 +3238,23 @@ function Composer({
   autoOpenModel?: boolean;
   autoOpenMode?: boolean;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onContextMenu: (event: ReactMouseEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
   onStop: () => void;
 }) {
-  const MAX_COMPOSER_ROWS = 8;
+  const MAX_COMPOSER_HEIGHT = 280;
   useLayoutEffect(() => {
     const element = textareaRef.current;
     if (!element) return;
     element.style.height = "auto";
-    const style = getComputedStyle(element);
-    const lineHeight = Number.parseFloat(style.lineHeight) || 20;
-    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
-    const border =
-      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
-    const maxHeight = lineHeight * MAX_COMPOSER_ROWS + padding + border;
+    const maxHeight = MAX_COMPOSER_HEIGHT;
     const nextHeight = Math.min(Math.max(element.scrollHeight, 44), maxHeight);
     element.style.height = `${nextHeight}px`;
     element.style.overflowY = element.scrollHeight > maxHeight ? "auto" : "hidden";
   }, [draft, textareaRef]);
 
   return (
-    <section className="composer" aria-label="输入区" ref={sectionRef}>
+    <section className={`composer${home ? " composer-home" : ""}`} aria-label="输入区" ref={sectionRef}>
       <textarea
         ref={textareaRef}
         value={draft}
@@ -2637,22 +3262,38 @@ function Composer({
         onCompositionStart={onCompositionStart}
         onCompositionEnd={onCompositionEnd}
         onKeyDown={onKeyDown}
-        placeholder="发消息或创建任务，/ 调用命令"
+        onContextMenu={onContextMenu}
+        placeholder="描述任务，输入 @ 引用文件，/ 使用命令"
+        aria-label="任务输入"
         rows={1}
         role="combobox"
         aria-autocomplete="list"
-        aria-expanded={slashOpen}
-        aria-controls={slashOpen ? COMPOSER_COMMAND_MENU_ID : undefined}
-        aria-activedescendant={slashOpen ? slashActiveId : undefined}
+        aria-expanded={slashOpen || mentionOpen}
+        aria-controls={mentionOpen ? COMPOSER_MENTION_MENU_ID : slashOpen ? COMPOSER_COMMAND_MENU_ID : undefined}
+        aria-activedescendant={mentionOpen ? mentionActiveId : slashOpen ? slashActiveId : undefined}
       />
+      {references.length > 0 ? (
+        <div className="composer-references" aria-label="已引用文件">
+          {references.map((reference) => (
+            <span key={reference.path} className="composer-reference" title={reference.path}>
+              <Icon name={reference.type === "directory" ? "folder" : "file"} size={13} />
+              <span>{reference.relativePath}</span>
+              <button
+                type="button"
+                aria-label={`移除引用 ${reference.relativePath}`}
+                onClick={() => onRemoveReference(reference.path)}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="composer-actions">
-        <ModeMenu
-          mode={mode}
-          disabled={disabled}
-          autoOpen={autoOpenMode}
-          onSelect={onSwitchMode}
-        />
-        <span className="composer-spacer" />
+        <button type="button" className="composer-add" aria-label="引用工作区文件" title="引用工作区文件" onClick={onAddContext}>
+          <Icon name="plus" size={16} />
+        </button>
+        <span className="composer-divider" aria-hidden="true" />
         <ModelMenu
           providers={providers}
           config={config}
@@ -2661,19 +3302,26 @@ function Composer({
           autoOpen={autoOpenModel}
           onSwitch={onSwitchModel}
         />
+        <ModeMenu
+          mode={mode}
+          disabled={disabled}
+          autoOpen={autoOpenMode}
+          onSelect={onSwitchMode}
+        />
+        <span className="composer-spacer" />
         {running ? (
           <button className="send-button stop" type="button" aria-label="停止" onClick={onStop}>
-            <Icon name="stop" size={14} />
+            <Icon name="stop" size={16} />
           </button>
         ) : (
           <button
             className="send-button"
             type="button"
-            disabled={disabled || draft.trim().length === 0}
+            disabled={sendDisabled}
             aria-label="发送消息"
             onClick={onSend}
           >
-            <Icon name="send" size={15} />
+            <Icon name="send" size={18} />
           </button>
         )}
       </div>

@@ -12,6 +12,7 @@ import type { FileRewindPreview } from "../zcode/rewind";
 import type { DirectoryListing } from "../zcode/directories";
 import type { ProviderSettingsView } from "@zcode/services";
 import type { BackgroundBashOutputResult } from "@zcode/shared/zcode-protocol-v4";
+import type { GitRepositorySummary, WorkspaceFileEntry } from "@zcode/shared";
 import type { SessionInsights } from "../zcode/sessionInsights";
 import {
   normalizeGenerationRequestMetrics,
@@ -34,12 +35,16 @@ export interface ZCodeSessionState {
   status: ConnectionStatus;
   error?: string;
   reconnect?: ReconnectState;
+  osUser?: string;
   workspaces: WorkspaceEntry[];
   workspacePath?: string;
   workspaceBusy: boolean;
   addWorkspace: (path: string, label?: string) => Promise<void>;
   listDirectory: (path: string, includeHidden?: boolean) => Promise<DirectoryListing>;
   getSystemInfo: () => Promise<{ homedir: string; platform: string }>;
+  searchWorkspaceFiles: (query: string) => Promise<WorkspaceFileEntry[]>;
+  checkWorkspaceFiles: (paths: string[]) => Promise<Array<{ path: string; exists: boolean }>>;
+  workspaceGit?: GitRepositorySummary;
   removeWorkspace: (path: string) => void;
   renameWorkspace: (path: string, label: string) => void;
   switchWorkspace: (path: string) => void;
@@ -48,6 +53,7 @@ export interface ZCodeSessionState {
   cancelBackgroundWork: (workId: string) => Promise<void>;
   readBackgroundBashOutput: (workId: string) => Promise<BackgroundBashOutputResult>;
   newSession: () => Promise<boolean>;
+  newSessionBusy: boolean;
   openSession: (sessionId: string) => void;
   switchModel: (providerId: string, modelId: string, thought?: string) => Promise<void>;
   switchMode: (mode: "plan" | "build" | "guarded" | "yolo") => Promise<void>;
@@ -140,6 +146,7 @@ export function useZCodeSession(): ZCodeSessionState {
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [error, setError] = useState<string>();
   const [reconnect, setReconnect] = useState<ReconnectState>();
+  const [osUser, setOsUser] = useState<string>();
   const [mcpServers, setMcpServers] = useState<McpServerItem[]>([]);
   const [mcpLoading, setMcpLoading] = useState(false);
   const [mcpError, setMcpError] = useState<string>();
@@ -165,13 +172,16 @@ export function useZCodeSession(): ZCodeSessionState {
   const [lastRequestMetrics, setLastRequestMetrics] = useState<GenerationRequestMetrics>();
   const [sessionError, setSessionError] = useState<string>();
   const [sessionBootstrapping, setSessionBootstrapping] = useState(false);
+  const [newSessionBusy, setNewSessionBusy] = useState(false);
   const [archivedSessions, setArchivedSessions] = useState<ArchivedSession[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
   const [archivedError, setArchivedError] = useState<string>();
   const [registry, setRegistry] = useState<WorkspaceRegistry>({ entries: [] });
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
+  const [workspaceGit, setWorkspaceGit] = useState<GitRepositorySummary>();
   const clientRef = useRef<ZCodeSessionClient | null>(null);
+  const newSessionFlightRef = useRef<{ client: ZCodeSessionClient; promise: Promise<boolean> } | undefined>(undefined);
   const archivedRequestId = useRef(0);
   const insightsRequestId = useRef(0);
   const activeWorkspace = registry.activePath;
@@ -227,6 +237,8 @@ export function useZCodeSession(): ZCodeSessionState {
         info = undefined;
       }
       if (cancelled) return;
+      const nextOsUser = typeof info?.identity?.osUser === "string" ? info.identity.osUser.trim() : "";
+      setOsUser(nextOsUser || undefined);
       setRegistry(loadWorkspaceRegistry(uiStorage, defaultWorkspaceEntry(info)));
       setWorkspaceReady(true);
     })();
@@ -308,6 +320,7 @@ export function useZCodeSession(): ZCodeSessionState {
     setInsightsLoading(false);
     setInsightsError(undefined);
     setLastRequestMetrics(undefined);
+    setWorkspaceGit(undefined);
     setView(emptyView());
     setStatus("connecting");
     setError(undefined);
@@ -331,6 +344,19 @@ export function useZCodeSession(): ZCodeSessionState {
     setInsightsError(undefined);
     setLastRequestMetrics(undefined);
   }, [view.sessionId, view.logEpoch]);
+
+  useEffect(() => {
+    if (status !== "connected" || !activeWorkspace) return;
+    const client = clientRef.current;
+    if (!client) return;
+    let active = true;
+    void client.getWorkspaceGitSummary().then((summary) => {
+      if (active && clientRef.current === client) setWorkspaceGit(summary);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeWorkspace, status]);
 
   useEffect(() => {
     if (status !== "connected" || !activeWorkspace) return;
@@ -363,15 +389,29 @@ export function useZCodeSession(): ZCodeSessionState {
   }, []);
 
   const newSession = useCallback(async () => {
-    try {
-      const client = clientRef.current;
-      if (!client) return false;
-      await client.ensureSession();
-      await client.createSession();
-      return true;
-    } catch {
-      return false;
-    }
+    const client = clientRef.current;
+    if (!client) return false;
+    if (newSessionFlightRef.current?.client === client) return newSessionFlightRef.current.promise;
+    const promise = (async () => {
+      setNewSessionBusy(true);
+      try {
+        await client.ensureSession();
+        await client.createSession();
+        return true;
+      } catch {
+        return false;
+      } finally {
+        setNewSessionBusy(false);
+      }
+    })();
+    newSessionFlightRef.current = { client, promise };
+    void promise.finally(() => {
+      if (newSessionFlightRef.current?.promise === promise) {
+        newSessionFlightRef.current = undefined;
+        setNewSessionBusy(false);
+      }
+    });
+    return promise;
   }, []);
 
   const retrySession = useCallback(async () => {
@@ -421,6 +461,18 @@ export function useZCodeSession(): ZCodeSessionState {
     const client = clientRef.current;
     if (!client) throw new Error("连接未就绪，无法读取系统信息");
     return client.getSystemInfo();
+  }, []);
+
+  const searchWorkspaceFiles = useCallback(async (query: string) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("连接未就绪，无法搜索工作区文件");
+    return client.searchWorkspaceFiles(query);
+  }, []);
+
+  const checkWorkspaceFiles = useCallback(async (paths: string[]) => {
+    const client = clientRef.current;
+    if (!client) throw new Error("连接未就绪，无法校验引用文件");
+    return client.checkWorkspaceFiles(paths);
   }, []);
 
   const switchWorkspace = useCallback((path: string) => {
@@ -693,12 +745,16 @@ export function useZCodeSession(): ZCodeSessionState {
     status,
     error,
     reconnect,
+    osUser,
     workspaces: registry.entries,
     workspacePath: registry.activePath,
     workspaceBusy,
     addWorkspace,
     listDirectory,
     getSystemInfo,
+    searchWorkspaceFiles,
+    checkWorkspaceFiles,
+    workspaceGit,
     removeWorkspace,
     renameWorkspace,
     switchWorkspace,
@@ -707,6 +763,7 @@ export function useZCodeSession(): ZCodeSessionState {
     cancelBackgroundWork,
     readBackgroundBashOutput,
     newSession,
+    newSessionBusy,
     openSession,
     switchModel,
     switchMode,

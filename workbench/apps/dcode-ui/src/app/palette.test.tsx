@@ -20,6 +20,17 @@ describe("CommandPalette", () => {
     expect(html).toContain("Ctrl N");
     expect(html).toContain("↑↓ 选择");
   });
+  it("renders unavailable commands as disabled with a reason", () => {
+    const html = renderToStaticMarkup(
+      <CommandPalette
+        commands={[{ id: "terminal", label: "终端", group: "视图", available: false, unavailableReason: "未接入终端服务" }]}
+        onRun={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(html).toContain("disabled");
+    expect(html).toContain("未接入终端服务");
+  });
 });
 
 describe("ShortcutHelp", () => {

@@ -41,3 +41,18 @@ export function formatRelativeTime(timestamp: number, now = Date.now()): string 
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
   return new Date(timestamp).toLocaleDateString();
 }
+
+/** Compact session-list timestamp; the full value is exposed via title. */
+export function formatSessionTime(timestamp: number, now = Date.now()): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
+  const date = new Date(timestamp);
+  if (now - timestamp < 86_400_000 && date.toDateString() === new Date(now).toDateString()) {
+    return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function formatFullTimestamp(timestamp: number): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
+  return new Date(timestamp).toLocaleString("zh-CN", { hour12: false });
+}

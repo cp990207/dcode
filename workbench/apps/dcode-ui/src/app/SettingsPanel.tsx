@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ProviderSettingsView } from "@zcode/services";
 import { Icon } from "../components/Icon";
 import { AboutPanel } from "./AboutPanel";
+import { DESKTOP_COMMANDS, filterCommands } from "./commands";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import {
   filterProviders,
@@ -15,12 +16,17 @@ import {
 import { ProviderCreateForm, ProviderEditor, type ProviderFormCallbacks } from "./ProviderForms";
 import { uiStorage } from "../zcode/storage";
 
-type SettingsSection = "providers" | "about" | "diagnostics";
+export type SettingsSection = "providers" | "commands" | "about" | "diagnostics";
 
 const SECTION_KEY = "dcode-settings-section:v1";
 
-const SECTIONS: Array<{ id: SettingsSection; label: string; icon: "workspace" | "info" | "alert" }> = [
+const SECTIONS: Array<{
+  id: SettingsSection;
+  label: string;
+  icon: "workspace" | "info" | "alert";
+}> = [
   { id: "providers", label: "模型", icon: "workspace" },
+  { id: "commands", label: "全部命令", icon: "workspace" },
   { id: "about", label: "关于", icon: "info" },
   { id: "diagnostics", label: "诊断", icon: "alert" },
 ];
@@ -30,6 +36,9 @@ export interface SettingsPanelProps extends ProviderFormCallbacks {
   loading: boolean;
   error?: string;
   onRefresh: () => void;
+  onRunCommand: (id: string) => void;
+  requestedCommandSection?: { nonce: number };
+  requestedSettingsSection?: { nonce: number; section: SettingsSection };
 }
 
 export function SettingsPanel({
@@ -37,17 +46,23 @@ export function SettingsPanel({
   loading,
   error,
   onRefresh,
+  onRunCommand,
+  requestedCommandSection,
+  requestedSettingsSection,
   ...callbacks
 }: SettingsPanelProps) {
   const [section, setSection] = useState<SettingsSection>(() => {
     try {
       const stored = uiStorage.getItem(SECTION_KEY);
-      return SECTIONS.some((item) => item.id === stored) ? (stored as SettingsSection) : "providers";
+      return SECTIONS.some((item) => item.id === stored)
+        ? (stored as SettingsSection)
+        : "providers";
     } catch {
       return "providers";
     }
   });
   const [query, setQuery] = useState("");
+  const [commandQuery, setCommandQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [openProviderId, setOpenProviderId] = useState<string>();
   const [savedNotice, setSavedNotice] = useState<string>();
@@ -66,6 +81,25 @@ export function SettingsPanel({
   const configured = providers.filter((provider) => providerKeyConfigured(provider)).length;
   const modelTotal = providers.reduce((total, provider) => total + providerModelTotal(provider), 0);
   const filtered = useMemo(() => filterProviders(providers, query), [providers, query]);
+  const filteredCommands = useMemo(
+    () => filterCommands(DESKTOP_COMMANDS, commandQuery),
+    [commandQuery],
+  );
+  const requestedCommandNonce = requestedCommandSection?.nonce;
+  const requestedSettingsNonce = requestedSettingsSection?.nonce;
+  const requestedSettingsSectionId = requestedSettingsSection?.section;
+
+  useEffect(() => {
+    if (requestedSettingsNonce === undefined || !requestedSettingsSectionId) return;
+    setSection(requestedSettingsSectionId);
+    if (requestedSettingsSectionId === "commands") setCommandQuery("");
+  }, [requestedSettingsNonce, requestedSettingsSectionId]);
+
+  useEffect(() => {
+    if (requestedCommandNonce === undefined) return;
+    setSection("commands");
+    setCommandQuery("");
+  }, [requestedCommandNonce]);
 
   useEffect(() => {
     try {
@@ -125,7 +159,8 @@ export function SettingsPanel({
                 <div>
                   <h2>模型</h2>
                   <p>
-                    {providers.length} 个 Provider · {modelTotal} 个模型 · {configured} 个 Key 已配置
+                    {providers.length} 个 Provider · {modelTotal} 个模型 · {configured} 个 Key
+                    已配置
                   </p>
                 </div>
                 <div className="settings-actions">
@@ -164,8 +199,8 @@ export function SettingsPanel({
               </div>
 
               <p className="settings-hint">
-                在这里管理你自己添加的 Provider。ZCode 账户与内置 Provider 不在此列表。
-                API Key 只保存在本机 gitignored 数据目录；保存后模型下拉会自动刷新。
+                在这里管理你自己添加的 Provider。ZCode 账户与内置 Provider 不在此列表。 API Key
+                只保存在本机 gitignored 数据目录；保存后模型下拉会自动刷新。
               </p>
 
               {savedNotice ? (
@@ -229,6 +264,57 @@ export function SettingsPanel({
                 </ul>
               )}
             </>
+          ) : section === "commands" ? (
+            <>
+              <div className="settings-section-head">
+                <div>
+                  <h2>全部命令</h2>
+                  <p>原文件、编辑、视图与帮助操作集中在这里。</p>
+                </div>
+                <label className="settings-search">
+                  <Icon name="search" size={14} />
+                  <input
+                    value={commandQuery}
+                    onChange={(event) => setCommandQuery(event.target.value)}
+                    placeholder="搜索命令"
+                    aria-label="搜索命令"
+                  />
+                </label>
+              </div>
+              {filteredCommands.length === 0 ? (
+                <div className="settings-empty">没有匹配的命令。</div>
+              ) : (
+                <ul className="settings-command-list">
+                  {filteredCommands.map((command) => {
+                    const available = command.available !== false;
+                    return (
+                      <li
+                        key={command.id}
+                        className={`settings-command-item${available ? "" : " unavailable"}`}
+                        data-command-id={command.id}
+                      >
+                        <button
+                          type="button"
+                          className="settings-command-action"
+                          aria-label={command.label}
+                          disabled={!available}
+                          onClick={() => {
+                            if (available) onRunCommand(command.id);
+                          }}
+                        >
+                          <span className="settings-command-label">{command.label}</span>
+                          <span className="settings-command-group">{command.group}</span>
+                          {command.hint ? <kbd>{command.hint}</kbd> : null}
+                        </button>
+                        {!available && command.unavailableReason ? (
+                          <p className="settings-command-reason">{command.unavailableReason}</p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           ) : section === "about" ? (
             <AboutPanel />
           ) : (
@@ -279,12 +365,7 @@ function ProviderRow({
         : "Key 未配置";
   return (
     <li className={`provider-item${open ? " open" : ""}`}>
-      <button
-        type="button"
-        className="provider-summary"
-        aria-expanded={open}
-        onClick={onToggle}
-      >
+      <button type="button" className="provider-summary" aria-expanded={open} onClick={onToggle}>
         <span className={`provider-dot ${tone}`} aria-hidden="true" />
         <span className="provider-main">
           <span className="provider-name">{provider.providerName}</span>

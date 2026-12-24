@@ -23,12 +23,7 @@ import { createLogger, type DesktopLogger } from "./logger";
 import { startServer, type ServerHandle } from "./serverProcess";
 import { createUiStorage, type DesktopUiStorage } from "./uiStorage";
 import { loadWindowState, saveWindowState, type WindowState } from "./windowState";
-import {
-  backgroundForTheme,
-  readTheme,
-  writeTheme,
-  type DesktopTheme,
-} from "./themeState";
+import { backgroundForTheme, readTheme, writeTheme, type DesktopTheme } from "./themeState";
 
 app.setName("dcode");
 if (process.env.DCODE_USER_DATA_DIR) {
@@ -66,6 +61,31 @@ interface StartupSnapshot {
   detail: string;
   progress: number;
   error?: boolean;
+}
+
+const WINDOW_COMMANDS = [
+  "minimize",
+  "maximize",
+  "close",
+  "reload",
+  "open-logs",
+  "zoom-in",
+  "zoom-out",
+  "zoom-reset",
+  "toggle-devtools",
+  "quit",
+  "edit-undo",
+  "edit-redo",
+  "edit-cut",
+  "edit-copy",
+  "edit-paste",
+  "edit-select-all",
+] as const;
+
+type WindowCommand = (typeof WINDOW_COMMANDS)[number];
+
+function isWindowCommand(value: unknown): value is WindowCommand {
+  return typeof value === "string" && (WINDOW_COMMANDS as readonly string[]).includes(value);
 }
 
 let startupSnapshot: StartupSnapshot = {
@@ -108,82 +128,70 @@ async function shutdown(): Promise<void> {
     if (server) {
       const active = server;
       server = null;
-      await active.stop().catch((cause) => logger?.error("server stop failed", { cause: String(cause) }));
+      await active
+        .stop()
+        .catch((cause) => logger?.error("server stop failed", { cause: String(cause) }));
     }
   })();
   return shutdownPromise;
 }
 
-function buildMenu(): void {
-  const template: Electron.MenuItemConstructorOptions[] = [
-    {
-      label: "文件",
-      submenu: [
-        {
-          label: "打开日志目录",
-          click: () => {
-            void shell.openPath(paths.logDir);
-          },
-        },
-        {
-          label: "重新加载",
-          accelerator: "CmdOrCtrl+R",
-          click: () => mainWindow?.reload(),
-        },
-        { type: "separator" },
-        { role: "quit", label: "退出 dcode" },
-      ],
-    },
-    {
-      label: "编辑",
-      submenu: [
-        { role: "undo", label: "撤销" },
-        { role: "redo", label: "重做" },
-        { type: "separator" },
-        { role: "cut", label: "剪切" },
-        { role: "copy", label: "复制" },
-        { role: "paste", label: "粘贴" },
-        { role: "selectAll", label: "全选" },
-      ],
-    },
-    {
-      label: "视图",
-      submenu: [
-        { role: "zoomIn", label: "放大" },
-        { role: "zoomOut", label: "缩小" },
-        { role: "resetZoom", label: "重置缩放" },
-        ...(app.isPackaged
-          ? []
-          : [
-              { type: "separator" as const },
-              { role: "toggleDevTools" as const, label: "开发者工具" },
-            ]),
-      ],
-    },
-    {
-      label: "帮助",
-      submenu: [
-        {
-          label: "关于 dcode",
-          click: () => {
-            void dialog.showMessageBox({
-              title: "dcode",
-              message: `dcode ${app.getVersion()}`,
-              detail: [
-                `Electron ${process.versions.electron}`,
-                `Node ${process.versions.node}`,
-                `用户目录：${paths.userData}`,
-                `ZCode 元数据：${resolveMetadataPaths(paths.dataDir).storageDir}`,
-                `真实用户目录：${realHome}`,
-                `日志目录：${paths.logDir}`,
-              ].join("\n"),
-            });
-          },
-        },
-      ],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+function runWindowCommand(command: WindowCommand): void {
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) return;
+  switch (command) {
+    case "minimize":
+      win.minimize();
+      break;
+    case "maximize":
+      if (win.isMaximized()) win.unmaximize();
+      else win.maximize();
+      break;
+    case "close":
+      win.close();
+      break;
+    case "reload":
+      win.reload();
+      break;
+    case "open-logs":
+      if (paths) void shell.openPath(paths.logDir);
+      break;
+    case "zoom-in":
+      win.webContents.setZoomLevel(win.webContents.getZoomLevel() + 0.5);
+      break;
+    case "zoom-out":
+      win.webContents.setZoomLevel(win.webContents.getZoomLevel() - 0.5);
+      break;
+    case "zoom-reset":
+      win.webContents.setZoomLevel(0);
+      break;
+    case "toggle-devtools":
+      if (app.isPackaged) throw new Error("打包版本不提供开发者工具");
+      if (win.webContents.isDevToolsOpened()) win.webContents.closeDevTools();
+      else win.webContents.openDevTools();
+      break;
+    case "quit":
+      app.quit();
+      break;
+    case "edit-undo":
+      win.webContents.undo();
+      break;
+    case "edit-redo":
+      win.webContents.redo();
+      break;
+    case "edit-cut":
+      win.webContents.cut();
+      break;
+    case "edit-copy":
+      win.webContents.copy();
+      break;
+    case "edit-paste":
+      win.webContents.paste();
+      break;
+    case "edit-select-all":
+      win.webContents.selectAll();
+      break;
+  }
 }
 
 function createTray(): void {
@@ -270,9 +278,14 @@ function createWindow(): BrowserWindow {
     height: windowState.height,
     ...(windowState.x !== undefined ? { x: windowState.x } : {}),
     ...(windowState.y !== undefined ? { y: windowState.y } : {}),
-    minWidth: 900,
+    minWidth: 640,
     minHeight: 600,
     show: false,
+    frame: false,
+    thickFrame: true,
+    titleBarStyle: "hidden",
+    titleBarOverlay: false,
+    autoHideMenuBar: true,
     backgroundColor: backgroundForTheme(appTheme),
     title: "dcode",
     ...(resources.icon && existsSync(resources.icon) ? { icon: resources.icon } : {}),
@@ -347,10 +360,7 @@ async function waitForUiSession(win: BrowserWindow, timeoutMs = 30_000): Promise
   while (Date.now() < deadline) {
     if (win.isDestroyed() || win.webContents.isDestroyed()) return false;
     const ready = await win.webContents
-      .executeJavaScript(
-        "document.querySelector('.app')?.dataset.sessionState === 'ready'",
-        true,
-      )
+      .executeJavaScript("document.querySelector('.app')?.dataset.sessionState === 'ready'", true)
       .catch(() => false);
     if (ready) return true;
     await sleep(100);
@@ -364,9 +374,7 @@ async function runSmoke(
   connected: boolean,
 ): Promise<void> {
   const sessionReady =
-    process.env.DCODE_SMOKE_WAIT_SESSION === "1" && connected
-      ? await waitForUiSession(win)
-      : null;
+    process.env.DCODE_SMOKE_WAIT_SESSION === "1" && connected ? await waitForUiSession(win) : null;
   const title = await win.webContents.executeJavaScript("document.title", true).catch(() => "");
   const modeLabel = await win.webContents
     .executeJavaScript("document.querySelector('.mode-trigger-label')?.textContent ?? ''", true)
@@ -375,7 +383,10 @@ async function runSmoke(
     .executeJavaScript("Boolean(document.querySelector('.statusbar'))", true)
     .catch(() => false);
   const activeWorkspacePath = await win.webContents
-    .executeJavaScript("document.querySelector('.workspace-row.active')?.getAttribute('title') ?? ''", true)
+    .executeJavaScript(
+      "document.querySelector('.workspace-row.active')?.getAttribute('title') ?? ''",
+      true,
+    )
     .catch(() => "");
   const workspaceCount = await win.webContents
     .executeJavaScript("document.querySelectorAll('.workspace-row').length", true)
@@ -500,6 +511,7 @@ async function bootstrap(): Promise<void> {
     }
 
     await app.whenReady();
+    Menu.setApplicationMenu(null);
     if (quitting) return;
     startupTimings.electronReadyMs = Date.now() - processStartedAt;
     const quitDuringStartupMs = Number(process.env.DCODE_SMOKE_QUIT_DURING_STARTUP_MS);
@@ -602,7 +614,8 @@ async function bootstrap(): Promise<void> {
     });
     const connected = await waitForUiConnection(mainWindow, 30_000);
     startupTimings.uiConnectedMs = Date.now() - processStartedAt;
-    if (!connected) logger.info("ui connection timeout", { elapsedMs: startupTimings.uiConnectedMs });
+    if (!connected)
+      logger.info("ui connection timeout", { elapsedMs: startupTimings.uiConnectedMs });
 
     if (isSmoke) {
       await runSmoke(mainWindow, server, connected);
@@ -622,7 +635,6 @@ async function bootstrap(): Promise<void> {
     if (startupWindow && !startupWindow.isDestroyed()) startupWindow.destroy();
     startupWindow = null;
     mainWindow.show();
-    buildMenu();
     createTray();
     const autoQuitArg = process.argv.find((arg) => arg.startsWith("--auto-quit-ms="));
     if (autoQuitArg) {
@@ -682,13 +694,23 @@ if (!gotLock) {
 
   app.on("window-all-closed", () => app.quit());
 
+  ipcMain.handle("dcode:window-command", async (event, command: unknown): Promise<void> => {
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error("主窗口不可用");
+    if (event.sender !== mainWindow.webContents) throw new Error("拒绝非主窗口命令");
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) {
+      throw new Error("拒绝非主框架命令");
+    }
+    if (!isWindowCommand(command)) throw new Error(`未知窗口命令：${String(command)}`);
+    runWindowCommand(command);
+  });
+
   ipcMain.handle("dcode:pick-directory", async () => {
     if (!mainWindow) return null;
     const result = await dialog.showOpenDialog(mainWindow, {
       title: "选择工作区目录",
       properties: ["openDirectory", "createDirectory"],
     });
-    return result.canceled ? null : result.filePaths[0] ?? null;
+    return result.canceled ? null : (result.filePaths[0] ?? null);
   });
   ipcMain.handle("dcode:open-logs", async () => {
     if (!paths) return false;
@@ -716,7 +738,7 @@ if (!gotLock) {
   ipcMain.on("dcode:storage-get", (event, key: unknown) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) return;
     if (event.senderFrame !== mainWindow.webContents.mainFrame) return;
-    event.returnValue = typeof key === "string" ? uiStorage?.getItem(key) ?? null : null;
+    event.returnValue = typeof key === "string" ? (uiStorage?.getItem(key) ?? null) : null;
   });
 
   ipcMain.on("dcode:storage-set", (event, key: unknown, value: unknown) => {

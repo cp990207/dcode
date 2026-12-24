@@ -14,6 +14,7 @@ WORK="$TMP/work"
 mkdir -p "$REF/sub" "$WORK"
 printf 'alpha\n' > "$REF/keep.txt"
 printf 'beta\n' > "$REF/sub/keep.txt"
+printf 'unlisted-original\n' > "$REF/sub/unlisted.txt"
 cat > "$REF/pnpm-workspace.yaml" <<'EOF'
 packages:
   - packages/*
@@ -106,6 +107,13 @@ reset_work
 patched_hash="$(printf 'patched\n' | sha256sum | cut -d' ' -f1)"
 printf '%s  sub/keep.txt\n' "$patched_hash" > "$PATCH_MANIFEST"
 expect_fail "核心补丁未应用" "sub/keep.txt"
+
+reset_work
+printf 'patched\n' > "$WORK/sub/keep.txt"
+printf 'unlisted\n' > "$WORK/sub/unlisted.txt"
+patched_hash="$(sha256sum "$WORK/sub/keep.txt" | cut -d' ' -f1)"
+printf '%s  sub/keep.txt\n' "$patched_hash" > "$PATCH_MANIFEST"
+expect_fail "核心补丁只放行精确文件而非整个目录" "sub/unlisted.txt"
 
 reset_work
 printf 'patched\n' > "$WORK/sub/keep.txt"

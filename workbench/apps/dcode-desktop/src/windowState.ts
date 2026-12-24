@@ -29,7 +29,7 @@ export function loadWindowState(file: string): WindowState {
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<WindowState>;
     const state: WindowState = {
-      width: Number.isFinite(parsed.width) ? Math.max(900, Number(parsed.width)) : DEFAULT_STATE.width,
+      width: Number.isFinite(parsed.width) ? Math.max(640, Number(parsed.width)) : DEFAULT_STATE.width,
       height: Number.isFinite(parsed.height)
         ? Math.max(600, Number(parsed.height))
         : DEFAULT_STATE.height,

@@ -25,8 +25,8 @@ afterEach(() => {
 });
 
 describe("desktop theme state", () => {
-  it("defaults to light when the file is missing or unreadable", () => {
-    expect(readTheme(tempUserData())).toBe("light");
+  it("defaults to dark when the file is missing or unreadable", () => {
+    expect(readTheme(tempUserData())).toBe("dark");
   });
 
   it("round-trips only known theme values", () => {
@@ -41,9 +41,9 @@ describe("desktop theme state", () => {
   it("ignores malformed files instead of failing startup", () => {
     const dir = tempUserData();
     writeFileSync(themeFilePath(dir), "{not json", "utf8");
-    expect(readTheme(dir)).toBe("light");
+    expect(readTheme(dir)).toBe("dark");
     writeFileSync(themeFilePath(dir), JSON.stringify({ theme: "purple" }), "utf8");
-    expect(readTheme(dir)).toBe("light");
+    expect(readTheme(dir)).toBe("dark");
   });
 
   it("accepts a bare string or a wrapped theme object", () => {
@@ -59,9 +59,9 @@ describe("desktop theme state", () => {
   });
 
   it("keeps desktop window backgrounds aligned with the UI theme tokens", () => {
-    const css = readFileSync(new URL("../styles-modern.css", import.meta.url), "utf8");
-    const light = css.match(/:root\s*\{[^}]*--bg:\s*(#[0-9a-f]{6})/i)?.[1];
-    const dark = css.match(/:root\[data-theme="dark"\]\s*\{[^}]*--bg:\s*(#[0-9a-f]{6})/i)?.[1];
+    const css = readFileSync(new URL("../styles-redesign.css", import.meta.url), "utf8");
+    const light = css.match(/:root\s*\{[^}]*--bg-primary:\s*(#[0-9a-f]{6})/i)?.[1];
+    const dark = css.match(/:root\[data-theme="dark"\]\s*\{[^}]*--bg-primary:\s*(#[0-9a-f]{6})/i)?.[1];
     expect(light).toBe(LIGHT_BACKGROUND);
     expect(dark).toBe(DARK_BACKGROUND);
   });

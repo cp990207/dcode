@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
+import { isPortableExecutable, warmPortableCache } from "./lib/portable-test-cache.mjs";
 import { verifyStagedManifest } from "./stage-desktop-resources.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -97,6 +98,15 @@ function killTree(child) {
     });
   } else {
     child.kill("SIGTERM");
+  }
+}
+
+function cleanupDir(dir) {
+  if (!dir) return;
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    console.warn(`[cleanup] ${dir}: ${error?.message ?? error}`);
   }
 }
 
@@ -242,8 +252,13 @@ async function main() {
   if (!existsSync(EXE)) throw new Error(`缺少打包产物：${EXE}（先运行 bash scripts/build-desktop.sh）`);
   const uiVersion = JSON.parse(readFileSync(UI_PKG, "utf8")).version;
   const desktopVersion = JSON.parse(readFileSync(DESKTOP_PKG, "utf8")).version;
-  if (basename(EXE).toLowerCase() === "dcode.exe") {
-    const packageRoot = dirname(EXE);
+  const portable = isPortableExecutable(EXE);
+  const target = portable
+    ? await warmPortableCache({ portablePath: EXE, version: desktopVersion })
+    : { exe: EXE, cacheHit: false, stub: false };
+  const smokeExe = target.exe;
+  if (basename(smokeExe).toLowerCase() === "dcode.exe") {
+    const packageRoot = dirname(smokeExe);
     const resources = join(packageRoot, "resources");
     const manifest = verifyStagedManifest(resources);
     if (manifest.ui !== uiVersion || manifest.desktop !== desktopVersion) {
@@ -285,7 +300,7 @@ async function main() {
 
   let first;
   try {
-    first = await runSmokeProcess(EXE, runDir, { DCODE_SMOKE_WAIT_SESSION: "1" });
+    first = await runSmokeProcess(smokeExe, runDir, { DCODE_SMOKE_WAIT_SESSION: "1" });
   } finally {
     killTree(mock);
   }
@@ -335,7 +350,7 @@ async function main() {
   mkdirSync(join(emptyDir, "workspace"), { recursive: true });
   const persistedWorkspace = join(emptyDir, "persisted-workspace");
   mkdirSync(persistedWorkspace, { recursive: true });
-  const empty = await runSmokeProcess(EXE, emptyDir, {
+  const empty = await runSmokeProcess(smokeExe, emptyDir, {
     DCODE_SMOKE_ADD_WORKSPACE: persistedWorkspace,
   });
   if (!empty.result.connected) {
@@ -343,7 +358,7 @@ async function main() {
       `empty-Provider smoke did not connect: ${JSON.stringify(empty.result)}\n${empty.output}`,
     );
   }
-  if (empty.result.themeSource !== "light" || empty.result.uiTheme !== "light") {
+  if (empty.result.themeSource !== "dark" || empty.result.uiTheme !== "dark") {
     throw new Error(
       `empty-Provider default theme mismatch: native=${empty.result.themeSource} ui=${empty.result.uiTheme}`,
     );
@@ -355,7 +370,7 @@ async function main() {
     throw new Error(`empty-Provider smoke exited code=${empty.exitCode}\n${empty.output}`);
   }
 
-  const restarted = await runSmokeProcess(EXE, emptyDir);
+  const restarted = await runSmokeProcess(smokeExe, emptyDir);
   const normalize = (value) => String(value || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
   if (normalize(restarted.result.activeWorkspacePath) !== normalize(persistedWorkspace)) {
     throw new Error(
@@ -378,16 +393,16 @@ async function main() {
   if (restarted.exitCode !== 0) {
     throw new Error(`restarted smoke exited code=${restarted.exitCode}\n${restarted.output}`);
   }
-  rmSync(emptyDir, { recursive: true, force: true });
+  cleanupDir(emptyDir);
 
-  rmSync(runDir, { recursive: true, force: true });
+  cleanupDir(runDir);
   console.log(
-    `PASS desktop package: exe=${EXE} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} plugins=${capabilities.enabledPluginCount} skills=${capabilities.skillRootCount} commands=${capabilities.commandRootCount} mcp=${capabilities.mcpServerCount} empty-profile=connected workspace-restart=persisted${first.forcedExit ? " smoke-exit=forced-after-result" : ""}`,
+    `PASS desktop package: exe=${EXE}${portable ? ` smokeExe=${smokeExe} portable-cache=${target.cacheHit ? "hit" : "miss"} portable-stub=${target.stub} portable-extraction-ms=${target.extractionMs ?? "reused"}` : ""} app=${result.appVersion} ui=${result.version} connected=true theme=${result.themeSource} plugins=${capabilities.enabledPluginCount} skills=${capabilities.skillRootCount} commands=${capabilities.commandRootCount} mcp=${capabilities.mcpServerCount} empty-profile=connected workspace-restart=persisted${first.forcedExit ? " smoke-exit=forced-after-result" : ""}`,
   );
   } finally {
     killTree(mock);
-    if (runDir) rmSync(runDir, { recursive: true, force: true });
-    if (emptyDir) rmSync(emptyDir, { recursive: true, force: true });
+    cleanupDir(runDir);
+    cleanupDir(emptyDir);
   }
 }
 

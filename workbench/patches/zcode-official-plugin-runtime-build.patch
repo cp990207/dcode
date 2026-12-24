@@ -1,0 +1,46 @@
+diff --git a/packages/desktop/scripts/prepare-agent-node-bundle.mjs b/packages/desktop/scripts/prepare-agent-node-bundle.mjs
+index f3bb9c5..68e2edf 100644
+--- a/packages/desktop/scripts/prepare-agent-node-bundle.mjs
++++ b/packages/desktop/scripts/prepare-agent-node-bundle.mjs
+@@ -378,8 +378,20 @@ function buildCliBundle() {
+ }
+ 
+ function buildOfficialPluginRuntimes() {
++  // 默认非 Turbo 且目标为当前平台时，buildCliBundle() 已通过
++  // requiredDevPluginRuntimeBuilds 构建并验证同一批插件；这里再构建会重复耗时。
++  // bootstrap 未走该清单，Turbo 图未显式保证全部插件，跨平台目标也保留原构建。
++  const pluginRuntimesBuiltByCli =
++    !isBootstrapWithRemote &&
++    process.env.ZCODE_DESKTOP_AGENT_BUILD_MODE !== "turbo" &&
++    platformKey === `${process.platform}-${process.arch}`;
+   for (const plugin of officialPluginPackages) {
+     if (!plugin.requiresRuntime) continue;
++    if (pluginRuntimesBuiltByCli) {
++      console.log(`[prepare:agent-bundle] reusing ${plugin.packageName} runtime built by CLI ...`);
++      assertOfficialPluginRuntime(plugin);
++      continue;
++    }
+     console.log(`[prepare:agent-bundle] building ${plugin.packageName} runtime ...`);
+     if (isBootstrapWithRemote) {
+       buildOfficialPluginRuntimeForBootstrap(plugin);
+@@ -432,6 +444,20 @@ function assertOfficialPluginRuntime(plugin) {
+ }
+ 
+ async function stageBundle() {
++  // CLI 的三条成功路径都会 stage 当前宿主平台。目标仍是该平台且 bundle/meta
++  // 都存在时再次 stage 会先删除刚生成的目录，属于纯重复；跨平台目标与缺产物
++  // 仍必须走完整 staging，不能复用其他平台或半成品。
++  const currentPlatformKey = `${process.platform}-${process.arch}`;
++  const stagedBundlePath = resolve(glmDir, "zcode.cjs");
++  const stagedMetaPath = resolve(glmDir, ".node-bundle-meta.json");
++  if (
++    platformKey === currentPlatformKey &&
++    existsSync(stagedBundlePath) &&
++    existsSync(stagedMetaPath)
++  ) {
++    console.log("[prepare:agent-bundle] reusing current-platform agent bundle staged by CLI");
++    return;
++  }
+   // 实现已抽到 stage-agent-bundle.mjs：dev 链（scripts/build-desktop-agent-cli.mjs）
+   // 必须用同一份，否则 dev 会继续跑上一次打包留下的陈旧 agent。
+   await stageAgentBundle({ repoRoot, platformKey });

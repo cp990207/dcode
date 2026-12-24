@@ -14,9 +14,9 @@ module.exports = {
   npmRebuild: false,
   productName: "dcode",
   copyright: "dcode",
-  // extraResources applies electron-builder's default node_modules exclusion,
-  // including nested plugin dependencies. Copy the complete staged server after
-  // packing so official plugins, bundled skills and their native deps survive.
+  // Copy the complete staged server only after packing. Listing it in
+  // extraResources as well would first copy a partial tree that excludes
+  // node_modules, then delete it and copy the full tree again here.
   afterPack: async (context) => {
     const fs = require("node:fs");
     const source = path.join(__dirname, "stage", "server");
@@ -46,7 +46,6 @@ module.exports = {
   },
   extraResources: [
     { from: "stage/ui", to: "ui" },
-    { from: "stage/server", to: "server" },
     { from: "stage/tools", to: "tools" },
     { from: "stage/node", to: "node" },
     { from: "stage/icon.png", to: "icon.png" },

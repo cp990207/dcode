@@ -188,12 +188,14 @@ export function assertRequiredRuntimeFiles(root) {
   }
 }
 
-export function verifyStagedManifest(root) {
+export function verifyStagedManifest(root, { expectedTreeHash } = {}) {
   const manifest = readJson(join(root, "manifest.json"));
   if (manifest.agentBuildMode !== "desktop-agent") {
     throw new Error(`manifest agentBuildMode 不是 desktop-agent：${manifest.agentBuildMode}`);
   }
-  const treeHash = computeStageTreeHash(root);
+  // The staging entrypoint has just hashed the tree to build the manifest.
+  // Let it pass that value instead of reading the full runtime a second time.
+  const treeHash = expectedTreeHash ?? computeStageTreeHash(root);
   if (manifest.treeHash !== treeHash) {
     throw new Error(`staging treeHash 不匹配：manifest=${manifest.treeHash} actual=${treeHash}`);
   }
@@ -335,13 +337,13 @@ function stageNodeModules(destination, roots) {
 }
 
 // ── Icon ────────────────────────────────────────────────────────────
-function makeIcon(file) {
+export function makeBrandIcon(file) {
   const requireWc = createRequire(pathToFileURL(join(WC, "package.json")));
   const { PNG } = requireWc("pngjs");
   const size = 256;
   const png = new PNG({ width: size, height: size });
-  const accent = [31, 111, 92, 255];
-  const white = [255, 255, 255, 255];
+  const accent = [173, 155, 255, 255];
+  const transparent = [0, 0, 0, 0];
   const set = (x, y, color) => {
     if (x < 0 || y < 0 || x >= size || y >= size) return;
     const index = (y * size + x) * 4;
@@ -350,16 +352,6 @@ function makeIcon(file) {
     png.data[index + 2] = color[2];
     png.data[index + 3] = color[3];
   };
-  const insideRounded = (x, y, radius) => {
-    const cx = x < radius ? radius : x >= size - radius ? size - radius - 1 : x;
-    const cy = y < radius ? radius : y >= size - radius ? size - radius - 1 : y;
-    return (x - cx) ** 2 + (y - cy) ** 2 <= radius ** 2;
-  };
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      if (insideRounded(x, y, 48)) set(x, y, accent);
-    }
-  }
   const circle = (cx, cy, radius, color) => {
     for (let y = cy - radius; y <= cy + radius; y += 1) {
       for (let x = cx - radius; x <= cx + radius; x += 1) {
@@ -367,12 +359,42 @@ function makeIcon(file) {
       }
     }
   };
-  // Lowercase "d": ring + right ascender.
-  circle(112, 150, 62, white);
-  circle(112, 150, 40, accent);
-  for (let y = 46; y <= 196; y += 1) {
-    for (let x = 156; x <= 184; x += 1) set(x, y, white);
+  const polygon = (points, color) => {
+    const minX = Math.min(...points.map(([x]) => x));
+    const maxX = Math.max(...points.map(([x]) => x));
+    const minY = Math.min(...points.map(([, y]) => y));
+    const maxY = Math.max(...points.map(([, y]) => y));
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        let inside = false;
+        for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+          const [xi, yi] = points[i];
+          const [xj, yj] = points[j];
+          if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+            inside = !inside;
+          }
+        }
+        if (inside) set(x, y, color);
+      }
+    }
+  };
+  // Lowercase "d": ring + right ascender + terminal chevron.
+  circle(128, 148, 92, accent);
+  circle(128, 148, 52, transparent);
+  for (let y = 16; y <= 148; y += 1) {
+    for (let x = 176; x <= 212; x += 1) set(x, y, accent);
   }
+  polygon(
+    [
+      [108, 124],
+      [120, 112],
+      [160, 148],
+      [120, 184],
+      [108, 172],
+      [136, 148],
+    ],
+    accent,
+  );
   const buffer = PNG.sync.write(png);
   writeFileSync(file, buffer);
   log(`icon: ${file}`);
@@ -424,7 +446,7 @@ async function main() {
   mkdirSync(join(OUT, "tools", "runtime-host"), { recursive: true });
   cpSync(RUNTIME_HOST, join(OUT, "tools", "runtime-host", "zcode-runtime-host.exe"));
 
-  makeIcon(join(OUT, "icon.png"));
+  makeBrandIcon(join(OUT, "icon.png"));
   assertRequiredRuntimeFiles(OUT);
 
   let coreSource = {};
@@ -433,6 +455,7 @@ async function main() {
   } catch {
     // 工作副本没有来源清单时仍可构建，只是 manifest 中记录 unknown。
   }
+  const treeHash = computeStageTreeHash(OUT);
   const manifest = {
     stagedAt: new Date().toISOString(),
     ui: versionOf(join(WC, "apps", "dcode-ui", "package.json")),
@@ -467,10 +490,10 @@ async function main() {
       "icon.png": sha256(join(OUT, "icon.png")),
     },
     packages: stagedPackages.sort(),
-    treeHash: computeStageTreeHash(OUT),
+    treeHash,
   };
   writeFileSync(join(OUT, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  verifyStagedManifest(OUT);
+  verifyStagedManifest(OUT, { expectedTreeHash: treeHash });
   log(`manifest: ${join(OUT, "manifest.json")}`);
   log(`done: ${OUT}`);
 }

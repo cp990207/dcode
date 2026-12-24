@@ -67,7 +67,7 @@ for patch in "${patches[@]}"; do
     echo "already applied: $name"
   else
     echo "core patch failed to apply: $name" >&2
-    echo "请确认 references/zcode 版本未变，或按 ADR-010 重新验证补丁上下文。" >&2
+    echo "请确认 references/zcode 版本未变，或按对应 ADR 重新验证补丁上下文。" >&2
     exit 1
   fi
 done

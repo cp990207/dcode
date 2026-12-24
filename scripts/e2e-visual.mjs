@@ -217,6 +217,12 @@ async function capture(page, target, theme, viewport, directory) {
     document.documentElement.dataset.theme = nextTheme;
   }, theme);
   await page.evaluate(() => document.fonts.ready);
+  // Machine-local identity and Git metadata are intentionally verified by UX
+  // tests, but must not make visual baselines depend on the runner account or
+  // on whether the temporary workspace lives inside a Git repository.
+  await page.addStyleTag({
+    content: ".mode-rail-avatar,.home-context-row [data-context=\"branch\"]{visibility:hidden!important}",
+  });
   await page.waitForTimeout(300);
   if (target.focusComposer) {
     await page.locator(".composer textarea").focus();
@@ -337,7 +343,7 @@ async function run() {
       log(`采集 ${target.name}: ${target.path}`);
       await page.goto(`${SERVER_BASE}${target.path}`, { waitUntil: "domcontentloaded" });
       if (target.palette || target.connected) {
-        await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+        await page.waitForSelector(".statusbar .conn-state.connected", { timeout: 30000 });
         await page.waitForSelector('.app[data-session-state="ready"]', { timeout: 30000 });
       }
       if (target.palette) {

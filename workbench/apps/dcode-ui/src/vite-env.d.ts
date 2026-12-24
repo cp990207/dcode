@@ -7,6 +7,7 @@ interface DcodeDesktopBridge {
   initialTheme?: "light" | "dark";
   pickDirectory: () => Promise<string | null>;
   openLogs: () => Promise<boolean>;
+  runWindowCommand?: (command: string) => Promise<void>;
   getInfo: () => Promise<{
     version: string;
     electron: string;

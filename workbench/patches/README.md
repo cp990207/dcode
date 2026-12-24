@@ -13,5 +13,6 @@
 | 补丁 | ADR | 目的 |
 | --- | --- | --- |
 | `zcode-safe-tool-concurrency.patch` | [ADR-010](../../docs/adr/ADR-010-safe-tool-concurrency.md) | 只读 Bash 动态安全并发 |
+| `zcode-official-plugin-runtime-build.patch` | [ADR-011](../../docs/adr/ADR-011-official-plugin-runtime-build-reuse.md) | 复用 CLI 已构建插件 runtime 与同平台 Agent staging |
 
-新增补丁时同步更新哈希清单、`scripts/verify-core-boundary.sh` 的自测与升级演练。
+新增补丁时同步更新哈希清单、`scripts/test-core-boundary.sh` 的自测与升级演练。

@@ -10,4 +10,4 @@ if [ -f "$ROOT/.tools/activate.sh" ]; then
 fi
 
 cd "$ROOT"
-exec node scripts/e2e-ux.mjs
+exec node scripts/e2e-ux.mjs "$@"

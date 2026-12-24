@@ -13,3 +13,4 @@ b153ef2ad6ab38f060f7d7831deacc6b71f36a2fb628aaa270dfcd41fce04e45  apps/zcode-cli
 75ff8fe0c4f5e12aa0869b09015b3fc3f9c7651ed5ac56c064b21d23fd7ac538  apps/zcode-cli/packages/core/tests/bash-permission.test.ts
 fe4814c1f2d809bdaf3883a547f3d50e1bf19ec93599f3c85819eab8e6dc5e63  apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts
 80997d926e75a0083ac78b7777e91b0194ca7180606a2fa9c169f4e6c9a8b284  apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts
+eeecaaebed6fa58a2503fdf2ed8f79313c9b4c0118d568177dc896ccd1e5e385  packages/desktop/scripts/prepare-agent-node-bundle.mjs

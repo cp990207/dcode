@@ -42,10 +42,16 @@ import {
 } from "./reconnect";
 import { isStaleAck, staleWatermark, type CasWatermark } from "./cas";
 import type { ProviderSettingsView } from "@zcode/services";
-import { convertToZCodeAgentMcpServer, type ZCodeAgentMcpServer } from "@zcode/shared";
+import {
+  convertToZCodeAgentMcpServer,
+  type GitRepositorySummary,
+  type WorkspaceFileEntry,
+  type ZCodeAgentMcpServer,
+} from "@zcode/shared";
 import { uiStorage } from "./storage";
 import { normalizeSessionInsights, type SessionInsights } from "./sessionInsights";
 import type { InteractionAnswer } from "./interaction";
+import { normalizeWorkspaceReference } from "./workspacePaths";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "error" | "closed";
 
@@ -872,6 +878,40 @@ export class ZCodeSessionClient {
       if (commands.length > 0) this.options.onWorkspaceSlashCommands?.(commands);
     } catch {
       /* 命令目录失败不阻塞会话；面板只显示用户/插件命令。 */
+    }
+  }
+
+  async searchWorkspaceFiles(query: string): Promise<WorkspaceFileEntry[]> {
+    const service = this.services?.fileService;
+    if (!service?.searchWorkspaceFiles) throw new Error("工作区文件搜索服务不可用");
+    return service.searchWorkspaceFiles({
+      rootPath: this.projectRoot,
+      query: query.trim(),
+      limit: 20,
+    });
+  }
+
+  async checkWorkspaceFiles(paths: string[]): Promise<Array<{ path: string; exists: boolean }>> {
+    const service = this.services?.fileService;
+    if (!service?.checkFilesExist) throw new Error("工作区文件校验服务不可用");
+    const root = this.projectRoot.replace(/[\\/]+$/u, "");
+    const absolutePaths = paths.map((path) => {
+      const normalized = normalizeWorkspaceReference(path);
+      if (!normalized) throw new Error(`引用路径超出工作区或无效：${path}`);
+      return `${root}/${normalized}`;
+    });
+    return service.checkFilesExist({ paths: absolutePaths });
+  }
+
+  async getWorkspaceGitSummary(): Promise<GitRepositorySummary | undefined> {
+    const service = this.services?.gitService;
+    if (!service?.getRepositorySummary || !this.projectRoot) return undefined;
+    try {
+      return await service.getRepositorySummary({ workspacePath: this.projectRoot });
+    } catch {
+      // A missing repository is a normal state for scratch workspaces. The home
+      // view hides the branch instead of inventing one or blocking the session.
+      return undefined;
     }
   }
 

@@ -4,13 +4,14 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
 import { OverlayPortal } from "../components/OverlayPortal";
 import { copyText } from "../lib/clipboard";
-import { formatRelativeTime } from "../lib/format";
+import { formatFullTimestamp, formatSessionTime } from "../lib/format";
 import { DirectoryPicker } from "./DirectoryPicker";
 import type { DirectoryListing } from "../zcode/directories";
 import { directoryName, normalizePath } from "../zcode/paths";
 import type { ConnectionStatus } from "../zcode/connection";
 import { connectionStatusView } from "../zcode/connectionStatus";
 import { useDelayedFlag } from "./useDelayedFlag";
+import { DEFAULT_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from "./layout";
 import type { ArchivedSession } from "../zcode/sessions";
 import { sessionStatus } from "../zcode/sessionStatus";
 import {
@@ -23,6 +24,7 @@ export interface SidebarProps {
   activeWorkspacePath?: string;
   connectionStatus: ConnectionStatus;
   workspaceBusy: boolean;
+  newSessionBusy: boolean;
   sessions: any[];
   archived: ArchivedSession[];
   archivedLoading: boolean;
@@ -32,7 +34,6 @@ export interface SidebarProps {
   activeRunning: boolean;
   renamingId?: string;
   renameDraft: string;
-  activeView: "plugins" | "settings" | undefined;
   onQueryChange: (value: string) => void;
   onToggleArchived: () => void;
   onOpenSession: (sessionId: string) => void;
@@ -50,10 +51,10 @@ export interface SidebarProps {
   getSystemInfo: () => Promise<{ homedir: string; platform: string }>;
   onRemoveWorkspace: (path: string) => void;
   onRenameWorkspace: (path: string, label: string) => void;
-  onOpenPlugins: () => void;
-  onOpenSettings: () => void;
   onCollapse: () => void;
   onCloseMobile: () => void;
+  sidebarWidth: number;
+  onSidebarWidthChange: (width: number) => void;
   notify: (message: string, tone?: "success" | "error") => void;
 }
 
@@ -62,6 +63,7 @@ export function Sidebar({
   activeWorkspacePath,
   connectionStatus,
   workspaceBusy,
+  newSessionBusy,
   sessions,
   archived,
   archivedLoading,
@@ -71,7 +73,6 @@ export function Sidebar({
   activeRunning,
   renamingId,
   renameDraft,
-  activeView,
   onQueryChange,
   onToggleArchived,
   onOpenSession,
@@ -89,10 +90,10 @@ export function Sidebar({
   getSystemInfo,
   onRemoveWorkspace,
   onRenameWorkspace,
-  onOpenPlugins,
-  onOpenSettings,
   onCollapse,
   onCloseMobile,
+  sidebarWidth,
+  onSidebarWidthChange,
   notify,
 }: SidebarProps) {
   const [expandedPath, setExpandedPath] = useState<string | undefined>(activeWorkspacePath);
@@ -214,9 +215,9 @@ export function Sidebar({
         : [];
 
   return (
-    <aside className="sidebar" aria-label="会话导航">
+    <aside id="code-sidebar" className="sidebar" aria-label="会话导航">
+      <SidebarResizer width={sidebarWidth} onWidthChange={onSidebarWidthChange} />
       <div className="brand">
-        <span className="brand-mark">dc</span>
         <span className="brand-name">dcode</span>
         <button className="icon-button" aria-label="收起侧边栏" onClick={onCollapse}>
           <Icon name="panel-left" />
@@ -226,6 +227,8 @@ export function Sidebar({
       <button
         className="new-session"
         type="button"
+        disabled={newSessionBusy}
+        aria-busy={newSessionBusy}
         onClick={() => {
           onNewSession();
           onCloseMobile();
@@ -235,6 +238,18 @@ export function Sidebar({
         <span>新建会话</span>
         <kbd>Ctrl N</kbd>
       </button>
+
+      <label className="session-search-wrap sidebar-search">
+        <Icon name="search" size={15} />
+        <input
+          className="session-search"
+          value={sessionQuery}
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder="搜索会话"
+          aria-label="搜索会话"
+          autoComplete="off"
+        />
+      </label>
 
       <div className="sidebar-tree" role="tree" aria-label="工作区与会话">
         <div className="section-title">
@@ -260,7 +275,7 @@ export function Sidebar({
               return (
                 <li key={entry.path} className="workspace-item" role="treeitem" aria-expanded={isOpen}>
                   <div
-                    className={`workspace-row${isActive ? " active" : ""}`}
+                    className={`workspace-row${isActive ? " active" : ""}${workspaceKey(menuPath ?? "") === workspaceKey(entry.path) ? " menu-open" : ""}`}
                     title={entry.path}
                   >
                     {isRenaming ? (
@@ -375,29 +390,6 @@ export function Sidebar({
 
                   {isOpen ? (
                     <div className="workspace-sessions">
-                      <div className="workspace-toolbar">
-                        <label className="session-search-wrap">
-                          <Icon name="search" size={14} />
-                          <input
-                            className="session-search"
-                            value={sessionQuery}
-                            onChange={(event) => onQueryChange(event.target.value)}
-                            placeholder="搜索会话"
-                            aria-label="搜索会话"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          className={`archive-filter${showArchived ? " active" : ""}`}
-                          aria-pressed={showArchived}
-                          onClick={onToggleArchived}
-                        >
-                          <Icon name="archive" size={14} />
-                          已归档
-                          {archived.length > 0 ? <span>{archived.length}</span> : null}
-                        </button>
-                      </div>
-
                       {connectionView && !connectionView.connected ? (
                         <div className="workspace-connecting">{connectionView.label}</div>
                       ) : null}
@@ -423,6 +415,7 @@ export function Sidebar({
                               <li
                                 key={session.sessionId}
                                 className={`session${active ? " active" : ""}`}
+                                data-session-id={session.sessionId}
                                 role="treeitem"
                                 aria-selected={active}
                                 tabIndex={0}
@@ -435,6 +428,7 @@ export function Sidebar({
                                   setContextMenu({ x: event.clientX, y: event.clientY, kind: "session", session });
                                 }}
                                 onKeyDown={(event: KeyboardEvent<HTMLLIElement>) => {
+                                  if (event.target !== event.currentTarget) return;
                                   if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
                                     event.preventDefault();
                                     const rect = event.currentTarget.getBoundingClientRect();
@@ -475,11 +469,11 @@ export function Sidebar({
                                       title={status.label}
                                       aria-label={status.label}
                                     />
-                                    <span className="session-title">
+                                    <span className="session-title" title={session.title || "新会话"}>
                                       {session.title || "新会话"}
                                     </span>
-                                    <span className="session-time">
-                                      {formatRelativeTime(session.lastActivityAt)}
+                                    <span className="session-time" title={formatFullTimestamp(session.lastActivityAt)}>
+                                      {formatSessionTime(session.lastActivityAt)}
                                     </span>
                                     <span className="session-actions">
                                       <button
@@ -511,37 +505,6 @@ export function Sidebar({
                         )}
                       </ul>
 
-                      {showArchived ? (
-                        <div className="archived-block">
-                          <div className="archived-head">
-                            <span>已归档</span>
-                            <span>{archivedLoading ? "加载中…" : archived.length}</span>
-                          </div>
-                          <ul className="session-list archived">
-                            {archived.map((item) => (
-                              <li key={item.sessionId} className="session archived">
-                                <div className="session-row">
-                                  <Icon name="archive" size={14} className="archived-icon" />
-                                  <span className="session-title">{item.title}</span>
-                                  <span className="session-time">
-                                    {formatRelativeTime(item.updatedAt)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="restore-button"
-                                    onClick={() => onRestore(item.sessionId)}
-                                  >
-                                    恢复
-                                  </button>
-                                </div>
-                              </li>
-                            ))}
-                            {!archivedLoading && archived.length === 0 ? (
-                              <li className="session-empty">没有归档会话</li>
-                            ) : null}
-                          </ul>
-                        </div>
-                      ) : null}
                     </div>
                   ) : null}
                 </li>
@@ -551,20 +514,50 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="sidebar-footer">
+      {showArchived ? (
+        <div className="archived-block" id="sidebar-archived-list">
+          <div className="archived-head">
+            <span>已归档</span>
+            <span>{archivedLoading ? "加载中…" : archived.length}</span>
+          </div>
+          <ul className="session-list archived">
+            {archived.map((item) => (
+              <li key={item.sessionId} className="session archived">
+                <div className="session-row">
+                  <Icon name="archive" size={16} className="archived-icon" />
+                  <span className="session-title" title={item.title}>{item.title}</span>
+                  <span className="session-time" title={formatFullTimestamp(item.updatedAt)}>
+                    {formatSessionTime(item.updatedAt)}
+                  </span>
+                  <button
+                    type="button"
+                    className="restore-button"
+                    onClick={() => onRestore(item.sessionId)}
+                  >
+                    恢复
+                  </button>
+                </div>
+              </li>
+            ))}
+            {!archivedLoading && archived.length === 0 ? (
+              <li className="session-empty">没有归档会话</li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="sidebar-archive">
         <button
-          className={activeView === "plugins" ? "footer-button active" : "footer-button"}
           type="button"
-          onClick={onOpenPlugins}
+          className="sidebar-archive-button"
+          aria-expanded={showArchived}
+          aria-controls="sidebar-archived-list"
+          onClick={onToggleArchived}
         >
-          <Icon name="plug" /> 插件
-        </button>
-        <button
-          className={activeView === "settings" ? "footer-button active" : "footer-button"}
-          type="button"
-          onClick={onOpenSettings}
-        >
-          <Icon name="settings" /> 设置
+          <Icon name="archive" size={15} />
+          <span>已归档</span>
+          <span className="sidebar-archive-count">{archived.length}</span>
+          <Icon name="chevron-down" size={14} className="archive-chevron" />
         </button>
       </div>
 
@@ -603,6 +596,76 @@ export function Sidebar({
         />
       ) : null}
     </aside>
+  );
+}
+
+function SidebarResizer({ width, onWidthChange }: { width: number; onWidthChange: (width: number) => void }) {
+  const separatorRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | undefined>(undefined);
+
+  const applyWidth = (next: number) => {
+    const clamped = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, Math.round(next)));
+    const app = separatorRef.current?.closest<HTMLElement>(".app");
+    app?.style.setProperty("--sidebar-width", `${clamped}px`);
+    separatorRef.current?.setAttribute("aria-valuenow", String(clamped));
+    return clamped;
+  };
+
+  const finish = (pointerId: number) => {
+    if (dragRef.current?.pointerId !== pointerId) return;
+    const next = Number(separatorRef.current?.getAttribute("aria-valuenow") ?? width);
+    dragRef.current = undefined;
+    separatorRef.current?.closest(".app")?.classList.remove("sidebar-resizing");
+    if (separatorRef.current?.hasPointerCapture(pointerId)) {
+      separatorRef.current.releasePointerCapture(pointerId);
+    }
+    onWidthChange(Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, next)));
+  };
+
+  return (
+    <div
+      ref={separatorRef}
+      className="sidebar-resizer"
+      role="separator"
+      aria-label="调整侧边栏宽度"
+      aria-orientation="vertical"
+      aria-controls="code-sidebar"
+      aria-valuemin={MIN_SIDEBAR_WIDTH}
+      aria-valuemax={MAX_SIDEBAR_WIDTH}
+      aria-valuenow={width}
+      tabIndex={0}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: width };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.currentTarget.closest(".app")?.classList.add("sidebar-resizing");
+      }}
+      onPointerMove={(event) => {
+        const drag = dragRef.current;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        event.preventDefault();
+        applyWidth(drag.startWidth + event.clientX - drag.startX);
+      }}
+      onPointerUp={(event) => finish(event.pointerId)}
+      onPointerCancel={(event) => finish(event.pointerId)}
+      onLostPointerCapture={(event) => finish(event.pointerId)}
+      onDoubleClick={() => {
+        applyWidth(DEFAULT_SIDEBAR_WIDTH);
+        onWidthChange(DEFAULT_SIDEBAR_WIDTH);
+      }}
+      onKeyDown={(event) => {
+        const step = event.shiftKey ? 32 : 8;
+        let next: number | undefined;
+        if (event.key === "ArrowLeft") next = width - step;
+        else if (event.key === "ArrowRight") next = width + step;
+        else if (event.key === "Home") next = MIN_SIDEBAR_WIDTH;
+        else if (event.key === "End") next = MAX_SIDEBAR_WIDTH;
+        if (next === undefined) return;
+        event.preventDefault();
+        onWidthChange(Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, next)));
+      }}
+    />
   );
 }
 

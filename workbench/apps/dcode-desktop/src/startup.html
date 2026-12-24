@@ -17,13 +17,13 @@
       }
       :root[data-theme="dark"] {
         color-scheme: dark;
-        --surface: #1c1f20;
-        --text: #f1f2ee;
-        --muted: #a3aaa6;
-        --line: #34393a;
-        --accent: #69b79f;
-        --accent-soft: #233a33;
-        --error: #ef8b83;
+        --surface: #13151d;
+        --text: #f2f3f8;
+        --muted: #979caf;
+        --line: #30333e;
+        --accent: #ad9bff;
+        --accent-soft: #2d2a48;
+        --error: #ff858d;
       }
       * { box-sizing: border-box; }
       html, body { width: 100%; height: 100%; margin: 0; background: transparent; }
@@ -50,12 +50,9 @@
         place-items: center;
         width: 46px;
         height: 46px;
-        border-radius: 13px;
-        background: var(--accent);
-        color: white;
-        font-size: 26px;
-        font-weight: 700;
+        color: var(--accent);
       }
+      .mark svg { width: 46px; height: 46px; }
       h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
       .version { margin-top: 2px; color: var(--muted); font-size: 12px; }
       .status { margin: 26px 0 10px; font-size: 15px; font-weight: 600; }
@@ -84,7 +81,9 @@
   <body>
     <main class="card" aria-label="dcode 启动进度">
       <div class="brand">
-        <div class="mark" aria-hidden="true">d</div>
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="currentColor"><path fill-rule="evenodd" d="M44 4H55V37A23 23 0 1 1 44 17.38Z M45 37A13 13 0 1 0 19 37A13 13 0 1 0 45 37Z"/><path d="M27 31L30 28L40 37L30 46L27 43L34 37Z"/></svg>
+        </div>
         <div>
           <h1>dcode</h1>
           <div class="version">桌面工作台</div>
@@ -103,7 +102,7 @@
       <div class="foot">所有数据仅保存在本机 dcode 用户目录</div>
     </main>
     <script>
-      const theme = window.dcodeDesktop?.initialTheme === "dark" ? "dark" : "light";
+      const theme = window.dcodeDesktop?.initialTheme === "light" ? "light" : "dark";
       document.documentElement.dataset.theme = theme;
       const status = document.getElementById("status");
       const detail = document.getElementById("detail");

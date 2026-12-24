@@ -505,22 +505,27 @@ async function run() {
       element.scrollTop = 0;
     });
     await page.waitForTimeout(120);
+    const toggleTheme = async (expected) => {
+      await page.keyboard.press("Control+K");
+      await page.locator(".palette-input").waitFor({ state: "visible" });
+      await page.locator(".palette-input").fill("切换主题");
+      await page.locator(".palette-item.active", { hasText: "切换主题" }).waitFor({ state: "visible" });
+      await page.keyboard.press("Enter");
+      await page.locator(".command-palette").waitFor({ state: "hidden" });
+      await page.waitForFunction(
+        (theme) => document.documentElement.dataset.theme === theme,
+        expected,
+        { timeout: 5000 },
+      );
+    };
+    if ((await page.evaluate(() => document.documentElement.dataset.theme)) === "dark") {
+      await toggleTheme("light");
+    }
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-light.png") });
-    const themeButton = page.getByRole("button", { name: /切换到.*主题/ });
-    await themeButton.click();
-    await page.waitForFunction(
-      () => document.documentElement.dataset.theme === "dark",
-      null,
-      { timeout: 5000 },
-    );
+    await toggleTheme("dark");
     await page.waitForTimeout(120);
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-dark.png") });
-    await themeButton.click();
-    await page.waitForFunction(
-      () => document.documentElement.dataset.theme === "light",
-      null,
-      { timeout: 5000 },
-    );
+    await toggleTheme("light");
     await page.waitForTimeout(120);
     log("检查窄屏布局");
     await page.setViewportSize({ width: 820, height: 900 });
@@ -538,7 +543,7 @@ async function run() {
     );
     await page.waitForTimeout(250);
     await page.screenshot({ path: join(ARTIFACT_DIR, "chat-narrow-drawer.png") });
-    await page.locator(".mobile-sidebar-backdrop").click({ position: { x: 790, y: 400 } });
+    await page.locator(".mobile-sidebar-backdrop").click({ position: { x: 700, y: 400 } });
     await page.waitForFunction(
       () => !document.querySelector(".app")?.classList.contains("mobile-sidebar-open"),
       null,
@@ -588,7 +593,8 @@ async function run() {
     );
 
     log("打开能力页");
-    await page.getByRole("button", { name: "能力", exact: true }).click();
+    await page.getByRole("button", { name: "打开详情面板" }).click();
+    await page.getByRole("tab", { name: "能力", exact: true }).click();
     await page.waitForSelector(".capabilities-view", { timeout: 10000 });
     for (const text of ["MCP 服务器", "Skills", "Commands", "已观察到的 MCP 调用"]) {
       if (!(await page.getByText(text, { exact: true }).count())) {
@@ -597,7 +603,7 @@ async function run() {
     }
 
     log("打开设置页并等待模板加载");
-    await page.locator(".footer-button", { hasText: "设置" }).click();
+    await page.locator('.mode-rail-footer-button[aria-label="设置"]').click();
     await page.waitForSelector(".settings-view", { timeout: 10000 });
     await page.getByRole("button", { name: "添加 Provider", exact: true }).click();
     await page.waitForFunction(
@@ -631,7 +637,7 @@ async function run() {
     await page.locator(".about-card").screenshot({
       path: join(ARTIFACT_DIR, "settings-about.png"),
     });
-    await page.getByRole("button", { name: "返回对话", exact: true }).click();
+    await page.getByRole("button", { name: "返回", exact: true }).click();
 
     log("检查多工具组独立折叠与消息保留");
     await page.goto(`${SERVER_BASE}/?visual=tools`, { waitUntil: "domcontentloaded" });
@@ -808,10 +814,11 @@ async function run() {
 
     await page.keyboard.press("Control+K");
     await page.waitForSelector(".command-palette", { timeout: 5000 });
-    await page.locator(".palette-input").fill("对话");
+    await page.locator(".palette-input").fill("回到对话");
     await page.keyboard.press("Enter");
-    await page.waitForSelector(".conversation", { timeout: 5000 });
+    await page.waitForSelector(".home-view", { timeout: 5000 });
 
+    await page.locator(".home-title").click();
     await page.keyboard.press("Shift+/");
     await page.waitForSelector(".shortcut-help", { timeout: 5000 });
     await page.screenshot({ path: join(ARTIFACT_DIR, "shortcuts.png") });
@@ -835,14 +842,16 @@ async function run() {
       null,
       { timeout: 5000 },
     );
-    await page.getByRole("button", { name: "轨迹", exact: true }).click();
-    await page.waitForSelector(".trace", { timeout: 5000 });
+    await page.getByRole("button", { name: "打开详情面板" }).click();
+    await page.getByRole("tab", { name: "轨迹", exact: true }).click();
+    await page.waitForSelector(".detail-panel .trace", { timeout: 5000 });
+    await page.getByRole("button", { name: "关闭详情面板" }).click();
     await page.locator(".context-meter").click();
     await page.waitForSelector(".session-insights-popover", { timeout: 5000 });
     await page.waitForTimeout(150);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
-    await page.waitForSelector(".trace", { timeout: 10000 });
+    await page.waitForSelector(".home-view", { timeout: 10000 });
     if (!(await page.locator(".app").evaluate((element) => element.classList.contains("sidebar-collapsed")))) {
       throw new Error("刷新后侧栏折叠状态丢失");
     }
@@ -850,7 +859,6 @@ async function run() {
       throw new Error("刷新后上下文浮层不应保持打开");
     }
     await page.getByRole("button", { name: "展开侧边栏" }).click();
-    await page.getByRole("button", { name: "对话", exact: true }).click();
     log("布局记忆通过");
 
     log("长会话性能基准（500 轮）");
