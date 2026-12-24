@@ -23,18 +23,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
-const SOURCE_EXTENSIONS = new Set([
-  ".cjs",
-  ".js",
-  ".json",
-  ".mjs",
-  ".patch",
-  ".sha256",
-  ".ts",
-  ".tsx",
-  ".yaml",
-  ".yml",
-]);
 const SKIP_DIRECTORIES = new Set([
   ".git",
   ".turbo",
@@ -78,9 +66,7 @@ function visitSource(hash, absolutePath, logicalPath) {
     return;
   }
   if (!stat.isFile()) return;
-  if (SOURCE_EXTENSIONS.has(absolutePath.match(/\.[^./\\]+$/)?.[0] ?? "")) {
-    hashFile(hash, absolutePath, logicalPath);
-  }
+  hashFile(hash, absolutePath, logicalPath);
 }
 
 function requiredOutputs(wc) {
