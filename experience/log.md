@@ -1599,3 +1599,13 @@
 - **预防措施**：新增隔离 Server E2E 时统一复用 `desktopTestEnv()`，并检查启动日志是否出现 credential store 依赖；不得通过关闭凭据保护或放宽产品校验来让测试通过。
 - **状态**：韧性 E2E 复跑通过。
 - **关联**：`scripts/e2e-resilience.mjs`、`scripts/lib/desktop-test-env.mjs`
+
+## EXP-0124：打包成品浮层验收要等待触发器可用，不能只等节点出现
+
+- **日期**：2026-12-24
+- **场景**：`0.19.0` 打包成品交互验收在模型菜单步骤超时，`.model-trigger` 已渲染但 `.model-popover` 未打开。
+- **根因**：计划审批继续后模型触发器仍可能处于运行/快照未就绪的禁用态；旧脚本只等待节点存在，DOM click 在 disabled 按钮上不会触发打开。
+- **解决方案**：改为等待 `.model-trigger:not([disabled])` 后再聚焦并点击，保留原有 portal、锚点、视口与几何断言。
+- **预防措施**：打包 E2E 的浮层触发前要等待业务可用状态，不能把“节点存在”当作“可交互”；禁用态应作为前置条件显式验证。
+- **状态**：打包成品计划审批、模型/模式浮层、Token 详情、工具披露逐帧与 390px 可点性全部通过。
+- **关联**：`scripts/verify-packaged-interactions.mjs`、`artifacts/release-0.19.0/packaged-ui/packaged-interaction-verification.json`
