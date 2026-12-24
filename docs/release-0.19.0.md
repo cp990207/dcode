@@ -42,7 +42,9 @@
 
 - annotated tag `phase-26-done` / `v0.19.0` 指向产品构建提交 `2435b96`；GitHub Release：[dcode 0.19.0](https://github.com/cp990207/dcode/releases/tag/v0.19.0)。
 - 发布后仅合入测试稳定性修订：完整 UX 等待窗口、韧性 E2E 测试凭据隔离、打包模型菜单可用态等待；不改产品源码或正式包字节。
-- 保留当前正式包、`0.18.1` 回滚备份与验收证据；清理记录在发布收尾后补充。
+- 保留当前正式包、`0.18.1` 回滚备份与验收证据；清理记录见 `artifacts/release-0.19.0/cleanup-result.json`。
+- 清理 22 个中间目标，共 5,537,577,545 bytes（约 5.16 GiB）：内部 desktop release/stage/dist、UI/Server/CLI dist、E2E/视觉临时目录、Phase 26 预览二进制、重复的 `0.18.1` 备份、旧根目录安装包与 portable 测试缓存。
+- 删除 18 个已合并本地分支与 2 个已合并远端分支；仅保留 `main`，正式 tag 不受影响。
 
 ## 已知限制
 
