@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { PROFILES, selectVerificationPlan } from "./verification-plan.mjs";
+import { parseCommand } from "./lib/verification-command.mjs";
 
 const ids = (plan) => plan.map((step) => step.id);
 
@@ -144,6 +145,22 @@ test("release profile runs the complete matrix exactly once", () => {
     "desktop-test",
   ]) {
     assert.equal(selected.includes(id), true, id);
+  }
+});
+
+test("every planned command is accepted by the safe verification parser", () => {
+  for (const profile of PROFILES) {
+    for (const changedFiles of [
+      [],
+      ["workbench/apps/dcode-ui/src/styles-redesign.css"],
+      ["workbench/patches/zcode-safe-tool-concurrency.patch"],
+      ["scripts/e2e-desktop-ui-refinement.mjs"],
+    ]) {
+      const plan = selectVerificationPlan({ profile, changedFiles });
+      for (const entry of plan) {
+        assert.doesNotThrow(() => parseCommand(entry.command), `${profile}:${entry.id}`);
+      }
+    }
   }
 });
 

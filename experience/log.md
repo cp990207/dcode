@@ -1575,7 +1575,7 @@
 - **日期**：2026-12-24
 - **场景**：`0.19.0` 发布独立验收审查运行时缓存和验证计划器。
 - **根因**：运行时 fingerprint 只哈希固定扩展名，遗漏 `.md` Skill 与 `.sh` 构建资产；计划器只识别旧 E2E 文件名，新增 `e2e-ux/*`、portable 缓存与 Electron refinement 脚本不会选中对应测试，核心补丁也只验证哈希不跑行为回归。
-- **解决方案**：运行时缓存改为哈希完整文件树，仅排除 `.git`、`dist`、`node_modules` 等明确生成目录；计划器补齐新增 UI/桌面脚本分类，新增 pipeline 契约、核心 runtime 聚焦回归和 Electron DPI 步骤，release 矩阵扩展到 19 项。
+- **解决方案**：运行时缓存改为哈希完整文件树，仅排除 `.git`、`dist`、`node_modules` 等明确生成目录；计划器补齐新增 UI/桌面脚本分类，新增 pipeline 契约、核心 runtime 聚焦回归和 Electron DPI 步骤，release 矩阵扩展到 19 项。核心回归使用独立脚本入口，避免验证执行器拒绝 shell 操作符；新增全计划命令安全解析契约。
 - **预防措施**：缓存输入不要用扩展名白名单代替资产清单；新增验证脚本必须同步分类与契约测试；核心补丁的发布计划要把“哈希正确”和“行为正确”分成独立步骤。
 - **状态**：新增 `.md/.sh` 失效用例、计划器分类用例与 29 项聚焦测试通过；完整发布矩阵在合并修复后重新执行。
 - **关联**：`scripts/runtime-build-cache.mjs`、`scripts/test-runtime-build-cache.test.mjs`、`scripts/verification-plan.mjs`、`scripts/test-verification-plan.test.mjs`

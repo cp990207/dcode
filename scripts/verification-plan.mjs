@@ -59,8 +59,8 @@ const STEP_DEFINITIONS = {
     estimateSeconds: 5,
   },
   "core-runtime": {
-    command: "pnpm --filter @zcode/core exec vitest run tests/runtime-tool-loop.test.ts -t 'schedules|read-only|fails|respects|concurrently|directory-changing|effective|auto-background' && pnpm --filter @zcode/core exec vitest run tests/bash-permission.test.ts -t display && pnpm --filter @zcode/core exec vitest run tests/hook-runner-lifecycle.test.ts",
-    cwd: WC,
+    command: "bash scripts/test-safe-tool-concurrency.sh",
+    cwd: ROOT,
     reason: "安全工具并发、Bash 权限与 Hook 生命周期聚焦回归",
     estimateSeconds: 20,
   },
@@ -160,6 +160,7 @@ function classify(file) {
   const core =
     file.startsWith("workbench/patches/") ||
     file === "references/LOCK.md" ||
+    file === "scripts/test-safe-tool-concurrency.sh" ||
     file.endsWith("apply-core-patches.sh") ||
     file.endsWith("verify-core-boundary.sh") ||
     file.endsWith("test-core-boundary.sh");
