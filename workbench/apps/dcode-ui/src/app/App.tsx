@@ -411,6 +411,7 @@ export function App() {
   const connected = status === "connected";
   const unsupportedMode = activeMode !== "code";
   const codeHome = activeMode === "code" && tab === "chat" && rows.length === 0;
+  const noProviderHome = codeHome && connected && !sessionBootstrapping && (view.providers?.length ?? 0) === 0;
   const sessionSnapshotReady = Boolean(view.sessionId && view.logEpoch);
   const closeToast = useCallback(() => setToast(undefined), []);
   const notify = useCallback(
@@ -1588,7 +1589,7 @@ export function App() {
           </div>
         ) : null}
 
-        {activeMode === "code" && connected && !view.sessionId && tab !== "settings" ? (
+        {activeMode === "code" && connected && (!view.sessionId || noProviderHome) && tab !== "settings" ? (
           <div className="session-cta" role="status">
             <div className="session-cta-text">
               <strong>

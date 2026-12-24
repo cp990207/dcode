@@ -168,6 +168,11 @@ async function run() {
     await page.waitForSelector(".conn-state.connected", { timeout: 15000 });
     const connectMs = Date.now() - started;
     if (connectMs > 12000) throw new Error(`无 Provider 首次连接耗时 ${connectMs}ms，超过 12s`);
+    await page.waitForFunction(
+      () => document.querySelector(".session-cta")?.textContent?.includes("还没有可用的模型 Provider"),
+      null,
+      { timeout: 15000 },
+    );
     const initialState = await page.evaluate(() => ({
       state: document.querySelector(".conn-state")?.textContent ?? "",
       topbar: document.querySelector(".subtitle")?.textContent ?? "",

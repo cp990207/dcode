@@ -10,6 +10,7 @@
 
 - 新增 Code / 对话 / 工作三模式栏、品牌 SVG/桌面图标、详情抽屉、`@` 文件引用、快速开始与命令中心；旧文件/编辑/视图/帮助菜单迁移到设置，桌面移除常驻菜单并接自定义窗口控制。
 - 三模式草稿与侧栏状态独立持久化；对话/工作模式明确显示未接入，不调用 Code Agent。
+- 无 Provider 的空首页继续显示配置引导，同时保留 Composer 草稿与设置入口，避免已有 sessionId 时引导消失。
 - Phase 26.3 建立紧凑密度体系：根字号 13px、模式栏 60px、侧栏 240px（200–360px 可拖动）、顶栏 42px、底栏 24px、首页内容列 780px、Composer 120px。
 - 快速开始三个按钮在同一行等宽铺满 780px 内容列，间距 8px；390px 窄屏保持单列与 10px 间距。
 - Phase 25 按 [ADR-010](adr/ADR-010-safe-tool-concurrency.md) 把已有 Bash 动态只读结论接入 scheduler：无匹配 `PreToolUse` hook、权限规则可读取且有效判定 `allow` 的前台只读 Bash 同组并行；写命令、ask/deny、hook、目录变更、显式后台和规则读取失败保持串行。
