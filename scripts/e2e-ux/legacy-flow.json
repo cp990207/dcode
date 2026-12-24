@@ -1,14 +1,14 @@
 {
   "source": "scripts/e2e-ux.mjs",
   "normalization": "trimStart per line; join with LF",
-  "note": "Phase 26.3 compact-density refinement intentionally updated redesign/composer-model/refinement geometry assertions; 0.19.0 adds equal-width quick-start row and 390px single-column assertions. Other legacy phase hashes remain unchanged.",
+  "note": "Phase 26.3 compact-density refinement intentionally updated redesign/composer-model/refinement geometry assertions; 0.19.0 adds equal-width quick-start row and 390px single-column assertions. The redesign missing-file validation wait is 20s for full-suite load; assertions are unchanged. Other legacy phase hashes remain unchanged.",
   "phases": {
     "redesign": {
       "file": "redesign.mjs",
       "startLine": 12,
-      "endLine": 233,
+      "endLine": 231,
       "lineCount": 220,
-      "sha256": "701d01c2ed2dea3e1a36d29cc71bd2c0a72aa8d33c1f4a2632f23bc8f75d1dfe"
+      "sha256": "da6d4a969ad493cb55caae7e08a62bc349b11c92f000b88092bafc9e5160862d"
     },
     "workspace-session": {
       "file": "workspace-session.mjs",
