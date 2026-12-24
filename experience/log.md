@@ -1579,3 +1579,13 @@
 - **预防措施**：缓存输入不要用扩展名白名单代替资产清单；新增验证脚本必须同步分类与契约测试；核心补丁的发布计划要把“哈希正确”和“行为正确”分成独立步骤。
 - **状态**：新增 `.md/.sh` 失效用例、计划器分类用例与 29 项聚焦测试通过；完整发布矩阵在合并修复后重新执行。
 - **关联**：`scripts/runtime-build-cache.mjs`、`scripts/test-runtime-build-cache.test.mjs`、`scripts/verification-plan.mjs`、`scripts/test-verification-plan.test.mjs`
+
+## EXP-0122：三栏首页不能让无 Provider 引导依赖 sessionId 不存在
+
+- **日期**：2026-12-24
+- **场景**：`0.19.0` 发布矩阵的 Provider 首启用例失败，旧条件仅在 `!view.sessionId` 时显示 CTA；新首页流程即使没有 Provider 也可能已有 sessionId，导致引导消失。
+- **根因**：Phase 26 后首页与会话 CTA 的渲染条件被解耦，但 CTA 仍只覆盖“尚未创建会话”，没有覆盖“空首页但已有会话标识、模型数为 0”的状态。
+- **解决方案**：新增 `noProviderHome` 状态，在 Code 空首页、已连接、引导完成且 Provider 数为 0 时继续显示已有 CTA，同时保留首页 Composer 以便保留草稿和进入设置；E2E 等待 CTA 文本就绪，避免把引导中状态误判为缺失。
+- **预防措施**：首页改版要分别覆盖无 Provider、有 Provider 无会话、有会话空行和历史会话四种状态；引导可见性不能只依赖 sessionId。
+- **状态**：Provider E2E、无模型 A08 专项与 UI 84 文件 / 623 单测通过。
+- **关联**：`workbench/apps/dcode-ui/src/app/App.tsx`、`scripts/e2e-provider.mjs`、`scripts/e2e-ui-redesign.mjs`
