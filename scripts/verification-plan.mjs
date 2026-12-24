@@ -58,6 +58,18 @@ const STEP_DEFINITIONS = {
     reason: "核心源码与补丁哈希",
     estimateSeconds: 5,
   },
+  "core-runtime": {
+    command: "pnpm --filter @zcode/core exec vitest run tests/runtime-tool-loop.test.ts -t 'schedules|read-only|fails|respects|concurrently|directory-changing|effective|auto-background' && pnpm --filter @zcode/core exec vitest run tests/bash-permission.test.ts -t display && pnpm --filter @zcode/core exec vitest run tests/hook-runner-lifecycle.test.ts",
+    cwd: WC,
+    reason: "安全工具并发、Bash 权限与 Hook 生命周期聚焦回归",
+    estimateSeconds: 20,
+  },
+  "pipeline-tests": {
+    command: "node --test scripts/test-portable-test-cache.test.mjs scripts/test-runtime-build-cache.test.mjs scripts/test-ux-scenarios.test.mjs scripts/test-verification-plan.test.mjs scripts/verify.test.mjs scripts/test-desktop-build-contract.test.mjs",
+    cwd: ROOT,
+    reason: "验证/构建缓存与桌面契约单测",
+    estimateSeconds: 30,
+  },
   "build-ui": {
     command: "bash scripts/build-dcode-ui.sh",
     cwd: ROOT,
@@ -112,6 +124,12 @@ const STEP_DEFINITIONS = {
     reason: "一次桌面构建（同时生成 UI dist）",
     estimateSeconds: 360,
   },
+  "desktop-refinement": {
+    command: "node scripts/e2e-desktop-ui-refinement.mjs",
+    cwd: ROOT,
+    reason: "真实 Electron 三档 DPI 与紧凑密度几何",
+    estimateSeconds: 45,
+  },
   "desktop-test": {
     command: "bash scripts/test-desktop.sh",
     cwd: ROOT,
@@ -132,9 +150,12 @@ function matches(file, pattern) {
 function classify(file) {
   const ui =
     file.startsWith("workbench/apps/dcode-ui/") ||
-    /^scripts\/(?:build-dcode-ui\.sh|e2e-(?:smoke|ux|visual)\.(?:mjs|sh))$/.test(file);
+    /^scripts\/e2e-ux\//.test(file) ||
+    /^scripts\/(?:build-dcode-ui\.sh|e2e-(?:smoke|ux|visual)\.(?:mjs|sh)|e2e-ui-(?:refinement\.sh|redesign\.mjs))$/.test(file);
   const desktop =
     file.startsWith("workbench/apps/dcode-desktop/") ||
+    file === "scripts/e2e-desktop-ui-refinement.mjs" ||
+    file === "scripts/lib/portable-test-cache.mjs" ||
     /^scripts\/(?:build-desktop|stage-desktop-resources|test-desktop(?:-[^/]+)?|publish-desktop-artifacts|runtime-build-cache)\.(?:mjs|sh)$/.test(file);
   const core =
     file.startsWith("workbench/patches/") ||
@@ -142,10 +163,13 @@ function classify(file) {
     file.endsWith("apply-core-patches.sh") ||
     file.endsWith("verify-core-boundary.sh") ||
     file.endsWith("test-core-boundary.sh");
+  const pipeline =
+    /^scripts\/(?:lib\/(?:portable-test-cache|verification-(?:cache|command|input|runner))|runtime-build-cache|verification-plan|verify(?:\.test)?|test-(?:portable-test-cache|runtime-build-cache|ux-scenarios|verification-plan|desktop-build-contract)(?:\.test)?)\.mjs$/.test(file);
   return {
     ui,
     desktop,
     core,
+    pipeline,
     visual:
       (ui &&
         matches(
@@ -212,13 +236,16 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [] } 
   if (profile === "release") {
     return [
       step("diff-check"),
+      step("pipeline-tests"),
       step("ui-unit"),
       step("ui-typecheck"),
       step("lint"),
       step("architecture"),
       step("core-boundary-tests"),
+      step("core-runtime"),
       step("core-boundary"),
       step("desktop-build"),
+      step("desktop-refinement"),
       step("smoke"),
       step("ux"),
       step("visual"),
@@ -240,6 +267,8 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [] } 
   selected.push(step("lint"), step("architecture"));
   if (any("core")) selected.push(step("core-boundary-tests"));
   selected.push(step("core-boundary"));
+  if (any("core")) selected.push(step("core-runtime"));
+  if (any("pipeline")) selected.push(step("pipeline-tests"));
 
   if (any("desktop")) {
     selected.push(
@@ -262,6 +291,9 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [] } 
     if (any("redesign")) selected.push(step("redesign"));
   }
   if (any("desktop")) {
+    if (files.includes("scripts/e2e-desktop-ui-refinement.mjs")) {
+      selected.push(step("desktop-refinement"));
+    }
     selected.push(
       step("desktop-test", {
         command: "bash scripts/test-desktop.sh --fast",

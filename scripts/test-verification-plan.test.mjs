@@ -49,6 +49,38 @@ test("E2E harness changes select the suites they can affect", () => {
   const desktop = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/runtime-build-cache.mjs"] });
   assert.equal(ids(desktop).includes("desktop-build"), true);
   assert.equal(ids(desktop).includes("desktop-test"), true);
+  assert.equal(ids(desktop).includes("pipeline-tests"), true);
+
+  for (const file of ["scripts/e2e-ux/refinement.mjs", "scripts/e2e-ui-refinement.sh", "scripts/e2e-ui-redesign.mjs"]) {
+    const uiHarness = selectVerificationPlan({ profile: "merge", changedFiles: [file] });
+    assert.equal(ids(uiHarness).includes("build-ui"), true, file);
+    assert.equal(ids(uiHarness).includes("ux"), true, file);
+  }
+
+  const portableCache = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/lib/portable-test-cache.mjs"] });
+  assert.equal(ids(portableCache).includes("desktop-build"), true);
+  assert.equal(ids(portableCache).includes("desktop-test"), true);
+  assert.equal(ids(portableCache).includes("pipeline-tests"), true);
+
+  const desktopRefinement = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["scripts/e2e-desktop-ui-refinement.mjs"],
+  });
+  assert.equal(ids(desktopRefinement).includes("desktop-build"), true);
+  assert.equal(ids(desktopRefinement).includes("desktop-refinement"), true);
+  assert.equal(ids(desktopRefinement).includes("desktop-test"), true);
+});
+
+test("validation pipeline changes select their contract tests", () => {
+  for (const file of [
+    "scripts/verification-plan.mjs",
+    "scripts/verify.mjs",
+    "scripts/lib/verification-runner.mjs",
+    "scripts/test-ux-scenarios.test.mjs",
+  ]) {
+    const plan = selectVerificationPlan({ profile: "quick", changedFiles: [file] });
+    assert.equal(ids(plan).includes("pipeline-tests"), true, file);
+  }
 });
 
 test("Provider changes add the dedicated Provider suite without visual baselines", () => {
@@ -83,6 +115,7 @@ test("core patch changes require both boundary self-tests and the real boundary 
   const selected = ids(plan);
   assert.equal(selected.includes("core-boundary-tests"), true);
   assert.equal(selected.includes("core-boundary"), true);
+  assert.equal(selected.includes("core-runtime"), true);
 });
 
 test("release profile runs the complete matrix exactly once", () => {
@@ -104,7 +137,10 @@ test("release profile runs the complete matrix exactly once", () => {
     "tool-liveness",
     "redesign",
     "core-boundary",
+    "core-runtime",
+    "pipeline-tests",
     "desktop-build",
+    "desktop-refinement",
     "desktop-test",
   ]) {
     assert.equal(selected.includes(id), true, id);

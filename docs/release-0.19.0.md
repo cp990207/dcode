@@ -13,7 +13,7 @@
 - Phase 26.3 建立紧凑密度体系：根字号 13px、模式栏 60px、侧栏 240px（200–360px 可拖动）、顶栏 42px、底栏 24px、首页内容列 780px、Composer 120px。
 - 快速开始三个按钮在同一行等宽铺满 780px 内容列，间距 8px；390px 窄屏保持单列与 10px 间距。
 - Phase 25 按 [ADR-010](adr/ADR-010-safe-tool-concurrency.md) 把已有 Bash 动态只读结论接入 scheduler：无匹配 `PreToolUse` hook、权限规则可读取且有效判定 `allow` 的前台只读 Bash 同组并行；写命令、ask/deny、hook、目录变更、显式后台和规则读取失败保持串行。
-- 按 [ADR-011](adr/ADR-011-official-plugin-runtime-build-reuse.md) 复用官方插件 runtime 构建；新增 Server/CLI 哈希缓存、单次 staging、portable 解压缓存、UX 场景选择与验证证据账本。
+- 按 [ADR-011](adr/ADR-011-official-plugin-runtime-build-reuse.md) 复用官方插件 runtime 构建；新增 Server/CLI 哈希缓存、单次 staging、portable 解压缓存、UX 场景选择与验证证据账本。运行时缓存覆盖完整文件树（仅排除明确生成目录），`.md` Skill 与 `.sh` 构建资产变化也会失效；验证计划补齐新增 UX/桌面脚本、pipeline 契约与核心 runtime 行为回归。
 
 ## 验证结果
 
@@ -21,9 +21,10 @@
 - UX：完整六场景通过；快速开始几何覆盖 6 尺寸 × 3 DPR = 18 张，另验证 390px 单列布局。
 - 视觉：96 张基线更新后复跑通过。
 - 真实会话 smoke：60fps。
-- 核心边界：仅放行 ADR 批准且哈希精确匹配的版本化补丁。
+- 核心边界：仅放行 ADR 批准且哈希精确匹配的版本化补丁；调度、Bash 权限与 Hook 生命周期聚焦回归通过。
+- 验证链：pipeline 契约测试通过；release 矩阵共 19 项，覆盖构建、缓存、UI、核心行为、UX、视觉、Provider、韧性、真实 Bash 与桌面七项。
 - 桌面：工程契约、staging、生命周期、win-unpacked、portable、workspace 双启动与元数据隔离七项回归通过。
-- 独立验收：`passed=true`；证据目录 `artifacts/release-0.19.0/`。
+- 独立验收：`passed=true`；证据目录 `artifacts/release-0.19.0/`。独立审查发现的缓存资产覆盖与验证计划遗漏已在发布前修复并补回归测试。
 
 ## 桌面发布
 

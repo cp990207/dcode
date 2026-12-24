@@ -1569,3 +1569,13 @@
 - **预防措施**：视觉重构必须检查多层 CSS 的固定高度覆盖；输入框容器与 textarea 只能有一个负责自适应；DPI 验收要同时看 DPR、visualViewport、CSS zoom/transform 和几何，区分产品问题与 OS 窗口约束。
 - **状态**：UI 84 文件 / 623 单测、生产构建、完整 UX、6 尺寸 × 3 DPR、视觉 96、smoke 60fps、Lint 0 error、架构 0 violation、桌面 53 项契约、win-unpacked startup/package 与 Electron 三档 DPI 均通过；独立验收 `passed=true`，证据 `artifacts/phase26-ui-refinement/compact-density/independent-verification.json`。
 - **关联**：`workbench/apps/dcode-ui/src/styles-redesign.css`、`workbench/apps/dcode-ui/src/app/layout.ts`、`workbench/apps/dcode-ui/src/app/Sidebar.tsx`、`scripts/e2e-ux/refinement.mjs`、`scripts/e2e-desktop-ui-refinement.mjs`
+
+## EXP-0121：缓存与验证计划必须覆盖非代码资产和新增测试入口
+
+- **日期**：2026-12-24
+- **场景**：`0.19.0` 发布独立验收审查运行时缓存和验证计划器。
+- **根因**：运行时 fingerprint 只哈希固定扩展名，遗漏 `.md` Skill 与 `.sh` 构建资产；计划器只识别旧 E2E 文件名，新增 `e2e-ux/*`、portable 缓存与 Electron refinement 脚本不会选中对应测试，核心补丁也只验证哈希不跑行为回归。
+- **解决方案**：运行时缓存改为哈希完整文件树，仅排除 `.git`、`dist`、`node_modules` 等明确生成目录；计划器补齐新增 UI/桌面脚本分类，新增 pipeline 契约、核心 runtime 聚焦回归和 Electron DPI 步骤，release 矩阵扩展到 19 项。
+- **预防措施**：缓存输入不要用扩展名白名单代替资产清单；新增验证脚本必须同步分类与契约测试；核心补丁的发布计划要把“哈希正确”和“行为正确”分成独立步骤。
+- **状态**：新增 `.md/.sh` 失效用例、计划器分类用例与 29 项聚焦测试通过；完整发布矩阵在合并修复后重新执行。
+- **关联**：`scripts/runtime-build-cache.mjs`、`scripts/test-runtime-build-cache.test.mjs`、`scripts/verification-plan.mjs`、`scripts/test-verification-plan.test.mjs`

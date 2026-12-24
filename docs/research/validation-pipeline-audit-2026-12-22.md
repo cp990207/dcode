@@ -84,7 +84,7 @@ Phase 26 没有保存完整构建日志、Gate 或独立验收 JSON，因此无�
 
 ### 本次已消除
 
-- Server/CLI/官方运行时增加**可审计哈希缓存**：源码树、核心补丁、lockfile、Node/平台和关键产物全部匹配时才复用。
+- Server/CLI/官方运行时增加**可审计哈希缓存**：完整文件树（仅排除 `.git`、`dist`、`node_modules` 等明确生成目录）、核心补丁、lockfile、Node/平台和关键产物全部匹配时才复用；`.md` Skill 与 `.sh` 构建资产同样使缓存失效。
 - UI-only 构建不再触发 Server/CLI 全量重建；`DCODE_FORCE_RUNTIME_BUILD=1` 可强制重建。
 - `DCODE_SKIP_PUBLISH=1` 可跳过根目录 `release/` 的约 1.08 GiB 复制，正式发布仍保持原行为。
 - `stage/server` 改为只由 `afterPack` 拷贝一次。

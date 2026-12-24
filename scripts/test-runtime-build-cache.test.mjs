@@ -23,6 +23,8 @@ function withFixture(run) {
     write(join(wc, "package.json"), '{"packageManager":"pnpm@10.33.2"}\n');
     write(join(wc, "pnpm-lock.yaml"), "lockfile-v1\n");
     write(join(wc, "packages", "server", "src", "entry.ts"), "export const server = 1;\n");
+    write(join(wc, "packages", "bundled-skills", "skills", "dynamic-workflows", "SKILL.md"), "skill-v1\n");
+    write(join(wc, "scripts", "prepare-runtime.sh"), "runtime-v1\n");
     write(join(wc, "apps", "zcode-cli", "packages", "cli", "src", "main.ts"), "export const cli = 1;\n");
     write(join(wc, "packages", "server", "dist", "entry-http.js"), "server-dist\n");
     write(join(wc, "apps", "zcode-cli", "packages", "cli", "dist", "zcode.cjs"), "cli-dist\n");
@@ -72,6 +74,18 @@ test("runtime cache invalidates when Server or CLI source changes", () => {
     writeRuntimeBuildStamp({ root, wc });
     write(join(wc, "apps", "zcode-cli", "packages", "cli", "src", "main.ts"), "export const cli = 2;\n");
     assert.notEqual(computeRuntimeFingerprint({ root, wc }), afterServer);
+    assert.equal(isRuntimeBuildCurrent({ root, wc }), false);
+  });
+});
+
+test("runtime cache invalidates when documentation or shell runtime assets change", () => {
+  withFixture(({ root, wc }) => {
+    writeRuntimeBuildStamp({ root, wc });
+    write(join(wc, "packages", "bundled-skills", "skills", "dynamic-workflows", "SKILL.md"), "skill-v2\n");
+    assert.equal(isRuntimeBuildCurrent({ root, wc }), false);
+
+    writeRuntimeBuildStamp({ root, wc });
+    write(join(wc, "scripts", "prepare-runtime.sh"), "runtime-v2\n");
     assert.equal(isRuntimeBuildCurrent({ root, wc }), false);
   });
 });
