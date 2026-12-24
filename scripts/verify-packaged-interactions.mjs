@@ -605,7 +605,7 @@ async function main() {
       "packaged tool group",
     );
     await page.goto(new URL("/", page.url()).toString(), { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".model-trigger", { timeout: 30_000 });
+    await page.waitForSelector(".model-trigger:not([disabled])", { timeout: 30_000 });
     await page.locator(".model-trigger").evaluate((element) => {
       element.focus();
       element.click();
