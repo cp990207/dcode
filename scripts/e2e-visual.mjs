@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildDcodeRuntimeEnv } from "../workbench/apps/dcode-desktop/src/dcode-runtime-env.mjs";
 import { desktopTestEnv } from "./lib/desktop-test-env.mjs";
 import { launchE2EBrowser } from "./lib/launch-browser.mjs";
+import { installMockChatClient } from "./e2e-ux/chat-fixture.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
@@ -72,6 +73,9 @@ const TARGETS = [
   { name: "plan-expanded", path: "/?panels=1&expanded=1", selector: ".plan-panel" },
   { name: "statusbar-stats", path: "/?visual=statusbar", selector: ".statusbar" },
   { name: "statusbar-runtime", path: "/?visual=statusbar-running", selector: ".statusbar" },
+  { name: "chat-home", path: "/?chatVisual=home", selector: ".chat-home", chatMock: true },
+  { name: "chat-thread", path: "/?chatVisual=thread", selector: ".chat-thread", chatMock: true, readyText: "云城美术馆" },
+  { name: "chat-sources", path: "/?chatVisual=thread", selector: ".chat-source-drawer", waitSelector: ".chat-citation", chatMock: true, readyText: "云城美术馆", openSources: true },
 ];
 
 const logs = [];
@@ -338,9 +342,14 @@ async function run() {
     browser = await launchBrowser();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.setDefaultTimeout(15000);
+    let chatMockInstalled = false;
 
     for (const target of TARGETS) {
       log(`采集 ${target.name}: ${target.path}`);
+      if (target.chatMock && !chatMockInstalled) {
+        await page.addInitScript(installMockChatClient);
+        chatMockInstalled = true;
+      }
       await page.goto(`${SERVER_BASE}${target.path}`, { waitUntil: "domcontentloaded" });
       if (target.palette || target.connected) {
         await page.waitForSelector(".statusbar .conn-state.connected", { timeout: 30000 });
@@ -354,7 +363,7 @@ async function run() {
         await page.waitForSelector(".composer-command-menu", { timeout: 10000 });
         await page.waitForTimeout(800);
       } else {
-        await page.waitForSelector(target.selector, { timeout: 30000 });
+        await page.waitForSelector(target.waitSelector ?? target.selector, { timeout: 30000 });
       }
       if (target.readyText) {
         await page.waitForFunction(
@@ -362,6 +371,10 @@ async function run() {
           target.readyText,
           { timeout: 30000 },
         );
+      }
+      if (target.openSources) {
+        await page.locator(".chat-citation").first().click();
+        await page.waitForSelector(".chat-source-drawer", { timeout: 10000 });
       }
       if (target.mode === "split") {
         await page.locator(".diff-mode button", { hasText: "并排" }).click();

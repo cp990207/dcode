@@ -23,6 +23,10 @@ export const UX_SCENARIOS = Object.freeze([
     name: "refinement",
     description: "UI 精细化计算样式、交互状态、侧栏拖动与五尺寸三 DPR 矩阵",
   }),
+  Object.freeze({
+    name: "chat",
+    description: "无项目对话、独立搜索 Key、草稿、停止、三轮检索、引用来源与窄屏布局",
+  }),
 ]);
 
 export const UX_SCENARIO_PHASES = Object.freeze({
@@ -32,6 +36,7 @@ export const UX_SCENARIO_PHASES = Object.freeze({
   "panels-statusbar": Object.freeze(["panels-statusbar"]),
   "responsive-perf": Object.freeze(["responsive-perf"]),
   refinement: Object.freeze(["refinement"]),
+  chat: Object.freeze(["chat"]),
 });
 
 // This is the original e2e-ux.mjs order. Workspace intentionally has two
@@ -45,6 +50,7 @@ export const FULL_UX_FLOW = Object.freeze([
   "panels-statusbar",
   "responsive-perf",
   "refinement",
+  "chat",
 ]);
 
 export function parseUxScenarioArgs(args) {

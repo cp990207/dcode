@@ -27,9 +27,9 @@ Server/CLI/官方 Agent 运行时按源码树、核心补丁、lockfile、Node/�
 ```
 release/
   win-unpacked/dcode.exe          # 免安装目录版（构建存在时发布）
-  dcode-0.19.0-win-x64.zip         # 便携 zip
-  dcode-0.19.0-win-x64.exe         # NSIS 安装包
-  dcode-0.19.0-portable.exe        # 单文件便携版
+  dcode-0.20.0-win-x64.zip         # 便携 zip
+  dcode-0.20.0-win-x64.exe         # NSIS 安装包
+  dcode-0.20.0-portable.exe        # 单文件便携版
   manifest.json                   # 版本、目标、大小与 SHA-256
 ```
 
@@ -47,8 +47,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 ## 2. 运行
 
 - 免安装：直接双击仓库根目录 `release/win-unpacked/dcode.exe`。
-- 便携版：双击仓库根目录 `release/dcode-0.19.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
-- 安装包：双击仓库根目录 `release/dcode-0.19.0-win-x64.exe`，可选安装目录。
+- 便携版：双击仓库根目录 `release/dcode-0.20.0-portable.exe`。NSIS 在后台完成 ZIP 直接展开，内部 Electron 显示唯一的阶段启动页。
+- 安装包：双击仓库根目录 `release/dcode-0.20.0-win-x64.exe`，可选安装目录。
 
 启动流程：portable 后台解压（无第二个 splash）→ Electron 独立 splash（初始化 / 本地服务 / 工作区 / 会话连接）→ 主窗口预创建并保持隐藏 → 便携 Node 启动 `resources/server/entry-http.js` → 健康检查通过后加载 `http://127.0.0.1:<port>` → UI 传输与订阅就绪即进入可用状态；会话恢复/创建在后台继续，并显示“正在启动会话…”。
 
@@ -68,6 +68,9 @@ Electron splash 使用高优先级 always-on-top，并在显示时重新置顶�
 | 稳定 UI 存储（workspace、会话 ID、布局等） | `%APPDATA%\dcode\ui-storage.json` |
 | ZCode 数据根 | `%APPDATA%\dcode\zcode-data` |
 | Provider / 凭据 | `%APPDATA%\dcode\zcode-data\.zcode\v2` |
+| 对话历史 / 来源快照 | `%APPDATA%\dcode\chat\conversations\`、`%APPDATA%\dcode\chat\index.json` |
+| 对话搜索设置（仅元数据） | `%APPDATA%\dcode\chat\settings.json` |
+| 独立搜索 Key（safeStorage/DPAPI 密文） | `%APPDATA%\dcode\chat\search-credentials.json` |
 | CLI 会话 / 用量数据库 | `%APPDATA%\dcode\zcode-data\.zcode\cli\db\db.sqlite` |
 | CLI 日志 | `%APPDATA%\dcode\zcode-data\.zcode\cli\log` |
 | 消息 mailbox | `%APPDATA%\dcode\zcode-data\.zcode\mailbox` |
@@ -79,6 +82,8 @@ Electron splash 使用高优先级 always-on-top，并在显示时重新置顶�
 | 主题偏好（light/dark） | `%APPDATA%\dcode\theme.json` |
 
 日志按 5MB 轮转为 `*.log.1`。菜单“文件 → 打开日志目录”可直接打开。
+
+`chat/search-credentials.json` 只保存独立搜索 Key 的 `safeStorage` 密文（Windows DPAPI），`chat/settings.json` 不含 Key。备份桌面数据时需包含整个 `chat/` 目录；DPAPI 密文可能绑定当前 Windows 用户/机器，恢复到另一用户或机器后可能无法解密，此时应在「设置 → 对话 → 网页搜索」重新录入 Key。该文件仍属敏感数据，不要上传或提交。
 
 `ui-storage.json` 由 Electron 主进程独占写入，采用临时文件 + rename 原子替换；UI 只通过 preload 白名单访问 `dcode-*` 键。普通浏览器模式仍回退到 `localStorage`。
 

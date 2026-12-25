@@ -15,6 +15,7 @@ import "./app/styles-session-insights.css";
 import "./app/styles-session-timeline.css";
 import "./styles-modern.css";
 import "./styles-redesign.css";
+import "./styles-chat.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("root element missing");

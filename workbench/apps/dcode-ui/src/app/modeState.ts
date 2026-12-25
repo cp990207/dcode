@@ -6,6 +6,9 @@ export type DraftKey = [mode: Mode, scopeId: string | null, sessionId: string];
 export interface ModeUiState {
   sidebarCollapsed: boolean;
   sessionQuery: string;
+  /** Chat-only fields are optional so older persisted layouts remain compatible. */
+  activeChatId?: string | null;
+  readingPositions?: Record<string, number>;
 }
 
 export interface ModeState {
@@ -39,6 +42,25 @@ export const DEFAULT_MODE_STATE: ModeState = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeReadingPositions(value: unknown): Record<string, number> | undefined {
+  if (!isRecord(value)) return undefined;
+  const positions: Record<string, number> = {};
+  for (const [chatId, top] of Object.entries(value)) {
+    if (Object.keys(positions).length >= 200) break;
+    if (
+      chatId.length > 0 &&
+      chatId.length <= 128 &&
+      typeof top === "number" &&
+      Number.isFinite(top) &&
+      top >= 0 &&
+      top <= 1_000_000_000
+    ) {
+      positions[chatId] = top;
+    }
+  }
+  return positions;
 }
 
 function isMode(value: unknown): value is Mode {
@@ -136,6 +158,8 @@ function normalizeModeState(
   for (const mode of MODES) {
     const stored = storedModes && isRecord(storedModes[mode]) ? storedModes[mode] : null;
     const fallback = fallbackCollapsed?.[mode];
+    const storedActiveChatId = stored?.activeChatId;
+    const readingPositions = normalizeReadingPositions(stored?.readingPositions);
     state.modes[mode] = {
       sidebarCollapsed:
         typeof stored?.sidebarCollapsed === "boolean"
@@ -144,6 +168,12 @@ function normalizeModeState(
             ? fallback
             : false,
       sessionQuery: typeof stored?.sessionQuery === "string" ? stored.sessionQuery : "",
+      ...(typeof storedActiveChatId === "string" && storedActiveChatId.length > 0
+        ? { activeChatId: storedActiveChatId.slice(0, 128) }
+        : storedActiveChatId === null
+          ? { activeChatId: null }
+          : {}),
+      ...(readingPositions !== undefined ? { readingPositions } : {}),
     };
   }
 
@@ -208,6 +238,26 @@ export function updateDraft(state: ModeState, key: DraftKey, draft: string): Mod
   };
 }
 
+export function removeChatState(state: ModeState, chatId: string): ModeState {
+  const drafts = { ...state.drafts };
+  delete drafts[draftKey(["chat", null, chatId])];
+  const readingPositions = { ...state.modes.chat.readingPositions };
+  delete readingPositions[chatId];
+  return {
+    ...state,
+    drafts,
+    modes: {
+      ...state.modes,
+      chat: {
+        ...state.modes.chat,
+        activeChatId:
+          state.modes.chat.activeChatId === chatId ? null : state.modes.chat.activeChatId,
+        readingPositions,
+      },
+    },
+  };
+}
+
 export function updateModeUi(
   state: ModeState,
   mode: Mode,
@@ -215,13 +265,27 @@ export function updateModeUi(
 ): ModeState {
   if (!isMode(mode)) return state;
   const current = state.modes[mode];
-  const next = {
+  const next: ModeUiState = {
     sidebarCollapsed:
       typeof update.sidebarCollapsed === "boolean"
         ? update.sidebarCollapsed
         : current.sidebarCollapsed,
     sessionQuery: typeof update.sessionQuery === "string" ? update.sessionQuery : current.sessionQuery,
   };
+  if (current.activeChatId !== undefined || update.activeChatId !== undefined) {
+    next.activeChatId =
+      typeof update.activeChatId === "string"
+        ? update.activeChatId.slice(0, 128)
+        : update.activeChatId === null
+          ? null
+          : current.activeChatId;
+  }
+  if (current.readingPositions !== undefined || update.readingPositions !== undefined) {
+    next.readingPositions = {
+      ...current.readingPositions,
+      ...update.readingPositions,
+    };
+  }
   return {
     ...state,
     modes: {

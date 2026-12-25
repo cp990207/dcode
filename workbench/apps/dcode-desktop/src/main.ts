@@ -1,3 +1,4 @@
+// oxlint-disable max-lines, no-control-regex -- Phase 27 chat IPC validation stays in the Electron entry; control-character rejection is intentional.
 import {
   app,
   BrowserWindow,
@@ -6,6 +7,7 @@ import {
   Menu,
   nativeImage,
   nativeTheme,
+  safeStorage,
   shell,
   Tray,
 } from "electron";
@@ -24,6 +26,17 @@ import { startServer, type ServerHandle } from "./serverProcess";
 import { createUiStorage, type DesktopUiStorage } from "./uiStorage";
 import { loadWindowState, saveWindowState, type WindowState } from "./windowState";
 import { backgroundForTheme, readTheme, writeTheme, type DesktopTheme } from "./themeState";
+import { ChatService } from "./chat/ChatService";
+import { ProviderSettingsBridge } from "./chat/ProviderSettingsBridge";
+import { FileSearchCredentialStore } from "./chat/SearchCredentialStore";
+import { normalizeSearchUrl } from "./chat/SearchAdapter";
+import type {
+  ChatNotification,
+  ChatRequest,
+  SearchConfirmationDecision,
+  SearchSettingsUpdate,
+  WebMode,
+} from "./chat/types";
 
 app.setName("dcode");
 if (process.env.DCODE_USER_DATA_DIR) {
@@ -35,6 +48,11 @@ let mainWindow: BrowserWindow | null = null;
 let startupWindow: BrowserWindow | null = null;
 let server: ServerHandle | null = null;
 let serverOutcome: Promise<{ value: ServerHandle } | { error: unknown }> | null = null;
+let providerSettingsBridge: ProviderSettingsBridge | null = null;
+let chatService: ChatService | null = null;
+let chatInitialization: Promise<void> | null = null;
+let chatInitializationFailed = false;
+let chatReady = false;
 let shutdownPromise: Promise<void> | null = null;
 const startupAbort = new AbortController();
 let tray: Tray | null = null;
@@ -52,6 +70,7 @@ const startupTimings: Record<string, number | null> = {
   splashShownMs: null,
   serverReadyMs: null,
   windowLoadedMs: null,
+  uiReadyMs: null,
   uiConnectedMs: null,
   totalMs: null,
 };
@@ -88,6 +107,429 @@ function isWindowCommand(value: unknown): value is WindowCommand {
   return typeof value === "string" && (WINDOW_COMMANDS as readonly string[]).includes(value);
 }
 
+type AppMode = "code" | "chat" | "work";
+
+interface UiReadiness {
+  mode: AppMode;
+  connected: boolean;
+  ready: boolean;
+}
+
+interface ChatConversationPatch {
+  title?: string;
+  pinned?: boolean;
+  archived?: boolean;
+  webMode?: WebMode;
+}
+
+const CHAT_CHANNELS = {
+  models: "dcode:chat:models",
+  conversations: "dcode:chat:conversations",
+  open: "dcode:chat:open",
+  send: "dcode:chat:send",
+  confirmSearch: "dcode:chat:confirm-search",
+  cancel: "dcode:chat:cancel",
+  retry: "dcode:chat:retry",
+  update: "dcode:chat:update",
+  delete: "dcode:chat:delete",
+  searchSettingsGet: "dcode:chat:search-settings-get",
+  searchSettingsUpdate: "dcode:chat:search-settings-update",
+  searchCredentialSave: "dcode:chat:search-credential-save",
+  searchCredentialDelete: "dcode:chat:search-credential-delete",
+  searchSettingsTest: "dcode:chat:search-settings-test",
+  modelTest: "dcode:chat:model-test",
+  event: "dcode:chat:event",
+} as const;
+
+const CHAT_CONVERSATION_ID_PATTERN = /^chat_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const CHAT_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const CHAT_OPAQUE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
+const CHAT_REFERENCE_ID_PATTERN = /^[A-Za-z0-9][^\s\\\u0000-\u001f\u007f]{0,255}$/u;
+const CHAT_CONTROL_PATTERN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
+
+function isChatRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function chatRecord(
+  value: unknown,
+  allowed: readonly string[],
+  label: string,
+): Record<string, unknown> {
+  if (!isChatRecord(value)) throw new Error(`无效${label}`);
+  if (Object.keys(value).some((key) => !allowed.includes(key))) {
+    throw new Error(`${label}包含不支持的字段`);
+  }
+  return value;
+}
+
+function chatText(value: unknown, label: string, maxLength: number, allowEmpty = false): string {
+  if (
+    typeof value !== "string" ||
+    value.length > maxLength ||
+    (!allowEmpty && value.trim().length === 0) ||
+    CHAT_CONTROL_PATTERN.test(value)
+  ) {
+    throw new Error(`无效${label}`);
+  }
+  return value;
+}
+
+function chatConversationId(value: unknown): string {
+  if (typeof value !== "string" || !CHAT_CONVERSATION_ID_PATTERN.test(value)) {
+    throw new Error("无效会话 ID");
+  }
+  return value;
+}
+
+function chatUuid(value: unknown, label: string): string {
+  if (typeof value !== "string" || !CHAT_UUID_PATTERN.test(value)) throw new Error(`无效${label}`);
+  return value;
+}
+
+function chatOpaqueId(value: unknown, label: string): string {
+  if (typeof value !== "string" || !CHAT_OPAQUE_ID_PATTERN.test(value)) {
+    throw new Error(`无效${label}`);
+  }
+  return value;
+}
+
+function chatReferenceId(value: unknown, label: string): string {
+  if (typeof value !== "string" || !CHAT_REFERENCE_ID_PATTERN.test(value)) {
+    throw new Error(`无效${label}`);
+  }
+  return value;
+}
+
+function chatWebMode(value: unknown): WebMode {
+  if (value !== "auto" && value !== "always" && value !== "off") throw new Error("无效联网模式");
+  return value;
+}
+
+function chatSearchService(value: unknown): "deepseek" | "zhipu" {
+  if (value !== "deepseek" && value !== "zhipu") throw new Error("无效搜索服务");
+  return value;
+}
+
+function chatModelSelection(value: unknown): { providerId: string; modelId: string } {
+  const input = chatRecord(value, ["providerId", "modelId"], "模型选择");
+  return {
+    providerId: chatReferenceId(input.providerId, "Provider ID"),
+    modelId: chatReferenceId(input.modelId, "模型 ID"),
+  };
+}
+
+function chatTimeZone(value: unknown): string {
+  const timeZone = chatText(value, "时区", 100);
+  try {
+    new Intl.DateTimeFormat("zh-CN", { timeZone }).format();
+  } catch {
+    throw new Error("无效时区");
+  }
+  return timeZone;
+}
+
+function chatListInput(value: unknown): {
+  query?: string;
+  archived?: boolean;
+  limit?: number;
+  offset?: number;
+} {
+  if (value === undefined) return {};
+  const input = chatRecord(value, ["query", "archived", "limit", "offset"], "对话列表参数");
+  const result: { query?: string; archived?: boolean; limit?: number; offset?: number } = {};
+  if (input.query !== undefined) result.query = chatText(input.query, "搜索关键词", 500, true);
+  if (input.archived !== undefined) {
+    if (typeof input.archived !== "boolean") throw new Error("无效归档状态");
+    result.archived = input.archived;
+  }
+  if (input.limit !== undefined) {
+    if (!Number.isInteger(input.limit) || (input.limit as number) < 1 || (input.limit as number) > 100) {
+      throw new Error("无效分页上限");
+    }
+    result.limit = input.limit as number;
+  }
+  if (input.offset !== undefined) {
+    if (!Number.isInteger(input.offset) || (input.offset as number) < 0 || (input.offset as number) > 100_000) {
+      throw new Error("无效分页偏移");
+    }
+    result.offset = input.offset as number;
+  }
+  return result;
+}
+
+function chatRequest(value: unknown): ChatRequest {
+  const input = chatRecord(
+    value,
+    ["requestId", "chatId", "retryOf", "text", "model", "web", "timeZone", "modelOnly"],
+    "聊天请求",
+  );
+  const result: ChatRequest = {
+    requestId: chatOpaqueId(input.requestId, "请求 ID"),
+    text: chatText(input.text, "消息", 100_000),
+    model: chatModelSelection(input.model),
+    web: chatWebMode(input.web),
+    timeZone: chatTimeZone(input.timeZone),
+  };
+  if (input.chatId !== undefined) result.chatId = chatConversationId(input.chatId);
+  if (input.retryOf !== undefined) result.retryOf = chatOpaqueId(input.retryOf, "重试请求 ID");
+  if (input.modelOnly !== undefined) {
+    if (typeof input.modelOnly !== "boolean") throw new Error("无效仅模型模式");
+    result.modelOnly = input.modelOnly;
+  }
+  return result;
+}
+
+function chatConfirmationDecision(value: unknown): SearchConfirmationDecision {
+  if (value !== "allow-once" && value !== "remember" && value !== "model-only" && value !== "cancel") {
+    throw new Error("无效搜索授权选择");
+  }
+  return value;
+}
+
+function chatConversationPatch(value: unknown): ChatConversationPatch {
+  const input = chatRecord(value, ["title", "pinned", "archived", "webMode"], "对话更新参数");
+  const result: ChatConversationPatch = {};
+  if (input.title !== undefined) result.title = chatText(input.title, "对话标题", 500);
+  if (input.pinned !== undefined) {
+    if (typeof input.pinned !== "boolean") throw new Error("无效置顶状态");
+    result.pinned = input.pinned;
+  }
+  if (input.archived !== undefined) {
+    if (typeof input.archived !== "boolean") throw new Error("无效归档状态");
+    result.archived = input.archived;
+  }
+  if (input.webMode !== undefined) result.webMode = chatWebMode(input.webMode);
+  return result;
+}
+
+function chatSearchSettingsUpdate(value: unknown): SearchSettingsUpdate {
+  const input = chatRecord(
+    value,
+    ["service", "credentialProviderId", "defaultWebMode", "confirmBeforeSearch"],
+    "搜索设置",
+  );
+  const result: SearchSettingsUpdate = {};
+  if (input.service !== undefined) result.service = chatSearchService(input.service);
+  if (input.credentialProviderId !== undefined) {
+    result.credentialProviderId = chatReferenceId(input.credentialProviderId, "搜索凭据 Provider ID");
+  }
+  if (input.defaultWebMode !== undefined) result.defaultWebMode = chatWebMode(input.defaultWebMode);
+  if (input.confirmBeforeSearch !== undefined) {
+    if (typeof input.confirmBeforeSearch !== "boolean") throw new Error("无效搜索确认设置");
+    result.confirmBeforeSearch = input.confirmBeforeSearch;
+  }
+  return result;
+}
+
+function chatSearchApiKey(value: unknown): string {
+  if (typeof value !== "string") throw new Error("搜索 API Key 格式无效");
+  const apiKey = value.trim();
+  if (
+    !apiKey ||
+    apiKey.length > 4096 ||
+    /\s/u.test(apiKey) ||
+    CHAT_CONTROL_PATTERN.test(apiKey)
+  ) {
+    throw new Error("搜索 API Key 格式无效");
+  }
+  return apiKey;
+}
+
+function hasUsableSafeStorage(): boolean {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  return typeof safeStorage.getSelectedStorageBackend !== "function" ||
+    safeStorage.getSelectedStorageBackend() !== "basic_text";
+}
+
+function chatArity(args: unknown[], min: number, max = min): void {
+  if (args.length < min || args.length > max) throw new Error("聊天 IPC 参数数量无效");
+}
+
+async function readyChatService(): Promise<ChatService> {
+  if (chatInitialization) await chatInitialization;
+  if (!chatReady || !chatService) throw new Error("聊天服务尚未就绪");
+  return chatService;
+}
+
+function assertChatSender(event: Electron.IpcMainInvokeEvent): void {
+  const win = mainWindow;
+  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) throw new Error("主窗口不可用");
+  if (event.sender !== win.webContents) throw new Error("拒绝非主窗口聊天命令");
+  if (event.senderFrame !== win.webContents.mainFrame) throw new Error("拒绝非主框架聊天命令");
+}
+
+function emitChatNotification(event: ChatNotification): void {
+  const win = mainWindow;
+  if (!chatReady || !win || win.isDestroyed() || win.webContents.isDestroyed()) return;
+  win.webContents.send(CHAT_CHANNELS.event, event);
+}
+
+async function initializeChatServices(active: ServerHandle): Promise<void> {
+  let service: ChatService | null = null;
+  let providerSettings: ProviderSettingsBridge | null = null;
+  try {
+    providerSettings = new ProviderSettingsBridge({
+      serverOrigin: active.origin,
+      token: active.token,
+      onDidChange: (catalog) => emitChatNotification({ type: "modelsChanged", catalog }),
+    });
+    providerSettingsBridge = providerSettings;
+    const searchCredentials = new FileSearchCredentialStore({
+      filePath: join(paths.userData, "chat", "search-credentials.json"),
+      cipher: {
+        encrypt(value) {
+          if (!hasUsableSafeStorage()) {
+            throw new Error("系统安全存储不可用，无法保存搜索 Key");
+          }
+          return safeStorage.encryptString(value).toString("base64");
+        },
+        decrypt(value) {
+          if (!hasUsableSafeStorage()) {
+            throw new Error("系统安全存储不可用，无法读取搜索 Key");
+          }
+          try {
+            return safeStorage.decryptString(Buffer.from(value, "base64"));
+          } catch {
+            throw new Error("搜索 Key 无法解密，请重新配置");
+          }
+        },
+      },
+    });
+    service = new ChatService({
+      rootDir: join(paths.userData, "chat"),
+      providerSettings,
+      searchCredentials,
+      emit: emitChatNotification,
+    });
+    chatService = service;
+    await service.init();
+    if (!quitting) chatReady = true;
+    logger.info("chat service ready", { elapsedMs: Date.now() - processStartedAt });
+  } catch (cause) {
+    chatReady = false;
+    chatInitializationFailed = true;
+    if (service) {
+      try {
+        await service.dispose();
+      } catch (disposeError) {
+        logger.error("chat dispose after initialization failure failed", {
+          cause: String(disposeError),
+        });
+      }
+    }
+    if (providerSettings) {
+      try {
+        await providerSettings.dispose();
+      } catch (disposeError) {
+        logger.error("provider settings bridge dispose after initialization failure failed", {
+          cause: String(disposeError),
+        });
+      }
+    }
+    chatService = null;
+    providerSettingsBridge = null;
+    logger.error("chat service initialization failed", {
+      message: cause instanceof Error ? cause.message : String(cause),
+    });
+  }
+}
+
+function startChatServices(active: ServerHandle): void {
+  chatInitializationFailed = false;
+  chatInitialization = initializeChatServices(active);
+}
+
+function registerChatHandler(channel: string, handler: (args: unknown[]) => unknown): void {
+  ipcMain.handle(channel, async (event, ...args: unknown[]) => {
+    assertChatSender(event);
+    return handler(args);
+  });
+}
+
+function registerChatIpc(): void {
+  registerChatHandler(CHAT_CHANNELS.models, async (args) => {
+    chatArity(args, 0);
+    return (await readyChatService()).listModels();
+  });
+  registerChatHandler(CHAT_CHANNELS.conversations, async (args) => {
+    chatArity(args, 0, 1);
+    const input = chatListInput(args[0]);
+    return (await readyChatService()).listConversations(input);
+  });
+  registerChatHandler(CHAT_CHANNELS.open, async (args) => {
+    chatArity(args, 1);
+    const chatId = chatConversationId(args[0]);
+    return (await readyChatService()).openConversation(chatId);
+  });
+  registerChatHandler(CHAT_CHANNELS.send, async (args) => {
+    chatArity(args, 1);
+    const request = chatRequest(args[0]);
+    return (await readyChatService()).send(request);
+  });
+  registerChatHandler(CHAT_CHANNELS.confirmSearch, async (args) => {
+    chatArity(args, 2, 3);
+    const requestId = chatOpaqueId(args[0], "请求 ID");
+    const decision = chatConfirmationDecision(args[1]);
+    const query = args[2] === undefined ? undefined : chatText(args[2], "检索词", 500, true);
+    return (await readyChatService()).confirmSearch(requestId, decision, query);
+  });
+  registerChatHandler(CHAT_CHANNELS.cancel, async (args) => {
+    chatArity(args, 1);
+    const requestId = chatOpaqueId(args[0], "请求 ID");
+    return (await readyChatService()).cancel(requestId);
+  });
+  registerChatHandler(CHAT_CHANNELS.retry, async (args) => {
+    chatArity(args, 3);
+    const chatId = chatConversationId(args[0]);
+    const turnId = chatUuid(args[1], "轮次 ID");
+    const mode = args[2];
+    if (mode !== "retry" && mode !== "model-only" && mode !== "web") throw new Error("无效重试模式");
+    return (await readyChatService()).retry(chatId, turnId, mode);
+  });
+  registerChatHandler(CHAT_CHANNELS.update, async (args) => {
+    chatArity(args, 2);
+    const chatId = chatConversationId(args[0]);
+    const patch = chatConversationPatch(args[1]);
+    return (await readyChatService()).updateConversation(chatId, patch);
+  });
+  registerChatHandler(CHAT_CHANNELS.delete, async (args) => {
+    chatArity(args, 1);
+    const chatId = chatConversationId(args[0]);
+    return (await readyChatService()).deleteConversation(chatId);
+  });
+  registerChatHandler(CHAT_CHANNELS.searchSettingsGet, async (args) => {
+    chatArity(args, 0);
+    return (await readyChatService()).getSearchSettings();
+  });
+  registerChatHandler(CHAT_CHANNELS.searchSettingsUpdate, async (args) => {
+    chatArity(args, 1);
+    const update = chatSearchSettingsUpdate(args[0]);
+    return (await readyChatService()).updateSearchSettings(update);
+  });
+  registerChatHandler(CHAT_CHANNELS.searchCredentialSave, async (args) => {
+    chatArity(args, 2);
+    const service = chatSearchService(args[0]);
+    const apiKey = chatSearchApiKey(args[1]);
+    return (await readyChatService()).saveStandaloneSearchCredential(service, apiKey);
+  });
+  registerChatHandler(CHAT_CHANNELS.searchCredentialDelete, async (args) => {
+    chatArity(args, 1);
+    const service = chatSearchService(args[0]);
+    return (await readyChatService()).deleteStandaloneSearchCredential(service);
+  });
+  registerChatHandler(CHAT_CHANNELS.searchSettingsTest, async (args) => {
+    chatArity(args, 0);
+    return (await readyChatService()).testSearch();
+  });
+  registerChatHandler(CHAT_CHANNELS.modelTest, async (args) => {
+    chatArity(args, 2);
+    const providerId = chatReferenceId(args[0], "Provider ID");
+    const modelId = chatReferenceId(args[1], "模型 ID");
+    return (await readyChatService()).testModel(providerId, modelId);
+  });
+}
+
 let startupSnapshot: StartupSnapshot = {
   step: 1,
   label: "正在初始化 dcode…",
@@ -118,6 +560,7 @@ async function shutdown(): Promise<void> {
   if (shutdownPromise) return shutdownPromise;
   shutdownPromise = (async () => {
     startupAbort.abort();
+    chatReady = false;
     if (startupWindow && !startupWindow.isDestroyed()) startupWindow.destroy();
     startupWindow = null;
     tray?.destroy();
@@ -125,6 +568,26 @@ async function shutdown(): Promise<void> {
     // The child process exists before startServer() resolves. Abort the health
     // wait and await the startup outcome so shutdown cannot miss that child.
     if (serverOutcome) await serverOutcome.catch(() => undefined);
+    if (chatInitialization) await chatInitialization.catch(() => undefined);
+    if (chatService) {
+      const active = chatService;
+      chatService = null;
+      try {
+        await active.dispose();
+      } catch (cause) {
+        logger?.error("chat dispose failed", { cause: String(cause) });
+      }
+    }
+    if (providerSettingsBridge) {
+      const active = providerSettingsBridge;
+      providerSettingsBridge = null;
+      try {
+        await active.dispose();
+      } catch (cause) {
+        logger?.error("provider settings bridge dispose failed", { cause: String(cause) });
+      }
+    }
+    chatInitialization = null;
     if (server) {
       const active = server;
       server = null;
@@ -342,17 +805,33 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-async function waitForUiConnection(win: BrowserWindow, timeoutMs = 30_000): Promise<boolean> {
+async function waitForUiReady(win: BrowserWindow, timeoutMs = 30_000): Promise<UiReadiness> {
   const deadline = Date.now() + timeoutMs;
+  let last: UiReadiness = { mode: "code", connected: false, ready: false };
   while (Date.now() < deadline) {
-    if (win.isDestroyed() || win.webContents.isDestroyed()) return false;
-    const connected = await win.webContents
-      .executeJavaScript("Boolean(document.querySelector('.conn-state.connected'))", true)
-      .catch(() => false);
-    if (connected) return true;
+    if (win.isDestroyed() || win.webContents.isDestroyed()) return last;
+    const state = await win.webContents
+      .executeJavaScript(
+        `(() => {
+          const app = document.querySelector('.app');
+          const rawMode = app?.getAttribute('data-active-mode') ?? app?.getAttribute('data-mode');
+          const mode = rawMode === 'chat' || rawMode === 'work' ? rawMode : 'code';
+          const connected = Boolean(document.querySelector('.conn-state.connected'));
+          const ready = mode === 'code'
+            ? connected
+            : Boolean(app?.getAttribute('data-mode-ready') === 'true');
+          return { mode, connected, ready };
+        })()`,
+        true,
+      )
+      .catch(() => null);
+    if (state && typeof state === "object") {
+      last = state as UiReadiness;
+      if (last.ready) return last;
+    }
     await sleep(100);
   }
-  return false;
+  return last;
 }
 
 async function waitForUiSession(win: BrowserWindow, timeoutMs = 30_000): Promise<boolean> {
@@ -371,8 +850,9 @@ async function waitForUiSession(win: BrowserWindow, timeoutMs = 30_000): Promise
 async function runSmoke(
   win: BrowserWindow,
   active: ServerHandle,
-  connected: boolean,
+  readiness: UiReadiness,
 ): Promise<void> {
+  const { connected, ready, mode } = readiness;
   const sessionReady =
     process.env.DCODE_SMOKE_WAIT_SESSION === "1" && connected ? await waitForUiSession(win) : null;
   const title = await win.webContents.executeJavaScript("document.title", true).catch(() => "");
@@ -448,7 +928,10 @@ async function runSmoke(
   const result = {
     serverReady: true,
     windowLoaded: true,
+    ready,
+    activeMode: mode,
     connected,
+    chatReady,
     sessionReady,
     title,
     modeLabel,
@@ -478,7 +961,7 @@ async function runSmoke(
     /* stdout remains the primary channel */
   }
   process.stdout.write(`DCODE_SMOKE_OK ${JSON.stringify(result)}\n`);
-  if (!connected) throw new Error("UI did not reach connected state");
+  if (!ready) throw new Error(`UI did not become ready in ${mode} mode`);
   if (sessionReady === false) throw new Error("UI session did not become ready");
 }
 
@@ -594,10 +1077,13 @@ async function bootstrap(): Promise<void> {
       else app.quit();
     });
 
+    startChatServices(server);
+    if (quitting) return;
+
     updateStartupProgress({
       step: 3,
-      label: "正在加载工作区与界面…",
-      detail: "本地服务已就绪，正在打开 dcode 工作台",
+      label: "正在加载界面…",
+      detail: "本地服务已就绪，正在打开 dcode",
       progress: 55,
     });
     await mainWindow.loadURL(`${server.origin}/?token=${encodeURIComponent(server.token)}`);
@@ -608,29 +1094,61 @@ async function bootstrap(): Promise<void> {
 
     updateStartupProgress({
       step: 4,
-      label: "正在连接模型与会话…",
-      detail: "界面已加载，正在恢复工作区状态",
+      label: "正在准备当前模式…",
+      detail: "界面已加载，正在恢复当前模式的状态",
       progress: 80,
     });
-    const connected = await waitForUiConnection(mainWindow, 30_000);
-    startupTimings.uiConnectedMs = Date.now() - processStartedAt;
-    if (!connected)
-      logger.info("ui connection timeout", { elapsedMs: startupTimings.uiConnectedMs });
+    const readiness = await waitForUiReady(mainWindow, 30_000);
+    const uiReadyElapsedMs = Date.now() - processStartedAt;
+    startupTimings.uiReadyMs = uiReadyElapsedMs;
+    startupTimings.uiConnectedMs = readiness.connected ? uiReadyElapsedMs : null;
+    if (!readiness.ready) {
+      logger.info("ui readiness timeout", {
+        mode: readiness.mode,
+        connected: readiness.connected,
+        elapsedMs: uiReadyElapsedMs,
+      });
+    }
 
     if (isSmoke) {
-      await runSmoke(mainWindow, server, connected);
+      await runSmoke(mainWindow, server, readiness);
       quitting = true;
       await shutdown();
       app.exit(0);
       return;
     }
 
+    const timeoutCopy =
+      readiness.mode === "chat"
+        ? {
+            label: "对话界面未能就绪，正在打开界面排查…",
+            detail: "界面未报告当前模式已就绪；可查看日志目录",
+          }
+        : readiness.mode === "work"
+          ? {
+              label: "工作模式未能就绪，正在打开界面排查…",
+              detail: "界面未报告当前模式已就绪；可查看日志目录",
+            }
+          : {
+              label: "连接超时，正在打开界面排查…",
+              detail: "可查看连接状态或打开日志目录",
+            };
+    const readyDetail =
+      readiness.mode === "chat"
+        ? chatReady
+          ? "对话界面已就绪；模型与搜索配置可在设置中检查"
+          : chatInitializationFailed
+            ? "对话界面已打开，但聊天服务初始化失败；可查看日志目录"
+            : "对话界面已打开，聊天服务仍在初始化"
+        : readiness.mode === "work"
+          ? "工作模式已就绪"
+          : "dcode 已就绪";
     updateStartupProgress({
       step: 5,
-      label: connected ? "启动完成" : "连接超时，正在打开界面排查…",
-      detail: connected ? "dcode 已就绪" : "可查看连接状态或打开日志目录",
+      label: readiness.ready ? "启动完成" : timeoutCopy.label,
+      detail: readiness.ready ? readyDetail : timeoutCopy.detail,
       progress: 100,
-      error: !connected,
+      error: !readiness.ready,
     });
     if (startupWindow && !startupWindow.isDestroyed()) startupWindow.destroy();
     startupWindow = null;
@@ -642,7 +1160,15 @@ async function bootstrap(): Promise<void> {
       if (Number.isFinite(delay) && delay > 0) setTimeout(() => app.quit(), delay);
     }
     startupTimings.totalMs = Date.now() - processStartedAt;
-    logger.info("startup complete", { processStartedAt, ...startupTimings, connected });
+    logger.info("startup complete", {
+      processStartedAt,
+      ...startupTimings,
+      ready: readiness.ready,
+      activeMode: readiness.mode,
+      connected: readiness.connected,
+      chatReady,
+      chatInitializationFailed,
+    });
   } catch (cause) {
     if (quitting) return;
     const message = cause instanceof Error ? cause.message : String(cause);
@@ -717,6 +1243,17 @@ if (!gotLock) {
     void shell.openPath(paths.logDir);
     return true;
   });
+  ipcMain.handle("dcode:open-external", async (event, raw: unknown): Promise<void> => {
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error("主窗口不可用");
+    if (event.sender !== mainWindow.webContents) throw new Error("拒绝非主窗口命令");
+    if (event.senderFrame !== mainWindow.webContents.mainFrame) {
+      throw new Error("拒绝非主框架命令");
+    }
+    if (typeof raw !== "string") throw new Error("拒绝打开无效来源链接");
+    const url = normalizeSearchUrl(raw);
+    if (!url) throw new Error("拒绝打开无效或非公网来源链接");
+    await shell.openExternal(url);
+  });
   ipcMain.handle("dcode:info", () => ({
     version: app.getVersion(),
     electron: process.versions.electron,
@@ -773,6 +1310,8 @@ if (!gotLock) {
     if (source !== "light" && source !== "dark") return;
     applyNativeTheme(source);
   });
+
+  registerChatIpc();
 
   void bootstrap();
 }

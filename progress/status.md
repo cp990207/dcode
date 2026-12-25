@@ -1,7 +1,8 @@
 # 当前进度
 
-> 更新时间：2026-12-24（Phase 26.3 紧凑密度 UI 与快速开始等宽同行布局已验收；`0.19.0` 已合并 `main` 并创建 `phase-26-done` / `v0.19.0` tag）
-> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间门控至 2026-12-17）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性已随 Phase 24.1 合并 `main`；Phase 24 UI 视觉与交互现代化已收口；Phase 24.1 披露回闪与浮层包含块修复已正式发布 `0.18.1`，独立验收 `passed=true`；Phase 25 安全工具并发独立验收 `passed=true`；Phase 26 三栏 UI 改版与 Phase 26.3 紧凑密度独立验收 `passed=true`，随 `0.19.0` 发布**
+> 更新时间：2026-12-25（Phase 27 对话与模型自主网页搜索已发布 `0.20.0`；用户以真实 DeepSeek Search Key 实测确认功能正常并批准合并；分支 `phase/27-chat` 合并 `main`，annotated tag `phase-27-done` / `v0.20.0`）
+> `0.20.0` 发布（2026-12-25）：Phase 27 无工作区对话、独立加密搜索 Key 与 ADR-014 模型自主 `web_search` 工具决策合并 `main` 并发布。新增 `confirmBeforeSearch`（默认 false），支持三种模型协议工具调用、DeepSeek `summary` 证据摘要与「不要联网」硬保护。release 验证矩阵、桌面完整回归与正式 ZIP/NSIS/portable 验收结果及哈希见 [docs/release-0.20.0.md](../docs/release-0.20.0.md)。真实检索已由用户实测确认功能正常；未单独出具独立验收代理报告。
+> 当前状态：**Phase 0/1/2/3 已通过 Gate；Phase 4 工程项完成（G4 时间条件已满足，待最终收口）；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口并整合进 `main`；Phase 18 对话内容宽度修复已验证；Phase 19 状态栏信息与运行态已发布 `0.15.0`；归档重复显示修复已升级为 `0.15.1`；Phase 20 已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已随 `0.17.0` 发布；Phase 23 工具长时间运行可感知性已随 Phase 24.1 合并 `main`；Phase 24 UI 视觉与交互现代化已收口；Phase 24.1 披露回闪与浮层包含块修复已正式发布 `0.18.1`，独立验收 `passed=true`；Phase 25 安全工具并发独立验收 `passed=true`；Phase 26 三栏 UI 改版与 Phase 26.3 紧凑密度独立验收 `passed=true`，随 `0.19.0` 发布；Phase 27 对话与网页搜索实现完成并支持独立搜索 Key，分支 `phase/27-chat`，真实模型最小请求通过；真实搜索待用户配置 DeepSeek/智谱 Key 后验证**
 > Phase 26（2026-12-22，独立验收 `passed=true`）：按用户设计文档新增最左侧 Code/对话/工作模式栏、920px Code 首页、品牌 SVG/桌面图标、详情抽屉、@ 文件引用、快速开始与命令中心；旧文件/编辑/视图/帮助菜单迁移到设置，桌面移除常驻菜单并接自定义窗口控制。三模式草稿与侧栏状态独立持久化；对话/工作明确未接入，不调用 Code。UI 82 文件 / 597 单测、生产构建、完整类型检查、Lint 0 error、架构、核心边界、smoke 60fps、UX、视觉 96、Provider、韧性、长任务工具与桌面七项回归通过；win-unpacked/portable/NSIS/ZIP 已构建，未覆盖正式 release 目录。
 > 新会话首页复现修复（2026-12-23，独立验收 `passed=true`）：按用户第二张图修正首页 Composer/上下文/快速开始同宽同左边缘，恢复 196px Composer 与 40/12/56/24px 区块间距；首页输入框和侧栏搜索改为中性焦点，保留会话输入框聚焦反馈及设计稿已有的模式/工作区弱选中。UI 82 文件 / 597 单测、生产构建、redesign + composer-model UX、smoke 60fps、视觉 96、A08 边界回归通过；证据 `artifacts/phase26-home-fix/`。
 > Phase 26.2 UI 精细化重构（2026-12-23）：统一冷黑紫 token、Inter/Segoe UI 字体、12–36px 字号与 1.75px 图标；模式栏 80px，侧栏 304px 可拖动 240–380px，搜索上移、归档下沉、操作悬停显示；Composer 17/16px、42px 工具栏与 42×42px 发送/停止按钮，补齐 Enter 发送守卫和空白会话防重复创建。UI 84 文件 / 622 单测、生产构建、完整六场景 UX、smoke 60fps、视觉 96、A08、Lint 0 error、架构 0 violation、桌面 fast 与真实 Electron 三档 DPI 通过；证据 `artifacts/phase26-ui-refinement/`，Gate `docs/phase-26-ui-refinement-gate.md`。
@@ -11,12 +12,17 @@
 > Phase 26.3 紧凑密度 UI 重构（2026-12-23）：按用户新一轮要求重建尺寸体系，根字号 13px、正文 14px、模式栏 60px、侧栏默认 240px（200–360px 可拖动）、顶栏 42px、底栏 24px、首页内容列 780px、Logo/标题/Composer 40/24/120px、工具栏 28px、发送 32px、快速开始 32px；启用精确暗色 token 与 4px 间距体系，保留三栏、三模式和全部业务能力。UI 84 文件 / 623 单测、生产构建、完整 UX、6 尺寸 × 3 DPR 浏览器矩阵、视觉 96、smoke 60fps、Lint 0 error、架构 0 violation、桌面 53 项契约与 win-unpacked 启动/包烟测、真实 Electron 1366×768 三档 DPI 均通过；证据 `artifacts/phase26-ui-refinement/compact-density/`。
 > 快速开始等宽同行（2026-12-24）：三个按钮改为三等分网格，桌面端同一行等宽铺满 780px 内容列、间距 8px，390px 单列间距 10px；UI 84 文件 / 623 单测、6 尺寸 × 3 DPR、390px 几何与视觉 96 张通过，证据 `artifacts/phase26-quick-start-distribution/`。
 > `0.19.0` 发布（2026-12-24）：Phase 25 安全工具并发与 Phase 26 三栏 UI 改版合并 `main`，产品构建提交 `2435b96`，annotated tag `phase-26-done` / `v0.19.0`。UI 84 文件 / 623 单测、83 项 pipeline 契约、19 项 release 矩阵、桌面七项、打包成品交互与独立验收通过；正式 ZIP/NSIS/portable 已发布到 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.19.0)。证据 `artifacts/release-0.19.0/verification-final.json`；发布收尾清理约 5.16 GiB 中间产物，并删除 18 个已合并本地分支与 2 个远端分支，仅保留 `main`。
+> Phase 27 文档收口（2026-12-24）：[ADR-012](../docs/adr/ADR-012-workspace-free-chat.md) 已接受；核对 DSH `dsh-v0.4.0-alpha.1` @ `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`，确定默认 DeepSeek Search API、显式厂商绑定凭据引用与智谱可选边界。分支 `phase/27-chat`；下一步按 27.0–27.3 完成真实接入、产品验收与 G27，本轮文档不代表产品已交付。
+> Phase 27 实现与回归（2026-12-24）：独立 ChatService/ChatStore、三种模型流式协议、DeepSeek/智谱搜索适配器、IPC/启动隔离、无项目 Provider 设置、聊天 UI/历史/草稿/引用/来源抽屉均已落地。UI **91 文件 / 667 单测**（聊天 44）、类型检查、Lint 0 error、架构、核心边界、84 项 pipeline、smoke、Provider、full UX、视觉 **108**、韧性、桌面 fast 与打包聊天 E2E 通过；merge 验证账本 **15/15**，报告 `artifacts/verification/latest.json`。真实模型使用本机 `MiniMax M Plan / DeepSeek-Flash / anthropic-messages` 返回 `DCODE_CHAT_OK`（1560ms）；本机没有合格的 DeepSeek/智谱独立搜索凭据，真实检索保持待验，未用其他厂商 Key 代替。证据 `artifacts/phase27-chat/`。
+> Phase 27 独立搜索 Key 与侧栏修复（2026-12-24）：搜索 Key 与 Code Provider 解耦，按服务以 `safeStorage`/DPAPI 密文保存；侧栏普通/归档搜索复用共享 wrapper。UI **93 文件 / 676 单测**、聚焦 chat UX、Provider、smoke 60fps、视觉 **108**、韧性、架构、核心边界、pipeline **85**、桌面 fast、portable 启动与 portable 聊天/凭据重启持久化通过。新 portable `231,430,079` bytes，SHA-256 `6297fc1025b0d08c23b175e7b77469ed9402e59b0cd93d09338e9ebc7dd6c4b3`；真实搜索/AC12 与独立验收仍待完成。证据 `artifacts/phase27-chat/search-ux-fix/verification.json`、`artifacts/phase27-chat/desktop/desktop-chat.json`。
+> Phase 27 网页搜索模型自主决策优化（2026-12-24/25，[ADR-014](../docs/adr/ADR-014-model-driven-web-search-tool.md)）：按用户实测反馈去掉 `auto` 的本地关键词正则门禁与默认强制授权弹窗，改为向当前对话模型提供 `web_search(query)` 函数工具（`completeModel` 支持 OpenAI Chat / Responses / Anthropic Messages 非流式工具决策），由模型结合上下文自主决定是否调用并生成查询；`always` 固定检索但优先用模型查询，`off` 不提供工具，用户明确“不要联网”硬保护优先。新增 `confirmBeforeSearch`（默认 false）可选确认开关；DeepSeek `summary` 作为模型证据 `evidence`。UI **93 文件 / 690 单测**、UI/桌面 tsc、oxlint 0 warning/error、视觉 **108**、smoke、聚焦 chat UX、核心边界、架构、脚本单测 25、桌面 `dir` 构建与 fast（58 契约 + 打包聊天/凭据持久化）全部通过。可运行最新成品 `workbench/.work/zcode/apps/dcode-desktop/release/win-unpacked/dcode.exe`（未覆盖根目录 `release/`）。真实 Search API 按次计费与真实账号检索仍需用户在已保存 Key 的应用内实测。
 > 验证流水线审计（2026-12-22）：确认主要慢点是桌面运行时全量重建、打包压缩和多层验收重复，而非 597 项单测。新增按改动面/阶段选择的 `verification-plan.mjs`、Server/CLI 哈希复用、单次 server staging、tree hash 复用、桌面 `--fast` 回归和跳过根目录发布选项；同输入 `dir` 构建从 203s 降至 55s（约 -73%），缓存命中后 portable 构建 142s。调研与执行纪律见 [docs/research/validation-pipeline-audit-2026-12-22.md](../docs/research/validation-pipeline-audit-2026-12-22.md)。
 > 验证流水线第二轮优化（2026-12-22）：ADR-011 补丁消除 9 个官方插件 runtime 双构建与同平台 Agent 重复 staging，冷 `dir` 构建 203s → 184s；portable package 复用真实解压树，full 解压 4 次 → 2 次；UX 拆为五个可选场景并保留 full/legacy 断言哈希；新增 `verify.mjs` 证据账本与同输入复用。80 项新增集成契约测试通过。
 > Phase 23（2026-12-18，已收口）：工具长时间运行反馈已区分输入中/等待开始/审批/执行/等待结果/后台运行，新增真实耗时、Bash 尾部预览、诚实超时边界、后台输出与两按停止；UI 69 文件 / 532 单测、构建、smoke、UX 连续两次（含 390px）、视觉 88 张、真实长 Bash E2E、Lint 0 error 与核心边界通过，独立验收 `passed=true`；已随 Phase 24.1 合并 `main`，未单独创建 Phase 23 tag。
 > Phase 24（2026-12-21，已收口，独立验收 `passed=true`）：参考 Cheso 设计稿引入冷调石墨灰表面、薄荷绿/蓝紫语义色、滑动页签、输入焦点上浮、侧栏平滑折叠、工具/思考披露动画与工具成功一次高亮；保留 Phase 23 真实状态，支持 reduced motion。UI 70 文件 / 535 单测、构建、smoke、UX、视觉 96、Lint、核心边界、桌面七项、打包成品交互与独立验收通过，版本升级为 `0.18.0`。
-> Phase 24.1（2026-12-21，已正式发布 `0.18.1`，独立验收 `passed=true`）：修复工具组/工具卡/思考关闭终态回退造成的整块回闪，统一 portal 模型/模式菜单、确认框、侧栏右键菜单与工作区对话框，并补浮层动画锚点跟踪。UI 70 文件 / 536 单测、构建、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过。发布分支已以 `--no-ff` 合并 `main`，合并提交 `bc84c2b`，annotated tag `phase-24-done` / `v0.18.1` 指向该提交；正式桌面包由 `main` 重建并发布到 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1)。清理约 8.3 GiB 可再生产物，保留正式成品、回滚备份与验收证据。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](docs/research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](docs/release-0.18.1.md)。
+> Phase 24.1（2026-12-21，已正式发布 `0.18.1`，独立验收 `passed=true`）：修复工具组/工具卡/思考关闭终态回退造成的整块回闪，统一 portal 模型/模式菜单、确认框、侧栏右键菜单与工作区对话框，并补浮层动画锚点跟踪。UI 70 文件 / 536 单测、构建、UX 逐帧、视觉 96、Lint 0 error、架构与核心边界通过；桌面七项 7/7，打包成品计划审批、浮层几何与披露逐帧验收通过。发布分支已以 `--no-ff` 合并 `main`，合并提交 `bc84c2b`，annotated tag `phase-24-done` / `v0.18.1` 指向该提交；正式桌面包由 `main` 重建并发布到 [GitHub Release](https://github.com/cp990207/dcode/releases/tag/v0.18.1)。清理约 8.3 GiB 可再生产物，保留正式成品、回滚备份与验收证据。调研 [docs/research/ui-disclosure-close-flash-2026-12-21.md](../docs/research/ui-disclosure-close-flash-2026-12-21.md)，发布说明 [docs/release-0.18.1.md](../docs/release-0.18.1.md)。
 > Phase 25（2026-12-21，独立验收 `passed=true`）：前台只读 Bash 动态接入核心 scheduler；写命令、hook、有效 ask/deny、目录变更、显式后台与权限规则读取失败保持串行，同组调用禁用自动转后台。核心补丁幂等应用并校验精确哈希；UI 70 文件 / 537 单测、UI 构建、smoke 60fps、视觉 96、CLI 全量类型检查、核心/根 Lint 0 error、架构、核心边界与无网络升级演练通过。计划 [plans/phase-25-safe-tool-concurrency.md](../plans/phase-25-safe-tool-concurrency.md)，调研 [docs/research/tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)，决策 [ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)，Gate [docs/phase-25-gate.md](../docs/phase-25-gate.md)。
+> Phase 27 计划：[plans/phase-27-chat.md](../plans/phase-27-chat.md)；调研：[docs/research/chat-mode-web-search-2026-12-24.md](../docs/research/chat-mode-web-search-2026-12-24.md)；决策：[ADR-012](../docs/adr/ADR-012-workspace-free-chat.md)
 > Phase 22：dcode 侧新增「套餐模型目录」，MiniMax M Plan 可补齐 `DeepSeek-Flash`（上下文 1M / 输出 384K / effort low·medium·high·xhigh·max），按量端点另有 `MiniMax-M4-Highspeed`；模型写进个人 Provider 配置，不改核心与内置配置；UI 67 文件 / 488 单测、构建、smoke 60fps、Provider E2E、UX E2E、视觉 80 张、类型检查、Lint 0 error 与核心边界通过。
 > Phase 18：对话/输入区/状态栏统一为 `1440px` 响应式内容列，正文/Markdown/代码/表格/工具/思考占满同列；UI 55 文件 / 391 单测、构建、smoke 60fps、UX 1280/1600/768、视觉 64、类型检查、Lint、架构与核心边界通过。
 > Phase 19：对齐 DSH 状态栏并新增运行态、子 Agent、模型/推理/工具/窗口范围明细；UI 56 文件 / 405 单测、构建、smoke 60fps、UX（含 390px）、Provider、视觉 68、类型检查、Lint、架构与核心边界通过；Phase 19 发布版本升级为 `0.15.0`。
@@ -40,7 +46,7 @@
 > Phase 11 计划：[plans/phase-11-provider-config.md](../plans/phase-11-provider-config.md)；审计：[docs/research/provider-config-2026-12.md](../docs/research/provider-config-2026-12.md)
 > Phase 10 计划：[plans/phase-10-ergonomics.md](../plans/phase-10-ergonomics.md)；审计：[docs/research/uiux-ergonomics-2026-12.md](../docs/research/uiux-ergonomics-2026-12.md)
 > G4 预验收：[docs/phase-4-gate.md](../docs/phase-4-gate.md)
-> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005/006/007/008/009/010）
+> 架构：ZCode Agent 核心 + DSH 风格 UI（ADR-001/002/003/004/005/006/007/008/009/010/011/012）
 > 可运行：`bash scripts/start-dcode.sh` → http://127.0.0.1:3030
 > 桌面端：`bash scripts/build-desktop.sh` → 根目录 `release/`（含 `manifest.json`）；运行手册 [docs/desktop-runbook.md](../docs/desktop-runbook.md)
 > Phase 4 计划：[plans/phase-4-stability.md](../plans/phase-4-stability.md)
@@ -83,7 +89,7 @@
 | Phase 1 MVP | ✅ 完成 | G1 通过；tag `phase-1-done` |
 | Phase 2 能力对齐 | ✅ 完成 | G2 通过；tag `phase-2-done`；跨进程冒烟 `EXIT 0` |
 | Phase 3 UI/UX | ✅ 完成 | G3 通过；tag `phase-3-done`；17/17 增量；165 单测 + e2e 冒烟 + 24 张视觉基线 |
-| Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；已整合进 `main`（`phase-4-rc`）；G4 待 2026-12-17 |
+| Phase 4 稳定 | 🟡 工程完成，dogfooding | P4-0–P4-5 完成；**最终回归 11/11**；191 单测；doctor 20 OK；e2e smoke + resilience PASS；视觉 24 零差异；最终升级演练 191 单测 + e2e PASS；上游 HEAD 未变化（no-op）；已整合进 `main`（`phase-4-rc`）；G4 时间条件已满足，待最终回归与升级演练 |
 | Phase 5 UI/UX 质感 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p5-done`；工作区树/当前会话归档/设置导航/视觉与交互；205 单测；UX E2E PASS；视觉 24 零差异 |
 | Phase 6 细节打磨 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p6-done`；目录选择器/中性表面/焦点几何/细节巡检；223 单测；**最终回归 10/10**；视觉 24 零差异；doctor 20 OK |
 | Phase 7 输入/浮层 | ✅ 工程完成 | 已整合进 `main`（`phase-4-rc`），tag `p7-done`；输入去高亮/上下文浮层/模型两级菜单/关于 0.7.0；236 单测；**最终回归 10/10**；视觉 32 张；doctor 20 OK |
@@ -108,6 +114,7 @@
 | Phase 24.1 披露与浮层交互修复 | ✅ 已正式发布 `0.18.1` | 关闭回闪与 fixed 包含块修复；70 文件 / 536 单测、逐帧 UX、视觉 96、桌面 7/7、打包成品与独立验收通过；已合并 `main`，tag `phase-24-done` / `v0.18.1` |
 | Phase 25 安全工具并发 | ✅ 随 `0.19.0` 发布 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁；UI 537 单测、CLI 类型检查、smoke、视觉 96、架构、核心边界与升级演练通过 |
 | Phase 26 三栏 UI 改版与紧凑密度 | ✅ 随 `0.19.0` 发布 | Code/对话/工作三模式、60/240/42/24px 外壳、780px 首页、快速开始等宽同行；UI 84 文件 / 623 单测、完整 UX、视觉 96、桌面七项与独立验收通过 |
+| Phase 27 对话与网页搜索 | 🟡 实现完成，待真实搜索与独立验收 | 分支 `phase/27-chat`；ADR-012/013 接受；独立聊天服务、双搜索适配器、独立加密搜索 Key、UI/桌面 IPC 与持久化完成；676 单测、聚焦 chat UX、视觉 108、桌面 fast 与 portable 成品回归通过；真实模型通过，真实搜索待用户配置 Key |
 
 ## Phase 19 状态栏信息与运行态（2026-12-10，独立验收 `passed=true`）
 
@@ -513,6 +520,7 @@
 
 ## 最近完成
 
+- 2026-12-24：**Phase 27 对话与网页搜索文档已批准**：ADR-012 接受，DSH `dsh-v0.4.0-alpha.1` 核对完成，默认 DeepSeek Search API，智谱可选；分支 `phase/27-chat`，下一步进入 27.0 真实接入验证。
 - 2026-12-16：**Phase 21 状态栏实时 Token 速率通过独立验收**：3s 窗口接收速率估算、TTFT/停顿、官方 usage 校准与空闲精确请求指标；UI 65 文件 / 471 单测、构建、smoke 60fps、UX、视觉 80、Lint 0 error、核心边界通过。
 - 2026-12-10：**Phase 19 已发布 `0.15.0`**：DSH 风格读数 + 运行态/子 Agent + 统计范围 + 统一浮层 + 窄屏降级；修正 V4 窗口计数后 56 文件 / 405 单测、smoke 60fps、UX、Provider、视觉 68、类型/Lint/架构/核心边界通过；tag `phase-19-done` / `v0.15.0`。
 - 2026-12-10：**v0.14.0 已发布**：会话快照竞态、桌面包能力资产/根目录发布、Phase 18 对话宽度已合并 `main`；UI 391 单测、smoke/UX/视觉 64、桌面 7/7 与核心边界通过。
@@ -579,15 +587,12 @@
 
 ## 下一步
 
-1. 每日使用并记录 `progress/dogfooding.md`（2026-12-03 → 2026-12-17）。
-2. G4 前复核一次全量回归与 `bash scripts/rehearse-upgrade.sh`。
-3. G4 通过后在 `main` 上打 annotated tag `phase-4-done`（`v0.9.0` 已于 2026-12-04 补打在 Phase 9 合并提交 `572f7ed`）；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
-4. Phase 10 已收口（tag `p10-done` / `phase-10-done` / `v0.10.0`），无剩余动作。
-5. Phase 11 已收口（tag `p11-done` / `phase-11-done` / `v0.11.0`），无剩余动作。
-6. Phase 12 已收口（tag `p12-done` / `phase-12-done` / `v0.12.0`），无剩余动作。
-7. 桌面工程优化已收口：独立验收通过并合并 `main`，短分支已删除；最终 `main` 构建与 doctor 复核结果见本节。
-8. 新会话模式恢复竞态、桌面包能力资产与 Phase 18 对话宽度已合并 `main` 并发布 `v0.14.0`；桌面包已重建并通过七项回归。
-9. Phase 19 已收口：窗口计数问题已修正，annotated `phase-19-done` / `v0.15.0` 指向 `0b4f3a9`，ZIP/NSIS/portable/win-unpacked 已重建并通过桌面七项回归与独立验收 `passed=true`；既有 `v0.14.0` 不移动。
+1. Phase 27（分支 `phase/27-chat`）先完成 27.0：独立读取 Provider 配置、无工作区启动、普通流式问答与取消、DeepSeek 真实结构化检索；记录协议、时延、权限、计费口径与脱敏证据。智谱仅在用户显式选择后验证，价格与配额未核实前不作为默认。
+2. 27.1 交付普通对话：首页、独立历史、模型选择、草稿、流式停止、重试与设置返回，通过 AC01–04、AC09。
+3. 27.2 交付联网问答：三档决策、首次说明、查询、回答、溯源、失败与恢复，通过 AC05–08、AC10。
+4. 27.3 完成桌面与回归：跨重启、键盘、窄屏、权限边界、Code 与工作回归，AC01–12 全部通过并附证据后评审 G27。
+5. 按 AGENTS.md 先用 `verification-plan.mjs` 生成对应计划，再执行 UI 单测、smoke、Provider、完整 UX、视觉、韧性、桌面 fast 与打包冷启动；同输入复用证据，发布前才跑 full。
+6. G4 时间条件已满足，仍需在最终源码上复核全量回归与 `bash scripts/rehearse-upgrade.sh`，通过后再打 annotated tag `phase-4-done`；详见 [docs/phase-4-gate.md](../docs/phase-4-gate.md) 第 6 节。
 
 ## 阻塞项
 
@@ -595,12 +600,13 @@
 
 ## 待决策
 
-- 视觉方向（暖白纸面 + 墨色 + 黛青）是否符合预期；P3-1.2 截图后确认。
-- 是否配置远程 Git 仓库；当前无 remote，历史只在本机，建议尽快添加私有远程并推送 `main` + tags。
-- 远程/移动端适配是否在 Phase 3 范围内（当前只做 ≤900px 窄屏）。
+- Phase 27 智谱网络搜索的价格、配额与账号权限尚未核实；在确认前只保留为显式可选适配器。
+- 模型原生网页搜索是否接入，取决于能否满足关闭、强制、来源绑定与取消契约；当前不默认启用。
+- G4 最终收口时间与 `phase-4-done` 标签指向，需在最终回归和升级演练通过后确认。
 
 ## 变更记录
 
+- 2026-12-24：Phase 27 文档收口；ADR-012 接受，核对 DSH `dsh-v0.4.0-alpha.1`，确定默认 DeepSeek Search API、厂商绑定凭据引用与智谱可选边界；分支 `phase/27-chat`，产品实现与自动化回归完成，真实搜索与独立验收待完成。
 - 2026-12-02：初始化工作区；Phase 0 完成。
 - 2026-12-02：Phase 1 MVP 完成并合并 main。
 - 2026-12-02：Phase 2/3/4 部分能力并入 `phase/2-capabilities`。

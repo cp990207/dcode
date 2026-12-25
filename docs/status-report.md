@@ -1,4 +1,4 @@
-# dcode 状态报告（2026-12-24，v0.19.0 三栏 UI 改版与安全工具并发已发布）
+# dcode 状态报告（2026-12-25，v0.20.0 对话与模型自主网页搜索已发布）
 
 > 这是阶段性交付说明，供验收。**不掩盖未完成项**；Gate 状态按主执行计划判定。
 
@@ -32,10 +32,12 @@
 - **G25（Phase 25 安全工具并发）**：✅ 已随 `0.19.0` 发布（版本化核心补丁把 Bash 动态只读结论接入 scheduler；hook、权限、目录变更与写命令保守回退；UI 537 单测、CLI 类型检查、smoke、视觉 96、架构、核心边界与升级演练通过）。计划见 [phase-25-safe-tool-concurrency.md](../plans/phase-25-safe-tool-concurrency.md)，决策见 [ADR-010](adr/ADR-010-safe-tool-concurrency.md)。
 - **G26（Phase 26 三栏 UI 改版与紧凑密度）**：✅ 已随 `0.19.0` 发布（Code/对话/工作三模式、三栏外壳、品牌图标、详情抽屉、`@` 引用、快速开始与命令中心；60/240/42/24px 外壳尺寸、780px 首页、快速开始等宽同行；UI 84 文件 / 623 单测、完整 UX、视觉 96、smoke 60fps、桌面七项与独立验收通过）。计划见 [phase-26-ui-refinement.md](../plans/phase-26-ui-refinement.md)，Gate 见 [phase-26-ui-refinement-gate.md](phase-26-ui-refinement-gate.md)。
 
+- **G27（Phase 27 对话与模型自主网页搜索）**：✅ 已随 `0.20.0` 发布（独立无工作区聊天、独立 DPAPI 搜索 Key、`web_search(query)` 模型工具决策、三档联网与可选确认开关；UI 93 文件 / 690 单测与 release 验证矩阵通过，用户真实 DeepSeek Search Key 实测确认功能正常；未单独出具独立验收代理报告）。计划见 [phase-27-chat.md](../plans/phase-27-chat.md)，决策见 [ADR-014](adr/ADR-014-model-driven-web-search-tool.md)，发布说明见 [release-0.20.0.md](release-0.20.0.md)。
+
 **可运行产物**：
 
 - Web：`http://127.0.0.1:3030`（`bash scripts/start-dcode.sh`），ZCode Server 直接托管 dcode UI。
-- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.19.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。当前发布说明见 [release-0.19.0.md](release-0.19.0.md)，历史发布说明见 [release-0.18.1.md](release-0.18.1.md)。
+- 桌面：`bash scripts/build-desktop.sh` → 根目录 `release/win-unpacked/dcode.exe` / `release/dcode-0.20.0-win-x64.zip` / NSIS / portable；`release/manifest.json` 记录大小与 SHA-256。当前发布说明见 [release-0.20.0.md](release-0.20.0.md)，历史发布说明见 [release-0.19.0.md](release-0.19.0.md)、[release-0.18.1.md](release-0.18.1.md)。
 
 ## 2. 完成矩阵
 

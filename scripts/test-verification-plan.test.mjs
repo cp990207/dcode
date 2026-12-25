@@ -33,10 +33,14 @@ test("merge plan selects focused UX scenarios from changed files", () => {
     ["workbench/apps/dcode-ui/src/app/ComposerMentionMenu.tsx", "composer-model"],
     ["workbench/apps/dcode-ui/src/app/SettingsPanel.tsx", "panels-statusbar"],
     ["workbench/apps/dcode-ui/src/styles-redesign.css", "responsive-perf"],
+    ["workbench/apps/dcode-ui/src/chat/ChatComposer.tsx", "chat"],
   ];
   for (const [file, scenario] of cases) {
     const plan = selectVerificationPlan({ profile: "merge", changedFiles: [file] });
-    assert.match(plan.find((entry) => entry.id === "ux").command, new RegExp(`--scenario ${scenario}`));
+    const pattern = scenario === "chat"
+      ? /--scenario [^ ]*chat/
+      : new RegExp(`--scenario ${scenario}`);
+    assert.match(plan.find((entry) => entry.id === "ux").command, pattern);
   }
   const harness = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/e2e-ux.mjs"] });
   assert.doesNotMatch(harness.find((entry) => entry.id === "ux").command, /--scenario/);
@@ -93,6 +97,38 @@ test("Provider changes add the dedicated Provider suite without visual baselines
   assert.equal(selected.includes("provider"), true);
   assert.equal(selected.includes("visual"), false);
   assert.equal(selected.includes("desktop-build"), false);
+});
+
+test("chat core changes select UI, Provider, resilience and focused chat UX coverage", () => {
+  const plan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["workbench/apps/dcode-desktop/src/chat/ChatService.ts"],
+  });
+  const selected = ids(plan);
+  for (const id of ["ui-unit", "ui-typecheck", "provider", "resilience", "desktop-build", "desktop-test"]) {
+    assert.equal(selected.includes(id), true, id);
+  }
+  assert.match(plan.find((entry) => entry.id === "ux").command, /--scenario chat/);
+});
+
+test("chat fixture and desktop chat E2E select their affected verification surfaces", () => {
+  const fixturePlan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["scripts/e2e-ux/chat-fixture.mjs"],
+  });
+  const fixtureIds = ids(fixturePlan);
+  assert.equal(fixtureIds.includes("visual"), true);
+  assert.match(fixturePlan.find((entry) => entry.id === "ux").command, /--scenario chat/);
+
+  const desktopPlan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["scripts/e2e-desktop-chat.mjs"],
+  });
+  const desktopIds = ids(desktopPlan);
+  for (const id of ["desktop-build", "desktop-test"]) {
+    assert.equal(desktopIds.includes(id), true, id);
+  }
+  assert.match(desktopPlan.find((entry) => entry.id === "desktop-test").command, /--fast/);
 });
 
 test("desktop shell changes add one build and one desktop regression instead of UI E2E", () => {

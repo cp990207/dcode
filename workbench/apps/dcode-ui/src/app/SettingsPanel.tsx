@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ProviderSettingsView } from "@zcode/services";
 import { Icon } from "../components/Icon";
 import { AboutPanel } from "./AboutPanel";
@@ -16,27 +16,35 @@ import {
 import { ProviderCreateForm, ProviderEditor, type ProviderFormCallbacks } from "./ProviderForms";
 import { uiStorage } from "../zcode/storage";
 
-export type SettingsSection = "providers" | "commands" | "about" | "diagnostics";
+export type SettingsSection = "providers" | "chat" | "commands" | "about" | "diagnostics";
 
 const SECTION_KEY = "dcode-settings-section:v1";
 
 const SECTIONS: Array<{
   id: SettingsSection;
   label: string;
-  icon: "workspace" | "info" | "alert";
+  icon: "workspace" | "chat" | "info" | "alert";
 }> = [
   { id: "providers", label: "模型", icon: "workspace" },
+  { id: "chat", label: "对话", icon: "chat" },
   { id: "commands", label: "全部命令", icon: "workspace" },
   { id: "about", label: "关于", icon: "info" },
   { id: "diagnostics", label: "诊断", icon: "alert" },
 ];
 
-export interface SettingsPanelProps extends ProviderFormCallbacks {
+const unavailableModelTest: ProviderFormCallbacks["onTestModel"] = async () => ({
+  success: false,
+  message: "当前环境未提供模型连接测试，请进入对话模式后重试。",
+});
+
+export interface SettingsPanelProps extends Omit<ProviderFormCallbacks, "onTestModel"> {
   settings?: ProviderSettingsView;
   loading: boolean;
   error?: string;
   onRefresh: () => void;
   onRunCommand: (id: string) => void;
+  onTestModel?: ProviderFormCallbacks["onTestModel"];
+  chatSettings?: ReactNode;
   requestedCommandSection?: { nonce: number };
   requestedSettingsSection?: { nonce: number; section: SettingsSection };
 }
@@ -49,8 +57,13 @@ export function SettingsPanel({
   onRunCommand,
   requestedCommandSection,
   requestedSettingsSection,
+  chatSettings,
   ...callbacks
 }: SettingsPanelProps) {
+  const providerCallbacks: ProviderFormCallbacks = {
+    ...callbacks,
+    onTestModel: callbacks.onTestModel ?? unavailableModelTest,
+  };
   const [section, setSection] = useState<SettingsSection>(() => {
     try {
       const stored = uiStorage.getItem(SECTION_KEY);
@@ -116,7 +129,7 @@ export function SettingsPanel({
   }, [openProviderId, providers]);
 
   const wrapCreate = async (input: Parameters<ProviderFormCallbacks["onCreate"]>[0]) => {
-    const result = await callbacks.onCreate(input);
+    const result = await providerCallbacks.onCreate(input);
     setSavedNotice(`已添加 ${input.providerName ?? "Provider"}。`);
     // 套餐新模型要写进刚建好的 Provider，因此 providerId 必须回到表单。
     return result;
@@ -124,7 +137,7 @@ export function SettingsPanel({
   const wrapCreateCustom = async (
     input: Parameters<ProviderFormCallbacks["onCreateCustom"]>[0],
   ) => {
-    const result = await callbacks.onCreateCustom(input);
+    const result = await providerCallbacks.onCreateCustom(input);
     if (result.modelErrors.length === 0) {
       setSavedNotice(`已添加 ${input.providerName ?? "自定义 Provider"}。`);
     }
@@ -202,6 +215,11 @@ export function SettingsPanel({
                 在这里管理你自己添加的 Provider。ZCode 账户与内置 Provider 不在此列表。 API Key
                 只保存在本机 gitignored 数据目录；保存后模型下拉会自动刷新。
               </p>
+              {!callbacks.onTestModel ? (
+                <p className="settings-hint">
+                  模型连接测试不可用：当前环境未提供对话测试服务。
+                </p>
+              ) : null}
 
               {savedNotice ? (
                 <div className="settings-saved" role="status">
@@ -230,7 +248,7 @@ export function SettingsPanel({
                   onClose={() => setAdding(false)}
                   onCreate={wrapCreate}
                   onCreateCustom={wrapCreateCustom}
-                  onAddModel={callbacks.onAddModel}
+                  onAddModel={providerCallbacks.onAddModel}
                 />
               ) : null}
 
@@ -258,11 +276,25 @@ export function SettingsPanel({
                           current === provider.providerId ? undefined : provider.providerId,
                         );
                       }}
-                      callbacks={callbacks}
+                      callbacks={providerCallbacks}
                     />
                   ))}
                 </ul>
               )}
+            </>
+          ) : section === "chat" ? (
+            <>
+              <div className="settings-section-head">
+                <div>
+                  <h2>对话</h2>
+                  <p>独立对话的模型与网页搜索设置，不依赖 Code 工作区。</p>
+                </div>
+              </div>
+              <div className="settings-chat-settings">
+                {chatSettings ?? (
+                  <div className="settings-empty">对话设置尚未接入。</div>
+                )}
+              </div>
             </>
           ) : section === "commands" ? (
             <>
@@ -341,7 +373,7 @@ function ProviderRow({
   templateName,
   open,
   onToggle,
-  callbacks,
+  callbacks: providerCallbacks,
 }: {
   provider: any;
   revision: number;
@@ -395,13 +427,13 @@ function ProviderRow({
             <ProviderEditor
               provider={provider}
               revision={revision}
-              onSave={callbacks.onSave}
-              onAddModel={callbacks.onAddModel}
-              onSaveModel={callbacks.onSaveModel}
-              onDeleteModel={callbacks.onDeleteModel}
-              onSetModelEnabled={callbacks.onSetModelEnabled}
-              onDeleteProvider={callbacks.onDeleteProvider}
-              onTestModel={callbacks.onTestModel}
+              onSave={providerCallbacks.onSave}
+              onAddModel={providerCallbacks.onAddModel}
+              onSaveModel={providerCallbacks.onSaveModel}
+              onDeleteModel={providerCallbacks.onDeleteModel}
+              onSetModelEnabled={providerCallbacks.onSetModelEnabled}
+              onDeleteProvider={providerCallbacks.onDeleteProvider}
+              onTestModel={providerCallbacks.onTestModel}
             />
           ) : null}
         </div>

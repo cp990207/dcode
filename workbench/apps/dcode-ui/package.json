@@ -1,10 +1,10 @@
 {
   "name": "@dcode/ui",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "type": "module",
   "dcode": {
-    "phase": "Phase 26.3 · UI 密度精细化"
+    "phase": "Phase 27 · 对话与模型自主网页搜索"
   },
   "scripts": {
     "dev": "vite --port 5174",

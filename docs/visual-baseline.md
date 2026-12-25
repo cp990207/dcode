@@ -1,4 +1,4 @@
-# 视觉基线（Phase 3 → Phase 24）
+# 视觉基线（Phase 3 → Phase 27）
 
 > 基线清单：[visual-baseline.json](visual-baseline.json)（入库）
 > 截图产物：`artifacts/visual/baseline/`、`artifacts/visual/current/`（gitignored）
@@ -36,8 +36,11 @@
 | 计划（展开） | `/?panels=1&expanded=1` | `.plan-panel` | light/dark | 1280×800、768×900 |
 | 状态栏读数 | `/?visual=statusbar` | `.statusbar` | light/dark | 1280×800、768×900 |
 | 状态栏运行态 | `/?visual=statusbar-running` | `.statusbar` | light/dark | 1280×800、768×900 |
+| 对话首页 | `/?chatVisual=home` | `.chat-home` | light/dark | 1280×800、768×900 |
+| 对话线程 | `/?chatVisual=thread` | `.chat-thread` | light/dark | 1280×800、768×900 |
+| 对话来源抽屉 | `/?chatVisual=thread` + 打开来源 | `.chat-source-drawer` | light/dark | 1280×800、768×900 |
 
-共 96 张（24 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数；Phase 10 新增斜杠命令面板；Phase 14 新增工具过程与错误态；Phase 15 新增思考过程；Phase 18 将对话内容列扩大到 `1440px`；Phase 19 将状态栏拆为独立 idle/running 夹具；Phase 20 补齐子 Agent、上下文时间线与任务摘要；Phase 23 新增工具长时间运行与后台任务；Phase 24 新增现代应用外壳与输入区聚焦，并更新全部视觉令牌。夹具内容固定，不含时间戳、随机数据或真实模型输出。
+共 108 张（27 个目标 × 2 主题 × 2 视口）。Phase 8 新增模式菜单、计划收起/展开、状态栏读数；Phase 10 新增斜杠命令面板；Phase 14 新增工具过程与错误态；Phase 15 新增思考过程；Phase 18 将对话内容列扩大到 `1440px`；Phase 19 将状态栏拆为独立 idle/running 夹具；Phase 20 补齐子 Agent、上下文时间线与任务摘要；Phase 23 新增工具长时间运行与后台任务；Phase 24 新增现代应用外壳与输入区聚焦，并更新全部视觉令牌；Phase 27 新增对话首页、对话线程与来源抽屉。夹具内容固定，不含时间戳、随机数据或真实模型输出。
 
 ## 3. 命令
 

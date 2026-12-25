@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- The desktop shell keeps Code, chat, work, settings, and window controls in one mode-dispatch root. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type RefObject, type MouseEvent as ReactMouseEvent } from "react";
 import { formatDuration, formatRelativeTime, formatTokens } from "../lib/format";
 import { CopyButton } from "../components/CopyButton";
@@ -49,6 +50,13 @@ import { DESKTOP_COMMANDS, type CommandItem as PaletteCommand } from "./commands
 import { legacyDetailTab, loadLayout, loadSidebarWidth, normalizeLayoutTab, saveLayout, saveSidebarWidth, type LayoutView } from "./layout";
 import type { PanelsFixture } from "./panelsFixture";
 import { useZCodeSession } from "./useZCodeSession";
+import { useProviderSettings } from "./useProviderSettings";
+import { useChatController, type ChatSourceSnapshot } from "../chat/useChatController";
+import { ChatWorkspace } from "../chat/ChatWorkspace";
+import { ChatSidebar } from "../chat/ChatSidebar";
+import { ChatSettingsPanel } from "../chat/ChatSettingsPanel";
+import { ChatStatusbar } from "../chat/ChatStatusbar";
+import { SourceDrawer } from "../chat/SourceDrawer";
 import { DiffView } from "./DiffView";
 import type { FileDiffDisplay } from "./diff";
 import type { Row, ServerClockView } from "../zcode/rows";
@@ -110,8 +118,6 @@ import {
   type CompactMarker,
   type ContextInfo,
 } from "../zcode/context";
-import { connectionStatusView } from "../zcode/connectionStatus";
-import { useDelayedFlag } from "./useDelayedFlag";
 import { FOLLOW_THRESHOLD, isNearBottom, scrollMetrics, shouldOfferJump } from "./scrollFollow";
 import { workspaceKey } from "../zcode/workspaces";
 import { directoryName } from "../zcode/paths";
@@ -136,6 +142,11 @@ export function App() {
   ) {
     throw new Error("dcode 前端崩溃兜底测试（?crash=1）");
   }
+  const initialLayout = useMemo(() => loadLayout(uiStorage), []);
+  const initialDetailTab = legacyDetailTab(initialLayout.tab);
+  const [tab, setTab] = useState<View>(() => normalizeLayoutTab(initialLayout.tab));
+  const [shellMode, setShellMode] = useState<AppMode>(() => loadModeState(uiStorage).activeMode);
+  const [codeEnabled, setCodeEnabled] = useState(() => shellMode === "code");
   const {
     view,
     status,
@@ -177,27 +188,15 @@ export function App() {
     refreshArchivedSessions,
     previewFileRewind,
     applyFileRewind,
-    providerSettings,
-    providerSettingsLoading,
-    providerSettingsError,
-    refreshProviderSettings,
     insights,
     insightsLoading,
     insightsError,
     refreshInsights,
     lastRequestMetrics,
-    createProvider,
-    createCustomProvider,
-    addProviderModel,
-    saveProviderModel,
-    deleteProviderModel,
-    setProviderModelEnabled,
-    deleteProvider,
-    testProviderModel,
-    saveProvider,
     sessionError,
     sessionBootstrapping,
     retrySession,
+    testProviderModel,
     workspaces,
     workspacePath,
     workspaceBusy,
@@ -210,28 +209,58 @@ export function App() {
     removeWorkspace,
     renameWorkspace,
     switchWorkspace,
-  } = useZCodeSession();
-  const initialLayout = useMemo(() => loadLayout(uiStorage), []);
-  const initialDetailTab = legacyDetailTab(initialLayout.tab);
-  const [tab, setTab] = useState<View>(() => normalizeLayoutTab(initialLayout.tab));
-  const [shellMode, setShellMode] = useState<AppMode>(() => loadModeState(uiStorage).activeMode);
+  } = useZCodeSession({ enabled: codeEnabled });
+  const {
+    providerSettings,
+    providerSettingsLoading,
+    providerSettingsError,
+    refreshProviderSettings,
+    createProvider,
+    createCustomProvider,
+    addProviderModel,
+    saveProviderModel,
+    deleteProviderModel,
+    setProviderModelEnabled,
+    deleteProvider,
+    saveProvider,
+  } = useProviderSettings();
+  const runProviderMutation = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
+    const result = await operation();
+    if (codeEnabled) await retrySession().catch(() => undefined);
+    return result;
+  }, [codeEnabled, retrySession]);
   const draftScopeId = shellMode === "code" ? workspacePath ?? null : null;
+  // Chat's concrete draft key is resolved from modes.chat.activeChatId inside useModeState.
   const draftSessionId = shellMode === "code" ? view.sessionId || "new" : "new";
   const {
     draft,
     setDraft,
+    setDraftForKey,
     collapsed,
     setCollapsed,
     query: sessionQuery,
     setQuery: setSessionQuery,
     activeMode,
     setActiveMode,
+    activeChatId,
+    setActiveChatId,
+    readingPositions,
+    setReadingPosition,
+    clearChatState,
     persistenceError,
   } = useModeState({
     mode: shellMode,
     scopeId: draftScopeId,
     sessionId: draftSessionId,
     fallbackCollapsed: initialLayout.collapsed,
+  });
+  const chat = useChatController({
+    initialChatId: activeChatId ?? undefined,
+    onConversationAccepted: setActiveChatId,
+    onConversationDeleted: (deletedChatId) => {
+      clearChatState(deletedChatId);
+      if (activeChatId === deletedChatId) setActiveChatId(null);
+    },
   });
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -241,8 +270,13 @@ export function App() {
   const [detailTab, setDetailTab] = useState<DetailTab>(initialDetailTab ?? "trace");
   const initialDetailPendingRef = useRef(Boolean(initialDetailTab));
   const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const chatSourceButtonRef = useRef<HTMLButtonElement | null>(null);
+  const chatSourceReturnFocusRef = useRef<HTMLButtonElement | null>(null);
+  const [chatSourceOpen, setChatSourceOpen] = useState(false);
+  const [chatSourceTarget, setChatSourceTarget] = useState<ChatSourceSnapshot>();
+  const [chatSelectedSourceId, setChatSelectedSourceId] = useState<string>();
   const paletteReturnFocusRef = useRef<{ element: HTMLElement; start?: number; end?: number } | undefined>(undefined);
-  const [settingsSectionRequest, setSettingsSectionRequest] = useState<{ nonce: number; section: "commands" | "about" | "diagnostics" }>();
+  const [settingsSectionRequest, setSettingsSectionRequest] = useState<{ nonce: number; section: "providers" | "chat" | "commands" | "about" | "diagnostics" }>();
   const [composerContextMenu, setComposerContextMenu] = useState<{ x: number; y: number }>();
   const [quickStartPrompt, setQuickStartPrompt] = useState<QuickStartPrompt>();
   const [sendError, setSendError] = useState<string>();
@@ -315,11 +349,6 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [activeMode, mentionOpen, mentionTrigger, searchWorkspaceFiles]);
 
-  const initialConnectingVisible = useDelayedFlag(status === "connecting", 1200);
-  const connectionView = connectionStatusView(status, {
-    reconnect,
-    initialConnectingVisible,
-  });
   const [renamingId, setRenamingId] = useState<string>();
   const [renameDraft, setRenameDraft] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -409,7 +438,15 @@ export function App() {
   const observedMcpTools = collectObservedMcpTools(rows);
   const running = view.control?.phase === "running";
   const connected = status === "connected";
-  const unsupportedMode = activeMode !== "code";
+  const chatRunningChatIds = chat.conversations.filter((conversation) =>
+    Boolean(chat.actions.runningRequestIdForChat(conversation.id)),
+  ).map((conversation) => conversation.id);
+  const modeReady = activeMode === "chat"
+    ? chat.initialized && !chat.loading
+    : activeMode === "work"
+      ? true
+      : connected || status === "error";
+  const unsupportedMode = activeMode === "work";
   const codeHome = activeMode === "code" && tab === "chat" && rows.length === 0;
   const noProviderHome = codeHome && connected && !sessionBootstrapping && (view.providers?.length ?? 0) === 0;
   const sessionSnapshotReady = Boolean(view.sessionId && view.logEpoch);
@@ -454,10 +491,96 @@ export function App() {
     if (rows.length > 0) setDetailOpen(true);
   }, [rows.length, sessionSnapshotReady]);
 
+  const closeChatSources = useCallback(() => setChatSourceOpen(false), []);
+
+  const startNewChat = useCallback(() => {
+    const currentDraft = draftRef.current;
+    if (currentDraft) setDraftForKey(["chat", null, "new"], currentDraft);
+    chat.actions.newConversation();
+    setActiveChatId(null);
+    setChatSourceOpen(false);
+    setChatSourceTarget(undefined);
+    setChatSelectedSourceId(undefined);
+    setTab("chat");
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".chat-composer textarea")?.focus());
+  }, [chat.actions.newConversation, setActiveChatId, setDraftForKey]);
+
+  const openChatConversation = useCallback((chatId: string) => {
+    setActiveChatId(chatId);
+    setChatSourceOpen(false);
+    setChatSourceTarget(undefined);
+    setChatSelectedSourceId(undefined);
+    setTab("chat");
+    void chat.actions.openConversation(chatId);
+  }, [chat.actions.openConversation, setActiveChatId]);
+
+  const acceptChatDraft = useCallback((chatId: string, frozenDraft: string, wasNew: boolean) => {
+    const current = draftRef.current;
+    const suffix = current === frozenDraft
+      ? ""
+      : current.startsWith(frozenDraft)
+        ? current.slice(frozenDraft.length)
+        : current;
+    if (wasNew) {
+      // Clear the frozen "new" key explicitly: the controller may already have
+      // switched the active chat before this acceptance callback runs.
+      setDraftForKey(["chat", null, "new"], "");
+      setDraftForKey(["chat", null, chatId], suffix);
+      setActiveChatId(chatId);
+    } else if (current === frozenDraft || current.startsWith(frozenDraft)) {
+      setDraftForKey(["chat", null, chatId], suffix);
+    }
+  }, [setActiveChatId, setDraftForKey]);
+
+  const openChatSourceSnapshot = useCallback((snapshot: ChatSourceSnapshot, sourceId?: string) => {
+    if (snapshot.sources.length === 0) return;
+    chatSourceReturnFocusRef.current = document.activeElement as HTMLButtonElement | null;
+    setChatSourceTarget(snapshot);
+    setChatSelectedSourceId(sourceId);
+    setChatSourceOpen(true);
+    setMobileSidebarOpen(false);
+  }, []);
+
+  const openChatSources = useCallback((turnId: string, attemptId: string, sourceId?: string) => {
+    const snapshot = chat.actions.sourceSnapshotFor(turnId, attemptId);
+    if (snapshot) openChatSourceSnapshot(snapshot, sourceId);
+  }, [chat.actions.sourceSnapshotFor, openChatSourceSnapshot]);
+
+  const openLatestChatSources = useCallback(() => {
+    if (!chat.latestSource) return;
+    chatSourceReturnFocusRef.current = chatSourceButtonRef.current;
+    openChatSourceSnapshot(chat.latestSource);
+  }, [chat.latestSource, openChatSourceSnapshot]);
+
+  const searchChats = useCallback((query: string, archived: boolean) => {
+    void chat.actions.refreshConversations({ query, archived });
+  }, [chat.actions.refreshConversations]);
+
+  const updateChatConversation = useCallback(async (
+    chatId: string,
+    patch: { title?: string; pinned?: boolean; archived?: boolean; webMode?: "auto" | "always" | "off" },
+  ) => {
+    const result = await chat.actions.updateConversation(chatId, patch);
+    if (patch.archived && chat.activeConversationId === chatId) startNewChat();
+    return result;
+  }, [chat.actions.updateConversation, chat.activeConversationId, startNewChat]);
+
+  const deleteChatConversation = useCallback(async (chatId: string) => {
+    await chat.actions.deleteConversation(chatId);
+    clearChatState(chatId);
+    if (chat.activeConversationId === chatId) startNewChat();
+  }, [chat.actions.deleteConversation, chat.activeConversationId, clearChatState, startNewChat]);
+
+  const restoreChatConversation = useCallback(async (chatId: string) => {
+    await chat.actions.updateConversation(chatId, { archived: false });
+  }, [chat.actions.updateConversation]);
+
   const changeMode = useCallback((next: AppMode) => {
+    if (next === "code") setCodeEnabled(true);
     setShellMode(next);
     setActiveMode(next);
     setMobileSidebarOpen(false);
+    setChatSourceOpen(false);
     setDetailOpen(false);
     setSlashOpen(false);
     setMentionOpen(false);
@@ -507,6 +630,10 @@ export function App() {
   }, [newSession, switchMode, workspacePath]);
 
   const requestNewSession = useCallback(() => {
+    if (activeMode === "chat") {
+      startNewChat();
+      return;
+    }
     if (activeMode !== "code") {
       changeMode("code");
       return;
@@ -526,7 +653,7 @@ export function App() {
       return;
     }
     void startNewSession();
-  }, [activeMode, changeMode, codeHome, currentIsArchived, draft, interactionId, running, startNewSession, title, view.backgroundWorks]);
+  }, [activeMode, changeMode, codeHome, currentIsArchived, draft, interactionId, running, startNewChat, startNewSession, title, view.backgroundWorks]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -616,6 +743,7 @@ export function App() {
 
       if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === ",") {
         event.preventDefault();
+        setChatSourceOpen(false);
         setTab("settings");
         setDetailOpen(false);
         return;
@@ -623,6 +751,7 @@ export function App() {
 
       if (event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
+        setChatSourceOpen(false);
         if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen((value) => !value);
         else setCollapsed((value) => !value);
         return;
@@ -633,6 +762,8 @@ export function App() {
         if (activeMode === "code") {
           setTab("chat");
           requestNewSession();
+        } else if (activeMode === "chat") {
+          startNewChat();
         } else {
           setDraft("");
           requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".mode-draft-input")?.focus());
@@ -668,7 +799,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeMode, changeMode, closePalette, detailOpen, mobileSidebarOpen, setDraft, startNewSession, paletteOpen, helpOpen]);
+  }, [activeMode, changeMode, closePalette, detailOpen, mobileSidebarOpen, setDraft, startNewChat, startNewSession, paletteOpen, helpOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -762,6 +893,16 @@ export function App() {
   }, [tab, showContext]);
 
   useEffect(() => {
+    setChatSourceOpen(false);
+    setChatSourceTarget(undefined);
+    setChatSelectedSourceId(undefined);
+  }, [chat.activeConversationId]);
+
+  useEffect(() => {
+    if (tab === "settings") setChatSourceOpen(false);
+  }, [tab]);
+
+  useEffect(() => {
     if (tab === "mcp" && connected) {
       void refreshMcp();
       void refreshSkills();
@@ -777,8 +918,8 @@ export function App() {
     // Provider settings are read-only w.r.t. the session. Keep them available
     // even while the transport reconnects, so a missing Provider never hides
     // the very screen needed to add one.
-    if (tab === "settings" && status !== "connecting") void refreshProviderSettings();
-  }, [tab, status, refreshProviderSettings]);
+    if (tab === "settings") void refreshProviderSettings();
+  }, [tab, refreshProviderSettings]);
   useEffect(() => {
     if (!pendingNewSessionPath) return;
     if (status === "error") {
@@ -1086,33 +1227,49 @@ export function App() {
   };
 
   const paletteCommands: PaletteCommand[] = [
-    ...DESKTOP_COMMANDS,
-    { id: "tab-chat", label: "回到对话", group: "视图", keywords: "chat 对话" },
-    { id: "tab-trace", label: "查看轨迹", group: "视图", keywords: "trace 轨迹" },
-    { id: "tab-mcp", label: "打开能力页", group: "视图", keywords: "capabilities mcp skills" },
-    ...workspaces.map((entry) => ({
+    ...DESKTOP_COMMANDS.filter((command) =>
+      activeMode !== "chat" || !["open-workspace", "plugins", "toggle-details"].includes(command.id),
+    ).map((command) =>
+      activeMode === "chat" && command.id === "new-session"
+        ? { ...command, label: "新建对话" }
+        : command,
+    ),
+    { id: "tab-chat", label: activeMode === "chat" ? "聚焦对话输入框" : "回到对话", group: "视图", keywords: "chat 对话" },
+    ...(activeMode === "code" ? [
+      { id: "tab-trace", label: "查看轨迹", group: "视图", keywords: "trace 轨迹" },
+      { id: "tab-mcp", label: "打开能力页", group: "视图", keywords: "capabilities mcp skills" },
+    ] : []),
+    ...(activeMode === "code" ? workspaces.map((entry) => ({
       id: `workspace:${entry.path}`,
       label: `切换到工作区：${entry.label}`,
       group: "工作区",
       keywords: entry.path,
-    })),
-    { id: "focus-search", label: "聚焦会话搜索", group: "导航", keywords: "search session 搜索" },
-    ...sessions.slice(0, 8).map((session) => ({
-      id: `session:${session.sessionId}`,
-      label: `会话：${session.title || "新会话"}`,
-      group: "会话",
-      keywords: session.title ?? "",
-    })),
+    })) : []),
+    { id: "focus-search", label: activeMode === "chat" ? "聚焦对话搜索" : "聚焦会话搜索", group: "导航", keywords: "search session 搜索" },
+    ...(activeMode === "chat"
+      ? chat.conversations.slice(0, 8).map((conversation) => ({
+          id: `chat:${conversation.id}`,
+          label: `对话：${conversation.title || "新对话"}`,
+          group: "对话",
+          keywords: conversation.title ?? "",
+        }))
+      : sessions.slice(0, 8).map((session) => ({
+          id: `session:${session.sessionId}`,
+          label: `会话：${session.title || "新会话"}`,
+          group: "会话",
+          keywords: session.title ?? "",
+        }))),
   ];
 
   const openSettingsSection = (section: "commands" | "about" | "diagnostics") => {
+    setChatSourceOpen(false);
     setTab("settings");
     setDetailOpen(false);
     setSettingsSectionRequest({ nonce: Date.now(), section });
   };
 
   const openDetails = (next: DetailTab) => {
-    if (activeMode !== "code") changeMode("code");
+    if (activeMode !== "code") return;
     setDetailTab(next === "chat" ? "trace" : next);
     setDetailOpen(true);
   };
@@ -1137,6 +1294,12 @@ export function App() {
   const runCommand = (id: string) => {
     const returnFocus = paletteReturnFocusRef.current;
     setPaletteOpen(false);
+    if (
+      activeMode === "chat" &&
+      ["tab-trace", "tab-mcp", "plugins", "toggle-details", "open-workspace"].includes(id)
+    ) {
+      return;
+    }
     const restoreEditor = (invoke: () => void) => {
       requestAnimationFrame(() => restoreEditorFocus(returnFocus, invoke));
     };
@@ -1144,19 +1307,26 @@ export function App() {
       if (activeMode === "code") {
         setTab("chat");
         requestNewSession();
+      } else if (activeMode === "chat") {
+        startNewChat();
       } else {
         setDraft("");
       }
     } else if (id === "theme") {
       setDark((value) => !value);
     } else if (id === "tab-chat") {
-      changeMode("code");
-      setTab("chat");
+      if (activeMode === "chat") {
+        requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".chat-composer textarea")?.focus());
+      } else {
+        changeMode("code");
+        setTab("chat");
+      }
     } else if (id === "tab-trace") {
       openDetails("trace");
     } else if (id === "tab-mcp") {
       openDetails("mcp");
     } else if (id === "settings") {
+      setChatSourceOpen(false);
       setTab("settings");
       setDetailOpen(false);
     } else if (id === "about") {
@@ -1175,6 +1345,7 @@ export function App() {
         openDetails("trace");
       }
     } else if (id === "toggle-sidebar") {
+      setChatSourceOpen(false);
       if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen((value) => !value);
       else setCollapsed((value) => !value);
     } else if (id === "mode-code" || id === "mode-chat" || id === "mode-work") {
@@ -1186,11 +1357,16 @@ export function App() {
     } else if (id.startsWith("workspace:")) {
       switchWorkspace(id.slice("workspace:".length));
     } else if (id === "focus-search") {
-      if (activeMode !== "code") return;
+      setChatSourceOpen(false);
       if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(true);
       else setCollapsed(false);
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".session-search")?.focus());
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLInputElement>(activeMode === "chat" ? ".chat-search-input" : ".session-search")?.focus(),
+      );
+    } else if (id.startsWith("chat:")) {
+      openChatConversation(id.slice("chat:".length));
     } else if (id.startsWith("session:")) {
+      if (activeMode !== "code") return;
       changeMode("code");
       setTab("chat");
       void openSession(id.slice("session:".length));
@@ -1398,6 +1574,8 @@ export function App() {
       className={`${collapsed ? "app sidebar-collapsed" : "app"}${mobileSidebarOpen ? " mobile-sidebar-open" : ""}`}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
       data-mode={activeMode}
+      data-active-mode={activeMode}
+      data-mode-ready={modeReady ? "true" : "false"}
       data-connection-state={status}
       data-session-state={
         sessionBootstrapping || (view.sessionId && !sessionSnapshotReady)
@@ -1414,7 +1592,9 @@ export function App() {
         running={codeRunActive}
         pending={codePending}
         onChange={changeMode}
-        onOpenPlugins={() => openDetails("mcp")}
+        onOpenPlugins={() => {
+          if (activeMode === "code") openDetails("mcp");
+        }}
         onOpenSettings={() => setTab("settings")}
         userName={osUser}
         activeView={tab === "settings" ? "settings" : detailOpen && detailTab === "mcp" ? "plugins" : undefined}
@@ -1467,6 +1647,28 @@ export function App() {
         sidebarWidth={sidebarWidth}
         onSidebarWidthChange={setSidebarWidth}
       />
+      ) : activeMode === "chat" ? (
+        <ChatSidebar
+          conversations={chat.conversations}
+          archivedConversations={chat.archivedConversations}
+          activeConversationId={chat.activeConversationId}
+          loading={chat.conversationsLoading}
+          archivedLoading={chat.archivedLoading}
+          runningChatIds={chatRunningChatIds}
+          sidebarWidth={sidebarWidth}
+          onSidebarWidthChange={setSidebarWidth}
+          onNew={startNewChat}
+          onOpen={openChatConversation}
+          onSearch={searchChats}
+          onUpdate={updateChatConversation}
+          onDelete={deleteChatConversation}
+          onRestore={restoreChatConversation}
+          onCollapse={() => {
+            if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(false);
+            else setCollapsed(true);
+          }}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+        />
       ) : (
         <ModeSidebar
           mode={activeMode}
@@ -1494,6 +1696,7 @@ export function App() {
             className="icon-button sidebar-toggle"
             aria-label="展开侧边栏"
             onClick={() => {
+              setChatSourceOpen(false);
               if (window.matchMedia("(max-width: 1179px)").matches) setMobileSidebarOpen(true);
               else setCollapsed(false);
             }}
@@ -1512,7 +1715,7 @@ export function App() {
                   <span className="title-session" title={title}>{title}</span>
                 </>
               ) : activeMode === "chat" ? (
-                "对话"
+                <span title={chat.activeConversation?.title}>{chat.activeConversation?.title || "新对话"}</span>
               ) : (
                 "工作"
               )}
@@ -1527,6 +1730,19 @@ export function App() {
               >
                 <Icon name="chevron-right" size={14} />
                 返回
+              </button>
+            ) : activeMode === "chat" ? (
+              <button
+                ref={chatSourceButtonRef}
+                type="button"
+                className="chat-topbar-source"
+                aria-label="查看回答来源"
+                aria-expanded={chatSourceOpen}
+                disabled={!chat.latestSource}
+                onClick={openLatestChatSources}
+              >
+                <Icon name="search" size={14} />
+                <span>{chat.latestSource ? `${chat.latestSource.sources.length} 个来源` : "来源"}</span>
               </button>
             ) : activeMode === "code" ? (
               <>
@@ -1573,15 +1789,19 @@ export function App() {
           </div>
         </header>
 
-        {sessionActionError || archivedError || sendError || persistenceError || (status === "error" && error) ? (
+        {persistenceError ||
+        (activeMode === "code" && (sessionActionError || archivedError || sendError || (status === "error" && error))) ||
+        (activeMode === "chat" && chat.available && chat.error) ? (
           <div className="error-banner" role="alert">
             {persistenceError
               ? "模式草稿或侧栏状态未能保存，当前内容仍保留在内存中。"
-              : sessionActionError ?? sendError ?? archivedError ?? error}
+              : activeMode === "chat"
+                ? chat.error
+                : sessionActionError ?? sendError ?? archivedError ?? error}
           </div>
         ) : null}
 
-        {status === "reconnecting" ? (
+        {activeMode === "code" && status === "reconnecting" ? (
           <div className="reconnect-banner" role="status">
             连接中断，正在重连
             {reconnect ? `（${reconnect.attempt}/${reconnect.maxAttempts}）` : ""}…
@@ -1646,7 +1866,7 @@ export function App() {
 
         {activeMode === "code" && view.plan ? <PlanPanel plan={view.plan} /> : null}
 
-        {rewindTarget ? (
+        {activeMode === "code" && rewindTarget ? (
           <RewindPanel
             target={rewindTarget}
             preview={rewindPreview}
@@ -1666,18 +1886,57 @@ export function App() {
             loading={providerSettingsLoading}
             error={providerSettingsError}
             onRefresh={() => void refreshProviderSettings()}
-            onCreate={createProvider}
-            onCreateCustom={createCustomProvider}
-            onSave={saveProvider}
-            onAddModel={addProviderModel}
-            onSaveModel={saveProviderModel}
+            onCreate={(input) => runProviderMutation(() => createProvider(input))}
+            onCreateCustom={(input) => runProviderMutation(() => createCustomProvider(input))}
+            onSave={(providerId, config, metadata) => runProviderMutation(() => saveProvider(providerId, config, metadata))}
+            onAddModel={(providerId, modelId, config) => runProviderMutation(() => addProviderModel(providerId, modelId, config))}
+            onSaveModel={(input) => runProviderMutation(() => saveProviderModel(input))}
             onDeleteModel={deleteProviderModel}
             onSetModelEnabled={setProviderModelEnabled}
             onDeleteProvider={deleteProvider}
-            onTestModel={testProviderModel}
+            onTestModel={activeMode === "chat" && !codeEnabled ? chat.actions.testModel : testProviderModel}
+            chatSettings={
+              <ChatSettingsPanel
+                settings={chat.searchSettings}
+                error={chat.error}
+                onUpdate={chat.actions.updateSearchSettings}
+                onSaveCredential={chat.actions.saveStandaloneSearchCredential}
+                onDeleteCredential={chat.actions.deleteStandaloneSearchCredential}
+                onTest={chat.actions.testSearch}
+                onRefresh={chat.actions.refreshSearchSettings}
+              />
+            }
             onRunCommand={runCommand}
             requestedSettingsSection={settingsSectionRequest}
           />
+        ) : activeMode === "chat" ? (
+          <>
+            {codeRunActive || codePending ? (
+              <div className="chat-code-background" role="status">
+                <span>{codePending ? "Code 会话仍在等待授权" : "Code 会话仍在运行"}</span>
+                <button type="button" className="text-action" onClick={() => changeMode("code")}>
+                  返回 Code
+                </button>
+              </div>
+            ) : null}
+            <ChatWorkspace
+              chat={chat}
+              draft={draft}
+              onDraftChange={setDraft}
+              onDraftAccepted={acceptChatDraft}
+              readingPositions={readingPositions}
+              onSavePosition={setReadingPosition}
+              onOpenSettings={() => {
+                setSettingsSectionRequest({ nonce: Date.now(), section: "providers" });
+                setTab("settings");
+              }}
+              onOpenSearchSettings={() => {
+                setSettingsSectionRequest({ nonce: Date.now(), section: "chat" });
+                setTab("settings");
+              }}
+              onOpenSource={openChatSources}
+            />
+          </>
         ) : unsupportedMode ? (
           <UnsupportedModeView
             mode={activeMode}
@@ -1776,6 +2035,8 @@ export function App() {
               buttonRef={contextAnchorRef}
             />
           </footer>
+        ) : activeMode === "chat" ? (
+          <ChatStatusbar chat={chat} />
         ) : (
           <footer className="statusbar mode-statusbar" aria-label="模式状态">
             <span className={`conn-state ${connected ? "connected" : "disconnected"}`}>
@@ -1787,6 +2048,17 @@ export function App() {
           </footer>
         ) : null}
       </main>
+
+      {activeMode === "chat" && tab !== "settings" ? (
+        <SourceDrawer
+          open={chatSourceOpen}
+          snapshot={chatSourceTarget}
+          selectedSourceId={chatSelectedSourceId}
+          onSelect={setChatSelectedSourceId}
+          onClose={closeChatSources}
+          returnFocusRef={chatSourceReturnFocusRef}
+        />
+      ) : null}
 
       {detailOpen && activeMode === "code" && tab !== "settings" ? (
         <DetailPanel activeTab={detailTab} onTabChange={setDetailTab} onClose={() => {
