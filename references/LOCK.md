@@ -1,14 +1,14 @@
 # References Lock
 
 > 本文件由 `scripts/update-references.sh` 自动生成，请勿手工编辑。
-> 生成时间：2026-12-14 15:28:51 +0800
+> 生成时间：2026-12-25 09:48:57 +0800
 
 | 目录 | 用途 | 仓库 | 分支 | Commit | 获取方式 | 时间 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `zcode` | ZCode 客户端 / 服务端 / CLI 源码 | https://github.com/zai-org/ZCode | main | `a4b4445141eb` | tarball | 2026-12-02T15:27:11+08:00 |
-| `dsh` | DeepSeek Harness 源码 | https://github.com/deepseek-ai/deepseek-harness | master | `bb6cdc38265d` | tarball | 2026-12-14T15:28:39+08:00 |
-| `zcode-plugins` | ZCode 官方插件市场与 UI Plugin 示例 | https://github.com/zai-org/zcode-plugins | main | `7c976c66f8c3` | tarball | 2026-12-02T15:31:04+08:00 |
-| `cordis` | DSH 依赖的插件框架 | https://github.com/cordiverse/cordis | main | `b7c96265e172` | git (shallow) | 2026-12-02 |
+| `zcode` | ZCode 客户端 / 服务端 / CLI 源码 | https://github.com/zai-org/ZCode | main | `82a618d43999` | tarball | 2026-12-25T09:45:24+08:00 |
+| `dsh` | DeepSeek Harness 源码 | https://github.com/deepseek-ai/deepseek-harness | master | `e018ed8b99ec` | tarball | 2026-12-25T09:47:34+08:00 |
+| `zcode-plugins` | ZCode 官方插件市场与 UI Plugin 示例 | https://github.com/zai-org/zcode-plugins | main | `44668e8e3beb` | tarball | 2026-12-25T09:48:51+08:00 |
+| `cordis` | DSH 依赖的插件框架 | https://github.com/cordiverse/cordis | main | `8dece7f6eaa8` | git (shallow) | 2026-12-21 |
 
 ## 说明
 
