@@ -3,8 +3,8 @@
 > 日期：2026-12-25
 > 阶段：Phase 27 无工作区对话与模型自主网页搜索
 > 分支：`phase/27-chat` → `main`
-> 版本 tag：`phase-27-done` / `v0.20.0`（annotated，指向 `main` 产品构建提交）
-> 产品构建提交：待构建后回填
+> 版本 tag：`phase-27-done` / `v0.20.0`（annotated，指向产品构建提交 `17a8960`）
+> 产品构建提交：`17a89609aea0ab96706cf359b2c013ef8c267fff`
 > 范围：对话模式、桌面聊天服务与加密存储、网页搜索适配与工具调用编排、相关 UI 与验证/打包契约；核心 Agent 零修改。
 
 ## 主要变化
@@ -17,19 +17,24 @@
 
 ## 验证与真实验收
 
-- 发布前验证矩阵（`node scripts/verify.mjs --profile release --owner release`）：结果与证据文件待回填（`artifacts/release-0.20.0/verification-final.json`）。
-- 桌面回归与打包验收：桌面完整回归（契约、staging、生命周期、启动时序、chat IPC 与凭据重启持久化、win-unpacked/portable 烟测与 workspace 持久化、元数据隔离）结果待回填。
+- release 验证矩阵（`profile=release`，`owner=release`）19 个步骤全部有 PASS 证据，汇总索引 `artifacts/release-0.20.0/verification-final.json`（`passedSteps=19/19`）。其中 18 步在产品构建提交 `17a8960` 上以相同 `treeHash`（`82062a58ed76d6a82a318f9632d5d149fdf391c5`）干净工作树全新执行通过（runner 原始报告见索引内 `runReportPath`，含 UI **93 文件 / 690 单测**、UI/桌面类型检查、全仓 lint 0 error、架构 0 violation、核心边界自测与补丁测试、正式桌面构建、桌面三档 DPI、smoke、完整 UX、视觉 **108**、Provider、韧性、真实长 Bash、redesign 与桌面八项完整回归）；`core-boundary` 于 `01:44:14Z` 在相同核心源码与补丁清单上全新通过（随后参考快照被另一并行任务更新，核心与补丁输入未变）。UI/桌面 TypeScript 与改动文件 oxlint 0 warning/error 亦通过。
+- 桌面完整回归 8/8 通过：58 项契约、staging、生命周期、win-unpacked 启动时序（totalMs 1806ms、中断零孤儿进程）、chat IPC 与加密搜索 Key 重启持久化、包烟测（plugins=11、skills=9、commands=1、mcp=6）与 workspace 重启持久化、ZCode 元数据隔离，以及 `0.20.0` portable 启动时序与便携包持久化。
+- 验证过程修复与稳定性说明：发布验收期间为 Windows 文件系统偶发锁补了 `ChatStore.writeJsonAtomic` 的 `EPERM/EBUSY/EACCES` 退避重试（产品加固）；修复了 `chat-thread` 截图偶发捕获下方 Composer `:focus-within` 3px 光晕的非确定性（视觉夹具抑制该光晕，未改动基线图）；完整 UX 的 `/compact` 斜杠填入在整跑中也出现一次既有草稿读取竞态，单独重跑与后续整跑均通过。宿主 WorkBuddy 安全删除/`xargs` 环境块/`TEMP` 反斜杠路径对验证脚本的干扰已在子环境隔离（经验 EXP-0130/0131）。
+- 并发参考快照升级隔离：发布验证期间另一个任务将 `references/zcode` 等磁盘参考快照升级至 ZCode 4.2.0（仅参考目录，未重建运行工作副本 `workbench/.work/zcode` 4.0.0），其产生的 `LOCK.md` 等 3 个未提交改动经用户确认完整封存在分支 `chore/reference-snapshots-4.2.0`（提交 `7f25c7f`），未混入 `0.20.0` 产品代码与正式包。在合并该升级并重建运行副本前，`main` 上直接运行 `core-boundary` 会因磁盘参考目录已是 4.2.0 而报版本不一致，属于预期现象。
 - 真实用户验收：用户在本机配置真实 DeepSeek Search API Key 实测后确认「功能上还算正常」，并明确要求合并代码、重新打包与做小版本发布。
 - 边界说明：AC12 的逐条原文对照记录与独立验收代理报告未单独出具，本版本不宣称独立验收 `passed=true`；G27 按用户实测验收与发布批准收口。
 
 ## 桌面发布
 
-- 正式 `0.20.0` ZIP、NSIS、portable 与 win-unpacked 由 `main` 产品构建提交重建；包内 `version.json` 与产物字节/哈希待构建后回填。
+- 正式 `0.20.0` ZIP、NSIS、portable 与 win-unpacked 由 `main` 产品构建提交 `17a89609aea0ab96706cf359b2c013ef8c267fff` 重建并发布到根目录 `release/`；包内 `resources/ui/version.json` 实测记录 `gitCommit=17a89609…`、`gitBranch=main`、`gitDirty=false`。
+- ZIP（`dcode-0.20.0-win-x64.zip`）：230,114,403 bytes，SHA-256 `7113071c5f16587291ed44af50e44417e648be2130a57418c75cdf18e89a1fdb`。
+- NSIS（`dcode-0.20.0-win-x64.exe`）：180,055,148 bytes，SHA-256 `90bd00ab7308ca09797eb931bdc347cf3edfa71826212d48a1cac764a20bf5cb`。
+- Portable（`dcode-0.20.0-portable.exe`）：231,392,403 bytes，SHA-256 `c8d68c3901d96018bd055911e25a67342e268aa3b77cd32f824295a619ae7d90`（与桌面八项 portable 测试所用便携包字节一致）。
 - 旧 `0.19.0` 正式产物（含此前 Phase 27 预览 portable）已备份到 `artifacts/release-0.20.0/preflight-0.19.0/`。
 
 ## 仓库发布
 
-- annotated tag `phase-27-done` / `v0.20.0` 指向 `main` 产品构建提交；正式包上传至 GitHub Release `v0.20.0`。
+- annotated tag `phase-27-done` / `v0.20.0` 指向产品构建提交 `17a89609aea0ab96706cf359b2c013ef8c267fff`；正式包上传至 [GitHub Release `v0.20.0`](https://github.com/cp990207/dcode/releases/tag/v0.20.0)。
 
 ## 已知限制与计费说明
 
