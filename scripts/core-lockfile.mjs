@@ -82,22 +82,53 @@ export function ensureWorkspaceEntries(workDir) {
   return true;
 }
 
+const DEPENDENCY_FIELDS = [
+  "packageManager",
+  "pnpm",
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+];
+
+// Hash ONLY fields that influence dependency resolution. Package version or
+// dcode.phase metadata must NOT invalidate the lockfile (and dirty git mid-build).
+function dependencyProjection(manifestJson, label) {
+  let parsed;
+  try {
+    parsed = JSON.parse(manifestJson);
+  } catch {
+    throw new Error(`invalid JSON in package manifest: ${label}`);
+  }
+  const picked = {};
+  for (const key of DEPENDENCY_FIELDS) {
+    if (parsed[key] !== undefined) picked[key] = parsed[key];
+  }
+  return canonicalJson(picked);
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 export function computeDcodePackageSha256(workDir) {
-  const files = [
+  const manifestFiles = [
     "package.json",
-    ".npmrc",
     "apps/dcode-ui/package.json",
     "apps/dcode-desktop/package.json",
   ];
   const hash = createHash("sha256");
-  for (const relative of files) {
+  for (const relative of manifestFiles) {
     const content = readText(join(workDir, ...relative.split("/")));
-    if (content === null) {
-      if (relative === ".npmrc") continue;
-      throw new Error(`missing package manifest for lockfile fingerprint: ${relative}`);
-    }
-    hash.update(`${relative}\0${sha256(content.trim())}\0`);
+    if (content === null) throw new Error(`missing package manifest for lockfile fingerprint: ${relative}`);
+    hash.update(`${relative}\0${sha256(dependencyProjection(content, relative))}\0`);
   }
+  const npmrc = readText(join(workDir, ".npmrc"));
+  if (npmrc !== null) hash.update(`.npmrc\0${sha256(npmrc.trim())}\0`);
   return hash.digest("hex");
 }
 

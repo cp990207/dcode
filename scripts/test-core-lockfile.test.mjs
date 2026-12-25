@@ -209,3 +209,23 @@ test("ensureFrozenInstall never skips when stamp is absent (calls real runner pa
   // No node_modules at all -> current must be false; we do not invoke pnpm here.
   assert.equal(isFrozenInstallCurrent({ wc }), false);
 });
+
+test("version or dcode.phase metadata edits do NOT invalidate lock reuse, dependency edits DO", (t) => {
+  const base = withTemp(t);
+  const { workDir } = makeWorkDir(base);
+  const before = computeDcodePackageSha256(workDir);
+  const uiPkgPath = join(workDir, "apps", "dcode-ui", "package.json");
+  write(uiPkgPath, JSON.stringify({
+    name: "@dcode/ui",
+    version: "0.21.0",
+    dcode: { phase: "Phase 28" },
+    dependencies: { react: "^19.2.7" },
+  }));
+  assert.equal(computeDcodePackageSha256(workDir), before, "version/dcode.phase changes must not change dependency hash");
+  write(uiPkgPath, JSON.stringify({
+    name: "@dcode/ui",
+    version: "0.21.0",
+    dependencies: { react: "^19.2.8" },
+  }));
+  assert.notEqual(computeDcodePackageSha256(workDir), before, "dependency range change must change dependency hash");
+});
