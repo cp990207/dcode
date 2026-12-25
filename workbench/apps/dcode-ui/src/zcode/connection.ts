@@ -1041,6 +1041,10 @@ export class ZCodeSessionClient {
     return view;
   }
 
+  async refreshModels(): Promise<void> {
+    await this.loadModels();
+  }
+
   async testProviderModel(
     providerId: string,
     modelId: string,

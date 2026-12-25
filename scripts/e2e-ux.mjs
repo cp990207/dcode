@@ -27,6 +27,8 @@ import { runWorkspaceManagement } from "./e2e-ux/workspace-management.mjs";
 import { runPanelsStatusbar } from "./e2e-ux/panels-statusbar.mjs";
 import { runResponsivePerf } from "./e2e-ux/responsive-perf.mjs";
 import { runRefinement } from "./e2e-ux/refinement.mjs";
+import { runChat } from "./e2e-ux/chat.mjs";
+import { installMockChatClient } from "./e2e-ux/chat-fixture.mjs";
 import { mockProviderConfig } from "./e2e-ux/fixtures.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -71,6 +73,7 @@ const SCENARIO_RUNNERS = Object.freeze({
   "panels-statusbar": runPanelsStatusbar,
   "responsive-perf": runResponsivePerf,
   refinement: runRefinement,
+  chat: runChat,
 });
 
 const logs = [];
@@ -644,6 +647,13 @@ async function resetScenarioPage(ctx, phase) {
   const page = await ctx.browser.newPage({ viewport: { width: 1280, height: 800 } });
   ctx.page = page;
   page.setDefaultTimeout(10000);
+  if (phase === "chat") {
+    await page.addInitScript(installMockChatClient);
+    await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('.app[data-active-mode="chat"][data-mode-ready="true"]', { timeout: 30000 });
+    log(`场景 reset：${phase}（chat cold start + mock ChatClient）`);
+    return;
+  }
   await page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".conn-state.connected", { timeout: 30000 });
   await waitForSessionReady(page);
@@ -767,7 +777,12 @@ async function run(scenarioFlow) {
     }
 
     await ctx.page.goto(`${SERVER_BASE}/`, { waitUntil: "domcontentloaded" });
-    await ctx.page.waitForSelector(".conn-state.connected", { timeout: 30000 });
+    await ctx.page.waitForFunction(
+      () => Boolean(document.querySelector(".conn-state.connected")) ||
+        Boolean(document.querySelector('.app[data-active-mode="chat"][data-mode-ready="true"]')),
+      undefined,
+      { timeout: 30000 },
+    );
     await ctx.page.screenshot({ path: join(ARTIFACT_DIR, "final.png") });
     log("PASS：dcode UX E2E 全部通过");
   } catch (error) {

@@ -91,7 +91,7 @@ const STEP_DEFINITIONS = {
   visual: {
     command: "bash scripts/e2e-visual.sh",
     cwd: ROOT,
-    reason: "96 张确定性视觉基线",
+    reason: "确定性视觉基线（当前 108 张，含聊天首页/线程/来源）",
     estimateSeconds: 60,
   },
   provider: {
@@ -154,6 +154,7 @@ function classify(file) {
     /^scripts\/(?:build-dcode-ui\.sh|e2e-(?:smoke|ux|visual)\.(?:mjs|sh)|e2e-ui-(?:refinement\.sh|redesign\.mjs))$/.test(file);
   const desktop =
     file.startsWith("workbench/apps/dcode-desktop/") ||
+    file === "scripts/e2e-desktop-chat.mjs" ||
     file === "scripts/e2e-desktop-ui-refinement.mjs" ||
     file === "scripts/lib/portable-test-cache.mjs" ||
     /^scripts\/(?:build-desktop|stage-desktop-resources|test-desktop(?:-[^/]+)?|publish-desktop-artifacts|runtime-build-cache)\.(?:mjs|sh)$/.test(file);
@@ -166,25 +167,35 @@ function classify(file) {
     file.endsWith("test-core-boundary.sh");
   const pipeline =
     /^scripts\/(?:lib\/(?:portable-test-cache|verification-(?:cache|command|input|runner))|runtime-build-cache|verification-plan|verify(?:\.test)?|test-(?:portable-test-cache|runtime-build-cache|ux-scenarios|verification-plan|desktop-build-contract)(?:\.test)?)\.mjs$/.test(file);
+  const chat =
+    file.startsWith("workbench/apps/dcode-ui/src/chat/") ||
+    file.startsWith("workbench/apps/dcode-desktop/src/chat/") ||
+    file === "scripts/e2e-ux/chat.mjs" ||
+    file === "scripts/e2e-ux/chat-fixture.mjs" ||
+    file === "scripts/e2e-desktop-chat.mjs";
   return {
     ui,
     desktop,
     core,
     pipeline,
+    chat,
     visual:
       (ui &&
         matches(
           file,
           /(?:styles?|styles-[^/]+|BrandMark|Icon|layout|public\/|\.css$)/i,
         )) ||
+      file === "scripts/e2e-ux/chat-fixture.mjs" ||
       file.endsWith("e2e-visual.mjs") ||
       file.endsWith("e2e-visual.sh"),
     provider:
       (ui && matches(file, /(?:Provider|Settings|connection|model)/i)) ||
+      (chat && matches(file, /(?:ProviderSettingsBridge|ModelAdapter|SearchAdapter|ChatService|ChatSettings)/i)) ||
       file.endsWith("e2e-provider.mjs") ||
       file.endsWith("e2e-provider.sh"),
     resilience:
       (ui && matches(file, /(?:connection|useZCodeSession|reconnect|session|App\.tsx)/i)) ||
+      (chat && matches(file, /(?:ChatService|ChatStore|useChat|main\.ts|preload)/i)) ||
       file.endsWith("e2e-resilience.mjs") ||
       file.endsWith("e2e-resilience.sh"),
     tool:
@@ -197,6 +208,7 @@ function classify(file) {
           file,
           /(?:HomeView|ModeRail|modeState|useModeState|ComposerMention|DetailPanel|commands|CommandPalette|ShortcutHelp|editorFocus|workspaceFiles|workspacePaths)/i,
         )) ||
+      chat ||
       file.endsWith("e2e-ui-redesign.mjs"),
   };
 }
@@ -207,10 +219,19 @@ const UX_SCENARIO_RULES = [
   { name: "composer-model", pattern: /(?:Composer|model|Provider|palette)/i },
   { name: "panels-statusbar", pattern: /(?:Settings|Statusbar|Context|SessionInsights|Plan|Interaction|Tool)/i },
   { name: "responsive-perf", pattern: /(?:styles?|layout|responsive|perf|\.css$)/i },
+  { name: "chat", pattern: /(?:Chat|chat|SearchControl|SourceDrawer)/i },
 ];
 const UX_SCENARIO_ORDER = UX_SCENARIO_RULES.map((rule) => rule.name);
 
 function uxStep(files) {
+  // Chat fixture changes affect only the chat scenario and chat visual targets.
+  if (files.every((file) => file === "scripts/e2e-ux/chat-fixture.mjs")) {
+    return step("ux", {
+      command: "bash scripts/e2e-ux.sh --scenario chat",
+      reason: "UX 场景：chat",
+      estimateSeconds: 10,
+    });
+  }
   if (files.some((file) => /(?:^|\/)App\.tsx$/.test(file) || /^scripts\/e2e-ux(?:\.|\.sh|\/)/.test(file))) {
     return step("ux");
   }
@@ -264,7 +285,7 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [] } 
   if (!productChanged) return [step("diff-check")];
 
   const selected = [step("diff-check")];
-  if (any("ui")) selected.push(step("ui-unit"), step("ui-typecheck"));
+  if (any("ui") || any("chat")) selected.push(step("ui-unit"), step("ui-typecheck"));
   selected.push(step("lint"), step("architecture"));
   if (any("core")) selected.push(step("core-boundary-tests"));
   selected.push(step("core-boundary"));
@@ -280,9 +301,9 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [] } 
       }),
     );
   }
-  else if (any("ui")) selected.push(step("build-ui"));
+  else if (any("ui") || any("chat")) selected.push(step("build-ui"));
 
-  if (any("ui")) {
+  if (any("ui") || any("chat")) {
     selected.push(step("smoke"), uxStep(files));
     if (profile === "quick") return selected;
     if (any("visual")) selected.push(step("visual"));

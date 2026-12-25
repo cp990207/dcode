@@ -17,6 +17,9 @@
 | ADR-009 | 工具运行态使用校准时钟与诚实阶段 | ✅ 接受 | 2026-12-18 |
 | ADR-010 | 只读 Bash 的动态安全并发 | ✅ 接受 | 2026-12-21 |
 | ADR-011 | 复用 CLI 已构建的官方插件运行时与同平台 Agent staging | ✅ 接受 | 2026-12-22 |
+| ADR-012 | [无工作区对话与网页检索](ADR-012-workspace-free-chat.md) | ✅ 接受 | 2026-12-24 |
+| ADR-013 | [独立搜索凭据与安全存储](ADR-013-standalone-search-credentials.md) | ✅ 接受 | 2026-12-24 |
+| ADR-014 | [模型工具调用驱动的按需网页搜索](ADR-014-model-driven-web-search-tool.md) | ✅ 接受 | 2026-12-24 |
 
 ## 模板
 

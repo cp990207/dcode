@@ -30,6 +30,7 @@ temp/
 
 # ---- Local toolchain ----
 /.tools/
+/.workbuddy/
 
 # ---- Secrets / Local env ----
 .env

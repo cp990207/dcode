@@ -16,7 +16,7 @@ import {
 
 const scenarioNames = UX_SCENARIOS.map((scenario) => scenario.name);
 
-test("scenario registry exposes the six stable UX scenario names", () => {
+test("scenario registry exposes the seven stable UX scenario names", () => {
   assert.deepEqual(scenarioNames, [
     "redesign",
     "workspace",
@@ -24,6 +24,7 @@ test("scenario registry exposes the six stable UX scenario names", () => {
     "panels-statusbar",
     "responsive-perf",
     "refinement",
+    "chat",
   ]);
   assert.equal(new Set(scenarioNames).size, scenarioNames.length);
   for (const scenario of UX_SCENARIOS) {
@@ -94,6 +95,7 @@ test("full flow is exactly the ordered union of scenario phases", () => {
     "panels-statusbar",
     "responsive-perf",
     "refinement",
+    "chat",
   ]);
 });
 
@@ -122,6 +124,7 @@ test("every full-flow phase has an importable scenario runner", async () => {
     "panels-statusbar": ["panels-statusbar.mjs", "runPanelsStatusbar"],
     "responsive-perf": ["responsive-perf.mjs", "runResponsivePerf"],
     refinement: ["refinement.mjs", "runRefinement"],
+    chat: ["chat.mjs", "runChat"],
   };
   assert.deepEqual(Object.keys(runners), FULL_UX_FLOW);
   for (const phase of FULL_UX_FLOW) {
@@ -137,8 +140,9 @@ test("legacy full-flow assertion blocks are preserved byte-for-byte after indent
   const manifest = JSON.parse(
     await readFile(new URL("./e2e-ux/legacy-flow.json", import.meta.url), "utf8"),
   );
-  assert.deepEqual(Object.keys(manifest.phases), FULL_UX_FLOW);
+  assert.deepEqual(Object.keys(manifest.phases), FULL_UX_FLOW.filter((phase) => manifest.phases[phase]));
   for (const phase of FULL_UX_FLOW) {
+    if (!manifest.phases[phase]) continue;
     const source = await readFile(
       new URL(`./e2e-ux/${manifest.phases[phase].file}`, import.meta.url),
       "utf8",

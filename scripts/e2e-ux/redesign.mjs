@@ -137,7 +137,7 @@ export async function runRedesign(ctx) {
 
     await page.locator(".composer textarea").fill("code draft");
     await page.locator('.mode-rail-item[aria-label="对话模式"]').click();
-    await page.locator(".mode-draft-input").fill("chat draft");
+    await page.locator(".chat-composer textarea").fill("chat draft");
     await page.locator('.mode-rail-item[aria-label="工作模式"]').click();
     await page.locator(".mode-draft-input").fill("work draft");
     if (!(await page.getByRole("button", { name: "发送（未接入）" }).isDisabled())) {
@@ -148,21 +148,21 @@ export async function runRedesign(ctx) {
       throw new Error("A02 Code 草稿未恢复");
     }
     await page.locator('.mode-rail-item[aria-label="对话模式"]').click();
-    if ((await page.locator(".mode-draft-input").inputValue()) !== "chat draft") {
+    if ((await page.locator(".chat-composer textarea").inputValue()) !== "chat draft") {
       throw new Error("A02 对话草稿未恢复");
     }
     if (await page.locator(".composer").count()) throw new Error("A10 对话模式错误渲染了 Code 输入区");
     await page.locator('.mode-rail-footer-button[aria-label="设置"]').click();
     await page.waitForSelector(".settings-view", { timeout: 5000 });
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    if ((await page.locator(".mode-draft-input").inputValue()) !== "chat draft") {
+    if ((await page.locator(".chat-composer textarea").inputValue()) !== "chat draft") {
       throw new Error("A02 对话设置返回后草稿丢失");
     }
     await page.locator('.mode-rail-item[aria-label="Code模式"]').click();
     await page.locator(".new-session").click();
     await page.waitForSelector(".home-view", { timeout: 10000 });
     await page.locator('.mode-rail-item[aria-label="对话模式"]').click();
-    if ((await page.locator(".mode-draft-input").inputValue()) !== "chat draft") {
+    if ((await page.locator(".chat-composer textarea").inputValue()) !== "chat draft") {
       throw new Error("A02 Code 新建会话后对话草稿丢失");
     }
     await page.locator('.mode-rail-item[aria-label="Code模式"]').click();

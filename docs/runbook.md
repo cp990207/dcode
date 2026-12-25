@@ -37,6 +37,11 @@ pnpm --filter "@zcode/cli..." build
 
 # 4) 构建 dcode UI
 cd ../../..
+bash workbench/scripts/sync-app.sh
+# 新增工作区依赖后先更新 lockfile，再执行 frozen 安装。
+cd workbench/.work/zcode
+pnpm install --lockfile-only
+cd ../../..
 bash scripts/build-dcode-ui.sh
 ```
 
@@ -187,6 +192,17 @@ ZCode 内置 Provider 模板已包含常见供应商的 API 协议、baseURL、�
 - 使用自定义端点/自建模型时，才需要显式写 `api`、`personalModelIds` 与 `providerModelRules`（参考上面的 mock 示例）。
 - 实机验证记录：`docs/research/provider-config-verification.md`（DeepSeek 读取、写入+审批、UI 展示）。
 
+### 4.2 对话网页搜索 Key
+
+桌面端在「设置 → 对话 → 网页搜索」为 DeepSeek 或智谱分别保存独立搜索 API Key。独立 Key 只用于对应厂商的固定官方端点，不用于对话模型，也不写入 Code 的 `provider_config.json`；旧版同厂商 Provider 引用仅在没有独立 Key 时兼容回退。
+
+- 密文文件：`%APPDATA%\dcode\chat\search-credentials.json`（Electron `safeStorage`，Windows DPAPI）；
+- 元数据：`%APPDATA%\dcode\chat\settings.json`，只保存服务、默认联网档位、`confirmBeforeSearch`、旧关联与授权状态；
+- 联网决策（ADR-014）：`联网 · 自动` 由当前对话模型通过 `web_search` 工具自主决定是否调用 Search API，不用本地关键词规则；`confirmBeforeSearch` 默认 `false`（不弹确认框），开启后才逐次确认模型生成的检索词；`始终` 固定每轮检索，`关闭` 不调用 planner 或搜索 API。客户端直接调用 DeepSeek Search API 的成功检索按厂商标准计费。
+- Key 不回显、不回传渲染进程、不写日志；安全存储不可用、文件损坏或解密失败时拒绝搜索并提示重新配置。
+
+备份时注意：`scripts/backup-data.sh` 默认只覆盖 `workbench/.work/zcode-data`，不包含桌面 `%APPDATA%\dcode\chat\`。停止 dcode 后应单独备份整个 `chat\` 目录。DPAPI 密文可能绑定 Windows 用户/机器，恢复到另一用户或机器后若无法解密，需要在设置中重新录入搜索 Key；备份文件仍按敏感数据保护。
+
 ## 5. 数据与备份
 
 会话、配置、Provider：`workbench/.work/zcode-data/.zcode/`。
@@ -274,7 +290,7 @@ bash scripts/test-core-boundary.sh                         # 边界校验脚本�
 
 核心边界校验说明见 [core-boundary.md](core-boundary.md)：参考清单中的核心源文件必须逐文件哈希一致；仅允许 `apps/dcode-ui`、`pnpm-workspace.yaml` 一行和 `pnpm-lock.yaml` 的 UI 依赖解析差异。
 
-`e2e-visual.sh` 启动隔离 Server（18031）与静态夹具，截取 13 个目标 × 明暗 × 1280/768 共 52 张（对话、面板、Diff、大 diff、命令面板、斜杠命令面板、上下文/模型/模式浮层、计划收起/展开、状态栏），与 `docs/visual-baseline.json` 对比（解码像素 + ±2 AA 容差）；有意修改视觉后运行 `bash scripts/e2e-visual.sh --update` 更新基线。详见 [视觉基线](visual-baseline.md)。
+`e2e-visual.sh` 启动隔离 Server（18031）与静态夹具，截取 27 个目标 × 明暗 × 1280/768 共 108 张（对话、面板、Diff、大 diff、命令面板、斜杠命令面板、上下文/模型/模式浮层、计划收起/展开、状态栏，以及聊天首页/线程/来源抽屉），与 `docs/visual-baseline.json` 对比（解码像素 + ±2 AA 容差）；有意修改视觉后运行 `bash scripts/e2e-visual.sh --update` 更新基线。详见 [视觉基线](visual-baseline.md)。
 
 `e2e-smoke.sh` 会启动 mock LLM（18000）与隔离 dcode Server（18030），用本机 Edge/Chrome 验证连接、发送、新建会话、能力页、设置页、上下文面板；并用真实 `Read` 工具调用验证轮次分组。脚本末尾执行 500 轮合成会话性能基准，结果写入 `artifacts/perf/long-session.json`；日志与截图写入 `artifacts/e2e/` 与 `artifacts/perf/`。
 

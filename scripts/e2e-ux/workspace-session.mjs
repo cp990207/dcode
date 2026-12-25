@@ -76,8 +76,8 @@ export async function runWorkspaceSession(ctx) {
     }
     await page.keyboard.press("Escape");
     await page.locator('.mode-rail-item[aria-label="对话模式"]').click();
-    await page.waitForSelector(".unsupported-code-run", { timeout: 5000 });
-    if (!(await page.locator(".unsupported-code-run").innerText()).includes("Code 会话仍在运行")) {
+    await page.waitForSelector(".chat-code-background", { timeout: 5000 });
+    if (!(await page.locator(".chat-code-background").innerText()).includes("Code 会话仍在运行")) {
       throw new Error("A03 切换到对话后未显示 Code 后台运行状态");
     }
     if (await page.locator(".composer").count()) throw new Error("A03 对话模式错误暴露 Code 停止按钮");

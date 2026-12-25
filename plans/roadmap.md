@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态：v0.40（2026-12-24）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、dogfooding；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已发布 `0.18.1`；Phase 25 安全工具并发与 Phase 26 三栏 UI 改版已随 `0.19.0` 发布
+> 状态：v0.40（2026-12-24）— Phase 0/1/2/3 已通过 Gate；Phase 4 工程完成、待最终收口；Phase 5/6/7/8/9/10/11/12/13/14/15/16/17 已收口；Phase 18 对话内容宽度修复已收口；Phase 19 状态栏信息与运行态已发布 `0.15.0`；会话归档成员关系修复随 `0.15.1` 发布；Phase 20 会话面板、上下文洞察与任务摘要已发布 `0.16.0`；Phase 21 实时 Token 速率、Phase 21.1 阻塞交互、Phase 21.2 详情布局与 Phase 22 MiniMax 套餐新模型适配已合入 `0.17.0`；Phase 23 工具运行态、Phase 24 UI 视觉与交互现代化与 Phase 24.1 披露/浮层修复已发布 `0.18.1`；Phase 25 安全工具并发与 Phase 26 三栏 UI 改版已随 `0.19.0` 发布；Phase 27 对话与模型自主网页搜索已随 `0.20.0` 发布并合并 `main`（用户真实 Key 实测确认功能正常；未单独出具独立验收报告）
 > 架构方向：**ZCode Agent 核心 + DSH 风格 UI**（[ADR-001](../docs/adr/ADR-001-integration-architecture.md)）
 > 分步执行与验证：[主执行计划](master-execution-plan.md)
 > Phase 2 详细计划：[phase-2-capabilities.md](phase-2-capabilities.md)
@@ -25,6 +25,7 @@
 > Phase 23 详细计划：[phase-23-tool-liveness.md](phase-23-tool-liveness.md)；调研：[tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)
 > Phase 24 详细计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)
 > Phase 25 详细计划：[phase-25-safe-tool-concurrency.md](phase-25-safe-tool-concurrency.md)；调研：[tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)；决策：[ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)
+> Phase 27 详细计划：[phase-27-chat.md](phase-27-chat.md)；调研：[chat-mode-web-search-2026-12-24.md](../docs/research/chat-mode-web-search-2026-12-24.md)；决策：[ADR-012](../docs/adr/ADR-012-workspace-free-chat.md)、[ADR-013](../docs/adr/ADR-013-standalone-search-credentials.md)、[ADR-014](../docs/adr/ADR-014-model-driven-web-search-tool.md)；发布说明：[release-0.20.0.md](../docs/release-0.20.0.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
 > Phase 26.2（2026-12-23）：完成 UI 第二阶段精细化重构，统一视觉 token/字体/图标/交互状态，重构侧栏信息架构与输入框主操作，新增五尺寸三 DPR 与真实 Electron 缩放验证；随后按用户反馈收敛首页密度至 820px 内容列、30px 标题与 176px Composer。Gate [docs/phase-26-ui-refinement-gate.md](../docs/phase-26-ui-refinement-gate.md)。
@@ -67,6 +68,7 @@
 | Phase 24.1 | 披露与浮层交互修复 | 关闭回闪、transform 包含块、portal 与动画锚点 | G24.1 |
 | Phase 25 | 安全工具并发 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁 | G25 |
 | Phase 26 | 三栏 UI 改版与紧凑密度 | 三模式栏、详情抽屉、@ 引用、快速开始等宽同行、60/240/42/24px 外壳 | G26 |
+| Phase 27 | 对话与网页搜索 | 无工作区多轮聊天、独立搜索 Key、DeepSeek 默认检索、三档联网、逐条引用与来源快照 | G27 |
 
 ```mermaid
 flowchart LR
@@ -102,6 +104,7 @@ flowchart LR
       P23 --> P24[Phase 24 UI 视觉与交互现代化]
       P24 --> P25[Phase 25 安全工具并发]
       P25 --> P26[Phase 26 三栏 UI 改版与紧凑密度]
+      P26 --> P27[Phase 27 对话与网页搜索]
 ```
 
 ## Phase 0：集成缝验证与决策 ✅
@@ -492,6 +495,16 @@ flowchart LR
 - 三模式草稿和侧栏状态独立持久化；对话/工作明确未接入，不调用 Code Agent。旧 layout 的详情页签迁移为聊天主画布 + 抽屉。
 - 当前 UI 82 文件 / 597 单测、生产构建、完整类型检查、Lint 0 error、架构、核心边界、smoke 60fps、UX、视觉 96、Provider、韧性、长任务工具与桌面七项回归通过；win-unpacked/portable/NSIS/ZIP 已构建，独立验收 `passed=true`，未覆盖正式 release 目录。
 
+## Phase 27 对话与网页搜索（已发布 `0.20.0`）
+
+- 无需选择文件夹的独立多轮聊天，按需联网，回答保留逐条引用和检索时间。Code 与工作模式保持隔离。
+- 默认使用 DeepSeek Search API（`$0.75/1,000` 次成功请求、账号 100 QPS），智谱为显式可选。搜索支持按服务独立保存 Key，以 Electron `safeStorage`/Windows DPAPI 密文存于 `<userData>/chat/search-credentials.json`；旧版同厂商 Provider 引用仅作兼容回退，独立 Key 优先。
+- 设计参考 DSH `dsh-v0.4.0-alpha.1`（`e018ed8b99eca2bef24dcd5299146e4e9ab002c4`）的 provider 缝、结构化来源、取消与错误契约；不照搬自动计费回退、5 QPS 默认限速或通用网页抓取。
+- 聊天侧栏普通/归档搜索统一复用 `session-search-wrap sidebar-search`，修复外壳几何与对齐。
+- 按 [ADR-014](../docs/adr/ADR-014-model-driven-web-search-tool.md) 改为模型 `web_search(query)` 函数工具自主决策，去掉关键词正则与默认弹窗，支持 `confirmBeforeSearch` 可选确认。
+- [交互设计与验收](phase-27-chat.md) · [现状调研](../docs/research/chat-mode-web-search-2026-12-24.md) · [ADR-012](../docs/adr/ADR-012-workspace-free-chat.md) · [ADR-013](../docs/adr/ADR-013-standalone-search-credentials.md) · [0.20.0 发布说明](../docs/release-0.20.0.md)
+- 自动化测试、release 验证矩阵与桌面完整回归通过；用户以真实 DeepSeek Search Key 实测确认功能正常并批准发布，G27 按用户实测验收收口（未单独出具独立验收代理报告）。
+
 ## 横向工作流
 
 | 工作流 | 内容 |
@@ -517,10 +530,10 @@ flowchart LR
 
 ## 版本与分支
 
-- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–26 已整合，当前正式版本为 `0.19.0`，版本 tag `v0.19.0`；Phase 25 安全工具并发与 Phase 26 三栏 UI 改版已合并发布。
+- `main`：集成分支（trunk），始终可运行、文档与计划同步；Phase 4–27 已整合，当前正式版本为 `0.20.0`，版本 tag `v0.20.0`（阶段 tag `phase-27-done`）；Phase 27 对话与模型自主网页搜索已合并发布。
 - `phase/N-*`：单阶段短分支；从 `main` 切出，Gate 通过后 `--no-ff` 合回并删除；验收状态由 annotated tag `phase-N-done` 表达。
 - dogfooding/修复用短分支 `fix/*`，合回 `main` 后删除。
-- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；Phase 24.1 后发布 `v0.18.1`；Phase 26 后发布 `v0.19.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
+- 版本 tag：`vX.Y.Z` / `vX.Y.Z-rc.N` 与 `workbench/apps/dcode-ui/package.json` 对齐；Phase 9 已打 `v0.9.0`；Phase 10 已打 `v0.10.0`；Phase 11 已打 `v0.11.0`；Phase 12 已打 `v0.12.0`；Phase 13 已打 `v0.13.0`；Phase 18 后发布 `v0.14.0`；Phase 19 后发布 `v0.15.0`；Phase 20 后发布 `v0.16.0`；Phase 22 后发布 `v0.17.0`；Phase 24.1 后发布 `v0.18.1`；Phase 26 后发布 `v0.19.0`；Phase 27 后发布 `v0.20.0`；G4 通过后打 `phase-4-done`（版本 tag 以当时 `package.json` 为准）。
 - 决策 tag：如 `adr-001-accepted`，标记关键架构结论。
 - 提交信息：`type(scope): summary`（feat/fix/docs/chore/research/spike）。
 - 大阶段开始前从 `main` 切分支；每个阶段结束即合回，不累积多个阶段。

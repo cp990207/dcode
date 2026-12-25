@@ -1,21 +1,21 @@
 {
   "source": "scripts/e2e-ux.mjs",
   "normalization": "trimStart per line; join with LF",
-  "note": "Phase 26.3 compact-density refinement intentionally updated redesign/composer-model/refinement geometry assertions; 0.19.0 adds equal-width quick-start row and 390px single-column assertions. The redesign missing-file validation wait is 20s for full-suite load; assertions are unchanged. Other legacy phase hashes remain unchanged.",
+  "note": "Phase 26.3 compact-density refinement intentionally updated redesign/composer-model/refinement geometry assertions; 0.19.0 adds equal-width quick-start row and 390px single-column assertions. Phase 27 updates redesign chat draft selectors from the removed placeholder to .chat-composer textarea and workspace-session's chat background notice to .chat-code-background; assertions are unchanged. The redesign missing-file validation wait is 20s for full-suite load. Other legacy phase hashes remain unchanged.",
   "phases": {
     "redesign": {
       "file": "redesign.mjs",
       "startLine": 12,
       "endLine": 231,
       "lineCount": 220,
-      "sha256": "da6d4a969ad493cb55caae7e08a62bc349b11c92f000b88092bafc9e5160862d"
+      "sha256": "1b0fe7cb2f5bbcd7a519fdcd2f1ffe84b66d119165e270e058280e49f79ff232"
     },
     "workspace-session": {
       "file": "workspace-session.mjs",
       "startLine": 18,
       "endLine": 352,
       "lineCount": 333,
-      "sha256": "b44c1c816e23b84043f008d7eee91a4739dd709c296bcf9d89044957ad8974cd"
+      "sha256": "08a0cb59e1b5d512664dc51d89a8f12a78587c353dd9da837f07e7caa29cf34b"
     },
     "composer-model": {
       "file": "composer-model.mjs",

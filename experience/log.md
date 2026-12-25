@@ -1609,3 +1609,62 @@
 - **预防措施**：打包 E2E 的浮层触发前要等待业务可用状态，不能把“节点存在”当作“可交互”；禁用态应作为前置条件显式验证。
 - **状态**：打包成品计划审批、模型/模式浮层、Token 详情、工具披露逐帧与 390px 可点性全部通过。
 - **关联**：`scripts/verify-packaged-interactions.mjs`、`artifacts/release-0.19.0/packaged-ui/packaged-interaction-verification.json`
+
+## EXP-0125：上游搜索默认值不能替代现行 API 契约，搜索凭据必须绑定厂商
+
+- **日期**：2026-12-24
+- **场景**：Phase 27 对话模式选型，核对 DSH 最新版本与 DeepSeek/智谱搜索接口。
+- **现象/约束**：
+  1. DSH `dsh-v0.4.0-alpha.1`（`e018ed8b99eca2bef24dcd5299146e4e9ab002c4`）已有独立的 `ctx.web` provider 缝和 DeepSeek Search API 直连实现，但仍按单进程 5 QPS 默认节流；DeepSeek 官方文档已明确 Search 为账号维度 100 QPS。
+  2. DSH 的自动计费可按模型路由在账号与 API Key 间选择，设置页还可能存在固定文案与实际环境变量选择不一致的情况；直接照搬会让 dcode 用户无法确定请求发往哪个服务、使用哪个凭据。
+  3. DeepSeek Search API 与智谱网络搜索的请求/响应字段、计费和配额成熟度不同；智谱公开接口页未给出可核实价格，不能假定免费或包含在模型套餐内。
+- **根因**：上游实现优先服务其自身 Agent/插件运行时与历史部署，默认值和自动策略不等于当前第三方 API 的官方契约，也不等于 dcode 的产品边界。
+- **解决方案**：采用 DSH 的 provider 缝、结构化来源、取消和稳定错误码；适配为 dcode 自己的三档联网、每轮 1–2 次查询、显式服务选择和厂商绑定凭据。dcode 按服务独立保存搜索 Key（`safeStorage` 密文），旧版同厂商 Provider 引用仅作兼容回退；默认 DeepSeek Search API，智谱作为显式可选项，不自动转发其他厂商 Key。限流做成可配置保守策略，不把 5 QPS 或 100 QPS 直接当作产品并发目标。
+- **预防措施**：记录外部 API 决策时同时锁定“官方文档核对日期/链接”和“上游实现提交”；字段、价格、QPS 以官方现行文档为准，上游代码只作为设计参考。任何跨服务凭据复用必须显式授权并显示实际服务，禁止静默回退或自动转发其他厂商 Key。
+- **状态**：Phase 27 独立搜索 Key 已实现；真实账号权限、返回覆盖率、中文召回、时延与账单待用户提供可用 Key 后实测。
+- **关联**：`docs/research/chat-mode-web-search-2026-12-24.md`、`docs/adr/ADR-012-workspace-free-chat.md`、`docs/adr/ADR-013-standalone-search-credentials.md`、`plans/phase-27-chat.md`
+
+## EXP-0126：桌面主进程引入工作区 TypeScript 依赖时必须显式打包
+
+- **日期**：2026-12-24
+- **场景**：Phase 27 聊天主进程通过 `@zcode/client` 复用 Provider 设置通道，开发态类型检查通过，但打包成品启动失败。
+- **根因**：tsup 默认把 package.json 的 dependencies 视为外部依赖；`@zcode/client` 的 workspace export 指向 `src/index.ts`，成品运行时无法直接加载 TypeScript 及其 `.js` 相对导入。
+- **解决方案**：在 dcode desktop 的 tsup 配置中设置 `noExternal: [/^@zcode\//]`，把客户端、RPC、services/shared 等工作区源码打进 `main.cjs`；保留 `electron` 为唯一外部原生依赖。增加真实 Electron 冷启动、聊天 IPC、重启持久化与删除 E2E，覆盖开发态检查无法发现的成品模块解析问题。
+- **预防措施**：桌面主进程新增 workspace 依赖后，必须检查 tsup 外部化行为，并以 win-unpacked 成品启动验证；不能只依赖源码 typecheck 或浏览器 E2E。
+- **状态**：打包 startup、chat E2E 与 desktop fast 全部通过。
+- **关联**：`workbench/apps/dcode-desktop/tsup.config.ts`、`workbench/apps/dcode-desktop/src/chat/ProviderSettingsBridge.ts`、`scripts/e2e-desktop-chat.mjs`
+
+## EXP-0127：搜索凭据要与模型 Provider 解耦，安全存储失败必须 fail-closed
+
+- **日期**：2026-12-24
+- **场景**：Phase 27 新增独立 DeepSeek/智谱搜索 Key，并修复聊天侧栏普通/归档搜索框几何。
+- **现象/约束**：
+  1. 只允许搜索引用模型 Provider 时，已有聊天模型的用户仍可能因没有同厂商 Provider 而无法搜索，模型与搜索的授权、计费和 Key 更换也被混在一起。
+  2. 搜索 Key 若写入普通设置、回传渲染进程或进入日志，会扩大明文泄露面；仅提供保存接口而没有“不可读取”契约，后续也容易误加调试回显。
+  3. `safeStorage` 不可用、后端为 `basic_text`、凭据文件损坏或 DPAPI 解密失败时，任何明文/弱加密回退都会破坏安全边界。
+  4. 聊天侧栏自绘搜索标签绕开共享外壳，普通与归档搜索容易出现高度、对齐和焦点几何不一致。
+- **根因**：复用了模型 Provider 作为搜索授权的唯一来源，且侧栏搜索没有复用既有 `session-search-wrap sidebar-search` 结构。
+- **解决方案**：按服务独立保存搜索 Key，由 `FileSearchCredentialStore` 使用 Electron `safeStorage`（Windows DPAPI）加密写入 `<userData>/chat/search-credentials.json`；`settings.json` 仅存元数据，显式 `saveStandaloneSearchCredential` / `deleteStandaloneSearchCredential` IPC 不回传 Key。独立 Key 优先，旧版同厂商 Provider 引用兼容回退；固定厂商端点，安全存储异常时 fail-closed。侧栏两个搜索标签统一复用共享 wrapper，保持外壳尺寸、图标/输入对齐与焦点几何。
+- **预防措施**：模型与搜索凭据分域管理，不提供读取/导出 Key 的接口；任何安全存储失败都拒绝搜索而非降级明文。共享组件改版时同时断言普通/归档搜索的 wrapper 类名、列宽、图标与输入中心线。
+- **状态**：UI 93 文件 / 676 单测、聚焦 chat UX、Provider、smoke、视觉 108、韧性、架构、核心边界、pipeline 85 项、桌面 fast 与 portable 成品回归通过；真实搜索/AC12 与独立验收仍待完成。
+- **关联**：`docs/adr/ADR-013-standalone-search-credentials.md`、`workbench/apps/dcode-desktop/src/chat/SearchCredentialStore.ts`、`workbench/apps/dcode-ui/src/chat/ChatSettingsPanel.tsx`、`workbench/apps/dcode-ui/src/chat/ChatSidebar.tsx`、`scripts/e2e-ux/chat.mjs`
+
+## EXP-0128：Electron 类型声明存在不等于运行时 API 一定存在
+
+- **日期**：2026-12-24
+- **场景**：Phase 27 独立搜索 Key 在源码单测和浏览器 UX 通过，但打包桌面保存 Key 时被 fail-closed 拒绝。
+- **根因**：当前 Electron 44 的 Windows 运行时没有 `safeStorage.getSelectedStorageBackend`，但 TypeScript 声明允许调用；直接访问抛出 `TypeError`，被安全存储层转换成“系统安全存储不可用”。实际 `safeStorage.isEncryptionAvailable()` 为 `true`，DPAPI 加解密往返正常。
+- **解决方案**：对可选运行时 API 使用 `typeof ... === "function"` 守卫；只有 API 存在且返回 `basic_text` 时才拒绝弱加密。增加独立 Electron 探针确认 `available=true`、`roundTrip=true`，再重跑桌面 fast、portable 启动和 portable 聊天/凭据重启持久化。
+- **预防措施**：桌面主进程使用 Electron 可选 API 时，不能只依赖类型检查；至少用真实打包进程探测能力，并对缺失 API 做显式兼容或降级判断。安全能力探针应输出能力布尔值和往返结果，不输出密钥或密文。
+- **状态**：修复后桌面 fast、portable 启动与 portable 聊天 E2E 全部通过。
+- **关联**：`workbench/apps/dcode-desktop/src/main.ts`、`scripts/e2e-desktop-chat.mjs`、`artifacts/phase27-chat/safe-storage-probe/main.cjs`
+
+## EXP-0129：Search API 不等于模型自主搜索，别用本地关键词正则替模型决策
+
+- **日期**：2026-12-24
+- **场景**：Phase 27 对话联网实测。用户配置了 DeepSeek Search API Key 后，`auto` 仍然靠“最新/天气/新闻”等关键词命中才触发，触发后又弹窗让用户决定检索词；`always` 则每次都固定检索。
+- **根因**：DeepSeek `/v1/tools/search` 是原始结构化检索接口，本身不含模型意图判断；初版编排器又在客户端用 `REALTIME`/`WRITING` 正则做硬门禁、默认开启逐次授权弹窗，模型从未参与“要不要搜、搜什么”的决策。
+- **解决方案**：按 ADR-014 改为客户端 `web_search(query)` 函数工具 + 当前对话模型 Tool Calling（三种模型协议统一适配），由模型结合上下文自主生成查询；`auto` 模型不调用就不搜，`always` 固定检索但优先用模型查询词，`off` 不提供工具；新增 `confirmBeforeSearch`（默认 false），开启后才显示原有确认弹窗。DeepSeek `summary` 作为模型证据 `evidence`，展示仍用 `snippet`。
+- **预防措施**：接入“原始 Search/Fetch API”时，必须在架构和 UI 文案中区分“本地编排器直接检索”和“模型自主工具搜索”；不要再用关键词正则模拟模型意图；测试同时断言“有关键词但模型不搜时零请求”和“无关键词但模型调用时按模型查询检索”。
+- **状态**：已实现并通过 UI 93 文件 / 690 单测、双端 tsc、oxlint 0 warning/error、视觉 108、smoke、聚焦 chat UX、核心边界、架构与桌面 fast（含打包 chat IPC 与凭据重启持久化）。真实 Search API 检索待用户在已保存 Key 的应用内验证。
+- **关联**：`docs/adr/ADR-014-model-driven-web-search-tool.md`、`workbench/apps/dcode-desktop/src/chat/ModelAdapter.ts`、`workbench/apps/dcode-desktop/src/chat/ChatService.ts`、`workbench/apps/dcode-desktop/src/chat/searchDecision.ts`
