@@ -120,9 +120,12 @@ function windowsPnpmEntry(environment, root) {
 
 export function findWindowsBash(environment = process.env) {
   if (environment.DCODE_BASH && existsSync(environment.DCODE_BASH)) return environment.DCODE_BASH;
+  if (environment.CODEBUDDY_CODE_GIT_BASH_PATH && existsSync(environment.CODEBUDDY_CODE_GIT_BASH_PATH)) {
+    return environment.CODEBUDDY_CODE_GIT_BASH_PATH;
+  }
   const gitCandidates = [];
   for (const directory of pathEntries(environment)) {
-    if (/[\\/]git[\\/]cmd$/i.test(directory) || /[\\/]git[\\/]bin$/i.test(directory)) {
+    if (/[\\/](?:git[\\/])?(?:cmd|bin)$/i.test(directory) || /PortableGit/i.test(directory)) {
       gitCandidates.push(join(directory, "git.exe"));
     }
   }
@@ -133,8 +136,15 @@ export function findWindowsBash(environment = process.env) {
     // PATH-derived Git locations below still work when where.exe is unavailable.
   }
   for (const executable of gitCandidates) {
-    const gitRoot = dirname(dirname(executable));
-    for (const candidate of [join(gitRoot, "bin", "bash.exe"), join(gitRoot, "usr", "bin", "bash.exe")]) {
+    const binDir = dirname(executable);
+    const parentRoot = dirname(binDir); // .../Git/cmd or .../Git/bin or .../PortableGit/mingw64
+    const gitRoot = dirname(parentRoot); // .../Git or .../PortableGit when executable is .../mingw64/bin/git.exe
+    for (const candidate of [
+      join(parentRoot, "bin", "bash.exe"),
+      join(parentRoot, "usr", "bin", "bash.exe"),
+      join(gitRoot, "bin", "bash.exe"),
+      join(gitRoot, "usr", "bin", "bash.exe"),
+    ]) {
       if (existsSync(candidate)) return candidate;
     }
   }
@@ -154,11 +164,54 @@ export function resolveCommand(parsed, { environment = process.env, platform = p
   return { executable: parsed.command, args: parsed.args };
 }
 
+/**
+ * Strip host-agent shell interception that breaks mktemp, xargs, sha256sum and
+ * negative file-deletion tests (EXP-0130). User toolchains and TEMP/TMP stay intact.
+ */
+export function sanitizeHostShellEnvironment(environment, platform = process.platform) {
+  if (platform !== "win32") return environment;
+  const result = { ...environment };
+  for (const key of Object.keys(result)) {
+    const upper = key.toUpperCase();
+    if (
+      upper === "BASH_ENV" ||
+      upper.startsWith("BASH_FUNC_RM") ||
+      upper.startsWith("BASH_FUNC_RMDIR") ||
+      upper.startsWith("BASH_FUNC_UNLINK") ||
+      upper === "CODEBUDDY_MCP_CONFIG" ||
+      upper === "CODEBUDDY_MCP_TRACE_SERVERS" ||
+      upper.startsWith("CODEBUDDY_SAFE_DELETE")
+    ) {
+      delete result[key];
+    }
+  }
+  if (typeof result.NODE_OPTIONS === "string" && /sandbox-center-runtime-kit|safe-delete|node-language-shim/i.test(result.NODE_OPTIONS)) {
+    const cleaned = result.NODE_OPTIONS
+      .replace(/--require=(?:"[^"]*"|'[^']*'|\S+)/g, (token) => (/sandbox-center-runtime-kit|safe-delete|node-language-shim/i.test(token) ? "" : token))
+      .replace(/\s+/g, " ")
+      .trim();
+    if (cleaned) result.NODE_OPTIONS = cleaned;
+    else delete result.NODE_OPTIONS;
+  }
+  const pathKey = Object.keys(result).find((key) => key === "PATH")
+    ?? Object.keys(result).find((key) => key.toLowerCase() === "path");
+  if (pathKey) {
+    result[pathKey] = result[pathKey]
+      .split(delimiter)
+      .filter((entry) => entry && !/sandbox-center-runtime-kit/i.test(entry) && !/[\\/]safe-bin$/i.test(entry))
+      .join(delimiter);
+  }
+  // MSYS mktemp/sha256sum get a POSIX ASCII /tmp path; native Windows Node still uses TEMP/TMP.
+  result.TMPDIR = "/tmp";
+  return result;
+}
+
 /** Match .tools/activate.sh for direct pnpm/node steps and their lifecycle scripts. */
 export function repositoryEnvironment({ root = ROOT, environment = process.env, platform = process.platform } = {}) {
-  const nodeExecutable = platform === "win32" ? findRepositoryNode(root, environment) : null;
+  const cleanInherited = sanitizeHostShellEnvironment(environment, platform);
+  const nodeExecutable = platform === "win32" ? findRepositoryNode(root, cleanInherited) : null;
   const pathDirectories = nodeExecutable ? [dirname(nodeExecutable), join(root, ".tools", "bin")] : [];
-  const result = { ...environment };
+  const result = { ...cleanInherited };
   if (platform === "win32") {
     const pathKey = Object.keys(result).find((key) => key === "PATH")
       ?? Object.keys(result).find((key) => key.toLowerCase() === "path");

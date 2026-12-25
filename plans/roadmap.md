@@ -25,6 +25,7 @@
 > Phase 23 详细计划：[phase-23-tool-liveness.md](phase-23-tool-liveness.md)；调研：[tool-liveness-ux-2026-12-18.md](../docs/research/tool-liveness-ux-2026-12-18.md)
 > Phase 24 详细计划：[phase-24-ui-modernization.md](phase-24-ui-modernization.md)；调研：[ui-modernization-2026-12-21.md](../docs/research/ui-modernization-2026-12-21.md)
 > Phase 25 详细计划：[phase-25-safe-tool-concurrency.md](phase-25-safe-tool-concurrency.md)；调研：[tool-concurrency-2026-12-21.md](../docs/research/tool-concurrency-2026-12-21.md)；决策：[ADR-010](../docs/adr/ADR-010-safe-tool-concurrency.md)
+> Phase 28 详细计划：[zcode-4.2.0-upgrade.md](zcode-4.2.0-upgrade.md)；决策：[ADR-015](../docs/adr/ADR-015-zcode-4.2.0-runtime-upgrade.md)、[ADR-016](../docs/adr/ADR-016-five-minute-package-verification.md)
 > Phase 27 详细计划：[phase-27-chat.md](phase-27-chat.md)；调研：[chat-mode-web-search-2026-12-24.md](../docs/research/chat-mode-web-search-2026-12-24.md)；决策：[ADR-012](../docs/adr/ADR-012-workspace-free-chat.md)、[ADR-013](../docs/adr/ADR-013-standalone-search-credentials.md)、[ADR-014](../docs/adr/ADR-014-model-driven-web-search-tool.md)；发布说明：[release-0.20.0.md](../docs/release-0.20.0.md)
 > 原则：阶段门控、每阶段可交付、范围可裁剪
 
@@ -69,6 +70,7 @@
 | Phase 25 | 安全工具并发 | 只读 Bash 动态并发、hook/权限保守回退、版本化核心补丁 | G25 |
 | Phase 26 | 三栏 UI 改版与紧凑密度 | 三模式栏、详情抽屉、@ 引用、快速开始等宽同行、60/240/42/24px 外壳 | G26 |
 | Phase 27 | 对话与网页搜索 | 无工作区多轮聊天、独立搜索 Key、DeepSeek 默认检索、三档联网、逐条引用与来源快照 | G27 |
+| Phase 28 | ZCode 4.2.0 内核升级与打包验证精简 | 运行内核与参考对齐 4.2.0（`82a618d4`）、补丁复核与 PREBUILT 保守分支、版本化 `workbench/lockfile`、五分钟日常 `package` 预算门禁 | 边界+doctor+核心并发+桌面 fast+`package` 实测 |
 
 ```mermaid
 flowchart LR

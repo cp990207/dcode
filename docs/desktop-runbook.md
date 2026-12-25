@@ -136,18 +136,26 @@ stage/
 ## 6. 测试
 
 ```bash
-# 按改动面执行验证并写入 artifacts/verification/ 证据账本
+# 日常修改完成后的打包验证（目标约 5 分钟；一次 dir 打包 + win-unpacked 快速桌面回归，
+# 默认预算 300s，预算外受影响套件显式列入 deferred 并写入报告，顺延≠通过；--budget-seconds 0 取消预算）
+node scripts/verify.mjs --profile package --base main
+
+# 合并前门禁：按改动面覆盖、不做预算顺延（桌面改动同样只做 dir 构建、契约单测只跑一次）
 node scripts/verify.mjs --profile merge --base main
+
+# 正式发布前完整矩阵（zip/nsis/portable 压缩 + 桌面 full + full UX/视觉等，不受预算限制）
+node scripts/verify.mjs --profile release --base main --owner release
 
 # 强制重跑，或由独立验收者署名
 node scripts/verify.mjs --profile merge --base main --fresh
-node scripts/verify.mjs --profile release --base main --owner release
 
 # 桌面七项：工程契约 / staging / 生命周期 / win-unpacked / portable / 双启动 workspace / 元数据隔离
 bash scripts/test-desktop.sh
 
-# 开发快速回归：工程契约 / staging / win-unpacked startup / win-unpacked package
+# 开发快速回归：工程契约 / staging / win-unpacked startup / chat / win-unpacked package（计划器加 --skip-unit 去重单测）
 bash scripts/test-desktop.sh --fast
+# 计划内只跑产物回归、跳过已由 pipeline-tests 覆盖的 node 契约单测：
+bash scripts/test-desktop.sh --fast --skip-unit
 
 # 单项
 node scripts/test-desktop-build-contract.test.mjs

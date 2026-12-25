@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { PROFILES, selectVerificationPlan } from "./verification-plan.mjs";
+import { formatVerificationPlan, PROFILES, selectVerificationPlan } from "./verification-plan.mjs";
 import { parseCommand } from "./lib/verification-command.mjs";
 
 const ids = (plan) => plan.map((step) => step.id);
@@ -18,9 +18,11 @@ test("CSS changes select UI build, smoke, UX and visual but not Provider or desk
     changedFiles: ["workbench/apps/dcode-ui/src/styles-redesign.css"],
   });
   const selected = ids(plan);
-  for (const id of ["ui-unit", "ui-typecheck", "build-ui", "smoke", "ux", "visual"]) {
+  for (const id of ["ui-unit", "build-ui", "smoke", "ux", "visual"]) {
     assert.equal(selected.includes(id), true, id);
   }
+  // build-ui (build-dcode-ui.sh) already runs the identical tsc -p tsconfig.json --noEmit (ADR-016 dedup).
+  assert.equal(selected.includes("ui-typecheck"), false);
   for (const id of ["provider", "resilience", "tool-liveness", "desktop-build", "desktop-test"]) {
     assert.equal(selected.includes(id), false, id);
   }
@@ -105,9 +107,10 @@ test("chat core changes select UI, Provider, resilience and focused chat UX cove
     changedFiles: ["workbench/apps/dcode-desktop/src/chat/ChatService.ts"],
   });
   const selected = ids(plan);
-  for (const id of ["ui-unit", "ui-typecheck", "provider", "resilience", "desktop-build", "desktop-test"]) {
+  for (const id of ["ui-unit", "provider", "resilience", "desktop-build", "desktop-test"]) {
     assert.equal(selected.includes(id), true, id);
   }
+  assert.equal(selected.includes("ui-typecheck"), false, "desktop-build already runs tsc --noEmit via build-dcode-ui.sh");
   assert.match(plan.find((entry) => entry.id === "ux").command, /--scenario chat/);
 });
 
@@ -214,4 +217,161 @@ test("CLI prints the collected changed-file count", () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /变更文件：\d+/);
+});
+
+test("package and desktop profiles run a dir-only build and fast desktop regression under a 300s budget", () => {
+  for (const profile of ["package", "desktop"]) {
+    const plan = selectVerificationPlan({
+      profile,
+      changedFiles: ["workbench/apps/dcode-ui/src/app/SettingsPanel.tsx"],
+    });
+    assert.equal(plan.budgetSeconds, 300);
+    const build = plan.find((entry) => entry.id === "desktop-build");
+    const testStep = plan.find((entry) => entry.id === "desktop-test");
+    assert.ok(build && testStep);
+    assert.equal(build.command, "bash scripts/build-desktop.sh dir");
+    assert.equal(build.env?.DCODE_SKIP_PUBLISH, "1");
+    assert.doesNotMatch(build.command, /\b(?:zip|nsis|portable)\b/);
+    assert.match(testStep.command, /--fast/);
+    assert.match(testStep.command, /--skip-unit/);
+    assert.ok(testStep.cacheOutputs?.some((p) => p.endsWith("win-unpacked/dcode.exe")));
+    for (const mandatory of ["diff-check", "ui-unit", "lint", "desktop-build", "desktop-test"]) {
+      assert.ok(ids(plan).includes(mandatory), `${profile} missing ${mandatory}`);
+    }
+    assert.ok(ids(plan).includes("architecture"), `${profile} UI change should include architecture`);
+    assert.equal(new Set(ids(plan)).size, ids(plan).length);
+    // Estimate budget is consistent with selected steps.
+    const sum = plan.reduce((total, entry) => total + entry.estimateSeconds, 0);
+    assert.equal(plan.estimatedSeconds, sum);
+  }
+});
+
+test("package budget explicitly reports deferred suites instead of silently dropping or faking them", () => {
+  const changedFiles = [
+    "workbench/apps/dcode-ui/src/styles-modern.css",
+    "workbench/apps/dcode-ui/src/app/ProviderSettings.tsx",
+    "workbench/apps/dcode-ui/src/app/connection.ts",
+  ];
+  const plan = selectVerificationPlan({ profile: "package", changedFiles, budgetSeconds: 150 });
+  const selectedIds = ids(plan);
+  assert.ok(plan.deferred.length > 0, "tiny budget must defer at least one optional suite");
+  for (const deferred of plan.deferred) {
+    assert.equal(selectedIds.includes(deferred.id), false, `deferred suite ${deferred.id} must not be in executable plan`);
+  }
+  // Mandatory packaging and core boundary checks never deferred even under tiny budgets.
+  for (const mandatory of ["desktop-build", "desktop-test", "ui-unit", "lint", "diff-check"]) {
+    assert.ok(selectedIds.includes(mandatory), `${mandatory} must never be deferred`);
+  }
+  const text = formatVerificationPlan(plan, { profile: "package", changedFiles });
+  assert.match(text, /因 150s 预算顺延/);
+  assert.match(text, /本次未执行、不算已通过/);
+  assert.match(text, /--budget-seconds 0/);
+
+  const uncapped = selectVerificationPlan({ profile: "package", changedFiles, budgetSeconds: 0 });
+  assert.equal(uncapped.deferred.length, 0);
+  for (const id of ["visual", "provider", "resilience", "smoke", "ux"]) {
+    assert.ok(ids(uncapped).includes(id), `uncapped package plan should include relevant ${id}`);
+  }
+});
+
+test("package never pads budget with unrelated suites (pure desktop shell change skips browser UX/visual)", () => {
+  const plan = selectVerificationPlan({
+    profile: "package",
+    changedFiles: ["workbench/apps/dcode-desktop/src/main.ts"],
+    budgetSeconds: 0,
+  });
+  const selected = ids(plan);
+  for (const id of ["desktop-build", "desktop-test", "ui-unit"]) {
+    assert.ok(selected.includes(id), id);
+  }
+  for (const id of ["smoke", "ux", "visual", "provider", "resilience"]) {
+    assert.equal(selected.includes(id), false, `unrelated ${id} must not run for pure desktop shell change`);
+  }
+});
+
+test("test-only edits skip packaging and browser E2E in merge and browser E2E in package", () => {
+  const mergePlan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["workbench/apps/dcode-ui/src/app/Foo.test.tsx"],
+  });
+  for (const id of ["ui-unit", "ui-typecheck", "lint", "core-boundary"]) {
+    assert.ok(ids(mergePlan).includes(id), id);
+  }
+  for (const id of ["desktop-build", "desktop-test", "build-ui", "smoke", "ux", "visual", "provider"]) {
+    assert.equal(ids(mergePlan).includes(id), false, `merge should skip ${id} for pure test edit`);
+  }
+
+  const scriptTestPlan = selectVerificationPlan({
+    profile: "package",
+    changedFiles: ["scripts/test-verification-plan.test.mjs"],
+    budgetSeconds: 0,
+  });
+  assert.ok(ids(scriptTestPlan).includes("pipeline-tests"));
+  for (const id of ["smoke", "ux", "visual", "provider", "resilience"]) {
+    assert.equal(ids(scriptTestPlan).includes(id), false, `script test edit should not select ${id}`);
+  }
+});
+
+test("merge uses dir-only desktop build and deduplicated contract unit tests", () => {
+  const plan = selectVerificationPlan({
+    profile: "merge",
+    changedFiles: ["workbench/apps/dcode-desktop/src/main.ts"],
+  });
+  const selected = ids(plan);
+  assert.ok(selected.includes("pipeline-tests"));
+  assert.ok(selected.includes("desktop-build"));
+  assert.equal(plan.find((entry) => entry.id === "desktop-build").command, "bash scripts/build-desktop.sh dir");
+  const dt = plan.find((entry) => entry.id === "desktop-test");
+  assert.match(dt.command, /--fast/);
+  assert.match(dt.command, /--skip-unit/);
+});
+
+test("lockfile and sync script changes select boundary and packaging coverage instead of static-only", () => {
+  for (const file of ["workbench/lockfile/pnpm-lock.yaml", "workbench/scripts/sync-app.sh", "scripts/core-lockfile.mjs"]) {
+    const plan = selectVerificationPlan({ profile: "merge", changedFiles: [file] });
+    for (const id of ["core-boundary", "pipeline-tests", "desktop-build", "desktop-test"]) {
+      assert.ok(ids(plan).includes(id), `${file} should select ${id}`);
+    }
+  }
+});
+
+test("release profile ignores budget and keeps full desktop and packaged installer coverage", () => {
+  const plan = selectVerificationPlan({ profile: "release", changedFiles: [], budgetSeconds: 120 });
+  assert.equal(plan.budgetSeconds, 0);
+  assert.equal(plan.deferred.length, 0);
+  assert.equal(plan.find((entry) => entry.id === "desktop-build").command, "bash scripts/build-desktop.sh");
+  assert.match(plan.find((entry) => entry.id === "desktop-test").command, /--skip-unit/);
+  assert.doesNotMatch(plan.find((entry) => entry.id === "desktop-test").command, /--fast/);
+});
+
+test("doctor script changes select doctor self-test and clean-env changes select pipeline contract tests", () => {
+  const doctorPlan = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/doctor.mjs"] });
+  assert.ok(ids(doctorPlan).includes("doctor-test"));
+  assert.equal(ids(doctorPlan).includes("desktop-build"), false);
+  const cleanEnvPlan = selectVerificationPlan({ profile: "merge", changedFiles: ["scripts/clean-env.sh"] });
+  assert.ok(ids(cleanEnvPlan).includes("pipeline-tests"));
+});
+
+test("package on core patch changes keeps core-boundary and core-boundary-tests mandatory even under tight budget", () => {
+  const plan = selectVerificationPlan({
+    profile: "package",
+    changedFiles: ["workbench/patches/zcode-safe-tool-concurrency.patch"],
+    budgetSeconds: 60,
+    runtimeCurrent: true,
+  });
+  for (const id of ["core-boundary", "core-boundary-tests", "pipeline-tests", "desktop-build", "desktop-test"]) {
+    assert.ok(ids(plan).includes(id), id);
+  }
+});
+
+test("package chosen optional suites keep their focused commands/estimates and never exceed budget unless mandatory alone does", () => {
+  const plan = selectVerificationPlan({
+    profile: "package",
+    changedFiles: ["workbench/apps/dcode-ui/src/app/Composer.tsx"],
+    runtimeCurrent: true,
+  });
+  const ux = plan.find((entry) => entry.id === "ux");
+  assert.ok(ux);
+  assert.match(ux.command, /--scenario composer-model/);
+  assert.ok(plan.estimatedSeconds <= plan.budgetSeconds, `estimated ${plan.estimatedSeconds}s must not exceed ${plan.budgetSeconds}s budget when mandatory fits`);
 });

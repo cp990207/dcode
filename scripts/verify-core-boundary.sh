@@ -63,7 +63,7 @@ if [ "$SOURCE_CHECK" -eq 1 ]; then
   fi
 fi
 
-tmp="$(mktemp)"
+tmp="$(mktemp /tmp/dcode-verify-boundary.XXXXXX)"
 trap 'rm -f "$tmp"' EXIT
 (cd "$WORK_ABS" && sha256sum -c "$MANIFEST" --quiet 2>&1) > "$tmp"
 

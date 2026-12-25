@@ -13,7 +13,7 @@ dcode 不直接跟随上游 `main` 漂移，而是锁定一份参考源码快照
 | --- | --- |
 | ZCode 参考目录 | `references/zcode` |
 | 上游仓库 / 分支 | `zai-org/ZCode` / `main` |
-| 锁定 commit | `a4b4445141eb`（完整 SHA 见 `references/zcode/.dcode-source.json`） |
+| 锁定 commit | `82a618d43999`（ZCode 4.2.0；完整 SHA 见 `references/zcode/.dcode-source.json`） |
 | 获取方式 | codeload tarball 快照 |
 | 锁定记录 | `references/LOCK.md` |
 
@@ -137,13 +137,33 @@ bash scripts/verify-references.sh
 ### 4.1 推荐：先用演练脚本生成候选
 
 ```bash
+# 跨版本首次升级（新参考锁尚未写入 workbench/lockfile，或新 tarball 未进本地 pnpm store）：
+# 联网按当前参考锁为底解析并保存 workbench/lockfile/，安装用 --prefer-offline 预热 store。
+bash scripts/rehearse-upgrade.sh --online
+
+# 已保存锁文件且 store 已预热后的日常/复验演练（默认完全离线，不修改 git 跟踪文件）：
 bash scripts/rehearse-upgrade.sh --skip-e2e   # 先跑快速流水线
 bash scripts/rehearse-upgrade.sh             # 再跑含 e2e 的完整流水线
 ```
 
 候选目录为 `workbench/.work/upgrade-<UTC>/candidate`，不会触碰
-`workbench/.work/zcode`。脚本会自动完成：复制参考、复制 UI、注册 workspace、
-安装、构建、单测、冒烟、manifest。
+`workbench/.work/zcode`。脚本会自动完成：复制参考、应用核心补丁、复制 UI/Desktop、
+注册 workspace、对齐并准备 `pnpm-lock.yaml`、安装、构建、单测、冒烟、manifest。
+
+**候选验证通过后的安全切换（保留可秒级回滚的旧副本）**：
+
+```bash
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+mv workbench/.work/zcode "workbench/.work/zcode.prev-$TS"
+mv workbench/.work/upgrade-<UTC>/candidate workbench/.work/zcode
+bash workbench/scripts/sync-app.sh                 # 同步源码并确认锁文件与 workbench/lockfile 一致
+bash scripts/verify-core-boundary.sh               # 校验补丁精确哈希与核心边界
+bash scripts/test-safe-tool-concurrency.sh         # ADR-010 核心并发回归
+bash scripts/doctor.sh --deep                      # 环境体检
+bash scripts/build-desktop.sh dir                  # 重建 Server/CLI/插件运行时与 win-unpacked（DCODE_SKIP_PUBLISH=1 可选）
+```
+
+切换后候选若存在绝对路径 junction 异常，`sync-app.sh` + 一次 frozen install / 重新构建即可恢复；确认稳定前不要删除 `zcode.prev-<TS>`。
 
 ### 4.2 手工重建（脚本不可用时）
 
@@ -152,10 +172,11 @@ TS=$(date -u +%Y%m%dT%H%M%SZ)
 DEST="workbench/.work/zcode"          # 旧副本已在 2.5 改名为 zcode.prev-$TS
 mkdir -p "$DEST"
 
-# 复制参考快照，排除依赖与构建产物
+# 复制参考快照，排除依赖与缓存生成物（注意：不要排除 packages/desktop/build，它是安装包图标/资产源码！）
 (cd references/zcode && tar -cf - \
-  --exclude=node_modules --exclude=dist --exclude=build --exclude=out \
+  --exclude=node_modules --exclude=bundled-agents \
   --exclude=coverage --exclude=.turbo --exclude=.cache --exclude=.git \
+  --exclude='*.tsbuildinfo' \
   . ) | (cd "$DEST" && tar -xf -)
 
 # 同步 dcode UI，并注册到 pnpm workspace
@@ -167,13 +188,23 @@ bash workbench/scripts/sync-app.sh
 - 把 `workbench/apps/dcode-ui` 复制到 `<工作副本>/apps/dcode-ui`（先删旧 `src`/`dist`）；
 - 在 `pnpm-workspace.yaml` 的 `packages:` 下补 `  - apps/dcode-ui`（已存在则跳过）。
 
-手工重建时还要处理 lockfile：参考 `pnpm-lock.yaml` 不含 dcode UI 的 importer，
-直接 `--frozen-lockfile` 会报 `ERR_PNPM_OUTDATED_LOCKFILE`。两种做法：
+手工重建时必须保证 `apps/dcode-ui`、`apps/dcode-desktop` 已注册进 `pnpm-workspace.yaml`
+（`sync-app.sh` 会自动处理），并用统一锁文件脚本对齐 `pnpm-lock.yaml`：
 
-1. 复制当前工作副本的 `pnpm-lock.yaml`（与同一参考版本配套时最稳，离线可用）；
-2. 有网络时在候选内执行 `pnpm install --lockfile-only`，再执行 frozen 安装。
+```bash
+node scripts/core-lockfile.mjs prepare --work workbench/.work/zcode
+```
 
-不要把 lockfile 手工拼改；升级到新上游时，UI 依赖可能需要重新解析。
+规则（ADR-015）：
+- 锁文件基线保存在版本管理的 `workbench/lockfile/pnpm-lock.yaml` 与 `manifest.json`；
+- 只有当**参考 `pnpm-lock.yaml` 哈希**与 **dcode 相关 `package.json` / `.npmrc` 哈希**都与 manifest 匹配时，
+  才离线复用保存的锁文件；
+- 跨版本升级时**绝不复制旧工作副本的 `pnpm-lock.yaml`**，一律以当前参考锁文件为底执行
+  `pnpm install --lockfile-only` 合并 dcode importer 后更新 `workbench/lockfile/`。
+- 锁文件复用后再执行 `node scripts/workspace-install.mjs ensure --work workbench/.work/zcode`
+  （lockfile/manifest 与 `node_modules` 状态未变时自动跳过重复的 `pnpm install` 解析）。
+
+不要把 lockfile 手工拼改；`references/zcode/pnpm-lock.yaml` 保持只读。
 
 ## 5. 安装与构建
 
@@ -387,7 +418,7 @@ artifacts/upgrade/20261203T012345Z/
 {
   "startedAt": "2026-12-03T01:23:45Z",
   "finishedAt": "2026-12-03T01:35:00Z",
-  "refCommit": "a4b4445141eb7d3b3e99eada9292775383bfc44e",
+  "refCommit": "82a618d43999f50b22115cfba5d602ec2c6b9e8b",
   "candidatePath": "D:/开发工具/dcode/workbench/.work/upgrade-20261203T012345Z/candidate",
   "candidateRetained": true,
   "overallStatus": "success",
@@ -401,8 +432,8 @@ artifacts/upgrade/20261203T012345Z/
     }
   ],
   "versions": {
-    "coreVersion": "4.0.0",
-    "coreCommit": "a4b4445141eb7d3b3e99eada9292775383bfc44e",
+    "coreVersion": "4.2.0",
+    "coreCommit": "82a618d43999f50b22115cfba5d602ec2c6b9e8b",
     "coreSource": "zai-org/ZCode@main",
     "uiVersion": "0.4.0",
     "node": "v24.23.0",
@@ -419,25 +450,28 @@ artifacts/upgrade/20261203T012345Z/
 
 ```bash
 bash scripts/rehearse-upgrade.sh --help
-bash scripts/rehearse-upgrade.sh --skip-e2e   # 快速流水线，不含浏览器冒烟
-bash scripts/rehearse-upgrade.sh             # 完整流水线，含 e2e
+bash scripts/rehearse-upgrade.sh --online     # 首次跨版本升级：联网/优先缓存生成并保存 workbench/lockfile，预热 store
+bash scripts/rehearse-upgrade.sh --skip-e2e   # 离线快速流水线，不含浏览器冒烟
+bash scripts/rehearse-upgrade.sh             # 离线完整流水线，含 e2e
 bash scripts/rehearse-upgrade.sh --clean     # 成功后清理候选；失败仍保留
 ```
 
 行为约定：
 
-- 使用**当前锁定版本**（`references/zcode`），不访问网络；`pnpm install` 带
-  `--offline`，缺包会明确失败而不是悄悄下载；
+- 默认使用**当前锁定版本**（`references/zcode`），不访问网络；`pnpm install` 带
+  `--offline`，缺包会明确失败而不是悄悄下载；`--online` 仅用于首次跨版本升级，
+  会更新 `workbench/lockfile/` 并用 `--prefer-offline` 把新依赖 tarball 拉进本地 store；
 - 候选目录 `workbench/.work/upgrade-<UTC>/candidate`，同一秒冲突追加 `-2`、`-3`；
   不覆盖、不删除旧候选；
 - 从 `references/zcode` 复制时排除 `node_modules`、`dist`、`build`、`out`、
   `coverage`、`.turbo`、`.cache`、`.git` 等生成物；
-- 复制 `workbench/apps/dcode-ui` 到候选，并向候选 `pnpm-workspace.yaml` 增加
-  `  - apps/dcode-ui`；
-- 同版本演练时，候选 `pnpm-lock.yaml` 若缺少 dcode UI importer，会从当前工作副本
-  复制一份（含 `apps/dcode-ui` 的锁文件），保证 `--frozen-lockfile --offline` 可通过；
-- 构建顺序：server `tsup` → CLI `pnpm --filter "@zcode/cli..." build` →
+- 复制 `workbench/apps/dcode-ui` 与 `dcode-desktop` 到候选，并向候选 `pnpm-workspace.yaml` 增加
+  `  - apps/dcode-ui` 与 `  - apps/dcode-desktop`；
+- 候选 lockfile 统一由 `scripts/core-lockfile.mjs` 准备（优先离线复用 `workbench/lockfile`，
+  离线重算需加 `--online-lockfile` 或在 `--online` 下完成），**不再从旧工作副本复制 lockfile**；
+- 构建顺序：server `tsup` → CLI `pnpm --filter "@zcode/cli..." build`（含 core `tsc` 类型检查） →
   UI build + `dist/version.json` → 单测 → 可选 e2e；
+- 候选补丁并发回归（切换前也可单独跑）：`bash scripts/test-safe-tool-concurrency.sh --work <candidate路径>`；
 - 产物：`artifacts/upgrade/<UTC>/manifest.json`、`logs/<step>.log`、`e2e/`；
 - 退出码：0 成功；1 失败（保留现场）；2 参数/前置条件错误。
 
@@ -445,7 +479,7 @@ bash scripts/rehearse-upgrade.sh --clean     # 成功后清理候选；失败仍
 
 | 现象 | 原因 | 处理 | 关联 |
 | --- | --- | --- | --- |
-| `ERR_PNPM_OUTDATED_LOCKFILE` | 参考 lockfile 不含 `apps/dcode-ui` importer | 同版本演练复制当前工作副本 lockfile；跨版本先 `pnpm install --lockfile-only`（需网络） | — |
+| `ERR_PNPM_OUTDATED_LOCKFILE` | 改了 dcode `package.json` 依赖后未更新 `workbench/lockfile` | 运行 `node scripts/core-lockfile.mjs prepare --work workbench/.work/zcode` 更新并提交 `workbench/lockfile/`；跨版本升级加 `--online` | — |
 | `spawn cmake ENOENT` | ZCode dev 脚本要求 cmake/VS | 不要用 `pnpm dev:web`；直接 `tsup` + CLI build | EXP-0009 |
 | `Windows runtime host is missing` | 未设置 runtime host | `ZCODE_RUNTIME_HOST_PATH` 指向已安装 ZCode 的 exe | EXP-0009 |
 | runtime host `win32Error: 193` | CLI 未构建，回退到 tsx shim | 先 `pnpm --filter "@zcode/cli..." build` | EXP-0009 |

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import {
   computeRuntimeFingerprint,
+  computeRuntimeSourceToken,
   isRuntimeBuildCurrent,
   writeRuntimeBuildStamp,
 } from "./runtime-build-cache.mjs";
@@ -136,6 +137,32 @@ test("runtime cache invalidates when a bundled capability asset is missing", () 
         "SKILL.md",
       ),
     );
+    assert.equal(isRuntimeBuildCurrent({ root, wc }), false);
+  });
+});
+
+test("runtime source stat token tracks .md Skill changes and ignores unrelated upstream UI/test trees", () => {
+  withFixture(({ root, wc }) => {
+    // Unrelated upstream packages/ui, packages/web and packages/desktop/test are outside runtime closure.
+    write(join(wc, "packages", "ui", "src", "Button.tsx"), "export const Button = 1;\n");
+    write(join(wc, "packages", "desktop", "test", "case.test.ts"), "test('a', () => {});\n");
+    const baselineToken = computeRuntimeSourceToken({ root, wc });
+    writeRuntimeBuildStamp({ root, wc });
+    assert.equal(isRuntimeBuildCurrent({ root, wc }), true);
+
+    // Modifying unrelated upstream UI/web/desktop tests must NOT invalidate dcode runtime cache.
+    write(join(wc, "packages", "ui", "src", "Button.tsx"), "export const Button = 2;\n");
+    write(join(wc, "packages", "web", "src", "main.tsx"), "export const web = 1;\n");
+    write(join(wc, "packages", "desktop", "test", "case.test.ts"), "test('b', () => {});\n");
+    assert.equal(computeRuntimeSourceToken({ root, wc }), baselineToken);
+    assert.equal(isRuntimeBuildCurrent({ root, wc }), true);
+
+    // .md Skill asset (non-code extension) inside runtime tree must invalidate BOTH token and cache.
+    write(join(wc, "apps", "zcode-cli", "packages", "bundled-skills", "skills", "demo", "SKILL.md"), "# skill v1\n");
+    const withSkillToken = computeRuntimeSourceToken({ root, wc });
+    writeRuntimeBuildStamp({ root, wc });
+    write(join(wc, "apps", "zcode-cli", "packages", "bundled-skills", "skills", "demo", "SKILL.md"), "# skill v2\n");
+    assert.notEqual(computeRuntimeSourceToken({ root, wc }), withSkillToken);
     assert.equal(isRuntimeBuildCurrent({ root, wc }), false);
   });
 });
