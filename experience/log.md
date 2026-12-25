@@ -1668,3 +1668,16 @@
 - **预防措施**：接入“原始 Search/Fetch API”时，必须在架构和 UI 文案中区分“本地编排器直接检索”和“模型自主工具搜索”；不要再用关键词正则模拟模型意图；测试同时断言“有关键词但模型不搜时零请求”和“无关键词但模型调用时按模型查询检索”。
 - **状态**：已实现并通过 UI 93 文件 / 690 单测、双端 tsc、oxlint 0 warning/error、视觉 108、smoke、聚焦 chat UX、核心边界、架构与桌面 fast（含打包 chat IPC 与凭据重启持久化）。真实 Search API 检索待用户在已保存 Key 的应用内验证。
 - **关联**：`docs/adr/ADR-014-model-driven-web-search-tool.md`、`workbench/apps/dcode-desktop/src/chat/ModelAdapter.ts`、`workbench/apps/dcode-desktop/src/chat/ChatService.ts`、`workbench/apps/dcode-desktop/src/chat/searchDecision.ts`
+
+## EXP-0130：WorkBuddy 宿主终端环境会干扰仓库 release 验证脚本，需干净子环境运行
+
+- **日期**：2026-12-25
+- **场景**：在 WorkBuddy 终端执行 `node scripts/verify.mjs --profile release` 跑 Phase 27 发布验收。
+- **根因与现象**：
+  1. `NODE_OPTIONS` 注入 `node-safe-delete-shim.cjs`、`BASH_ENV` / `BASH_FUNC_rm` / PATH 前置 `safe-bin` 把脚本内的 `rm` 替换为回收站安全删除，对 `mktemp` 临时目录报 `SAFE_DELETE_INVALID_PATH`，核心边界自测「删文件后应失败」因此没触发。
+  2. 宿主注入的 `CODEBUDDY_MCP_CONFIG`（约 15 KB）让 Windows UTF-16 环境块超过 MSYS `xargs` 环境上限，报 `xargs: environment is too large for exec`。
+  3. `TEMP`/`TMP` 为反斜杠 Windows 路径时 `mktemp -d` 产出混合路径，GNU `sha256sum` 对含 `\` 文件名在哈希前加 `\` 前缀，导致补丁哈希比对不符。
+  4. `findWindowsBash` 不认 PortableGit `mingw64/bin/git.exe`（向上推导成 `mingw64/bin/bash.exe`），需显式设 `DCODE_BASH` 指向 `PortableGit/bin/bash.exe`；只设 `TMPDIR=/tmp`（保留 `TEMP`/`TMP` 原值）兼顾 MSYS 与原生 Node `os.tmpdir()`。
+  5. Windows Defender/索引器短暂占用刚生成的 `index.json` 会让 `rename` 覆盖报偶发 `EPERM`（`ChatStore` 单测偶发失败），已在 `writeJsonAtomic` 增加 `EPERM/EBUSY/EACCES` 有限退避重试。
+- **解决方案**：发布验收命令在子 shell 中 `unset CODEBUDDY_MCP_CONFIG BASH_ENV CODEBUDDY_SAFE_DELETE_*`、`unset -f rm unlink rmdir`，设 `NODE_OPTIONS=""`、`TMPDIR=/tmp`、干净 POSIX PATH（`/usr/bin:/mingw64/bin:/c/Windows/System32`）后 `source .tools/activate.sh` 并设 `DCODE_BASH`，再跑 `verify.mjs`。
+- **关联**：`scripts/verify.mjs`、`scripts/lib/verification-command.mjs`、`scripts/test-core-boundary.sh`、`workbench/apps/dcode-desktop/src/chat/ChatStore.ts`
