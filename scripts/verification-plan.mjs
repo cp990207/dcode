@@ -177,9 +177,9 @@ const CANONICAL_ORDER = [
   "core-boundary-tests",
   "core-boundary",
   "core-runtime",
-  "doctor-test",
   "desktop-build",
   "desktop-test",
+  "doctor-test",
   "build-ui",
   "smoke",
   "ux",
@@ -450,7 +450,6 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [], b
     const releaseIds = [
       "diff-check",
       "pipeline-tests",
-      "doctor-test",
       "ui-unit",
       "ui-typecheck",
       "lint",
@@ -459,6 +458,7 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [], b
       "core-runtime",
       "core-boundary",
       "desktop-build",
+      "doctor-test",
       "desktop-refinement",
       "smoke",
       "ux",
@@ -522,8 +522,8 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [], b
     }
     const order = [
       "diff-check", "ui-unit", "ui-typecheck", "lint", "architecture",
-      "core-boundary-tests", "core-boundary", "pipeline-tests", "core-runtime", "doctor-test",
-      "build-ui", "smoke", "ux",
+      "core-boundary-tests", "core-boundary", "pipeline-tests", "core-runtime",
+      "build-ui", "doctor-test", "smoke", "ux",
     ];
     return attachMeta(order.filter((id) => selected.has(id)).map((id) => selected.get(id)));
   }
@@ -558,7 +558,7 @@ export function selectVerificationPlan({ profile = "merge", changedFiles = [], b
 
   const mergeOrder = [
     "diff-check", "pipeline-tests", "ui-unit", "ui-typecheck", "lint", "architecture",
-    "core-boundary-tests", "core-boundary", "core-runtime", "doctor-test", "desktop-build", "build-ui",
+    "core-boundary-tests", "core-boundary", "core-runtime", "desktop-build", "build-ui", "doctor-test",
     "smoke", "ux", "visual", "provider", "resilience", "tool-liveness", "redesign",
     "desktop-refinement", "desktop-test",
   ];
