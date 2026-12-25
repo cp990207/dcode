@@ -74,7 +74,7 @@ const TARGETS = [
   { name: "statusbar-stats", path: "/?visual=statusbar", selector: ".statusbar" },
   { name: "statusbar-runtime", path: "/?visual=statusbar-running", selector: ".statusbar" },
   { name: "chat-home", path: "/?chatVisual=home", selector: ".chat-home", chatMock: true },
-  { name: "chat-thread", path: "/?chatVisual=thread", selector: ".chat-thread", chatMock: true, readyText: "云城美术馆" },
+  { name: "chat-thread", path: "/?chatVisual=thread", selector: ".chat-thread", chatMock: true, readyText: "云城美术馆", suppressComposerHalo: true },
   { name: "chat-sources", path: "/?chatVisual=thread", selector: ".chat-source-drawer", waitSelector: ".chat-citation", chatMock: true, readyText: "云城美术馆", openSources: true },
 ];
 
@@ -235,6 +235,9 @@ async function capture(page, target, theme, viewport, directory) {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
+  if (target.suppressComposerHalo) {
+    await page.addStyleTag({ content: ".chat-composer{box-shadow:none!important;border-color:var(--border-subtle)!important}" });
+  }
   if (target.scrollTop === 0) {
     await page.addStyleTag({ content: ".jump-to-bottom{display:none!important}" });
     await page.evaluate(() => {
