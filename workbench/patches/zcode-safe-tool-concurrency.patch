@@ -1,8 +1,36 @@
+diff --git a/apps/zcode-cli/docs/design/v2/loop/architecture.md b/apps/zcode-cli/docs/design/v2/loop/architecture.md
+index 5f0551d..340ac00 100644
+--- a/apps/zcode-cli/docs/design/v2/loop/architecture.md
++++ b/apps/zcode-cli/docs/design/v2/loop/architecture.md
+@@ -370,7 +370,7 @@ interface ToolScheduleItem {
+ ### 5.2 调度规则
+ 
+ 1. **Read-only / concurrentSafe 工具可以并行**：`Read`, `Glob`, `Grep`、`WebSearch`，以及 metadata 明确声明 `concurrentSafe: true` 的工具；只有 `WebSearch` handler 内部的 provider-native `web_search` side request 不进入本地 tool 调度
+-2. **Write / destructive / 非 concurrentSafe 工具必须串行**：例如 `Write`, `Edit`, `Bash`
++2. **Write / destructive / 非 concurrentSafe 工具必须串行**：例如 `Write`, `Edit`，以及未通过动态安全准入的 `Bash`
+ 3. **依赖必须先执行**：如果 Tool B 依赖 Tool A 的结果，B 必须在 A 之后
+ 4. **Pending Permission 阻塞**：如果有未批准的权限请求，阻塞相关工具
+ 5. **调度必须被消费**：runtime 必须调用 `executor.executeSchedule(toolCalls, schedule, { signal })`，不能忽略 schedule 后用全量 `executeBatch`
+diff --git a/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md b/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
+index b90eb70..3916fdc 100644
+--- a/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
++++ b/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
+@@ -122,6 +122,8 @@ stateDiagram-v2
+ 
+ - `readOnly && sideEffectScope === "none"` 通常可并行。
+ - `concurrentSafe: true` 可并行。
++- Bash 的运行时只读能力可提供 `concurrentSafe: true`，但只有无匹配 `PreToolUse` hook、权限服务有效判定 `allow`、非显式后台且不含目录变更时才接入调度；其他 Bash 保持串行。
++- 同组并行前台的 Bash 禁用超时自动转后台；显式后台与串行调用沿用既有独立后台生命周期。
+ - `concurrentSafe: false`、`destructive: true` 或 workspace/system/git/network 副作用通常串行。
+ - `maxConcurrency` 会把过大的并行组拆成多个批次。
+ 
+diff --git a/apps/zcode-cli/docs/design/v2/tool/00-tool-change-chain.md b/apps/zcode-cli/docs/design/v2/tool/00-tool-change-chain.md
+index 1afec4d..21ac499 100644
 --- a/apps/zcode-cli/docs/design/v2/tool/00-tool-change-chain.md
 +++ b/apps/zcode-cli/docs/design/v2/tool/00-tool-change-chain.md
-@@ -1,4 +1,26 @@
+@@ -1,5 +1,27 @@
  # Tool Change Chain Spec
-+
+ 
 +## 只读 Bash 动态安全并发（2026-12-21）
 +
 +Bash 的静态 metadata 仍为 `concurrentSafe: false`，但调度阶段现在消费同一份动态只读能力：
@@ -24,12 +52,15 @@
 +- 项目 ask/deny 或权限服务其他非 allow 结论不采用动态并发。
 +- `maxConcurrency`、batch 事件、结果顺序、权限执行链与 V4 投影不变；`ToolCallScheduled.canRunParallel` 反映真实分组。
 +- 回归：`bash-permission.test.ts`、`runtime-tool-loop.test.ts`（安全组实际重叠、写工具后置、目录变更、显式后台、自动后台禁用、hook/ask/deny/yolo/并发上限回退）。
- 
++
  工具 schema、顺序与描述是固定字节（tools 段字节进入缓存前缀）：`@zcode/contracts` 里的工具 JSON Schema 都由
  `toToolJsonSchema` 生成，规则见下面「工具 JSON Schema 生成」；core 里的会话控制工具与 ReadTopicResource 直接调用
+ zod 的 `toJSONSchema`，ReplyToChannel 的输入 schema 是手写的。属性声明顺序不变；ToolSearch 输入 schema 走同一入口。
+diff --git a/apps/zcode-cli/docs/design/v2/tool/04-bash.md b/apps/zcode-cli/docs/design/v2/tool/04-bash.md
+index b8ba683..32d51a0 100644
 --- a/apps/zcode-cli/docs/design/v2/tool/04-bash.md
 +++ b/apps/zcode-cli/docs/design/v2/tool/04-bash.md
-@@ -124,7 +124,9 @@
+@@ -124,7 +124,9 @@ provider-visible output 以本文“模型 result 映射规则”为基线。
  核心流程：
  
  1. 校验输入 schema；然后 `validateInput` 拦截前台长 sleep（见下面「前台 sleep 拦截」），在 hook 与权限之前。
@@ -40,7 +71,7 @@
  3. 解析命令用于权限匹配。复杂、不可解析或可疑命令默认进入 ask。
  4. 根据 sandbox 配置、排除规则和 `dangerouslyDisableSandbox` 决定是否 sandbox。
  5. 将 session cwd 规范化为绝对路径并作为命令工作目录；Bash tool 输入不接受自定义 `cwd`。
-@@ -213,7 +215,8 @@
+@@ -226,7 +228,8 @@ commit/PR 末尾附加署名行：ZCode 不下发署名行。
  `Bash` 是动态权限工具：
  
  - `isReadOnly(input)` 通过命令解析和 readonly validation 判断。
@@ -50,46 +81,28 @@
  - command permission 支持 exact、prefix、wildcard。
  - compound command 必须拆分子命令，任一子命令匹配 hook 或 deny 规则都要触发。
  - 无法安全解析、过于复杂、包含危险语义时 fail closed 到 ask。
---- a/apps/zcode-cli/docs/design/v2/loop/architecture.md
-+++ b/apps/zcode-cli/docs/design/v2/loop/architecture.md
-@@ -370,7 +370,7 @@
- ### 5.2 调度规则
- 
- 1. **Read-only / concurrentSafe 工具可以并行**：`Read`, `Glob`, `Grep`、`WebSearch`，以及 metadata 明确声明 `concurrentSafe: true` 的工具；只有 `WebSearch` handler 内部的 provider-native `web_search` side request 不进入本地 tool 调度
--2. **Write / destructive / 非 concurrentSafe 工具必须串行**：例如 `Write`, `Edit`, `Bash`
-+2. **Write / destructive / 非 concurrentSafe 工具必须串行**：例如 `Write`, `Edit`，以及未通过动态安全准入的 `Bash`
- 3. **依赖必须先执行**：如果 Tool B 依赖 Tool A 的结果，B 必须在 A 之后
- 4. **Pending Permission 阻塞**：如果有未批准的权限请求，阻塞相关工具
- 5. **调度必须被消费**：runtime 必须调用 `executor.executeSchedule(toolCalls, schedule, { signal })`，不能忽略 schedule 后用全量 `executeBatch`
---- a/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
-+++ b/apps/zcode-cli/docs/design/v2/loop/output-state-rotation.md
-@@ -122,6 +122,8 @@
- 
- - `readOnly && sideEffectScope === "none"` 通常可并行。
- - `concurrentSafe: true` 可并行。
-+- Bash 的运行时只读能力可提供 `concurrentSafe: true`，但只有无匹配 `PreToolUse` hook、权限服务有效判定 `allow`、非显式后台且不含目录变更时才接入调度；其他 Bash 保持串行。
-+- 同组并行前台的 Bash 禁用超时自动转后台；显式后台与串行调用沿用既有独立后台生命周期。
- - `concurrentSafe: false`、`destructive: true` 或 workspace/system/git/network 副作用通常串行。
- - `maxConcurrency` 会把过大的并行组拆成多个批次。
- 
+diff --git a/apps/zcode-cli/packages/core/src/hooks/runner.ts b/apps/zcode-cli/packages/core/src/hooks/runner.ts
+index c972ad7..6674b23 100644
 --- a/apps/zcode-cli/packages/core/src/hooks/runner.ts
 +++ b/apps/zcode-cli/packages/core/src/hooks/runner.ts
-@@ -50,6 +50,12 @@
- 
-   register(hook: HookRegistration): void {
+@@ -52,6 +52,12 @@ export class InMemoryHookRunner implements HookRunner {
      this.hooks.push(hook);
-+  }
-+
+   }
+ 
 +  hasMatchingHooks(event: HookEventName, options: HookRunOptions = {}): boolean {
 +    return this.hooks.some(
 +      (hook) => hook.event === event && matchesAnyHookMatcher(options, hook.matcher),
 +    );
-   }
- 
++  }
++
    async run(input: HookInput, options: HookRunOptions = {}): Promise<HookRunResult> {
+     const matchingHooks = this.hooks.filter(
+       (hook) => hook.event === input.hookEventName && matchesAnyHookMatcher(options, hook.matcher),
+diff --git a/apps/zcode-cli/packages/core/src/hooks/types.ts b/apps/zcode-cli/packages/core/src/hooks/types.ts
+index a34f4cc..38af330 100644
 --- a/apps/zcode-cli/packages/core/src/hooks/types.ts
 +++ b/apps/zcode-cli/packages/core/src/hooks/types.ts
-@@ -91,6 +91,8 @@
+@@ -91,6 +91,8 @@ export interface HookRunResult {
  
  export interface HookRunner {
    run(input: HookInput, options?: HookRunOptions): Promise<HookRunResult>;
@@ -98,6 +111,8 @@
  }
  
  export interface HookRunnerOptions {
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/tools.ts b/apps/zcode-cli/packages/core/src/runtime/methods/tools.ts
+index 8e2cddb..ce74cd1 100644
 --- a/apps/zcode-cli/packages/core/src/runtime/methods/tools.ts
 +++ b/apps/zcode-cli/packages/core/src/runtime/methods/tools.ts
 @@ -1,4 +1,5 @@
@@ -106,7 +121,7 @@
    RewindScope,
    SessionEventType,
    getCurrentTraceContext,
-@@ -34,26 +35,95 @@
+@@ -32,26 +33,95 @@ import type {
  } from "../types.js";
  import type { AgentRuntimeInternal } from "../internal.js";
  import { createMcpToolDisplay } from "../../tool/executor/result-display.js";
@@ -207,7 +222,7 @@
      };
    });
  
-@@ -66,11 +136,15 @@
+@@ -64,11 +134,15 @@ export async function executeTools(
    schedule: ToolSchedule,
    options?: ExecuteToolsOptions,
  ): Promise<ExecuteToolsResult> {
@@ -223,6 +238,20 @@
    }));
    const traceContext = options?.traceContext ?? getCurrentTraceContext() ?? this.rootTraceContext;
    const events: SessionEvent[] = [];
+diff --git a/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts b/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
+index 806eecc..9fa8250 100644
+--- a/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
++++ b/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
+@@ -638,6 +638,7 @@ async function executeToolCallImpl(
+         memoryRoot: deps.getMemoryRoot?.(),
+         runtimeScope: deps.runtimeScope,
+         syncSubagent: deps.syncSubagent,
++        disableAutoBackground: toolCall.disableAutoBackground,
+         providerVisibleToolNames: deps.registry
+           .list()
+           .filter((name) => deps.registry.getMetadata(name)?.providerVisible !== false),
+diff --git a/apps/zcode-cli/packages/core/src/tool/executor/permission-capability.ts b/apps/zcode-cli/packages/core/src/tool/executor/permission-capability.ts
+index 3a3f9eb..9555db3 100644
 --- a/apps/zcode-cli/packages/core/src/tool/executor/permission-capability.ts
 +++ b/apps/zcode-cli/packages/core/src/tool/executor/permission-capability.ts
 @@ -1,13 +1,17 @@
@@ -245,19 +274,11 @@
    const runtimeCapability = entry.resolvePermissionCapability?.(input, context);
    return {
      ...entry.metadata,
---- a/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
-+++ b/apps/zcode-cli/packages/core/src/tool/executor/call-runner.ts
-@@ -622,6 +622,7 @@
-         memoryRoot: deps.getMemoryRoot?.(),
-         runtimeScope: deps.runtimeScope,
-         syncSubagent: deps.syncSubagent,
-+        disableAutoBackground: toolCall.disableAutoBackground,
-         providerVisibleToolNames: deps.registry
-           .list()
-           .filter((name) => deps.registry.getMetadata(name)?.providerVisible !== false),
+diff --git a/apps/zcode-cli/packages/core/src/tool/executor/permission-rules-persistence.ts b/apps/zcode-cli/packages/core/src/tool/executor/permission-rules-persistence.ts
+index bbba239..3cc32c2 100644
 --- a/apps/zcode-cli/packages/core/src/tool/executor/permission-rules-persistence.ts
 +++ b/apps/zcode-cli/packages/core/src/tool/executor/permission-rules-persistence.ts
-@@ -17,7 +17,7 @@
+@@ -17,7 +17,7 @@ import { applyPermissionUpdates } from "./permission-rules.js";
  import type { ToolExecutorDeps } from "./types.js";
  
  export async function loadProjectPermissionRuleset(
@@ -266,9 +287,11 @@
  ): Promise<PermissionRuleset | null> {
    if (!deps.sessionStore) return null;
    const session = await deps.sessionStore.getSession(deps.sessionId);
+diff --git a/apps/zcode-cli/packages/core/src/tool/handlers/bash.ts b/apps/zcode-cli/packages/core/src/tool/handlers/bash.ts
+index 056cf2e..1d65165 100644
 --- a/apps/zcode-cli/packages/core/src/tool/handlers/bash.ts
 +++ b/apps/zcode-cli/packages/core/src/tool/handlers/bash.ts
-@@ -141,7 +141,20 @@
+@@ -141,7 +141,20 @@ export function resolveBashPermissionCapability(
    if (dialect === "cmd" || dialect === "legacy-shell") {
      if (!command || !isCmdShellReadOnlyCommand(command, context)) return undefined;
    } else if (!command || !isRuntimeReadOnlyBashCommand(command, context)) return undefined;
@@ -289,7 +312,7 @@
      destructive: false,
      needsApproval: false,
      readOnly: true,
-@@ -207,7 +220,8 @@
+@@ -207,7 +220,8 @@ async function executeBashHandler(
      processLog,
    );
    // 闲时后台归属由 Runtime 生命周期保留，Bash 复用普通显式/超时后台路径。
@@ -299,9 +322,11 @@
    const backgroundLifecyclePort = supportsBashBackgroundLifecycle(executionPort)
      ? executionPort
      : undefined;
+diff --git a/apps/zcode-cli/packages/core/src/tool/types.ts b/apps/zcode-cli/packages/core/src/tool/types.ts
+index c194a78..0fbf293 100644
 --- a/apps/zcode-cli/packages/core/src/tool/types.ts
 +++ b/apps/zcode-cli/packages/core/src/tool/types.ts
-@@ -271,6 +271,8 @@
+@@ -288,6 +288,8 @@ export interface ToolExecutionContext {
    runtimeScope?: ToolRuntimeScope;
    /** 本 runtime 是前台启动的子代理；后台 Bash 据此说明最终回复之后不会再有通知。 */
    syncSubagent?: boolean;
@@ -310,7 +335,7 @@
    providerVisibleToolNames?: readonly string[];
    sessionId: SessionId;
    turnId?: TurnId;
-@@ -549,6 +551,8 @@
+@@ -566,6 +568,8 @@ export interface ToolPersistedModelContentInput {
  export interface ToolRuntimePermissionCapability {
    userApprovalRule?: string;
    allowedInPlanMode?: boolean;
@@ -319,7 +344,7 @@
    destructive?: boolean;
    needsApproval?: boolean;
    readOnly?: boolean;
-@@ -653,6 +657,7 @@
+@@ -671,6 +675,7 @@ export interface ExecutableToolCall {
    id: string;
    name: string;
    input: unknown;
@@ -327,9 +352,11 @@
  }
  
  // -----------------------------------------------
+diff --git a/apps/zcode-cli/packages/core/tests/bash-permission.test.ts b/apps/zcode-cli/packages/core/tests/bash-permission.test.ts
+index 1f30312..11d7542 100644
 --- a/apps/zcode-cli/packages/core/tests/bash-permission.test.ts
 +++ b/apps/zcode-cli/packages/core/tests/bash-permission.test.ts
-@@ -114,9 +114,42 @@
+@@ -120,9 +120,42 @@ describe("bash runtime permission capability", () => {
    it("keeps display classification separate from read-only and concurrency helpers", () => {
      expect(isBashInputReadOnly({ command: "ls" })).toBe(true);
      expect(isBashInputConcurrencySafe({ command: "ls" })).toBe(true);
@@ -372,9 +399,11 @@
      expect(isBashInputReadOnly({ command: "find . -exec rm {} \\;" })).toBe(false);
      expect(isBashInputReadOnly({ command: "ls $(touch out.txt)" })).toBe(false);
      expect(isBashInputConcurrencySafe({ command: "ls $(touch out.txt)" })).toBe(false);
+diff --git a/apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts b/apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts
+index 67bbefd..ed2a0a8 100644
 --- a/apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts
 +++ b/apps/zcode-cli/packages/core/tests/hook-runner-lifecycle.test.ts
-@@ -46,6 +46,40 @@
+@@ -46,6 +46,40 @@ function lifecyclePayload(event: SessionEvent | undefined): HookRunLifecyclePayl
  }
  
  describe("Hook runner lifecycle", () => {
@@ -415,9 +444,11 @@
    it("groups visible hooks under one invocation with one terminal event per execution", async () => {
      const events: SessionEvent[] = [];
      const runner = createInMemoryHookRunner({
+diff --git a/apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts b/apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts
+index ddb2ade..39c166a 100644
 --- a/apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts
 +++ b/apps/zcode-cli/packages/core/tests/runtime-tool-loop.test.ts
-@@ -15328,6 +15328,495 @@
+@@ -16486,6 +16486,495 @@ describe("AgentRuntime tool loop", () => {
      });
    });
  

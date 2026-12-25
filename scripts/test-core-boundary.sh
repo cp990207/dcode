@@ -4,7 +4,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHECKER="$ROOT/scripts/verify-core-boundary.sh"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d /tmp/dcode-core-boundary.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 PATCH_MANIFEST="$TMP/core-patches.sha256"
 : > "$PATCH_MANIFEST"

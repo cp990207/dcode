@@ -81,3 +81,10 @@ ADR-001/ADR-002 默认要求核心只读；本轮属于确实需要修改核心�
 - 独立验证者复跑验收并返回 JSON 判定。
 
 失败信号：把非只读 Bash 放进并行组、hook 改写后仍按原安全分组执行、补丁未应用却通过核心边界校验。
+
+## 4.2.0 复核补充（2026-12-25，ADR-015）
+
+- ZCode 内核升级至 `82a618d43999`（4.2.0）时，补丁上下文按 4.2.0 原文件重新生成（语义增删行与 4.0 补丁逐行一致，零行号偏移），并更新 `workbench/patches/core-patches.sha256` 精确哈希。
+- 4.2.0 中 Bash 静态 `metadata.concurrentSafe` 仍为 `false`，流式提前执行器 `streaming-tool-coordinator.ts` 的 `shouldExecuteToolDuringStream` 要求静态 `metadata.readOnly && metadata.concurrentSafe`，不会绕过 `scheduleTools` 的权限/hook 准入并行 Bash。
+- 修复 `test-safe-tool-concurrency.sh` 筛选正则漏掉 `falls back to serial Bash scheduling when permission rules cannot be loaded`（权限规则读取失败回退串行 fail-closed）的问题，并支持 `--work DIR` 供候选演练直接验证。
+- 回滚方案不变：移除补丁与清单条目、重建工作副本与运行时。

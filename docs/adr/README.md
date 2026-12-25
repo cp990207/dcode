@@ -20,6 +20,8 @@
 | ADR-012 | [无工作区对话与网页检索](ADR-012-workspace-free-chat.md) | ✅ 接受 | 2026-12-24 |
 | ADR-013 | [独立搜索凭据与安全存储](ADR-013-standalone-search-credentials.md) | ✅ 接受 | 2026-12-24 |
 | ADR-014 | [模型工具调用驱动的按需网页搜索](ADR-014-model-driven-web-search-tool.md) | ✅ 接受 | 2026-12-24 |
+| ADR-015 | [ZCode 运行时内核升级至 4.2.0 与可复现锁文件基线](ADR-015-zcode-4.2.0-runtime-upgrade.md) | ✅ 接受 | 2026-12-25 |
+| ADR-016 | [五分钟日常打包验证门禁与分层缓存策略](ADR-016-five-minute-package-verification.md) | ✅ 接受 | 2026-12-25 |
 
 ## 模板
 

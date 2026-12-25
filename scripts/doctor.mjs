@@ -81,9 +81,9 @@ function run(command, commandArgs, timeout = 15000) {
   });
 }
 
-function runShell(command, timeout = 15000) {
+function runShell(command, timeout = 15000, cwd = ROOT) {
   try {
-    return { status: 0, stdout: execSync(command, { cwd: ROOT, encoding: "utf8", timeout }) };
+    return { status: 0, stdout: execSync(command, { cwd, encoding: "utf8", timeout }) };
   } catch (error) {
     return {
       status: typeof error.status === "number" ? error.status : 1,
@@ -124,11 +124,12 @@ add(
   `${process.version}${nodeMajor >= 24 ? "" : "（需要 ≥ 24）"}`,
 );
 
-const pnpm = runShell("pnpm -v");
-const pnpmVersion = pnpm.status === 0 ? pnpm.stdout.trim() : "";
+// Query inside the work copy so corepack resolves packageManager (pnpm@10.33.2) rather than root's default.
+const pnpm = runShell("pnpm -v", 15000, existsSync(WORK) ? WORK : ROOT);
+const pnpmVersion = pnpm.status === 0 ? pnpm.stdout.trim().split(/\r?\n/).pop() : "";
 add(
   "pnpm",
-  "pnpm",
+  "pnpm（工作副本）",
   pnpmVersion ? "ok" : "warn",
   pnpmVersion || "未找到（无法构建，但不影响已构建产物运行）",
 );

@@ -452,3 +452,92 @@ test("CLI supports --report, --fresh and --no-cache and rejects unknown argument
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.stderr, /unknown argument/);
 });
+
+test("cache critical policy separates local dir/fast runs from compressed installers and full regression", async () => {
+  const mod = await import("./lib/verification-cache.mjs");
+  {
+    assert.equal(mod.isReleaseCritical({ id: "desktop-build", command: "bash scripts/build-desktop.sh dir", env: { DCODE_SKIP_PUBLISH: "1" } }), false);
+    assert.equal(mod.isReleaseCritical({ id: "desktop-build", command: "bash scripts/build-desktop.sh zip dir", env: { DCODE_SKIP_PUBLISH: "1" } }), true);
+    assert.equal(mod.isReleaseCritical({ id: "desktop-build", command: "bash scripts/build-desktop.sh dir", env: {} }), true);
+    assert.equal(mod.isReleaseCritical({ id: "desktop-build", command: "bash scripts/build-desktop.sh", env: { DCODE_SKIP_PUBLISH: "1" } }), true);
+    assert.equal(mod.isReleaseCritical({ id: "desktop-build", command: "node runner.mjs desktop-build" }), true);
+    assert.equal(mod.isReleaseCritical({ id: "build-ui", command: "bash scripts/build-dcode-ui.sh" }), false);
+    assert.equal(mod.isReleaseCritical({ id: "desktop-test", command: "bash scripts/test-desktop.sh --fast --skip-unit" }), false);
+    assert.equal(mod.isReleaseCritical({ id: "desktop-test", command: "bash scripts/test-desktop.sh --skip-unit" }), true);
+  }
+});
+
+test("cache output sentinels block reuse when declared artifacts are deleted or modified", async (t) => {
+  const { findCachedEvidence, writeCacheEntry } = await import("./lib/verification-cache.mjs");
+  const { root } = fixture(t);
+  const evidenceDirectory = join(root, "artifacts", "verification");
+  const runDir = join(evidenceDirectory, "runs", "fixture-run");
+  mkdirSync(runDir, { recursive: true });
+  const logPath = join(runDir, "01-build-ui.log");
+  writeFileSync(logPath, "build ok\n");
+  const logSha = createHash("sha256").update(readFileSync(logPath)).digest("hex");
+  const reportPath = join(runDir, "report.json");
+  const sentinelRel = "out-cache-test/sentinel.txt";
+  const sentinelAbs = join(root, sentinelRel);
+  write(join(root, ".gitignore"), "out-cache-test/\n");
+  write(sentinelAbs, "artifact-v1\n");
+  const cacheKey = "cache-key-sentinel-test";
+  const record = {
+    id: "build-ui",
+    cacheKey,
+    status: "passed",
+    exitCode: 0,
+    logSha256: logSha,
+    logPath,
+    outputTail: "build ok\n",
+    durationMs: 10,
+    endedAt: new Date().toISOString(),
+    evidence: { reportPath },
+  };
+  writeFileSync(reportPath, JSON.stringify({ status: "passed", runId: "fixture-run", steps: [record] }));
+  writeCacheEntry({ evidenceDirectory, cacheKey, step: record, cacheOutputs: [sentinelRel], root });
+
+  const lookup = () => findCachedEvidence({ evidenceDirectory, cacheKey, releaseCritical: false, cacheRelease: false, cacheOutputs: [sentinelRel], root });
+  assert.ok(lookup().entry, "matching sentinel should allow reuse");
+
+  writeFileSync(sentinelAbs, "artifact-v2-changed\n");
+  assert.equal(lookup().entry, null);
+  assert.equal(lookup().reason, "cache-outputs-changed-or-missing");
+
+  writeFileSync(sentinelAbs, "artifact-v1\n");
+  rmSync(sentinelAbs);
+  assert.equal(lookup().entry, null, "deleted artifact must force a fresh run");
+});
+
+test("sanitizeHostShellEnvironment strips WorkBuddy shell shims and preserves toolchain TEMP", async (t) => {
+  const { sanitizeHostShellEnvironment, findWindowsBash: findBash } = await import("./lib/verification-command.mjs");
+  const { root } = fixture(t);
+  const bashExe = join(root, "PortableGit", "bin", "bash.exe");
+  write(bashExe, "");
+  const env = {
+    PATH: `D://workbuddy//sandbox-center-runtime-kit//shim//safe-bin;${join(root, "PortableGit", "mingw64", "bin")};C://Windows//System32`,
+    TEMP: "C://Users//test//AppData//Local//Temp",
+    TMP: "C://Users//test//AppData//Local//Temp",
+    BASH_ENV: "C://shim//bash-env.sh",
+    "BASH_FUNC_rm%%": "() { echo shim; }",
+    CODEBUDDY_SAFE_DELETE_ENABLED: "1",
+    CODEBUDDY_MCP_CONFIG: "x".repeat(15000),
+    NODE_OPTIONS: '--require="D:/shim/sandbox-center-runtime-kit/node-language-shim.cjs" --max-old-space-size=4096',
+  };
+  const clean = sanitizeHostShellEnvironment(env, "win32");
+  assert.equal(clean.BASH_ENV, undefined);
+  assert.equal(clean["BASH_FUNC_rm%%"], undefined);
+  assert.equal(clean.CODEBUDDY_MCP_CONFIG, undefined);
+  assert.equal(clean.CODEBUDDY_SAFE_DELETE_ENABLED, undefined);
+  assert.equal(clean.TEMP, env.TEMP);
+  assert.equal(clean.TMPDIR, "/tmp");
+  assert.equal(clean.NODE_OPTIONS, "--max-old-space-size=4096");
+  assert.ok(!clean.PATH.includes("safe-bin"));
+
+  // PortableGit mingw64/bin layout resolves to PortableGit/bin/bash.exe even without DCODE_BASH.
+  const gitExe = join(root, "PortableGit", "mingw64", "bin", "git.exe");
+  write(gitExe, "");
+  mkdirSync(dirname(bashExe), { recursive: true });
+  writeFileSync(bashExe, "");
+  assert.equal(findBash({ PATH: dirname(gitExe) }), bashExe);
+});

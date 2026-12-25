@@ -1,17 +1,19 @@
 diff --git a/packages/desktop/scripts/prepare-agent-node-bundle.mjs b/packages/desktop/scripts/prepare-agent-node-bundle.mjs
-index f3bb9c5..68e2edf 100644
+index f3bb9c5..ab1c669 100644
 --- a/packages/desktop/scripts/prepare-agent-node-bundle.mjs
 +++ b/packages/desktop/scripts/prepare-agent-node-bundle.mjs
-@@ -378,8 +378,20 @@ function buildCliBundle() {
+@@ -378,8 +378,22 @@ function buildCliBundle() {
  }
  
  function buildOfficialPluginRuntimes() {
 +  // 默认非 Turbo 且目标为当前平台时，buildCliBundle() 已通过
 +  // requiredDevPluginRuntimeBuilds 构建并验证同一批插件；这里再构建会重复耗时。
-+  // bootstrap 未走该清单，Turbo 图未显式保证全部插件，跨平台目标也保留原构建。
++  // bootstrap 未走该清单，Turbo 图未显式保证全部插件；PREBUILT=1 跳过插件构建只校验入口；
++  // 跨平台目标也保留原构建。
 +  const pluginRuntimesBuiltByCli =
 +    !isBootstrapWithRemote &&
 +    process.env.ZCODE_DESKTOP_AGENT_BUILD_MODE !== "turbo" &&
++    process.env.ZCODE_DESKTOP_AGENT_PREBUILT !== "1" &&
 +    platformKey === `${process.platform}-${process.arch}`;
    for (const plugin of officialPluginPackages) {
      if (!plugin.requiresRuntime) continue;
@@ -23,7 +25,7 @@ index f3bb9c5..68e2edf 100644
      console.log(`[prepare:agent-bundle] building ${plugin.packageName} runtime ...`);
      if (isBootstrapWithRemote) {
        buildOfficialPluginRuntimeForBootstrap(plugin);
-@@ -432,6 +444,20 @@ function assertOfficialPluginRuntime(plugin) {
+@@ -432,6 +446,20 @@ function assertOfficialPluginRuntime(plugin) {
  }
  
  async function stageBundle() {

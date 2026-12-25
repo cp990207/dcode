@@ -11,6 +11,8 @@
 # 选项：
 #   --skip-e2e      跳过跨进程冒烟（其余步骤照常执行）
 #   --skip-install  跳过 pnpm install（假设候选已有 node_modules）
+#   --online-lockfile 允许联网重算候选 lockfile（不保存到 workbench/lockfile）
+#   --online        首次跨版本升级：联网/优先缓存重算并保存 workbench/lockfile，安装用 --prefer-offline 预热 store
 #   --keep          保留候选工作副本（默认）
 #   --clean         演练成功后删除候选工作副本；失败时仍保留
 #   -h, --help      显示本帮助
@@ -24,19 +26,22 @@ UI_SRC="$ROOT/workbench/apps/dcode-ui"
 DESKTOP_SRC="$ROOT/workbench/apps/dcode-desktop"
 WORK_BASE="$ROOT/workbench/.work"
 ARTIFACT_BASE="$ROOT/artifacts/upgrade"
-CURRENT_LOCK="$ROOT/workbench/.work/zcode/pnpm-lock.yaml"
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 SKIP_E2E=0
 SKIP_INSTALL=0
+ONLINE_LOCKFILE=0
+ONLINE=0
 CLEAN=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --skip-e2e) SKIP_E2E=1 ;;
     --skip-install) SKIP_INSTALL=1 ;;
+    --online-lockfile) ONLINE_LOCKFILE=1 ;;
+    --online) ONLINE=1; ONLINE_LOCKFILE=1 ;;
     --keep) CLEAN=0 ;;
     --clean) CLEAN=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -103,6 +108,30 @@ copy_tree() { # src dest
       --exclude=.turbo \
       --exclude=.cache \
       --exclude=.pnpm-store \
+      --exclude=.git \
+      --exclude=.e2e \
+      --exclude='*.tsbuildinfo' \
+      . 2>/dev/null
+  ) | (
+    cd "$dest" || exit 1
+    tar -xf - 2>/dev/null
+  )
+}
+
+# 参考快照是纯净 tarball，唯一名为 build 的目录 packages/desktop/build 是静态安装包资产
+# （icon/dmg/installer.nsh，在哈希清单中受保护），绝不可当编译产物排除！
+copy_ref_tree() { # src dest
+  local src="$1"
+  local dest="$2"
+  (
+    cd "$src" || exit 1
+    tar -cf - \
+      --exclude=node_modules \
+      --exclude=coverage \
+      --exclude=.turbo \
+      --exclude=.cache \
+      --exclude=.pnpm-store \
+      --exclude=bundled-agents \
       --exclude=.git \
       --exclude=.e2e \
       --exclude='*.tsbuildinfo' \
@@ -195,13 +224,13 @@ step_prepare() {
   echo "refCommit : ${REF_COMMIT:-unknown}"
   echo
 
-  echo "[1/6] 复制 references/zcode（排除 node_modules/dist 等生成物）"
-  copy_tree "$REF" "$CANDIDATE" || {
+  echo "[1/6] 复制 references/zcode（保留 packages/desktop/build 静态资产，排除 node_modules 等生成物）"
+  copy_ref_tree "$REF" "$CANDIDATE" || {
     echo "复制参考源码失败"
     return 1
   }
 
-  echo "[2/5] 应用 dcode 核心补丁"
+  echo "[2/6] 应用 dcode 核心补丁"
   bash "$ROOT/workbench/scripts/apply-core-patches.sh" --work "$CANDIDATE"
 
   echo "[3/6] 复制 dcode UI 与 Desktop 源码"
@@ -233,16 +262,13 @@ step_prepare() {
     echo "已追加 dcode-desktop workspace 条目"
   fi
 
-  echo "[5/6] 准备候选 lockfile"
-  if grep -q "^  apps/dcode-ui:" "$CANDIDATE/pnpm-lock.yaml" 2>/dev/null &&
-     grep -q "^  apps/dcode-desktop:" "$CANDIDATE/pnpm-lock.yaml" 2>/dev/null; then
-    echo "候选 lockfile 已包含 dcode UI / Desktop importer"
-  elif grep -q "^  apps/dcode-ui:" "$CURRENT_LOCK" 2>/dev/null &&
-       grep -q "^  apps/dcode-desktop:" "$CURRENT_LOCK" 2>/dev/null; then
-    cp "$CURRENT_LOCK" "$CANDIDATE/pnpm-lock.yaml"
-    echo "已从当前工作副本复制 pnpm-lock.yaml（含 dcode UI / Desktop importer）"
+  echo "[5/6] 准备候选 lockfile（与当前参考锁绑定，绝不跨版本复制旧工作副本锁文件）"
+  if [ "$ONLINE" -eq 1 ]; then
+    node "$ROOT/scripts/core-lockfile.mjs" prepare --work "$CANDIDATE" || return 1
+  elif [ "$ONLINE_LOCKFILE" -eq 1 ]; then
+    node "$ROOT/scripts/core-lockfile.mjs" prepare --work "$CANDIDATE" --no-save || return 1
   else
-    echo "警告：候选 lockfile 不含完整 dcode UI / Desktop importer，--frozen-lockfile 可能失败"
+    node "$ROOT/scripts/core-lockfile.mjs" prepare --work "$CANDIDATE" --offline --no-save || return 1
   fi
 
   [ -f "$CANDIDATE/packages/server/package.json" ] || {
@@ -263,8 +289,13 @@ step_prepare() {
 
 step_install() {
   cd "$CANDIDATE" || return 1
-  # --offline 确保不访问网络；HUSKY=0 避免候选没有 .git 时安装钩子失败。
-  HUSKY=0 pnpm install --frozen-lockfile --offline
+  # HUSKY=0 避免候选没有 .git 时安装钩子失败。--online 首次升级用 --prefer-offline 拉新 tarball 预热 store；
+  # 默认（已预热后）用 --offline 确保不访问网络。
+  if [ "$ONLINE" -eq 1 ]; then
+    HUSKY=0 pnpm install --frozen-lockfile --prefer-offline
+  else
+    HUSKY=0 pnpm install --frozen-lockfile --offline
+  fi
 }
 
 step_server_build() {
@@ -459,10 +490,14 @@ fi
 
 PNPM_VERSION="$(cd "$CANDIDATE" && pnpm --version 2>/dev/null || echo unknown)"
 
+INSTALL_LABEL="HUSKY=0 pnpm install --frozen-lockfile --offline"
+if [ "$ONLINE" -eq 1 ]; then
+  INSTALL_LABEL="HUSKY=0 pnpm install --frozen-lockfile --prefer-offline"
+fi
 if [ "$SKIP_INSTALL" -eq 1 ]; then
-  skip_step install "HUSKY=0 pnpm install --frozen-lockfile --offline" "--skip-install"
+  skip_step install "$INSTALL_LABEL" "--skip-install"
 else
-  if ! run_step install "HUSKY=0 pnpm install --frozen-lockfile --offline" step_install; then
+  if ! run_step install "$INSTALL_LABEL" step_install; then
     exit 1
   fi
 fi

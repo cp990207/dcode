@@ -81,3 +81,9 @@ CLI 在三条成功路径中都会调用 `stageDevAgentBundle()`。prepare 对�
 - 相关桌面构建契约测试与核心边界命令通过。
 
 失败信号：默认路径再次出现 9 次插件 build；缺产物仍继续 staging；bootstrap/Turbo 被错误跳过；跨平台目标未生成目标 bundle；未应用补丁却通过核心边界。
+
+## 4.2.0 复核补充（2026-12-25，ADR-015）
+
+- 4.2.0 `build-desktop-agent-cli.mjs` 新增 `ZCODE_DESKTOP_AGENT_PREBUILT === "1"` 分支：只校验入口产物与 staging，**不构建插件 runtime**。若 prepare 在该模式下仍假定 CLI 已构建插件并跳过构建，可能把陈旧/缺失的完整 runtime 带进安装包。
+- 补丁调整：`pluginRuntimesBuiltByCli` 增加 `process.env.ZCODE_DESKTOP_AGENT_PREBUILT !== "1"`；PREBUILT=1 时 prepare 回到保守的逐插件构建与 `assertOfficialPluginRuntime` 校验路径。四条路径（bootstrap / PREBUILT / 非 Turbo / Turbo）均仍调用 `stageDevAgentBundle()`，同平台 `stageBundle()` 复用前提保持不变。
+- 复核 4.2.0 插件清单：`requiredDevPluginRuntimeBuilds` 与 `officialPluginPackages` 中 `requiresRuntime=true` 的 9 个插件集合完全一致。新增契约测试：`PREBUILT=1` 时 prepare 必须执行构建、两份清单集合必须相等、9 个插件仍全部校验且不重建（默认路径）。

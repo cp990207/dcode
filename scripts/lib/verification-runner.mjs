@@ -25,11 +25,26 @@ const DEFAULT_REPORT = join(ROOT, "artifacts", "verification", "latest.json");
 const OUTPUT_TAIL_BYTES = 16 * 1024;
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 
+
+function renameSyncWithRetry(from, to) {
+  const waitBuffer = new Int32Array(new SharedArrayBuffer(4));
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const code = error && error.code;
+      if ((code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") || attempt >= 10) throw error;
+      Atomics.wait(waitBuffer, 0, 0, 25 * (attempt + 1));
+    }
+  }
+}
+
 function atomicJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   const temporaryPath = `${path}.tmp-${process.pid}`;
   writeFileSync(temporaryPath, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(temporaryPath, path);
+  renameSyncWithRetry(temporaryPath, path);
 }
 
 function normalizeEnvironment(inherited, overrides, platform) {
@@ -174,6 +189,8 @@ export async function runVerificationPlan({
   cacheRelease = false,
   noCache = false,
   fresh = false,
+  deferredSteps = [],
+  budgetSeconds = null,
   environment = process.env,
   stdout = process.stdout,
   stderr = process.stderr,
@@ -219,6 +236,8 @@ export async function runVerificationPlan({
     runDirectory,
     evidenceDirectory,
     cache: { enabled: cacheEnabled, releaseCriticalCaching: cacheRelease },
+    budgetSeconds: budgetSeconds && budgetSeconds > 0 ? budgetSeconds : null,
+    deferredSteps,
     steps: records,
     summary: { total: records.length, executed: 0, reused: 0, skipped: 0, failed: 0 },
   };
@@ -284,7 +303,14 @@ export async function runVerificationPlan({
 
     const critical = isReleaseCritical(entry);
     const cached = cacheEnabled
-      ? findCachedEvidence({ evidenceDirectory, cacheKey, releaseCritical: critical, cacheRelease })
+      ? findCachedEvidence({
+          evidenceDirectory,
+          cacheKey,
+          releaseCritical: critical,
+          cacheRelease,
+          cacheOutputs: entry.cacheOutputs ?? [],
+          root: absoluteRoot,
+        })
       : { entry: null, reason: noCache || fresh ? "forced-fresh" : "cache-disabled" };
     if (cached.entry) {
       copyFileSync(cached.entry.logPath, record.logPath);
@@ -331,7 +357,15 @@ export async function runVerificationPlan({
         if (after.inputFingerprint === stepSnapshot.inputFingerprint) {
           record.cacheable = cacheEnabled;
           record.evidence.reportPath = runReportPath;
-          if (cacheEnabled) writeCacheEntry({ evidenceDirectory, cacheKey, step: record });
+          if (cacheEnabled) {
+            writeCacheEntry({
+              evidenceDirectory,
+              cacheKey,
+              step: record,
+              cacheOutputs: entry.cacheOutputs ?? [],
+              root: absoluteRoot,
+            });
+          }
         } else {
           record.cache.reason = "input-changed-during-command";
           invalidateCacheEntry({ evidenceDirectory, cacheKey });
@@ -362,7 +396,15 @@ export async function runVerificationPlan({
     report.status = "passed";
     report.exitCode = 0;
   }
+  report.overBudget = report.budgetSeconds !== null && report.durationMs > report.budgetSeconds * 1000;
   persist();
-  stdout.write(`\n[verify] ${report.status.toUpperCase()} ${report.summary.executed} executed, ${report.summary.reused} reused, ${report.summary.failed} failed\n[verify] report: ${absoluteReport}\n`);
+  stdout.write(`\n[verify] ${report.status.toUpperCase()} ${report.summary.executed} executed, ${report.summary.reused} reused, ${report.summary.failed} failed; wall time ${(report.durationMs / 1000).toFixed(1)}s\n`);
+  if (report.budgetSeconds !== null) {
+    stdout.write(`[verify] budget ${report.budgetSeconds}s -> ${report.overBudget ? "OVER BUDGET (tests still passed; inspect deferred/slow steps)" : "within budget"}\n`);
+  }
+  if (report.deferredSteps.length > 0) {
+    stdout.write(`[verify] deferred by budget (${report.deferredSteps.length}): ${report.deferredSteps.map((entry) => entry.id).join(", ")} — run --profile merge/release or these commands to cover them.\n`);
+  }
+  stdout.write(`[verify] report: ${absoluteReport}\n`);
   return report;
 }

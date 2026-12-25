@@ -1,15 +1,9 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { computeRuntimeFingerprint } from "../runtime-build-cache.mjs";
+import { lstatSync, readFileSync, readlinkSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { computeRuntimeFingerprint, computeRuntimeSourceToken } from "../runtime-build-cache.mjs";
 
-const SOURCE_EXTENSIONS = new Set([".cjs", ".js", ".json", ".mjs", ".patch", ".sha256", ".ts", ".tsx", ".yaml", ".yml"]);
-const SKIP_DIRECTORIES = new Set([".git", ".turbo", "bundled-agents", "coverage", "dist", "node_modules", "release", "stage"]);
-const RUNTIME_ROOTS = [
-  "apps/zcode-cli", "packages", "scripts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
-  "mise.toml", ".nvmrc", "tsconfig.json", "turbo.json", ".dcode-source.json",
-];
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 
 function git(root, args) {
@@ -21,36 +15,9 @@ function isWithin(path, directory) {
   return difference === "" || (!difference.startsWith(`..${sep}`) && difference !== ".." && !isAbsolute(difference));
 }
 
-// A cheap token over the same source set lets us reuse the expensive content
-// hash between commands. Any added/removed/resized/touched input recomputes it.
-function visitRuntimeToken(hash, absolutePath, logicalPath) {
-  if (!existsSync(absolutePath)) return;
-  const stat = lstatSync(absolutePath);
-  if (stat.isSymbolicLink()) return;
-  if (stat.isDirectory()) {
-    if (SKIP_DIRECTORIES.has(absolutePath.split(/[\\/]/).at(-1))) return;
-    for (const entry of readdirSync(absolutePath).sort()) visitRuntimeToken(hash, join(absolutePath, entry), `${logicalPath}/${entry}`);
-    return;
-  }
-  if (!stat.isFile() || !SOURCE_EXTENSIONS.has(absolutePath.match(/\.[^./\\]+$/)?.[0] ?? "")) return;
-  hash.update(JSON.stringify([logicalPath, stat.mode, stat.size, stat.mtimeMs]));
-  hash.update("\0");
-}
-
-function runtimeToken({ root, wc }) {
-  const hash = createHash("sha256");
-  for (const runtimeRoot of RUNTIME_ROOTS) visitRuntimeToken(hash, join(wc, runtimeRoot), `zcode/${runtimeRoot}`);
-  visitRuntimeToken(hash, join(root, "workbench", "patches"), "workbench/patches");
-  const lock = join(root, "references", "LOCK.md");
-  if (existsSync(lock)) {
-    const stat = lstatSync(lock);
-    if (!stat.isSymbolicLink() && stat.isFile()) {
-      hash.update(JSON.stringify(["references/LOCK.md", stat.mode, stat.size, stat.mtimeMs]));
-      hash.update("\0");
-    }
-  }
-  return hash.digest("hex");
-}
+// Shared stat-only token (same traversal set as computeRuntimeFingerprint) lets
+// us reuse the content hash between commands when no runtime input was touched.
+const runtimeToken = ({ root, wc }) => computeRuntimeSourceToken({ root, wc });
 
 /** Capture tracked, staged and untracked inputs without hashing generated evidence. */
 export function collectRepositorySnapshot({ root, wc, evidenceDirectory, runtimeState }) {

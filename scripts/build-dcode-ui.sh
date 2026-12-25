@@ -13,8 +13,8 @@ fi
 bash "$ROOT/workbench/scripts/sync-app.sh"
 
 cd "$WC"
-# 以 lockfile 为唯一事实源；package/lock 变化后不能复用旧 node_modules。
-pnpm install --frozen-lockfile
+# 以 lockfile 为唯一事实源；package/lock/node_modules 状态指纹未变时跳过重复解析（ADR-016）。
+node "$ROOT/scripts/workspace-install.mjs" ensure --work "$WC"
 
 pnpm --filter @dcode/ui build
 

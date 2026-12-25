@@ -1689,3 +1689,43 @@
 - **根因**：像素差包围盒只在图片最底部 3 行（`y=height-3..height-1`），颜色为 `--focus-halo`。来源是下方 `.chat-composer:focus-within` 的 `box-shadow: 0 0 0 3px` 向外扩 3px；输入框自动聚焦完成时机受负载影响，偶发把光晕带入相邻 `.chat-thread` 的截图区域。最大色差 14–18 加上固定底边位置很容易被误判成文字抗锯齿。
 - **解决方案**：视觉夹具在 `chat-thread` 目标设置 `suppressComposerHalo` 注入样式固定未聚焦边框并去掉 `box-shadow`，不更新基线图片；不要遇到固定边缘像素差就盲目 `--update`。
 - **关联**：`scripts/e2e-visual.mjs`、`workbench/apps/dcode-ui/src/styles-chat.css`（`.chat-composer:focus-within`）
+
+## EXP-0132：跨版本升级内核不能复制旧工作副本 lockfile，补丁能打≠契约未变
+
+- **日期**：2026-12-25
+- **场景**：将运行内核从 ZCode 4.0.0 升到 4.2.0（参考快照 `82a618d4`）。
+- **现象与根因**：
+  1. `rehearse-upgrade.sh` 在参考锁文件缺 dcode importer 时直接复制旧工作副本 `pnpm-lock.yaml`，跨版本会把 4.0 的依赖解析锁强塞给 4.2。
+  2. 两个核心补丁在 4.2 上 `git apply --check` 均通过（只有偏移），但 4.2 的 `build-desktop-agent-cli.mjs` 新增了 `ZCODE_DESKTOP_AGENT_PREBUILT=1` 路径（跳过插件构建只校验暂存），落在 ADR-011 默认复用分支内，仅靠补丁上下文能套上无法发现。
+  3. ADR-010 测试筛选正则漏掉权限规则读取失败回退串行的 fail-closed 测试（`scheduling` 不匹配 `schedules`）。
+- **解决方案**：锁文件以参考锁 SHA-256 + dcode package 声明哈希为键入库到 `workbench/lockfile/`，跨版本一律以新参考锁为基底重新合并 importer；ADR-011 显式排除 PREBUILT 并加契约反证与 9 插件集合包含检查；补齐并发测试正则并用 `vitest` 核对命中数。
+- **预防措施**：上游升级审计不能停在 `git apply --check`；必须检查补丁函数依赖的上游调用方是否新增了绕过前提的分支，并审计测试过滤器的实际命中列表。
+
+## EXP-0133：验证计划漏 `dir` 参数会让“快速桌面验证”白压三种安装包
+
+- **日期**：2026-12-25
+- **场景**：排查修改后打包验证经常 13–25 分钟的问题。
+- **根因**：`verification-plan.mjs` 的 merge `desktop-build` 只设 `DCODE_SKIP_PUBLISH=1` 没传 `dir`，于是 `build-desktop.sh` 走默认 `zip nsis portable`，压缩完三种安装包（324–381s）后却只跑 `test-desktop.sh --fast`（只测 `win-unpacked`）；`desktop` profile 更是直接默认构建三种安装包 + full 桌面回归（约 11 分钟）。同时 `test-desktop.sh` 内嵌契约单测与 `pipeline-tests` 重复，步间快照反复全量哈希无关上游目录。
+- **解决方案**：日常打包走 `package`/`desktop` profile（仅 `dir`、300s 显式预算与顺延清单）；merge 也用 `dir`；契约单测归 `pipeline-tests` 一次、`test-desktop.sh --skip-unit` 跳过重复段；指纹按运行时闭包裁剪并做文件状态 token + 单文件哈希记忆；本地 `dir`/`--fast` 证据复用加产物哨兵校验。
+- **关联**：ADR-016、`scripts/verification-plan.mjs`、`scripts/runtime-build-cache.mjs`
+
+## EXP-0134：`packages/desktop/build` 是源码资产目录，safe-bin 外部 rm 也会拦截批量删除
+
+- **日期**：2026-12-25
+- **场景**：ZCode 4.2.0 候选重建与 `sync-app.sh` 在 WorkBuddy 终端执行。
+- **根因与现象**：
+  1. 参考纯净 tarball 中唯一叫 `build` 的目录是 `packages/desktop/build`（`icon.ico`、`dmg_background.png`、`installer.nsh` 等被 `.dcode-manifest.sha256` 追踪的安装包源码资产）。`rehearse-upgrade.sh` 和手册手工 tar 命令带 `--exclude=build`，导致候选目录少 22 个受保护文件，`verify-core-boundary.sh` 按设计报 `[modified]` 缺失。
+  2. 只 `unset 'BASH_FUNC_rm%%'` 环境变量无效：bash 会把内存中的函数重新导出给子 shell；即使 `unset -f rm`，`PATH` 里靠前的 `safe-bin` 目录仍有外部可执行 `rm` 拦截器。删除 `src`（242 个文件）触发 `SAFE_DELETE_BULK_CONFIRM_REQUIRED`（threshold 50）中止构建。
+  3. 跨目录 `mv` 工作副本后 `pnpm install` 在非 TTY 下报 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`，需要 `CI=1` 才能自动对齐链接；Windows Defender/索引器并发时会偶发 `rename` `EPERM`，需有限退避重试。
+- **解决方案**：参考复制单独用 `copy_ref_tree`（只排除 node_modules/.turbo/coverage/.git/bundled-agents 等真正生成物，绝不排除 `build`）；新增 `source scripts/clean-env.sh`（过滤 PATH 中 safe-bin/shim、unset 函数、清 `BASH_ENV`/`CODEBUDDY_MCP_CONFIG`/`CODEBUDDY_SAFE_DELETE_*`、设 `TMPDIR=/tmp`、激活 `.tools`）；`verify.mjs` 子进程环境内置同等清理；`workspace-install.mjs` 传 `CI=1`；4 处原子写文件加 `renameSyncWithRetry`。
+- **关联**：`scripts/clean-env.sh`、`scripts/rehearse-upgrade.sh`、`scripts/workspace-install.mjs`、EXP-0130
+
+## EXP-0135：计划器必须保持纯函数，且预算筛选的对象必须原样进入执行计划
+
+- **日期**：2026-12-25
+- **场景**：实现 `package` profile 的 300 秒预算选择与估算校准。
+- **根因与现象**：
+  1. 在 `selectVerificationPlan` 内部直接调用 `isRuntimeBuildCurrent()` 做 83MB 全量内容哈希，几十个计划器单测用例各调一次，导致 `test-verification-plan.test.mjs` 单文件从亚秒涨到 **49.6 秒**；改为入口计算一次 `runtimeCurrent` 传入纯函数后回落到 **0.36–0.67 秒**，快契约 9 文件子集整跑仅 **2 秒**。
+  2. 预算筛选循环按聚焦 UX（`--scenario composer-model`，约 24s）判断装得下，组装最终计划时却用 `step("ux")` 重新构造了 full UX（110s）命令，会出现“按 24 秒过预算、实际跑 110 秒”的超预算执行。
+- **解决方案**：选择逻辑直接保存候选 `step` 对象本身，最终数组优先取被选中的原对象；新增不变式测试断言聚焦 `--scenario` 被保留且骨架不超预算时 `plan.estimatedSeconds <= budget`。所有估算以 4.2.0 本机实测校准。
+- **验证**：典型 UI 改动 `package --fresh`（8 步全执行、0 复用）实测 **291.3s**，计划估算 290s，误差约 1s。

@@ -185,6 +185,7 @@ function loadOfficialPluginRuntimeBuilder(source) {
 function exerciseOfficialPluginRuntimeBuilder({
   bootstrap = false,
   turbo = false,
+  prebuilt = false,
   missing = false,
   platformKey = "win32-x64",
 } = {}) {
@@ -200,11 +201,15 @@ function exerciseOfficialPluginRuntimeBuilder({
   const commands = [];
   const bootstraps = [];
   const assertions = [];
+  const env = {
+    ...(turbo ? { ZCODE_DESKTOP_AGENT_BUILD_MODE: "turbo" } : {}),
+    ...(prebuilt ? { ZCODE_DESKTOP_AGENT_PREBUILT: "1" } : {}),
+  };
   const build = createBuilder(
     plugins,
     bootstrap,
     platformKey,
-    { platform: "win32", arch: "x64", env: turbo ? { ZCODE_DESKTOP_AGENT_BUILD_MODE: "turbo" } : {} },
+    { platform: "win32", arch: "x64", env },
     "/repo",
     resolve,
     {},
@@ -272,6 +277,15 @@ test("bootstrap prepare path keeps rebuilding and verifying plugin runtimes", ()
 
 test("turbo prepare path keeps building and verifying plugin runtimes", () => {
   const result = exerciseOfficialPluginRuntimeBuilder({ turbo: true });
+  assert.doesNotThrow(result.run);
+  assert.equal(result.commands.length, 1);
+  assert.equal(result.commands[0][0], "pnpm");
+  assert.equal(result.bootstraps.length, 0);
+  assert.deepEqual(result.assertions, ["@zcode/runtime-plugin"]);
+});
+
+test("ZCODE_DESKTOP_AGENT_PREBUILT=1 prepare path keeps building plugin runtimes because CLI skipped them", () => {
+  const result = exerciseOfficialPluginRuntimeBuilder({ prebuilt: true });
   assert.doesNotThrow(result.run);
   assert.equal(result.commands.length, 1);
   assert.equal(result.commands[0][0], "pnpm");
@@ -387,8 +401,31 @@ test("default CLI path rebuilds required plugin runtimes before bundling and ver
   );
 });
 
+test("CLI requiredDevPluginRuntimeBuilds exactly covers prepare's requiresRuntime plugins", () => {
+  const cli = readFileSync(
+    new URL("../workbench/.work/zcode/scripts/build-desktop-agent-cli.mjs", import.meta.url),
+    "utf8",
+  );
+  const prepareSource = readFileSync(
+    new URL("../workbench/.work/zcode/packages/desktop/scripts/prepare-agent-node-bundle.mjs", import.meta.url),
+    "utf8",
+  );
+  const requiredBlock = cli.match(/const requiredDevPluginRuntimeBuilds = \[[\s\S]*?\n\];/)?.[0];
+  assert.ok(requiredBlock);
+  const cliEntries = new Function(`${requiredBlock}\nreturn requiredDevPluginRuntimeBuilds;`)();
+  const cliNames = [...new Set(cliEntries.map((entry) => entry.packageName))].sort();
+  const prepareNames = loadActualOfficialPluginPackages(prepareSource)
+    .filter((plugin) => plugin.requiresRuntime)
+    .map((plugin) => plugin.packageName)
+    .sort();
+  assert.deepEqual(cliNames, prepareNames, "ADR-011 reuse assumes CLI builds exactly the runtime plugins prepare needs");
+});
+
 test("desktop regression provides a fast win-unpacked profile and keeps full portable coverage", () => {
   const script = readFileSync(new URL("./test-desktop.sh", import.meta.url), "utf8");
+  assert.match(script, /--fast/);
+  assert.match(script, /--skip-unit/);
+  assert.match(script, /SKIP_UNIT/);
   assert.match(script, /--fast/);
   assert.match(script, /desktop fast regression PASS/);
   assert.match(script, /DCODE_DESKTOP_EXE="\$PORTABLE"/);

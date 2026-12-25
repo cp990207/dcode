@@ -6,6 +6,10 @@
  * core patch set, lockfile and toolchain still match the successful build
  * stamp. UI-only changes therefore do not trigger a Server/CLI rebuild, while
  * core or dependency changes invalidate the cache automatically.
+ *
+ * Scope is dcode's actual runtime dependency closure plus all staged official
+ * plugin and bundled-skill source assets (ADR-016). Upstream packages/ui,
+ * packages/web and packages/desktop/{src,test} are never built into dcode.
  */
 import { createHash } from "node:crypto";
 import {
@@ -23,7 +27,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const WC = join(ROOT, "workbench", ".work", "zcode");
-const SKIP_DIRECTORIES = new Set([
+
+export const SKIP_DIRECTORIES = new Set([
   ".git",
   ".turbo",
   "bundled-agents",
@@ -33,19 +38,71 @@ const SKIP_DIRECTORIES = new Set([
   "release",
   "stage",
 ]);
-const RUNTIME_ROOTS = [
+
+export const RUNTIME_ROOTS = [
   "apps/zcode-cli",
-  "packages",
+  "packages/client",
+  "packages/formal-proof",
+  "packages/model-option-map",
+  "packages/provider",
+  "packages/provider-node",
+  "packages/rpc",
+  "packages/server",
+  "packages/services",
+  "packages/session-control",
+  "packages/shared",
+  "packages/zcode-cua",
+  "packages/bundled-skills",
+  "packages/desktop/scripts",
+  "packages/desktop/package.json",
   "scripts",
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   "mise.toml",
   ".nvmrc",
+  ".npmrc",
   "tsconfig.json",
   "turbo.json",
   ".dcode-source.json",
 ];
+
+function walkTree(absolutePath, logicalPath, visit) {
+  if (!existsSync(absolutePath)) return;
+  const stat = lstatSync(absolutePath);
+  if (stat.isSymbolicLink()) return;
+  if (stat.isDirectory()) {
+    if (SKIP_DIRECTORIES.has(absolutePath.split(/[\\/]/).at(-1))) return;
+    for (const entry of readdirSync(absolutePath).sort()) {
+      walkTree(join(absolutePath, entry), `${logicalPath}/${entry}`, visit);
+    }
+    return;
+  }
+  if (!stat.isFile() || absolutePath.endsWith(".tsbuildinfo")) return;
+  visit(absolutePath, logicalPath, stat);
+}
+
+/** Single traversal shared by stat token and content fingerprint (exact parity). */
+export function walkRuntimeInputs({ root = ROOT, wc = WC } = {}, visit) {
+  for (const runtimeRoot of RUNTIME_ROOTS) {
+    walkTree(join(wc, runtimeRoot), `zcode/${runtimeRoot}`, visit);
+  }
+  walkTree(join(root, "workbench", "patches"), "workbench/patches", visit);
+}
+
+/**
+ * Stat-only token over EVERY non-skipped file (including .md Skill and .sh asset
+ * files, not just code extensions). Token equality implies same stat metadata;
+ * verification runners recompute content hashes whenever token changes.
+ */
+export function computeRuntimeSourceToken({ root = ROOT, wc = WC } = {}) {
+  const hash = createHash("sha256");
+  walkRuntimeInputs({ root, wc }, (_absolutePath, logicalPath, stat) => {
+    hash.update(JSON.stringify([logicalPath, stat.mode, stat.size, stat.mtimeMs, stat.ctimeMs]));
+    hash.update("\0");
+  });
+  return hash.digest("hex");
+}
 
 function hashFile(hash, absolutePath, logicalPath) {
   hash.update(logicalPath.replaceAll("\\", "/"));
@@ -54,22 +111,7 @@ function hashFile(hash, absolutePath, logicalPath) {
   hash.update("\0");
 }
 
-function visitSource(hash, absolutePath, logicalPath) {
-  if (!existsSync(absolutePath)) return;
-  const stat = lstatSync(absolutePath);
-  if (stat.isSymbolicLink()) return;
-  if (stat.isDirectory()) {
-    if (SKIP_DIRECTORIES.has(absolutePath.split(/[\\/]/).at(-1))) return;
-    for (const entry of readdirSync(absolutePath).sort()) {
-      visitSource(hash, join(absolutePath, entry), `${logicalPath}/${entry}`);
-    }
-    return;
-  }
-  if (!stat.isFile()) return;
-  hashFile(hash, absolutePath, logicalPath);
-}
-
-function requiredOutputs(wc) {
+export function requiredOutputs(wc) {
   const bundled = join(
     wc,
     "packages",
@@ -92,13 +134,7 @@ function requiredOutputs(wc) {
 export function computeRuntimeFingerprint({ root = ROOT, wc = WC } = {}) {
   const hash = createHash("sha256");
   hash.update(`node=${process.version}\nplatform=${process.platform}\narch=${process.arch}\n`);
-  for (const runtimeRoot of RUNTIME_ROOTS) {
-    visitSource(hash, join(wc, runtimeRoot), `zcode/${runtimeRoot}`);
-  }
-  const patches = join(root, "workbench", "patches");
-  visitSource(hash, patches, "workbench/patches");
-  const lock = join(root, "references", "LOCK.md");
-  if (existsSync(lock)) hashFile(hash, lock, "references/LOCK.md");
+  walkRuntimeInputs({ root, wc }, (absolutePath, logicalPath) => hashFile(hash, absolutePath, logicalPath));
   return hash.digest("hex");
 }
 
