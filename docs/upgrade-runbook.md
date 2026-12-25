@@ -13,7 +13,7 @@ dcode 不直接跟随上游 `main` 漂移，而是锁定一份参考源码快照
 | --- | --- |
 | ZCode 参考目录 | `references/zcode` |
 | 上游仓库 / 分支 | `zai-org/ZCode` / `main` |
-| 锁定 commit | `a4b4445141eb`（完整 SHA 见 `references/zcode/.dcode-source.json`） |
+| 锁定 commit | `82a618d43999`（ZCode 4.2.0；完整 SHA 见 `references/zcode/.dcode-source.json`） |
 | 获取方式 | codeload tarball 快照 |
 | 锁定记录 | `references/LOCK.md` |
 
