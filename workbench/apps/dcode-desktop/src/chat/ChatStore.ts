@@ -285,6 +285,22 @@ function nonNegativeInteger(value: number | undefined, fallback: number): number
   return Math.max(0, Math.trunc(value));
 }
 
+const RENAME_RETRY_DELAYS_MS = [20, 40, 60, 100, 150, 200, 300, 400];
+
+async function renameWithRetry(source: string, destination: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(source, destination);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      const retryable = code === "EPERM" || code === "EBUSY" || code === "EACCES";
+      if (!retryable || attempt >= RENAME_RETRY_DELAYS_MS.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, RENAME_RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
 async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
   const data = `${JSON.stringify(value, null, 2)}\n`;
   const temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
@@ -296,7 +312,7 @@ async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
     } finally {
       await handle.close();
     }
-    await rename(temp, file);
+    await renameWithRetry(temp, file);
   } finally {
     await rm(temp, { force: true }).catch(() => undefined);
   }
