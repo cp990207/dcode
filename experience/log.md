@@ -1681,3 +1681,11 @@
   5. Windows Defender/索引器短暂占用刚生成的 `index.json` 会让 `rename` 覆盖报偶发 `EPERM`（`ChatStore` 单测偶发失败），已在 `writeJsonAtomic` 增加 `EPERM/EBUSY/EACCES` 有限退避重试。
 - **解决方案**：发布验收命令在子 shell 中 `unset CODEBUDDY_MCP_CONFIG BASH_ENV CODEBUDDY_SAFE_DELETE_*`、`unset -f rm unlink rmdir`，设 `NODE_OPTIONS=""`、`TMPDIR=/tmp`、干净 POSIX PATH（`/usr/bin:/mingw64/bin:/c/Windows/System32`）后 `source .tools/activate.sh` 并设 `DCODE_BASH`，再跑 `verify.mjs`。
 - **关联**：`scripts/verify.mjs`、`scripts/lib/verification-command.mjs`、`scripts/test-core-boundary.sh`、`workbench/apps/dcode-desktop/src/chat/ChatStore.ts`
+
+## EXP-0131：视觉截图出现相邻区域 3px 焦点光晕，先查 box-shadow 外扩而非归因字体抖动
+
+- **日期**：2026-12-25
+- **场景**：Phase 27 发布验收中 `chat-thread` 四张视觉基线在部分整跑轮次差 1946–2306px（约 0.386%），单独重跑又全过。
+- **根因**：像素差包围盒只在图片最底部 3 行（`y=height-3..height-1`），颜色为 `--focus-halo`。来源是下方 `.chat-composer:focus-within` 的 `box-shadow: 0 0 0 3px` 向外扩 3px；输入框自动聚焦完成时机受负载影响，偶发把光晕带入相邻 `.chat-thread` 的截图区域。最大色差 14–18 加上固定底边位置很容易被误判成文字抗锯齿。
+- **解决方案**：视觉夹具在 `chat-thread` 目标设置 `suppressComposerHalo` 注入样式固定未聚焦边框并去掉 `box-shadow`，不更新基线图片；不要遇到固定边缘像素差就盲目 `--update`。
+- **关联**：`scripts/e2e-visual.mjs`、`workbench/apps/dcode-ui/src/styles-chat.css`（`.chat-composer:focus-within`）
